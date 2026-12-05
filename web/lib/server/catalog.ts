@@ -2,6 +2,7 @@ import { cacheLife } from "next/cache";
 import { CATALOG_ID, CATALOG_URL, type Catalog, catalogFileUrl, parseCatalog } from "@/lib/discover/catalog";
 import { fromCatalog, fromCommunity, type MarketItem, mergeListings } from "@/lib/discover/listings";
 import { catalogChartParts, communityChartParts } from "./chart-stats";
+import { env } from "./env";
 import { type Listing, listApproved } from "./submissions";
 
 /**
@@ -25,10 +26,15 @@ export async function getCatalog(): Promise<Catalog | null> {
   }
 }
 
-/** Approved community uploads, cached for ten minutes (for the sitemap). Empty when the database can't be reached. */
+/**
+ * Approved community uploads, cached for ten minutes (for the sitemap). Empty when the database can't be reached,
+ * and quietly empty for a production build with no database configured (a local `next build`), where there are no
+ * uploads to list.
+ */
 export async function getApprovedForSitemap(): Promise<Pick<MarketItem, "href" | "listedAt">[]> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 600, expire: 86_400 });
+  if (env.isProd() && !env.databaseUrl()) return [];
   try {
     return (await listApproved()).map((l) => fromCommunity(l)).map((i) => ({ href: i.href, listedAt: i.listedAt }));
   } catch (e) {

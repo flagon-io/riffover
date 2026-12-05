@@ -6,6 +6,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/shop/accessories",
   title: "Accessories",
+  image: "/shop/opengraph-image",
   description: "Receivers, wall hangers and upgrades for your guitar controller.",
 });
 

@@ -6,6 +6,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/shop/merch",
   title: "Merch",
+  image: "/shop/opengraph-image",
   description: "Riffover shirts and stickers, coming soon.",
 });
 
