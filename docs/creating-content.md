@@ -59,7 +59,7 @@ A song package is the same set of files the game downloads for a song in its cat
 
 | File | Format | Notes |
 | --- | --- | --- |
-| Chart (required) | `notes.mid` or `notes.chart` | Up to 2 MB. A `notes.mid` needs notes in the usual layout: 60-64 easy, 72-76 medium, 84-88 hard, 96-100 expert. Name the tracks `PART GUITAR` and `PART DRUMS` to have both parts; a file without named tracks is read whole, as guitar. |
+| Chart (required) | `notes.mid` or `notes.chart` | Up to 2 MB. A `notes.mid` needs notes in the usual layout: 60-64 easy, 72-76 medium, 84-88 hard, 96-100 expert. Name the tracks the usual way (`PART GUITAR`, `PART BASS`, `PART RHYTHM`, `PART KEYS`, `PART DRUMS`) for each part you chart; a file without named tracks is read whole, as guitar. Expert+ (2x kick, note 95) and the other community markers are read too: see [importing charts](importing-charts.md). |
 | `song.ogg` | Ogg Vorbis | The backing track: everything but the guitar, or the full mix if you have no stems. |
 | `guitar.ogg` (optional) | Ogg Vorbis | The guitar stem. With one, Riffover drops the guitar out when the player misses a note and brings it back on the next hit. |
 | Cover art (optional) | PNG or JPEG | Up to 2 MB and 4096 × 4096 pixels. |

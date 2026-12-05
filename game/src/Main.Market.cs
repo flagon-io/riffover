@@ -695,11 +695,17 @@ public partial class Main
         _ => "",
     };
 
-    /// <summary>"E M H X", the difficulties charted for any part.</summary>
+    /// <summary>The difficulties Discover shows, easiest first: the standard four, then Expert+ (2x kick).</summary>
+    private static readonly string[] ShownDifficulties = [.. SourceProtocol.Difficulties, Chart.Key(Difficulty.ExpertPlus)];
+
+    /// <summary>A difficulty's short label: E, M, H, X, and X+ for Expert+.</summary>
+    private static string DifficultyLetter(string id) => id == Chart.Key(Difficulty.ExpertPlus) ? "X+" : char.ToUpperInvariant(id[0]).ToString();
+
+    /// <summary>"E M H X X+", the difficulties charted for any part.</summary>
     private static string DifficultyLetters(SourceResult r)
     {
         var all = (r.Song.Parts ?? new()).Values.SelectMany(d => d.Keys).ToHashSet();
-        return string.Join(" ", SourceProtocol.Difficulties.Where(all.Contains).Select(d => char.ToUpperInvariant(d[0])));
+        return string.Join(" ", ShownDifficulties.Where(all.Contains).Select(DifficultyLetter));
     }
 
     private MarketRow DiscoverRowFor(DiscoverItem item, bool match)
@@ -758,8 +764,8 @@ public partial class Main
         foreach (var part in r.PartNames.Take(2))
         {
             var counts = r.Song.Parts![part];
-            var cells = SourceProtocol.Difficulties.Where(counts.ContainsKey)
-                .Select(d => counts[d] > 0 ? $"{char.ToUpperInvariant(d[0])} {counts[d]}" : char.ToUpperInvariant(d[0]).ToString());
+            var cells = ShownDifficulties.Where(counts.ContainsKey)
+                .Select(d => counts[d] > 0 ? $"{DifficultyLetter(d)} {counts[d]}" : DifficultyLetter(d));
             lines.Add($"{part.ToUpperInvariant(),-7} {string.Join(" · ", cells)}");
         }
 
