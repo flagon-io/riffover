@@ -54,7 +54,7 @@ public static class ReplayRunner
         var judge = new Judge();
         judge.SetLeniency(replay.Leniency);
         var notes = chart.Parts[replay.Chart.Instrument][replay.Chart.Difficulty];
-        var surge = replay.Chart.Surge == null ? null : chart.Surge![replay.Chart.Instrument][replay.Chart.Difficulty];
+        var surge = chart.Surge![replay.Chart.Instrument][replay.Chart.Difficulty];
         var playableFrom = replay.PlayableFrom / 1e6;
         judge.Load(notes, playableFrom, chart.BeatLengthAt, hopos: !replay.Chart.IsDrums, chart.HopoThreshold, surge);
 

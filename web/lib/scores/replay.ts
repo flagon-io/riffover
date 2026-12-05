@@ -138,7 +138,7 @@ export function judgeInput(c: JudgeChart) {
   }));
   const beats = c.beats.map((b) => b / TIME_SCALE);
   const bpm = c.bpm / 1000.0;
-  const surge: Phrase[] | null = c.surge === null ? null : c.surge.map(([t, len]) => ({ t: t / TIME_SCALE, len: len / TIME_SCALE }));
+  const surge: Phrase[] = c.surge.map(([t, len]) => ({ t: t / TIME_SCALE, len: len / TIME_SCALE }));
   return { notes, beats, bpm, hopoThreshold: c.hopoThreshold === null ? null : c.hopoThreshold / 1_000_000.0, surge };
 }
 

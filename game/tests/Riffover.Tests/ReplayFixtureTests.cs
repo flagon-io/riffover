@@ -164,7 +164,7 @@ public static class FixtureCases
     private static Chart GuitarChart(int seed)
     {
         var rng = new Random(seed);
-        var chart = new Chart { Version = Chart.CurrentVersion, Bpm = 140, Title = "Fixture" };
+        var chart = new Chart { Bpm = 140, Title = "Fixture" };
         var t = 1.0;
         while (t < 95)
         {
@@ -261,7 +261,7 @@ public static class FixtureCases
     private static Chart DrumChart(int seed)
     {
         var rng = new Random(seed);
-        var chart = new Chart { Version = Chart.CurrentVersion, Bpm = 120, HopoThreshold = 170.0 / 480 };
+        var chart = new Chart { Bpm = 120, HopoThreshold = 170.0 / 480 };
         for (var b = 0; b < 160; b++)
         {
             chart.Beats.Add(1 + b * 0.5);

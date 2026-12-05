@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
  * The canonical judge chart and its fingerprint: the TypeScript twin of game/src/Online/JudgeChart.cs.
  *
  * A judge chart is exactly what the judge reads for one part: the notes of one instrument at one difficulty
- * (with their flags), the beat grid and tempo, the natural HOPO threshold and the chart's own Surge phrases
- * (or null: the judge generates them). Every number is an integer (times in tenths of a millisecond, tempo
+ * (with their flags), the beat grid and tempo, the natural HOPO threshold and the part's Surge phrases
+ * (the chart's own, or the ones the game planned with SurgePlanner). Every number is an integer (times in tenths of a millisecond, tempo
  * in thousandths of a BPM, HOPO threshold in millionths of a beat), so the serialization below is byte for
  * byte the game's. The fingerprint is the SHA-256 of that serialization: it identifies the notes, not the
  * file they came from. Shared fixtures: tools/fixtures/judge-replays.json.
@@ -28,8 +28,8 @@ export type JudgeChart = {
   beats: number[];
   /** [time, lane, length, flags] */
   notes: [number, number, number, number][];
-  /** [time, length] */
-  surge: [number, number][] | null;
+  /** [time, length]: the chart's own phrases, or the ones the game planned for it. */
+  surge: [number, number][];
 };
 
 /** Limits on an uploaded chart: generous for any real song, small enough to keep uploads cheap. */
@@ -55,13 +55,10 @@ export function parseJudgeChart(v: unknown): { ok: true; chart: JudgeChart } | {
   }
   const notes = c.notes as JudgeChart["notes"];
   for (let i = 1; i < notes.length; i++) if (compareNotes(notes[i - 1], notes[i]) >= 0) return { ok: false, reason: "chart.notes must be sorted and without duplicates" };
-  let surge: JudgeChart["surge"] = null;
-  if (c.surge !== null) {
-    if (!Array.isArray(c.surge) || c.surge.length > maxSurge) return { ok: false, reason: "chart.surge is invalid" };
-    for (const p of c.surge) if (!Array.isArray(p) || p.length !== 2 || !int(p[0], -maxTime, maxTime) || !int(p[1], 0, maxTime)) return { ok: false, reason: "chart.surge is invalid" };
-    surge = c.surge as [number, number][];
-    for (let i = 1; i < surge.length; i++) if (surge[i][0] < surge[i - 1][0] || (surge[i][0] === surge[i - 1][0] && surge[i][1] < surge[i - 1][1])) return { ok: false, reason: "chart.surge must be in order" };
-  }
+  if (!Array.isArray(c.surge) || c.surge.length > maxSurge) return { ok: false, reason: "chart.surge is invalid" };
+  for (const p of c.surge) if (!Array.isArray(p) || p.length !== 2 || !int(p[0], -maxTime, maxTime) || !int(p[1], 0, maxTime)) return { ok: false, reason: "chart.surge is invalid" };
+  const surge = c.surge as [number, number][];
+  for (let i = 1; i < surge.length; i++) if (surge[i][0] < surge[i - 1][0] || (surge[i][0] === surge[i - 1][0] && surge[i][1] < surge[i - 1][1])) return { ok: false, reason: "chart.surge must be in order" };
   return {
     ok: true,
     chart: { instrument: c.instrument, difficulty: c.difficulty, bpm: c.bpm, hopoThreshold: c.hopo_threshold as number | null, beats: c.beats as number[], notes, surge },
@@ -80,7 +77,7 @@ export function canonicalJson(c: JudgeChart): string {
   const list = (rows: number[][]) => rows.map((r) => `[${r.join(",")}]`).join(",");
   return (
     `{"instrument":${JSON.stringify(c.instrument)},"difficulty":${JSON.stringify(c.difficulty)},"bpm":${c.bpm},"hopo_threshold":${c.hopoThreshold === null ? "null" : c.hopoThreshold}` +
-    `,"beats":[${c.beats.join(",")}],"notes":[${list(c.notes)}],"surge":${c.surge === null ? "null" : `[${list(c.surge)}]`}}`
+    `,"beats":[${c.beats.join(",")}],"notes":[${list(c.notes)}],"surge":[${list(c.surge)}]}`
   );
 }
 

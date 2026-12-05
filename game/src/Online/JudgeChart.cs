@@ -47,8 +47,8 @@ public sealed class JudgeChart
     /// <summary>[time, lane, length, flags], sorted and without duplicates.</summary>
     public long[][] Notes { get; init; } = Array.Empty<long[]>();
 
-    /// <summary>[time, length] Surge phrases, or null: the judge generates its own.</summary>
-    public long[][]? Surge { get; init; }
+    /// <summary>[time, length] Surge phrases: the chart's own, or the ones Riffover planned for it (SurgePlanner).</summary>
+    public long[][] Surge { get; init; } = Array.Empty<long[]>();
 
     public bool IsDrums => Instrument == "drums";
 
@@ -60,7 +60,8 @@ public sealed class JudgeChart
         var notes = chart.NotesFor(instrument, difficulty)
             .Select(n => new[] { Ticks(n.T), n.Open ? 0L : n.Lane, Math.Max(0, Ticks(n.Len)), Flags(n) })
             .ToList();
-        var surge = chart.SurgeFor(instrument, difficulty);
+        // Exactly the phrases the game hands the judge (Main.LoadJudge): the chart's own, else SurgePlanner's.
+        var surge = chart.SurgeFor(instrument, difficulty) ?? SurgePlanner.Plan(chart, instrument);
         return new JudgeChart
         {
             Instrument = Chart.Key(instrument),
@@ -69,7 +70,7 @@ public sealed class JudgeChart
             HopoThreshold = chart.HopoThreshold is { } h ? (long)Math.Round(h * 1_000_000, MidpointRounding.AwayFromZero) : null,
             Beats = chart.Beats.Select(Ticks).ToArray(),
             Notes = Canonical(notes),
-            Surge = surge?.Select(p => new[] { Ticks(p.T), Math.Max(0, Ticks(p.Len)) }).OrderBy(p => p[0]).ThenBy(p => p[1]).ToArray(),
+            Surge = surge.Select(p => new[] { Ticks(p.T), Math.Max(0, Ticks(p.Len)) }).OrderBy(p => p[0]).ThenBy(p => p[1]).ToArray(),
         };
     }
 
@@ -111,21 +112,13 @@ public sealed class JudgeChart
             sb.Append(i > 0 ? ",[" : "[").Append(Join(Notes[i])).Append(']');
         }
 
-        sb.Append("],\"surge\":");
-        if (Surge == null)
+        sb.Append("],\"surge\":[");
+        for (var i = 0; i < Surge.Length; i++)
         {
-            sb.Append("null");
+            sb.Append(i > 0 ? ",[" : "[").Append(Join(Surge[i])).Append(']');
         }
-        else
-        {
-            sb.Append('[');
-            for (var i = 0; i < Surge.Length; i++)
-            {
-                sb.Append(i > 0 ? ",[" : "[").Append(Join(Surge[i])).Append(']');
-            }
 
-            sb.Append(']');
-        }
+        sb.Append(']');
 
         return sb.Append('}').ToString();
     }
@@ -147,7 +140,7 @@ public sealed class JudgeChart
             HopoThreshold = hopo.ValueKind == JsonValueKind.Null ? null : hopo.GetInt64(),
             Beats = Ints(e.GetProperty("beats")),
             Notes = e.GetProperty("notes").EnumerateArray().Select(Ints).ToArray(),
-            Surge = surge.ValueKind == JsonValueKind.Null ? null : surge.EnumerateArray().Select(Ints).ToArray(),
+            Surge = surge.EnumerateArray().Select(Ints).ToArray(),
         };
     }
 
@@ -166,19 +159,15 @@ public sealed class JudgeChart
         }).ToList();
         var chart = new Chart
         {
-            Version = Chart.CurrentVersion,
             Bpm = Bpm / 1000.0,
             Beats = Beats.Select(b => b / TimeScale).ToList(),
             HopoThreshold = HopoThreshold is { } h ? h / 1_000_000.0 : null,
             Parts = new() { [Instrument] = new() { [Difficulty] = notes } },
         };
-        if (Surge != null)
+        chart.Surge = new()
         {
-            chart.Surge = new()
-            {
-                [Instrument] = new() { [Difficulty] = Surge.Select(p => new Phrase { T = p[0] / TimeScale, Len = p[1] / TimeScale }).ToList() },
-            };
-        }
+            [Instrument] = new() { [Difficulty] = Surge.Select(p => new Phrase { T = p[0] / TimeScale, Len = p[1] / TimeScale }).ToList() },
+        };
 
         return chart;
     }

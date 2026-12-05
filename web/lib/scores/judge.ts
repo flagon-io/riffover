@@ -23,10 +23,6 @@ export const OPEN_BIT = 1 << 5;
 const FRET_BITS = 0x1f;
 const HOPO_SLACK_BEATS = 0.002;
 const NOTE_POINTS = 50;
-const SURGE_EVERY_BEATS = 48;
-const SURGE_LEN_BEATS = 8;
-const SURGE_FIRST_AFTER_BEATS = 16;
-const SURGE_MIN_CHORDS = 4;
 const SURGE_PHRASE_FILL = f(0.25);
 const SURGE_WHAMMY_PER_SEC = f(0.06);
 const SURGE_FULL_BEATS = 32;
@@ -148,7 +144,7 @@ export class Judge {
     [this.hitWindow, this.perfectWindow] = leniency === "relaxed" ? [0.13, 0.055] : leniency === "strict" ? [0.075, 0.035] : [0.1, 0.045];
   }
 
-  load(notes: Note[], playableFrom: number, beatLengthAt: ((t: number) => number) | null, hopos: boolean, hopoThreshold: number | null, surge: Phrase[] | null) {
+  load(notes: Note[], playableFrom: number, beatLengthAt: ((t: number) => number) | null, hopos: boolean, hopoThreshold: number | null, surge: Phrase[]) {
     this.notes = notes.map((n) => {
       const s = new NoteState(n);
       s.skipped = n.t < playableFrom;
@@ -196,8 +192,7 @@ export class Judge {
     }
 
     this.beatLengthAt = beatLengthAt;
-    if (surge !== null) this.useSurgePhrases(surge);
-    else this.markSurgePhrases();
+    this.useSurgePhrases(surge);
 
     this.cursor = 0;
     this.sustainAccum = 0;
@@ -243,40 +238,6 @@ export class Judge {
     if (this.surgeMeter <= 0) {
       this.surgeMeter = f(0);
       this.surgeActive = false;
-    }
-  }
-
-  private markSurgePhrases() {
-    this.surgeLeft = [];
-    const beatLengthAt = this.beatLengthAt;
-    if (beatLengthAt === null || this.chords.length === 0) return;
-    const first = this.chords.findIndex((c) => !c.skipped);
-    if (first < 0) return;
-    let t = this.chords[first].t + SURGE_FIRST_AFTER_BEATS * beatLengthAt(this.chords[first].t);
-    let i = first;
-    for (;;) {
-      while (i < this.chords.length && this.chords[i].t < t) i++;
-      if (i >= this.chords.length) return;
-      const beat = beatLengthAt(this.chords[i].t);
-      const start = this.chords[i].t;
-      const end = start + SURGE_LEN_BEATS * beat;
-      let j = i;
-      while (j < this.chords.length && this.chords[j].t < end) j++;
-      if (j - i >= SURGE_MIN_CHORDS) {
-        const phrase = this.surgeLeft.length;
-        let count = 0;
-        for (let k = i; k < j; k++) {
-          for (const n of this.chords[k].notes) {
-            n.surgePhrase = phrase;
-            count++;
-          }
-        }
-        this.surgeLeft.push(count);
-        t = start + SURGE_EVERY_BEATS * beat;
-      } else {
-        t = start + 4 * beat;
-      }
-      i = j;
     }
   }
 
