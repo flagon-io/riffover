@@ -9,7 +9,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/how-it-works",
   title: "How it works",
-  description: "Start a song in your music app, let Riffover learn it in one listen, then play it on stage.",
+  description: "Start a song in your music app, let Riffover learn it in one listen in STUDIO, then PLAY it on stage.",
 });
 
 export default function HowItWorks() {

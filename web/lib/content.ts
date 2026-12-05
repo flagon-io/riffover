@@ -8,8 +8,8 @@ export const features = [
   },
   {
     color: lanes.red,
-    title: "Learns in one listen",
-    body: "The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it.",
+    title: "Studio learns in one listen",
+    body: "Open STUDIO with a song playing and choose LEARN. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. A chart editor is coming next.",
   },
   {
     color: lanes.yellow,
@@ -34,7 +34,7 @@ export const features = [
   {
     color: lanes.green,
     title: "Discover",
-    body: "Browse free songs with hand-made charts that play right inside Riffover, and charts other players shared, from every source you've added. Playing something already? GET CHART on the main menu finds charts made for that exact recording, no typing needed, so it works with just a guitar in your hands.",
+    body: "Browse free songs with hand-made charts that play right inside Riffover, and charts other players shared, from every source you've added. Playing something already? GET CHART in STUDIO finds charts made for that exact recording, no typing needed, so it works with just a guitar in your hands.",
   },
   {
     color: lanes.yellow,
@@ -69,9 +69,9 @@ export const stepsIntro =
 
 export const steps = [
   {
-    kicker: "Learn",
+    kicker: "Studio",
     title: "Play a song. Riffover listens.",
-    body: "Play any song on your PC, in whatever app you use, and choose Learn. Riffover listens to it once, finds the beat, every hit and the shape of the melody, and writes a chart: the notes for guitar and for drums, at four difficulties.",
+    body: "Play any song on your PC, in whatever app you use, then open STUDIO and choose LEARN. Riffover listens to it once, finds the beat, every hit and the shape of the melody, and writes a chart: the notes for guitar and for drums, at four difficulties.",
     points: [
       "Takes one play-through: let the song run to the end",
       "The audio stays on your PC and is thrown away once the chart is built",
@@ -94,7 +94,7 @@ export const steps = [
     points: [
       "Keyboard: guitar on A S D F G, drums on D F J K and Space",
       "Xbox 360 and Xbox One/Series guitars work with no setup",
-      "Next time, the song is already charted: pick it and play",
+      "Next time it's waiting in PLAY, already charted",
     ],
   },
 ];
@@ -142,12 +142,16 @@ export const faqs: Faq[] = [
     a: "Not even close, and we'd rather you knew before you download. Riffover is pre-alpha. What's out now are unstable development builds, cut straight from the work in progress with nobody testing them by hand first. That's earlier than early access. Expect bugs, missing features and things that change between builds. They're unsigned, so Windows SmartScreen may warn you (choose More info, then Run anyway). The installed version updates itself from the main menu, and your songs, scores and settings stay put.",
   },
   {
+    q: "What are PLAY, STUDIO and DISCOVER?",
+    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app and choose LEARN, or GET CHART when a source already has one for that recording. It's also the only screen that shows what your music app is playing. A chart editor comes to STUDIO next, for fixing notes with your mouse or guitar. DISCOVER is charts other people made: free songs that play right in Riffover, and community charts from every source you've added.",
+  },
+  {
     q: "Will it run on my PC?",
     a: "Probably. Riffover is built to run on the graphics built into ordinary laptops: on the LOW preset it holds 60 fps at 1080p on Intel UHD-class integrated graphics, the slowest chip we've measured. GRAPHICS starts on AUTO, which measures your PC while the stage plays and picks LOW, MEDIUM or HIGH. Your timing never depends on the frame rate: Riffover reads your controller 240 times a second whatever it's drawing, so notes are judged the same at 30 fps as at 144. The measured numbers are in the docs under Graphics and requirements.",
   },
   {
     q: "Which music apps work?",
-    a: "Riffover plays along with whatever's playing on Windows. It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, and choose Learn.",
+    a: "Riffover plays along with whatever's playing on Windows. It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, and choose LEARN.",
   },
   {
     q: "Is Riffover affiliated with any music service?",
@@ -183,7 +187,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Can I get a chart without learning the song?",
-    a: "Yes. While a song plays in your music app, the main menu shows GET CHART when any of your sources has a chart for that exact recording: pick it and play. DISCOVER browses everything your sources list, with the guitar alone (no typing). Charts other players share on riffover.com show up there once they're reviewed.",
+    a: "Yes. While a song plays in your music app, STUDIO shows GET CHART when any of your sources has a chart for that exact recording: pick it and play. DISCOVER browses everything your sources list, with the guitar alone (no typing). Charts other players share on riffover.com show up there once they're reviewed.",
   },
   {
     q: "Can I use charts I already have?",

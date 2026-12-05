@@ -17,7 +17,7 @@ namespace Riffover;
 /// - the sources' browse rows, merged (NEW, FREE (CC), HAND-MADE, GENERATED, GUITAR…): open on the first;
 /// - SEARCH, while there's a search: typing is the fallback, with suggestions from the sources after two
 ///   letters (pick one to search for it), then results from every source;
-/// - FOR THIS SONG, from GET CHART on the main menu: every chart the sources have for what's playing;
+/// - FOR THIS SONG, from GET CHART in STUDIO: every chart the sources have for what's playing;
 /// - CATALOG: Riffover's free song catalog as downloaded, with its own actions (switch chart, delete);
 /// - YOUR CHARTS: your own charts, as they'd be listed if shared.
 /// Orange (Tab on a keyboard) cycles a filter: all, songs with music, charts only, Creative Commons, guitar, drums.

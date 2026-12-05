@@ -1,5 +1,6 @@
 import Closer from "@/components/sections/Closer";
 import Hero from "@/components/sections/Hero";
+import Modes from "@/components/sections/Modes";
 import Setlist from "@/components/sections/Setlist";
 import Show from "@/components/sections/Show";
 import { Statement, WorksWith } from "@/components/sections/Statement";
@@ -18,6 +19,7 @@ export default function Home() {
       <Statement />
       <WorksWith />
       <Setlist />
+      <Modes />
       <Steps />
       <Show />
       <Closer />

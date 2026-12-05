@@ -5,7 +5,7 @@ export default function Unavailable() {
       <p className="eyebrow text-amber">Discover · Listings unavailable</p>
       <p className="mt-3 font-display text-4xl text-white uppercase sm:text-5xl">Listings unavailable right now</p>
       <p className="mx-auto mt-4 max-w-xl text-white/65">
-        Riffover&apos;s listings can&apos;t be reached at the moment. Try again in a few minutes. In the game, your setlist, downloaded songs, LEARN and
+        Riffover&apos;s listings can&apos;t be reached at the moment. Try again in a few minutes. In the game, your setlist, downloaded songs, STUDIO and
         your songs folders all keep working without it.
       </p>
     </div>

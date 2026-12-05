@@ -28,7 +28,7 @@ export default function UploadPage() {
             <div className="border-l-2 border-lane-green pl-5">
               <p className="eyebrow text-[11px] text-lane-green">Charts: welcome for any song</p>
               <p className="mt-2 text-white/80">
-                A chart (notes and timing, no audio: a notes.mid or notes.chart, with its song.ini if you like) is fine for any song, commercial ones included. Charts Riffover generated for you with LEARN count:
+                A chart (notes and timing, no audio: a notes.mid or notes.chart, with its song.ini if you like) is fine for any song, commercial ones included. Charts Riffover generated for you with LEARN (in STUDIO) count:
                 share yours so others can skip learning it. Players use their own copy of the song in their own music app.
               </p>
             </div>

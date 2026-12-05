@@ -350,7 +350,7 @@ public partial class Main
     private const double MatchFreshSec = 30 * 60;
 
     /// <summary>
-    /// Only on the main menu, for a settled song that isn't in the setlist, once per track key (every 30
+    /// Only in STUDIO, for a settled song that isn't in the setlist, once per track key (every 30
     /// minutes at most), one query at a time. The answer lands in the cache; nothing waits for it.
     /// </summary>
     private void TickMatch(MediaSnapshot snap)
@@ -386,7 +386,7 @@ public partial class Main
     private IReadOnlyList<Offer> MatchesFor(MediaSnapshot snap) =>
         snap.HasTrack && _matchCache.TryGetValue(snap.TrackKey, out var m) ? m.Offers : Array.Empty<Offer>();
 
-    /// <summary>GET CHART on the main menu: one match installs right away; several open a short pick list.</summary>
+    /// <summary>GET CHART in STUDIO: one match installs right away; several open a short pick list.</summary>
     private void GetChartForPlaying(MediaSnapshot snap)
     {
         var offers = MatchesFor(snap);
