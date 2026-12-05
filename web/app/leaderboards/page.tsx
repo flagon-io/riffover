@@ -12,6 +12,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/leaderboards",
   title: "Leaderboards",
   description: "Verified Riffover scores: what's being played, the newest runs and every song's leaderboard. The server re-judges each run from its inputs.",
+  image: "/opengraph-image",
 });
 
 /** Live numbers; renders per request. */
@@ -30,11 +31,11 @@ export default function LeaderboardsPage({ searchParams }: { searchParams: Promi
         <h1 className="mt-2 font-display text-5xl leading-[0.95] uppercase sm:text-7xl">Leaderboards</h1>
         <p className="mt-4 max-w-2xl text-white/70">
           Every score here was re-judged by our server from the run&apos;s inputs, never taken on the game&apos;s word. Each song&apos;s board is on its Discover page.{" "}
-          <Link href="/docs/accounts-and-scores" className="text-amber underline-offset-4 hover:underline">
+          <Link href="/docs/accounts-and-scores" className="text-amber underline decoration-amber/50 underline-offset-4 hover:decoration-amber">
             How it works
           </Link>{" "}
           ·{" "}
-          <Link href="/fair-play" className="text-amber underline-offset-4 hover:underline">
+          <Link href="/fair-play" className="text-amber underline decoration-amber/50 underline-offset-4 hover:decoration-amber">
             Fair play
           </Link>
         </p>
@@ -42,7 +43,7 @@ export default function LeaderboardsPage({ searchParams }: { searchParams: Promi
           <Totals />
         </Suspense>
         <div className="mt-14 grid gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-          <Suspense fallback={<ListSkeleton title="Trending" rows={10} />}>
+          <Suspense fallback={<ListSkeleton title="Trending" rows={10} filters={<FiltersSkeleton />} />}>
             <Trending searchParams={searchParams} />
           </Suspense>
           <Suspense fallback={<ListSkeleton title="Latest runs" rows={12} />}>
@@ -100,16 +101,17 @@ function Heading({ title, children }: { title: string; children?: ReactNode }) {
   );
 }
 
+const tabClass = "cut-xs inline-flex h-8 items-center px-2.5 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition-colors";
+const filtersClass = "mt-3 flex flex-wrap gap-x-6 gap-y-2";
+const tabsClass = "flex flex-wrap gap-1";
+
 function Tab({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
   return (
     <Link
       href={href}
       scroll={false}
       aria-current={active ? "true" : undefined}
-      className={cn(
-        "inline-flex h-8 items-center px-2.5 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap",
-        active ? "bg-amber text-ink" : "text-white/60 hover:bg-white/[0.06] hover:text-white",
-      )}
+      className={cn(tabClass, active ? "bg-amber text-ink" : "text-white/60 hover:bg-white/[0.06] hover:text-white")}
     >
       {children}
     </Link>
@@ -133,15 +135,15 @@ async function Trending({ searchParams }: { searchParams: Promise<Params> }) {
   return (
     <section>
       <Heading title="Trending">
-        <nav aria-label="Trending filters" className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Period">
+        <nav aria-label="Trending filters" className={filtersClass}>
+          <div className={tabsClass} role="group" aria-label="Period">
             {TRENDING_PERIODS.map((p) => (
               <Tab key={p} href={href({ period: p, instrument: instrument ?? undefined })} active={p === period}>
                 {PERIOD_LABEL[p]}
               </Tab>
             ))}
           </div>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Instrument">
+          <div className={tabsClass} role="group" aria-label="Instrument">
             <Tab href={href({ period })} active={!instrument}>
               All
             </Tab>
@@ -234,12 +236,28 @@ async function Latest() {
   );
 }
 
-function ListSkeleton({ title, rows }: { title: string; rows: number }) {
+/** The Trending filters as bars: the same tabs in the same wrapping rows, so the list starts where it will. */
+function FiltersSkeleton() {
+  const groups = [TRENDING_PERIODS.map((p) => PERIOD_LABEL[p]), ["All", ...INSTRUMENTS.map(instrumentLabel)]];
+  return (
+    <div aria-hidden="true" className={filtersClass}>
+      {groups.map((labels) => (
+        <div key={labels[0]} className={tabsClass}>
+          {labels.map((l) => (
+            <span key={l} className={tabClass}>
+              <SkeletonText>{l}</SkeletonText>
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ListSkeleton({ title, rows, filters }: { title: string; rows: number; filters?: ReactNode }) {
   return (
     <section>
-      <Heading title={title}>
-        <div className="mt-3 h-8" />
-      </Heading>
+      <Heading title={title}>{filters ?? <div className="mt-3 h-8" />}</Heading>
       <Loading label={`Loading ${title.toLowerCase()}…`}>
         {Array.from({ length: rows }, (_, n) => (
           <div key={n} className="flex h-[61px] items-center border-b border-white/[0.08]">
