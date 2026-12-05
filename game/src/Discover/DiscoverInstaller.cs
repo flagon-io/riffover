@@ -88,8 +88,9 @@ public sealed class DiscoverInstalls
 /// Installing results from sources (docs/search-protocol.md):
 ///  - full songs (a Riffover or MIDI chart and Ogg audio) become a <see cref="CatalogSong"/> and go through the
 ///    catalog's own download and install (size and sha256 of every file), see <see cref="ToCatalogSong"/>;
-///  - chart-only results: a Riffover chart goes into the library; a notes.mid or notes.chart becomes a small
-///    song folder (with a song.ini from the listing) that the community importer reads;
+///  - chart-only results, and full songs the catalog path can't take (a notes.chart, audio other than Ogg, or
+///    a song.ini of their own): a song folder for the community importer, with the chart, the source's
+///    song.ini (or one from the listing), the audio stems and the cover under their community names;
 ///  - packages (.sng or .zip) are checked and unpacked into their own folder for the importer.
 /// Every download is limited to its declared size and checked against its sha256 before it's used.
 /// </summary>
@@ -106,7 +107,8 @@ public static class DiscoverInstaller
     public static CatalogSong? ToCatalogSong(Offer o, string catalogId)
     {
         var r = o.Result;
-        if (r.Kind != ResultKind.FullSong || !(r.DurationSec > 0))
+        // A song.ini of its own (delay, preview, the charter's settings) only reaches the game as a song folder.
+        if (r.Kind != ResultKind.FullSong || !(r.DurationSec > 0) || r.File("ini") != null)
         {
             return null;
         }
@@ -158,27 +160,100 @@ public static class DiscoverInstaller
         return dest;
     }
 
+    /// <summary>The name a song-folder file is saved under: song.ini, song.ogg / guitar.opus…, album.png, license.txt; null for one the folder doesn't use.</summary>
+    public static string? FolderName(string role, string format)
+    {
+        var f = format.ToLowerInvariant();
+        return (role, f) switch
+        {
+            ("ini", "ini") => "song.ini",
+            ("cover", "png") => "album.png",
+            ("cover", "jpg" or "jpeg") => "album.jpg",
+            ("license" or "readme", "txt") => $"{role}.txt",
+            (_, "ogg" or "opus" or "mp3") when SourceProtocol.IsAudioRole(role) => $"{role}.{f}",
+            _ => null,
+        };
+    }
+
     /// <summary>
-    /// Makes a song folder the community importer reads from a downloaded notes.mid or notes.chart: the chart plus
-    /// a song.ini with the listing's title, artist, charter and length.
+    /// Downloads a song-folder result into <paramref name="dir"/>: the chart (notes.mid or notes.chart), then the
+    /// song.ini, audio stems, cover and text files it has, each checked against its size and sha256. Returns the chart's path.
+    /// </summary>
+    public static async Task<string> DownloadFolderAsync(SourceClient client, Offer o, string dir, Action<long>? progress, CancellationToken token)
+    {
+        var chartPath = await DownloadChartAsync(client, o, dir, token);
+        long done = o.Result.File("chart")!.Size;
+        progress?.Invoke(done);
+        foreach (var f in o.Result.Files)
+        {
+            if (f.Role == "chart" || FolderName(f.Role, f.Format) is not { } name)
+            {
+                continue;
+            }
+
+            var before = done;
+            await client.DownloadAsync(LocalSource(o, client), f.Url, f.Size, f.Sha256, Path.Combine(dir, name), read => progress?.Invoke(before + read), token);
+            done += f.Size;
+        }
+
+        return chartPath;
+    }
+
+    /// <summary>
+    /// Makes a song folder the community importer reads: a song.ini with the listing's title, artist, charter and
+    /// length. When the source sent its own song.ini, its other settings (delay, preview, difficulty ratings…) stay.
     /// </summary>
     public static void WriteSongIni(string dir, string title, string artist, string charter, double durationSec)
     {
         static string One(string s) => SourceProtocol.Clean(s).Replace("=", "-");
+        var path = Path.Combine(dir, "song.ini");
+        var replaced = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "name", "artist" };
         var ini = new StringBuilder("[song]\n")
             .Append("name = ").Append(One(title)).Append('\n')
             .Append("artist = ").Append(One(artist)).Append('\n');
         if (charter.Length > 0)
         {
+            replaced.Add("charter");
             ini.Append("charter = ").Append(One(charter)).Append('\n');
         }
 
         if (durationSec > 0)
         {
+            replaced.Add("song_length");
             ini.Append("song_length = ").Append((long)Math.Round(durationSec * 1000)).Append('\n');
         }
 
-        File.WriteAllText(Path.Combine(dir, "song.ini"), ini.ToString());
+        if (File.Exists(path))
+        {
+            // The source's own song.ini: keep the [song] keys the listing doesn't set (as SongIni reads them).
+            var inSong = true;
+            var sawHeader = false;
+            foreach (var raw in Riffover.Charts.Import.SongIni.Decode(File.ReadAllBytes(path)).Split('\n'))
+            {
+                var line = raw.Trim().Trim('\uFEFF', '\0');
+                if (line.Length == 0 || line[0] is ';' or '#')
+                {
+                    continue;
+                }
+
+                if (line[0] == '[')
+                {
+                    inSong = line.Trim('[', ']', ' ').Equals("song", StringComparison.OrdinalIgnoreCase);
+                    sawHeader = true;
+                    continue;
+                }
+
+                var eq = line.IndexOf('=');
+                if (eq <= 0 || (sawHeader && !inSong) || replaced.Contains(line[..eq].Trim()))
+                {
+                    continue;
+                }
+
+                ini.Append(line).Append('\n');
+            }
+        }
+
+        File.WriteAllText(path, ini.ToString());
     }
 
     /// <summary>Downloads a package, checks it and unpacks it (a .zip) or keeps it (a .sng) in <paramref name="destDir"/>.</summary>

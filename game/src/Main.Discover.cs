@@ -138,12 +138,10 @@ public partial class Main
             return null;
         }
 
-        if (o.Official && Guid.TryParse(o.Result.Id, out var g))
-        {
-            return DeepLink.CommunityPrefix + g.ToString("D"); // the same id a riffover://community link installs under
-        }
-
-        var id = DiscoverInstaller.InstallIdOf(o);
+        // A full song the catalog path can't take (a notes.chart, audio other than Ogg, its own song.ini) installs as a song folder.
+        var id = o.Official && Guid.TryParse(o.Result.Id, out var g)
+            ? DeepLink.CommunityPrefix + g.ToString("D") // the same id a riffover://community link installs under
+            : DiscoverInstaller.InstallIdOf(o);
         return DiscoverInstaller.ToCatalogSong(o, id) != null ? id : null;
     }
 
@@ -230,7 +228,7 @@ public partial class Main
                     await DiscoverInstaller.InstallPackageAsync(_installClient, o, folder, read => _discoverDone.Enqueue(() => _installing[id] = (float)(read / (double)Math.Max(1, r.TotalSize))), CancellationToken.None);
                     record.Kind = "folder";
                     record.Path = folder;
-                    _discoverDone.Enqueue(() => FinishFolderInstall(record));
+                    _discoverDone.Enqueue(() => FinishFolderInstall(record, withAudio: true));
                     return;
                 }
 
@@ -240,8 +238,9 @@ public partial class Main
                     Directory.Delete(temp, recursive: true);
                 }
 
-                var chartPath = await DiscoverInstaller.DownloadChartAsync(_installClient, o, temp, CancellationToken.None);
-                // notes.mid / notes.chart: a song folder for the importer, named by the listing (or what's playing).
+                // notes.mid / notes.chart with whatever else the source has (song.ini, stems, cover): a song folder for
+                // the importer, named by the listing (or what's playing).
+                await DiscoverInstaller.DownloadFolderAsync(_installClient, o, temp, read => _discoverDone.Enqueue(() => _installing[id] = (float)(read / (double)Math.Max(1, r.TotalSize))), CancellationToken.None);
                 DiscoverInstaller.WriteSongIni(temp, title, artist, r.Song.Charter ?? "", duration);
                 if (Directory.Exists(folder))
                 {
@@ -251,7 +250,7 @@ public partial class Main
                 Directory.Move(temp, folder);
                 record.Kind = "folder";
                 record.Path = folder;
-                _discoverDone.Enqueue(() => FinishFolderInstall(record));
+                _discoverDone.Enqueue(() => FinishFolderInstall(record, withAudio: r.Kind == ResultKind.FullSong));
             }
             catch (Exception ex)
             {
@@ -266,13 +265,13 @@ public partial class Main
         });
     }
 
-    private void FinishFolderInstall(InstallRecord record)
+    private void FinishFolderInstall(InstallRecord record, bool withAudio)
     {
         _installing.Remove(record.InstallId);
         _installs.Add(record);
         _matchCache.Clear();
         StartImportScan(manual: false);
-        Toast($"Got “{Short(record.Title)}”", "It's in your setlist once it's read. Play the song in your music app and choose PLAY.");
+        Toast($"Got “{Short(record.Title)}”", withAudio ? "It's in your setlist once it's read." : "It's in your setlist once it's read. Play the song in your music app and choose PLAY.");
     }
 
     /// <summary>The library song an installed offer became, if it's there yet.</summary>

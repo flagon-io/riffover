@@ -95,7 +95,7 @@ public static class SourceProtocol
         "chart" => MaxChartBytes,
         "package" => MaxPackageBytes,
         "cover" => MaxImageBytes,
-        "license" or "readme" => MaxTextBytes,
+        "license" or "readme" or "ini" => MaxTextBytes,
         _ when IsAudioRole(role) => MaxAudioBytes,
         _ => 0,
     };
@@ -107,6 +107,7 @@ public static class SourceProtocol
         ("package", "sng" or "zip") => true,
         ("cover", "png" or "jpg" or "jpeg") => true,
         ("license" or "readme", "txt") => true,
+        ("ini", "ini") => true,
         (_, "ogg" or "opus" or "mp3") when IsAudioRole(role) => true,
         _ => false,
     };

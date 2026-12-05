@@ -35,6 +35,41 @@ public class DiscoverInstallerTests
         Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("a", files: new[] { File("chart", "chart"), File("song", "ogg") })), "s1-a"));
         Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("b", files: new[] { File("chart", "mid"), File("song", "mp3") })), "s1-b"));
         Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("c", files: new[] { File("chart", "mid") })), "s1-c"));
+        // Its own song.ini (delay and the rest) only reaches the game as a song folder.
+        Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("d", files: new[] { File("chart", "mid"), File("song", "ogg"), File("ini", "ini") })), "s1-d"));
+    }
+
+    [Fact]
+    public void Song_folder_files_get_their_community_names()
+    {
+        Assert.Equal("song.ini", DiscoverInstaller.FolderName("ini", "ini"));
+        Assert.Equal("song.ogg", DiscoverInstaller.FolderName("song", "ogg"));
+        Assert.Equal("drums.opus", DiscoverInstaller.FolderName("drums", "OPUS"));
+        Assert.Equal("album.jpg", DiscoverInstaller.FolderName("cover", "jpeg"));
+        Assert.Equal("license.txt", DiscoverInstaller.FolderName("license", "txt"));
+        Assert.Null(DiscoverInstaller.FolderName("chart", "riffover"));
+        Assert.Null(DiscoverInstaller.FolderName("song", "exe"));
+        Assert.True(SourceProtocol.KnownFormat("ini", "ini"));
+    }
+
+    [Fact]
+    public void A_sources_own_song_ini_keeps_its_settings_under_the_listings_names()
+    {
+        var dir = Directory.CreateTempSubdirectory("riffover-ini-").FullName;
+        try
+        {
+            System.IO.File.WriteAllText(Path.Combine(dir, "song.ini"), "[Song]\r\nname = Old\r\nDelay = 120\r\npreview_start_time = 30000\r\n[other]\r\nfoo = bar\r\n");
+            DiscoverInstaller.WriteSongIni(dir, "Title", "Band", "", 0);
+            var ini = Riffover.Charts.Import.SongIni.Parse(System.IO.File.ReadAllBytes(Path.Combine(dir, "song.ini")));
+            Assert.Equal("Title", ini.Name);
+            Assert.Equal(0.12, ini.DelaySec, 3);
+            Assert.Equal(30.0, ini.PreviewStartSec);
+            Assert.Equal("", ini.Raw("foo"));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 
     [Fact]
