@@ -349,6 +349,12 @@ public partial class Main : Node
                 return;
             }
 
+            if (HandleMenuPad(e))
+            {
+                MarkHandled();
+                return;
+            }
+
             // Guitars drive menus too: queued here, read in DrainMenuInputs.
             if (e is InputEventJoypadButton or InputEventJoypadMotion && _controls.Handle(e, now))
             {

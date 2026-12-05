@@ -91,4 +91,27 @@ public partial class Main
         var more = count > 1 ? $" +{count - 1}" : "";
         m.ControllerLine = $"{kind}  ·  {_controllerNames[0].ToUpperInvariant()}{more}";
     }
+
+    /// <summary>
+    /// On a gamepad, d-pad left/right change values and switch tabs in menus, like ◀ ▶ on the
+    /// keyboard (the guitar mapping covers up/down as strum, and yellow/blue for left/right).
+    /// Skipped when the binding wizard put a fret or strum there.
+    /// </summary>
+    private bool HandleMenuPad(InputEvent e)
+    {
+        if (e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.DpadLeft or JoyButton.DpadRight } pad)
+        {
+            return false;
+        }
+
+        var bound = _settings.Guitar.Frets.Concat(_settings.Guitar.Strum)
+            .Any(b => b.Kind == Game.BindingKind.Button && b.Index == (int)pad.ButtonIndex);
+        if (bound)
+        {
+            return false;
+        }
+
+        Adjust(pad.ButtonIndex == JoyButton.DpadLeft ? -1 : 1);
+        return true;
+    }
 }
