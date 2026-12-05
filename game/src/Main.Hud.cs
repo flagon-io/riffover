@@ -99,6 +99,16 @@ public partial class Main
         BuildControllerStatus(m, now);
         m.BuildBadge = BuildBadge;
         var tool = _phase == Phase.Studio ? _studioTool : null;
+        m.SettingsPage = _phase != Phase.Settings ? "" : _settingsPage switch
+        {
+            SettingsPage.Sources => _sourceOpen != null && _addConfirm == null
+                ? (_settings.Sources.FirstOrDefault(s => s.Url == _sourceOpen)?.Name ?? "SOURCE").ToUpperInvariant()
+                : "DISCOVER SOURCES",
+            SettingsPage.Account => "ACCOUNT",
+            SettingsPage.Graphics => "GRAPHICS",
+            _ => "",
+        };
+        m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "DISCOVER SOURCES" : "";
         m.StudioPage = tool?.Label ?? (_phase == Phase.Studio && _studioLearn ? "LEARN" : "");
         m.StudioLearn = _phase == Phase.Studio && _studioLearn;
         m.StudioPageTagline = tool?.Tagline ?? "";

@@ -12,7 +12,7 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|discover|discover-search|menu-getchart|settings-sources|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|discover|discover-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
 /// The Discover shots (discover, discover-search, menu-getchart, settings-sources) wait for the sources to
 /// answer (up to 15 s); point Riffover's source at a local copy of the website with --official-source=….
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
@@ -183,6 +183,10 @@ public partial class Main
                 break;
             case "settings-sources":
                 EnterSourcesPage();
+                break;
+            case "settings-source":
+                EnterSourcesPage();
+                OpenSource(Discover.SourceList.OfficialUrl);
                 break;
             case "settings-graphics" or "settings-graphics-end":
                 EnterGraphicsPage();
@@ -387,7 +391,7 @@ public partial class Main
     {
         switch (_shot)
         {
-            case "discover" or "settings-sources":
+            case "discover" or "settings-sources" or "settings-source":
                 return !_hub.Loading && (_shot != "discover" || DiscoverRows.Count > 0);
             case "discover-search":
                 if (_hub.Loading)

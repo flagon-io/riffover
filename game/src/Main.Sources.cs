@@ -32,6 +32,9 @@ public partial class Main
     private bool _sourceRemoveArmed;
     private string _sourceRemoveId = "";
 
+    /// <summary>The source whose own page is open (its URL), or null for the list.</summary>
+    private string? _sourceOpen;
+
     /// <summary>A source being checked before the confirm (its manifest on the way).</summary>
     private (SourceConfig Config, Task<SourceManifest> Probe, bool FromLink)? _addProbe;
 
@@ -63,6 +66,7 @@ public partial class Main
         _menuSel.Remove(Phase.Settings);
         _sourceTyping = false;
         _sourceRemoveArmed = false;
+        _sourceOpen = null;
         _hub.RefreshBrowse();
     }
 
@@ -86,32 +90,19 @@ public partial class Main
                 ConfirmAddSource));
             list.Add(new MenuEntry("cancel", new MenuItem("DON'T ADD IT", "", "Nothing is added."), CancelAddSource));
         }
+        else if (_sourceOpen != null && _settings.Sources.FirstOrDefault(x => x.Url == _sourceOpen) is { } open)
+        {
+            return SourcePage(open);
+        }
 
         foreach (var s in _settings.Sources)
         {
             var status = _hub.StatusOf(s.Official && _officialOverride != null ? _officialOverride : s.Url);
             var name = (status?.Name ?? s.Name).ToUpperInvariant();
-            var armed = _sourceRemoveArmed && _sourceRemoveId == s.Url;
-            var value = armed ? "PRESS AGAIN TO REMOVE"
-                : !s.Enabled ? "OFF"
-                : status?.Health == SourceHealth.Unreachable ? "ON · UNREACHABLE"
-                : status?.Health == SourceHealth.Ok ? "ON · OK" : "ON";
-            if (s.Local)
-            {
-                value += " · LOCAL";
-            }
-
-            var hint = s.Official
-                ? "Riffover's own listings: the free song catalog and reviewed community charts. Enter turns it off or back on."
-                : $"{s.Url}. Enter turns it on or off; Delete (or ◀) removes it.";
-            if (status?.Health == SourceHealth.Unreachable && status.Error.Length > 0)
-            {
-                hint += $" Last error: {status.Error}.";
-            }
-
             var url = s.Url;
-            list.Add(new MenuEntry("src:" + s.Key, new MenuItem(s.Official ? $"{name} (OFFICIAL)" : name, value, hint, Adjustable: !s.Official),
-                () => ToggleSource(url), d => { if (d < 0) RemoveSource(url); else ToggleSource(url); }));
+            list.Add(new MenuEntry("src:" + s.Key, new MenuItem(s.Official ? $"{name} (OFFICIAL)" : name, SourceState(s, status),
+                SourceAbout(s, status) + (s.Official ? " Enter to turn it off or on." : " Enter to turn it off or on, or remove it.")),
+                () => OpenSource(url)));
         }
 
         if (_settings.Sources.FirstOrDefault(s => s.Official) is { Enabled: false })
@@ -130,6 +121,46 @@ public partial class Main
                 ? "DISCOVER may go through your system proxy even though it's on this PC or your network. Sources' own links still can't point at local addresses."
                 : "Office networks and VPN tools often send web traffic through a proxy on your own network. DISCOVER never connects to local addresses, so a source can't reach devices on your network; if DISCOVER can't reach anything at work or behind a VPN tool, allow your proxy here.",
             Adjustable: true), ToggleLocalProxy, _ => ToggleLocalProxy()));
+        list.Add(new MenuEntry("back", new MenuItem("BACK"), () => SourcesBack()));
+        return list;
+    }
+
+    private static string SourceState(SourceConfig s, SourceStatus? status) =>
+        (!s.Enabled ? "OFF"
+            : status?.Health == SourceHealth.Unreachable ? "ON · UNREACHABLE"
+            : status?.Health == SourceHealth.Ok ? "ON · OK" : "ON") + (s.Local ? " · LOCAL" : "");
+
+    private static string SourceAbout(SourceConfig s, SourceStatus? status) =>
+        (s.Official ? "Riffover's own listings: the free song catalog and reviewed community charts." : $"{s.Url}.")
+        + (status?.Health == SourceHealth.Unreachable && status.Error.Length > 0 ? $" Last error: {status.Error}." : "");
+
+    private void OpenSource(string url)
+    {
+        _sourceOpen = url;
+        _sourceRemoveArmed = false;
+        _menuSel.Remove(Phase.Settings);
+    }
+
+    /// <summary>One source's page: turn it on or off, remove it (press twice; never Riffover's own), back to the list.</summary>
+    private List<MenuEntry> SourcePage(SourceConfig s)
+    {
+        var status = _hub.StatusOf(s.Official && _officialOverride != null ? _officialOverride : s.Url);
+        var name = (status?.Name ?? s.Name).ToUpperInvariant();
+        var url = s.Url;
+        var list = new List<MenuEntry>
+        {
+            new("toggle", new MenuItem(s.Enabled ? $"TURN OFF {name}" : $"TURN ON {name}", SourceState(s, status),
+                SourceAbout(s, status) + (s.Enabled ? " DISCOVER asks it while it's on." : " DISCOVER won't ask it until you turn it back on.")),
+                () => ToggleSource(url)),
+        };
+        if (!s.Official)
+        {
+            var armed = _sourceRemoveArmed && _sourceRemoveId == url;
+            list.Add(new MenuEntry("remove", new MenuItem("REMOVE", armed ? "PRESS AGAIN TO REMOVE" : "",
+                "Takes it off your list. Songs and charts you got from it stay in your setlist; add it again any time by its address."),
+                () => RemoveSource(url)));
+        }
+
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => SourcesBack()));
         return list;
     }
@@ -178,6 +209,7 @@ public partial class Main
         _sourceRemoveArmed = false;
         SourceList.Remove(_settings.Sources, url);
         SourcesChanged();
+        _sourceOpen = null;
         _menuSel.Remove(Phase.Settings);
         Toast($"Removed {s.Name}", "Songs and charts you got from it stay in your setlist.");
     }
@@ -283,6 +315,19 @@ public partial class Main
         if (_addConfirm != null)
         {
             CancelAddSource();
+            return;
+        }
+
+        if (_sourceOpen is { } open)
+        {
+            _sourceOpen = null;
+            _sourceRemoveArmed = false;
+            var key = _settings.Sources.FirstOrDefault(x => x.Url == open)?.Key;
+            if (key != null)
+            {
+                _menuSel[Phase.Settings] = "src:" + key;
+            }
+
             return;
         }
 

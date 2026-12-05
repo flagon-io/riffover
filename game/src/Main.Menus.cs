@@ -415,11 +415,11 @@ public partial class Main
         }
     }
 
-    /// <summary>The settings menu with SOURCES (Discover's sources) added before SONGS FOLDER.</summary>
+    /// <summary>The settings menu with DISCOVER SOURCES right after MUSIC APP, near the top where it's seen without scrolling.</summary>
     private List<MenuEntry> WithSourcesEntry(List<MenuEntry> entries)
     {
-        var at = entries.FindIndex(e => e.Id == "songs");
-        entries.Insert(at >= 0 ? at : Math.Max(0, entries.Count - 1), SourcesEntry());
+        var at = entries.FindIndex(e => e.Id == "player");
+        entries.Insert(at >= 0 ? at + 1 : Math.Max(0, entries.Count - 1), SourcesEntry());
         return entries;
     }
 

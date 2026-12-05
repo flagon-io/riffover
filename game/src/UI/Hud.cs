@@ -147,6 +147,12 @@ public sealed class HudModel
     /// <summary>STUDIO's open tool page ("RECORD"), or "" on STUDIO's own menu.</summary>
     public string StudioPage = "";
 
+    /// <summary>The settings page open below the main one (DISCOVER SOURCES, a source's name, ACCOUNT, GRAPHICS), or empty.</summary>
+    public string SettingsPage = "";
+
+    /// <summary>The page above <see cref="SettingsPage"/> when it isn't SETTINGS itself (a source's page sits under DISCOVER SOURCES).</summary>
+    public string SettingsPageParent = "";
+
     /// <summary>The open STUDIO tool's one-line summary and its plan, for the side card.</summary>
     public string StudioPageTagline = "", StudioPageHint = "";
 
@@ -389,6 +395,7 @@ public partial class Hud : CanvasLayer
     private Drawn _settingsQr = null!;
     private Label _settingsQrPage = null!;
     private bool[,]? _qrShown;
+    private Label _settingsTitle = null!, _settingsEyebrow = null!;
     private Label _settingsName = null!, _settingsValue = null!, _settingsHint = null!;
 
     // Cue (waiting for the music app)
@@ -1139,7 +1146,8 @@ public partial class Hud : CanvasLayer
     {
         _settings = Group(root);
         Backdrop(_settings, 0.86f, 0.8f, 0.55f);
-        Header(_settings, "Tune it up", "SETTINGS", out _);
+        _settingsTitle = Header(_settings, "Tune it up", "SETTINGS", out var settingsEyebrow);
+        _settingsEyebrow = (Label)settingsEyebrow.GetChild(0);
         _settingsList = new MenuView(MenuView.Look.Compact, 600, Margin);
         // 42px rows from ContentTop to the footer bar (at 672): twelve fit; a longer list scrolls.
         _settingsList.MaxRows = 12;
@@ -1209,6 +1217,8 @@ public partial class Hud : CanvasLayer
     {
         var m = _m;
         _settingsList.Apply(m.Menu, m.MenuIndex);
+        _settingsTitle.Text = m.SettingsPage.Length > 0 ? m.SettingsPage : "SETTINGS";
+        _settingsEyebrow.Text = m.SettingsPageParent.Length > 0 ? m.SettingsPageParent : m.SettingsPage.Length > 0 ? "SETTINGS" : "TUNE IT UP";
         var item = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
         _settingsName.Text = item?.Label ?? "";
         var value = item == null || item.Value.Length == 0 ? "" : item.Adjustable ? $"◂ {item.Value} ▸" : item.Value;
