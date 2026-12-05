@@ -2,7 +2,7 @@ import { error, json, limit, readJson, requireUser } from "@/lib/server/http";
 import { startUpload } from "@/lib/server/submissions";
 
 /**
- * POST /uploads: start a marketplace upload. Takes the attribution and the list of files (role, name,
+ * POST /uploads: start a Discover upload. Takes the attribution and the list of files (role, name,
  * size); answers with the submission id and one short-lived upload URL per file. Signed-in users only.
  */
 export async function POST(request: Request) {

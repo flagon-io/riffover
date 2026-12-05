@@ -18,6 +18,26 @@
   --color-lane-blue: #4dabf7;
   --color-lane-orange: #ff922b;
 
+  /* shadcn/ui tokens (components/shadcn), mapped to the brand: ink and panel surfaces, amber primary. */
+  --color-background: var(--color-ink);
+  --color-foreground: #ffffff;
+  --color-card: var(--color-panel);
+  --color-card-foreground: #ffffff;
+  --color-popover: #17121f;
+  --color-popover-foreground: #ffffff;
+  --color-primary: var(--color-amber);
+  --color-primary-foreground: #0b0710;
+  --color-secondary: #221b2e;
+  --color-secondary-foreground: #ffffff;
+  --color-muted: #1c1626;
+  --color-muted-foreground: #b6afc0;
+  --color-accent: #2a2238;
+  --color-accent-foreground: #ffffff;
+  --color-destructive: var(--color-lane-red);
+  --color-border: rgb(255 255 255 / 0.12);
+  --color-input: rgb(255 255 255 / 0.2);
+  --color-ring: var(--color-amber);
+
   --animate-marquee-up: marquee-up 60s linear infinite;
   --animate-marquee-down: marquee-down 60s linear infinite;
 
@@ -359,5 +379,102 @@ details[open] .faq-icon {
   .beam {
     mix-blend-mode: normal;
     filter: blur(10px);
+  }
+}
+
+/* ---------- Console language: the game's menus (game/src/UI/Console.cs), on the web ----------
+   Flat type on the dark stage: tracked mono eyebrows, Anton headings, thin full-width rules, and a
+   solid amber band with a slanted right edge for the selected row. Corners stay square. */
+
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* Hairline rule under a header, edge to edge. */
+@utility console-rule {
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+/* The amber selection band: slanted right edge, with a soft glow. */
+@utility band {
+  background: var(--color-amber);
+  color: #0b0710;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.9rem) 100%, 0 100%);
+}
+
+/* A row that lights the band on hover, keyboard focus or selection, like a menu row in the game: put
+   .band-row on the row itself, or .band-target inside a .group (a card whose text area lights up). Text in
+   the band turns ink; [data-tone] bits (colored labels, density bars) go ink with it. */
+.band-row,
+.band-target {
+  position: relative;
+  isolation: isolate;
+  transition: color 120ms ease-out;
+}
+.band-row::before,
+.band-target::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 var(--band-bleed, -0.75rem);
+  z-index: -1;
+  background: var(--color-amber);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.9rem) 100%, 0 100%);
+  opacity: 0;
+  transform: scaleX(0.97);
+  transform-origin: left;
+  transition:
+    opacity 120ms ease-out,
+    transform 160ms ease-out;
+}
+.band-row:is(:hover, :focus-visible, [data-selected="true"]),
+.group:is(:hover, :focus-visible) .band-target {
+  color: #0b0710;
+}
+.band-row:is(:hover, :focus-visible, [data-selected="true"])::before,
+.group:is(:hover, :focus-visible) .band-target::before {
+  opacity: 1;
+  transform: none;
+}
+.band-row:is(:hover, :focus-visible, [data-selected="true"]) [data-tone],
+.group:is(:hover, :focus-visible) .band-target [data-tone] {
+  color: inherit !important;
+  opacity: 0.85;
+}
+.band-row:is(:hover, :focus-visible, [data-selected="true"]) [data-bar],
+.group:is(:hover, :focus-visible) .band-target [data-bar] {
+  background: #0b0710 !important;
+}
+
+/* A keycap glyph, like the game's button hints: ENTER, ESC, the arrows. */
+@utility keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  min-width: 1.9rem;
+  height: 1.55rem;
+  padding: 0 0.5rem;
+  border-radius: 3px;
+  background: #e6e3ea;
+  color: #0b0710;
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.28);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band-row,
+  .band-target,
+  .band-row::before,
+  .band-target::before {
+    transition: none;
   }
 }

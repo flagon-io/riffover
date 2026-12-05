@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import AccountSettings from "@/components/account/AccountSettings";
 import { Spinner } from "@/components/forms";
-import StatusBadge from "@/components/marketplace/StatusBadge";
+import StatusBadge from "@/components/discover/StatusBadge";
 import { Eyebrow } from "@/components/ui";
 import { emailEnabled } from "@/lib/server/email";
 import { getCurrentUser } from "@/lib/server/session";
@@ -53,8 +53,8 @@ async function Account() {
       <section className="rounded-2xl border border-white/10 bg-panel/70 p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-xl font-bold uppercase tracking-tight">Your uploads</h2>
-          <Link href="/marketplace/upload" className="text-sm font-bold uppercase tracking-[0.12em] text-amber hover:text-amber-hot">
-            Upload a song →
+          <Link href="/discover/upload" className="text-sm font-bold uppercase tracking-[0.12em] text-amber hover:text-amber-hot">
+            Share a song or chart →
           </Link>
         </div>
         {uploads.length === 0 ? (
@@ -64,7 +64,7 @@ async function Account() {
             {uploads.map((u) => (
               <li key={u.id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <Link href={`/marketplace/${u.id}`} className="font-bold text-white hover:text-amber">
+                  <Link href={`/discover/${u.id}`} className="font-bold text-white hover:text-amber">
                     {u.title}
                   </Link>
                   <p className="text-sm text-white/60">{u.artist}</p>

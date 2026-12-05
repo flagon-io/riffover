@@ -67,7 +67,7 @@ export const env = {
     secretAccessKey: () => required("S3_SECRET_ACCESS_KEY"),
   },
   /**
-   * Hook for later: a public origin that serves approved marketplace files (a CDN in front of a public copy).
+   * Hook for later: a public origin that serves approved Discover files (a CDN in front of a public copy).
    * Unset (today): the bucket is private and every download goes through a short-lived presigned URL.
    */
   publicContentBaseUrl: () => optional("PUBLIC_CONTENT_BASE_URL")?.replace(/\/+$/, ""),

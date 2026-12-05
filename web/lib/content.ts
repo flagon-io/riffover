@@ -114,7 +114,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Do I need an account?",
-    a: "Not to play. Learning songs, playing them and keeping your scores all work without signing in. An account on riffover.com is only for sharing songs and charts on the marketplace. We're planning online extras like leaderboards and multiplayer, and those will need an account when they arrive. They'll be optional, and the game will keep working without them.",
+    a: "Not to play. Learning songs, playing them and keeping your scores all work without signing in. An account on riffover.com is only for sharing songs and charts on Discover. We're planning online extras like leaderboards and multiplayer, and those will need an account when they arrive. They'll be optional, and the game will keep working without them.",
   },
   {
     q: "Why does it pause my song?",
@@ -134,7 +134,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Are the charts as good as hand-made ones?",
-    a: "Not yet, and we'd rather be upfront about it. Generated charts nail the rhythm and follow the melody's shape, but they don't always pick out the guitar part in a dense mix. They get better every build, and every chart records which version of the charter made it, so Riffover can tell you when re-learning a song would give you a better one. You can already share charts on the marketplace at riffover.com, where every upload is reviewed before it's listed. Getting shared charts straight into the game is planned, so you'll be able to grab one someone else made (or hand-tuned) instead of generating your own.",
+    a: "Not yet, and we'd rather be upfront about it. Generated charts nail the rhythm and follow the melody's shape, but they don't always pick out the guitar part in a dense mix. They get better every build, and every chart records which version of the charter made it, so Riffover can tell you when re-learning a song would give you a better one. You can already share charts on Discover at riffover.com, where every upload is reviewed before it's listed. Getting shared charts straight into the game is planned, so you'll be able to grab one someone else made (or hand-tuned) instead of generating your own.",
   },
   {
     q: "Mac? Linux?",

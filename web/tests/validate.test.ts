@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { uploadRequestSchema } from "@/lib/marketplace/package";
-import { checkChartJson, checkImage, checkMidiChart, checkOggVorbis, checkText, sha256Hex } from "@/lib/marketplace/validate";
+import { uploadRequestSchema } from "@/lib/discover/package";
+import { checkChartJson, checkImage, checkMidiChart, checkOggVorbis, checkText, sha256Hex } from "@/lib/discover/validate";
 import { makeChartJson, makeMidi, makeOgg, makePng, text } from "./fixtures";
 
 describe("Ogg Vorbis check", () => {
@@ -100,6 +100,9 @@ describe("upload request", () => {
     license: "mit",
     credit: "\"Feelings\" by Sectoid, MIT License.",
     rightsConfirmed: true,
+    licenseConfirmed: true,
+    infringementAcknowledged: true,
+    chartOrigin: "authored",
     audioRightsConfirmed: true,
     files: [
       { role: "chart", name: "notes.mid", size: 1000 },
@@ -143,7 +146,11 @@ describe("upload request", () => {
     expect(uploadRequestSchema.safeParse({ ...base, sourceUrl: "not a url" }).success).toBe(false);
   });
 
-  it("requires the chart rights confirmation", () => {
+  it("requires every rights confirmation, and says how the chart was made", () => {
     expect(uploadRequestSchema.safeParse({ ...base, rightsConfirmed: false }).success).toBe(false);
+    expect(uploadRequestSchema.safeParse({ ...base, licenseConfirmed: false }).success).toBe(false);
+    expect(uploadRequestSchema.safeParse({ ...base, infringementAcknowledged: undefined }).success).toBe(false);
+    expect(uploadRequestSchema.safeParse({ ...base, chartOrigin: "ripped" }).success).toBe(false);
+    expect(uploadRequestSchema.safeParse({ ...base, chartOrigin: "generated" }).success).toBe(true);
   });
 });

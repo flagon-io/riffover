@@ -1,12 +1,27 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Eyebrow } from "./ui";
 
-/** Form pieces for the account and marketplace pages, in the site's dark style. Inputs are 16px so phones don't zoom. */
+/** Form pieces for the account and Discover pages, in the site's dark style. Inputs are 16px so phones don't zoom. */
 
 export const inputClass =
   "block h-12 w-full rounded-md border border-white/15 bg-black/40 px-4 text-base text-white placeholder:text-white/35 transition-colors focus:border-amber focus:outline-none aria-[invalid=true]:border-lane-red";
 
-export function Field({ label, hint, error, children, htmlFor }: { label: string; hint?: ReactNode; error?: string | string[]; children: ReactNode; htmlFor?: string }) {
+/** A labelled field. `reminder` is a short standing note (shown even with errors), like the copyright reminders on the upload form. */
+export function Field({
+  label,
+  hint,
+  reminder,
+  error,
+  children,
+  htmlFor,
+}: {
+  label: string;
+  hint?: ReactNode;
+  reminder?: ReactNode;
+  error?: string | string[];
+  children: ReactNode;
+  htmlFor?: string;
+}) {
   const errors = Array.isArray(error) ? error : error ? [error] : [];
   return (
     <div className="space-y-2">
@@ -15,6 +30,7 @@ export function Field({ label, hint, error, children, htmlFor }: { label: string
       </label>
       {children}
       {hint && errors.length === 0 && <p className="text-sm leading-relaxed text-white/50">{hint}</p>}
+      {reminder && <p className="border-l-2 border-amber/70 pl-3 text-sm leading-relaxed text-amber/90">{reminder}</p>}
       {errors.map((e) => (
         <p key={e} className="text-sm text-lane-red" role="alert">
           {e}

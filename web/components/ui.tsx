@@ -33,16 +33,17 @@ type ButtonProps = ComponentProps<"a"> & { variant?: "gold" | "ghost" | "dark"; 
 
 export function Button({ variant = "gold", size = "md", className = "", children, ...props }: ButtonProps) {
   const sizes = {
-    sm: "h-9 px-4 text-xs",
-    md: "h-12 px-6 text-sm",
-    lg: "h-14 px-8 text-base",
+    sm: "h-9 px-4 text-[11px]",
+    md: "h-12 px-6 text-[13px]",
+    lg: "h-14 px-8 text-sm",
   };
   const variants = {
-    gold: "bg-amber text-black shadow-[0_0_0_1px_rgb(0_0_0/0.4),0_10px_30px_-10px_rgb(255_178_46/0.7)] hover:bg-amber-hot",
-    ghost: "border border-white/25 text-white hover:border-white/60 hover:bg-white/5",
+    gold: "bg-amber text-ink shadow-[0_10px_30px_-14px_rgb(255_178_46/0.8)] hover:bg-amber-hot",
+    ghost: "bg-white/[0.08] text-white ring-1 ring-white/15 ring-inset hover:bg-white/15 hover:ring-white/30",
     dark: "bg-black text-white hover:bg-neutral-800",
   };
-  const classes = `inline-flex items-center justify-center gap-2 rounded-md font-bold uppercase tracking-[0.06em] transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 ${sizes[size]} ${variants[variant]} ${className}`;
+  // Flat, square-cornered and tracked, like the game's console buttons (PLAY, GENERATE CHART).
+  const classes = `inline-flex items-center justify-center gap-2 rounded-[3px] font-mono font-semibold uppercase tracking-[0.2em] transition-colors duration-150 ${sizes[size]} ${variants[variant]} ${className}`;
   // Pages of this site go through <Link> for client-side navigation; anchors and other sites stay plain links.
   if (props.href?.startsWith("/")) {
     const { href, ...rest } = props;

@@ -1,0 +1,207 @@
+import type { Listing } from "@/lib/server/submissions";
+import { CATALOG_ID, type CatalogSong, catalogFileUrl, type ChartOrigin } from "./catalog";
+import { type ChartParts, type ChartSummary, DIFFICULTIES, type Difficulty, difficultiesOf, type Instrument } from "./chart-stats";
+import { fileRoles, type FileRole } from "./package";
+
+/**
+ * One Discover listing, whichever way it got there: a song from the game's free catalog ("official")
+ * or an approved community upload ("community"). Discover page, the listing pages, the sitemap and
+ * the "Open in Riffover" links all work from this shape.
+ */
+export type MarketSource = "official" | "community";
+
+/**
+ * What a listing delivers (the source protocol's `delivers`): a "song" is a full package, music included,
+ * that plays right in Riffover; a "chart" is notes only, played along to your own copy in your music app.
+ */
+export type MarketKind = "song" | "chart";
+
+export const kindCopy: Record<MarketKind, { label: string; short: string; long: string }> = {
+  song: {
+    label: "Song",
+    short: "Music included",
+    long: "A full package: the music comes with the chart and plays right in Riffover, no music app needed.",
+  },
+  chart: {
+    label: "Chart",
+    short: "Notes only",
+    long: "Notes only: play along with your own copy of the song in your music app.",
+  },
+};
+
+export type MarketItem = {
+  source: MarketSource;
+  kind: MarketKind;
+  /** Catalog id, or submission id. */
+  id: string;
+  /** The listing page on this site. */
+  href: string;
+  title: string;
+  artist: string;
+  durationSec: number | null;
+  license: { id: string; name: string; url: string | null };
+  credit: string;
+  /** Free text about where the music comes from (catalog songs). */
+  sourceText: string | null;
+  sourceUrl: string | null;
+  coverUrl: string | null;
+  charter: string | null;
+  chartOrigin: ChartOrigin | null;
+  difficulties: Difficulty[];
+  /** Note counts per part and difficulty, when the chart has been read. */
+  parts: ChartParts | null;
+  instruments: Instrument[];
+  /** Tempo from the chart, when it says. */
+  bpm: number | null;
+  sharedBy: string | null;
+  /** What a download holds; url is a public link to the file (catalog) or this site's file route (uploads). */
+  files: { role: string; label: string; size: number; sha256: string | null; url: string | null }[];
+  totalSize: number;
+  /** Has a backing track, so the game can play it by itself. */
+  hasAudio: boolean;
+  /** riffover:// link that opens it in the game, or null when the game can't open it from a link. */
+  deepLink: string | null;
+  /** When it was listed, for sorting (community) and the sitemap. */
+  listedAt: string | null;
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** riffover://song/<catalog id> or riffover://community/<submission id>; null for an id the game would refuse. */
+export function deepLink(source: MarketSource, id: string): string | null {
+  if (source === "official") return CATALOG_ID.test(id) && !id.startsWith("community-") ? `riffover://song/${id}` : null;
+  const lower = id.toLowerCase();
+  return UUID.test(lower) ? `riffover://community/${lower}` : null;
+}
+
+const PUBLIC_DOMAIN = new Set(["pd", "public-domain", "publicdomain", "pdm", "cc-pdm-1.0"]);
+
+/**
+ * Creative Commons, CC0 or public domain, from the license id alone (never from a name or a credit line):
+ * files under these licenses are free to download and keep.
+ */
+export function freeToKeep(licenseId: string): "cc" | "pd" | null {
+  const id = licenseId.trim().toLowerCase();
+  if (PUBLIC_DOMAIN.has(id)) return "pd";
+  if (id.startsWith("cc0") || id.startsWith("cc-")) return "cc";
+  return null;
+}
+
+export const keepBadgeText = (kind: "cc" | "pd") => (kind === "pd" ? "Public domain: free to download and keep" : "Creative Commons: free to download and keep");
+
+const catalogLabels: Record<string, string> = {
+  song: "Backing track",
+  guitar: "Guitar stem",
+  chart: "Chart",
+  cover: "Cover art",
+  license: "License file",
+  readme: "Readme",
+};
+
+const ROLE_ORDER = ["chart", "song", "guitar", "cover", "license", "readme"];
+const rank = (role: string) => (ROLE_ORDER.includes(role) ? ROLE_ORDER.indexOf(role) : ROLE_ORDER.length);
+const byRole = (a: { role: string }, b: { role: string }) => rank(a.role) - rank(b.role);
+
+const instrumentsOf = (parts: ChartParts | null): Instrument[] => (parts ? (Object.keys(parts) as Instrument[]) : []);
+
+export function fromCatalog(song: CatalogSong, base: string, summary: ChartSummary | null = null, listedAt: string | null = null): MarketItem {
+  const parts = summary?.parts ?? null;
+  const files = Object.entries(song.files)
+    .map(([role, f]) => ({ role, label: catalogLabels[role] ?? role, size: f.size, sha256: f.sha256, url: catalogFileUrl(base, f) }))
+    .sort(byRole);
+  return {
+    source: "official",
+    kind: "song",
+    id: song.id,
+    href: `/discover/songs/${song.id}`,
+    title: song.title,
+    artist: song.artist,
+    durationSec: song.durationSec,
+    license: song.license,
+    credit: song.credit,
+    sourceText: song.source || null,
+    sourceUrl: song.sourceUrl,
+    coverUrl: song.files.cover ? catalogFileUrl(base, song.files.cover) : null,
+    charter: song.charter ?? (song.chartOrigin === "authored" && /frets on fire/i.test(song.source) ? "Frets on Fire pack" : null),
+    chartOrigin: song.chartOrigin,
+    difficulties: parts ? difficultiesOf(parts) : DIFFICULTIES.filter((d) => song.difficulties.includes(d)),
+    parts,
+    // Catalog charts are Frets on Fire guitar charts unless the chart says otherwise.
+    instruments: parts ? instrumentsOf(parts) : ["guitar"],
+    bpm: summary?.bpm ?? null,
+    sharedBy: null,
+    files,
+    totalSize: files.reduce((n, f) => n + f.size, 0),
+    hasAudio: true,
+    deepLink: deepLink("official", song.id),
+    listedAt,
+  };
+}
+
+export function fromCommunity(l: Listing, summary: ChartSummary | null = null): MarketItem {
+  const parts = summary?.parts ?? null;
+  const files = l.files.map((f) => ({
+    role: f.role,
+    label: fileRoles[f.role as FileRole]?.label ?? f.role,
+    size: f.size,
+    sha256: f.sha256 ?? null,
+    url: `/discover/${l.id}/files/${f.role}`,
+  }));
+  const playable = l.files.some((f) => f.role === "chart") && l.files.some((f) => f.role === "song");
+  return {
+    source: "community",
+    kind: l.files.some((f) => f.role === "song") ? "song" : "chart",
+    id: l.id,
+    href: `/discover/${l.id}`,
+    title: l.title,
+    artist: l.artist,
+    durationSec: l.durationSec,
+    license: l.license,
+    credit: l.credit,
+    sourceText: null,
+    sourceUrl: l.sourceUrl,
+    coverUrl: l.files.some((f) => f.role === "cover") ? `/discover/${l.id}/files/cover` : null,
+    charter: l.chartAuthor,
+    // The uploader says whether the chart came from LEARN ("Generated by Riffover") or was made by hand.
+    chartOrigin: l.chartOrigin ?? null,
+    difficulties: difficultiesOf(parts),
+    parts,
+    instruments: instrumentsOf(parts),
+    bpm: summary?.bpm ?? null,
+    sharedBy: l.uploader,
+    files,
+    totalSize: files.reduce((n, f) => n + f.size, 0),
+    hasAudio: l.files.some((f) => fileRoles[f.role as FileRole]?.audio),
+    deepLink: playable ? deepLink("community", l.id) : null,
+    listedAt: (l.reviewedAt ?? l.submittedAt)?.toISOString() ?? null,
+  };
+}
+
+export type MarketSort = "new" | "title" | "artist";
+
+const cmp = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
+
+/** Sorted for Discover: newest first (catalog songs carry the catalog's date), or by title or artist. */
+export function sortListings(items: MarketItem[], sort: MarketSort = "new"): MarketItem[] {
+  return [...items].sort((a, b) => {
+    if (sort === "title") return cmp(a.title, b.title) || cmp(a.artist, b.artist);
+    if (sort === "artist") return cmp(a.artist, b.artist) || cmp(a.title, b.title);
+    return (b.listedAt ?? "").localeCompare(a.listedAt ?? "") || cmp(a.artist, b.artist) || cmp(a.title, b.title);
+  });
+}
+
+/** Catalog songs and community uploads as one list, newest first. */
+export const mergeListings = (catalog: MarketItem[], community: MarketItem[]) => sortListings([...catalog, ...community], "new");
+
+/** Total notes of a part at a difficulty, if known. */
+export const notesAt = (i: MarketItem, inst: Instrument, d: Difficulty) => i.parts?.[inst]?.[d] ?? null;
+
+export function formatSize(bytes: number) {
+  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+}
+
+export function formatLength(sec: number | null) {
+  if (!sec) return null;
+  return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+}

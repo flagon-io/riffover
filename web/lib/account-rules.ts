@@ -26,7 +26,7 @@ export function passwordChecks(password: string) {
 /** Handles nobody may take: the brand, staff-sounding names and the site's own paths. */
 const RESERVED = new Set([
   "admin", "administrator", "riffover", "flagon", "moderator", "mod", "staff", "support", "help", "root", "system",
-  "official", "marketplace", "account", "settings", "sign-in", "sign-up", "auth", "api", "uploads", "terms", "privacy",
+  "official", "marketplace", "discover", "account", "settings", "sign-in", "sign-up", "auth", "api", "uploads", "terms", "privacy",
 ]);
 
 const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9]))*$/i;

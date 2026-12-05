@@ -31,6 +31,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/:path+/", missing: apiHost, destination: "/:path+", permanent: true },
+      // The marketplace is Discover now; old links (and older game builds' entry lookups) follow.
+      { source: "/marketplace", missing: apiHost, destination: "/discover", permanent: true },
+      { source: "/marketplace/:path+", missing: apiHost, destination: "/discover/:path+", permanent: true },
+      { source: "/docs/creating-marketplace-content", missing: apiHost, destination: "/docs/creating-content", permanent: true },
       { source: "/api", has: siteHost, destination: "https://api.riffover.com", permanent: true },
       { source: "/api/:path+", has: siteHost, destination: "https://api.riffover.com/:path+", permanent: true },
     ];

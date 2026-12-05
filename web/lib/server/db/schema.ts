@@ -2,7 +2,7 @@ import { bigint, boolean, index, integer, pgTable, real, text, timestamp, unique
 
 /*
  * Tables for accounts (Better Auth core + username, two-factor and database rate limiting) and the
- * marketplace's community uploads. TypeScript keys are the field names Better Auth uses; the columns are
+ * Discover's community uploads. TypeScript keys are the field names Better Auth uses; the columns are
  * snake_case. After changing this file: `npm run db:generate` writes a migration into ./drizzle.
  */
 
@@ -105,7 +105,7 @@ export const rateLimit = pgTable("rate_limit", {
 });
 
 /**
- * A song package someone uploaded to the marketplace.
+ * A song package someone uploaded to Discover.
  * uploading → (finalize checks every file) → pending → approved | rejected.
  * Nothing is public until an admin approves it.
  */
@@ -127,6 +127,12 @@ export const submission = pgTable(
     rightsConfirmed: boolean("rights_confirmed").notNull().default(false),
     /** The uploader confirmed they may share the audio under the chosen license. Required whenever audio is included. */
     audioRightsConfirmed: boolean("audio_rights_confirmed").notNull().default(false),
+    /** The uploader confirmed the license they picked is accurate. */
+    licenseConfirmed: boolean("license_confirmed").notNull().default(false),
+    /** The uploader acknowledged that infringing uploads are removed and repeat infringers lose upload access. */
+    infringementAcknowledged: boolean("infringement_acknowledged").notNull().default(false),
+    /** How the chart was made: "authored" (by hand) or "generated" (by Riffover's LEARN). */
+    chartOrigin: text("chart_origin", { enum: ["authored", "generated"] }).notNull().default("authored"),
     durationSec: real("duration_sec"),
     rejectReason: text("reject_reason"),
     reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),

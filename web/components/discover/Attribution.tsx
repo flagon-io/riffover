@@ -1,4 +1,4 @@
-import { fileRoles, formatBytes } from "@/lib/marketplace/package";
+import { fileRoles, formatBytes } from "@/lib/discover/package";
 import type { Listing } from "@/lib/server/submissions";
 
 /** Everything a listing has to credit: who made the music and the chart, the license, the credit line, the source. */
@@ -43,7 +43,7 @@ export function FileList({ l }: { l: Listing }) {
       {l.files.map((f) => (
         <li key={f.role} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <a href={`/marketplace/${l.id}/files/${f.role}`} className="font-bold text-white hover:text-amber">
+            <a href={`/discover/${l.id}/files/${f.role}`} className="font-bold text-white hover:text-amber">
               {fileRoles[f.role].label}
             </a>
             <span className="ml-2 text-sm text-white/50">{formatBytes(f.size)}</span>

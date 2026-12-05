@@ -1,10 +1,10 @@
-import { roleNames, type FileRole } from "@/lib/marketplace/package";
+import { roleNames, type FileRole } from "@/lib/discover/package";
 import { error } from "@/lib/server/http";
 import { getCurrentUser, isActiveAdmin } from "@/lib/server/session";
 import { canView, downloadUrl, getListing, ownerOf } from "@/lib/server/submissions";
 
 /**
- * GET /marketplace/:id/files/:role: download one file of a package. Approved packages are open to
+ * GET /discover/:id/files/:role: download one file of a package. Approved packages are open to
  * everyone; pending and rejected ones only to their uploader and admins. The bucket is private, so this
  * redirects to a URL that works for a few minutes.
  */

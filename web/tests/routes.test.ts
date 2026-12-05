@@ -4,11 +4,11 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { POST as review } from "@/app/admin/submissions/[id]/review/route";
-import { GET as download } from "@/app/marketplace/[id]/files/[role]/route";
+import { GET as download } from "@/app/discover/[id]/files/[role]/route";
 import { POST as finalize } from "@/app/uploads/[id]/finalize/route";
 import { GET as localGet, PUT as localPut } from "@/app/uploads/local/route";
 import { POST as start } from "@/app/uploads/route";
-import { sha256Hex } from "@/lib/marketplace/validate";
+import { sha256Hex } from "@/lib/discover/validate";
 import { getDb } from "@/lib/server/db";
 import { submission, user } from "@/lib/server/db/schema";
 import { listApproved, listPending } from "@/lib/server/submissions";
@@ -39,6 +39,9 @@ function uploadBody(files: { role: string; name: string; bytes: Uint8Array }[], 
     credit: "\"Feelings\" by Sectoid. MIT License.",
     sourceUrl: "https://example.com/music/feelings",
     rightsConfirmed: true,
+    licenseConfirmed: true,
+    infringementAcknowledged: true,
+    chartOrigin: "authored",
     audioRightsConfirmed: true,
     files: files.map((f) => ({ role: f.role, name: f.name, size: f.bytes.length })),
     ...extra,
@@ -191,8 +194,8 @@ describe("uploads", () => {
     expect((await listApproved()).some((l) => l.id === id)).toBe(false);
 
     // Pending files are private: not for visitors, fine for the uploader.
-    expect((await download(request(`/marketplace/${id}/files/song`, { origin: null }), params({ id, role: "song" }))).status).toBe(404);
-    const own = await download(request(`/marketplace/${id}/files/song`, { jar, origin: null }), params({ id, role: "song" }));
+    expect((await download(request(`/discover/${id}/files/song`, { origin: null }), params({ id, role: "song" }))).status).toBe(404);
+    const own = await download(request(`/discover/${id}/files/song`, { jar, origin: null }), params({ id, role: "song" }));
     expect(own.status).toBe(302);
     const fetched = await localGet(new Request(new URL(own.headers.get("location")!, "http://localhost:3100")));
     expect(new Uint8Array(await fetched.arrayBuffer())).toEqual(song);
@@ -253,7 +256,7 @@ describe("review", () => {
     const ok = await review(request(`/admin/submissions/${id}/review`, { body: { action: "approve" }, jar: admin.jar }), params({ id }));
     expect(ok.status).toBe(200);
     expect((await listApproved()).find((l) => l.id === id)?.uploader).toBe("henry-up");
-    expect((await download(request(`/marketplace/${id}/files/chart`, { origin: null }), params({ id, role: "chart" }))).status).toBe(302);
+    expect((await download(request(`/discover/${id}/files/chart`, { origin: null }), params({ id, role: "chart" }))).status).toBe(302);
 
     const rejected = await review(request(`/admin/submissions/${id}/review`, { body: { action: "reject", reason: "Credit line is missing the year." }, jar: admin.jar }), params({ id }));
     expect(rejected.status).toBe(200);

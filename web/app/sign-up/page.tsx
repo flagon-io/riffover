@@ -12,7 +12,7 @@ export default function SignUp() {
     <CardPage
       eyebrow="Riffover account"
       title="Create an account"
-      intro={<p>You don&apos;t need an account to play. It&apos;s for sharing songs and charts on the marketplace.</p>}
+      intro={<p>You don&apos;t need an account to play. It&apos;s for sharing songs and charts on Discover.</p>}
     >
       <Suspense fallback={<Spinner />}>
         <Form />

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
-import { fileKind, fileRoles, type FileRole, issuesToErrors, licenseById, storedName, uploadRequestSchema } from "@/lib/marketplace/package";
-import { checkFile, sha256Hex } from "@/lib/marketplace/validate";
+import { fileKind, fileRoles, type FileRole, issuesToErrors, licenseById, storedName, uploadRequestSchema } from "@/lib/discover/package";
+import { checkFile, sha256Hex } from "@/lib/discover/validate";
 import { getDb } from "./db";
 import { submission, submissionFile, user } from "./db/schema";
 import { env } from "./env";
@@ -64,6 +64,9 @@ export async function startUpload(uploader: CurrentUser, body: unknown): Promise
     sourceUrl: req.sourceUrl ? req.sourceUrl : null,
     rightsConfirmed: true,
     audioRightsConfirmed: req.audioRightsConfirmed === true,
+    licenseConfirmed: true,
+    infringementAcknowledged: true,
+    chartOrigin: req.chartOrigin,
   });
   await db.insert(submissionFile).values(files);
 
@@ -176,6 +179,8 @@ export type Listing = {
   reviewedAt: Date | null;
   rejectReason: string | null;
   audioRightsConfirmed: boolean;
+  /** "generated": the chart came from Riffover's LEARN; "authored": made by hand. */
+  chartOrigin: "authored" | "generated";
   files: { role: FileRole; filename: string; size: number; sha256: string | null; contentType: string }[];
 };
 
@@ -216,6 +221,7 @@ async function loadListings(where: SQL | undefined, order: "newest" | "oldest", 
       reviewedAt: s.reviewedAt,
       rejectReason: s.rejectReason,
       audioRightsConfirmed: s.audioRightsConfirmed,
+      chartOrigin: s.chartOrigin,
       files: files
         .filter((f) => f.submissionId === s.id)
         .sort((a, b) => order_.indexOf(a.role) - order_.indexOf(b.role))
@@ -282,4 +288,18 @@ export async function review(admin: CurrentUser, id: string, action: "approve" |
     .set({ status, rejectReason: action === "reject" ? trimmed : null, reviewedBy: admin.id, reviewedAt: now, updatedAt: now })
     .where(eq(submission.id, id));
   return { ok: true, value: { id, status } };
+}
+
+/** The bytes of an approved package's chart, for its listing's part and difficulty summary. Null for anything else. */
+export async function approvedChartBytes(id: string): Promise<{ bytes: Uint8Array; ext: string } | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select({ key: submissionFile.storageKey, status: submission.status })
+    .from(submissionFile)
+    .innerJoin(submission, eq(submission.id, submissionFile.submissionId))
+    .where(and(eq(submissionFile.submissionId, id), eq(submissionFile.role, "chart")))
+    .limit(1);
+  if (!row || row.status !== "approved") return null;
+  const bytes = await getStorage().get(row.key);
+  return bytes ? { bytes, ext: row.key.slice(row.key.lastIndexOf(".") + 1) } : null;
 }
