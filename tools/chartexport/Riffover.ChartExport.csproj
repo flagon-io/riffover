@@ -1,21 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Charts catalog songs that have no hand-made chart: runs the game's charter on a song's audio
-    and writes notes.mid. See tools/chartgen/README.md. The charter and the MIDI writer are
-    compiled in by link, like tools/eval and the tests, so the chart is exactly what the game's
-    own charter would make.
+    Converts songs between the community chart formats (notes.chart, notes.mid, .sng) with the
+    game's own readers and exporter, compiled in by link like tools/eval and the tests, so what it
+    writes is exactly what the game would. See tools/chartexport/README.md.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RootNamespace>Riffover.ChartGen</RootNamespace>
+    <RootNamespace>Riffover.ChartExport</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The charter's types: song folders also hold learned charts. -->
     <Compile Include="../../game/src/Charts/Learn/*.cs" Link="Linked/Learn/%(Filename)%(Extension)" />
-    <Compile Include="../../game/src/Charts/MidiChartWriter.cs" Link="Linked/MidiChartWriter.cs" />
     <Compile Include="../../game/src/Charts/MidiChart.cs" Link="Linked/MidiChart.cs" />
     <Compile Include="../../game/src/Charts/Chart.cs" Link="Linked/Chart.cs" />
     <!-- Community formats (the readers the game uses, and the exporter), and the judge's HOPO and Surge rules the exporter follows. -->
@@ -32,8 +31,4 @@
     <Compile Include="../../game/src/Game/Judge.cs" Link="Linked/Judge.cs" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- Ogg Vorbis decoding (MIT). -->
-    <PackageReference Include="NVorbis" Version="0.10.5" />
-  </ItemGroup>
 </Project>

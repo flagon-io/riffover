@@ -141,14 +141,9 @@ def main():
             "source": s["source"],
             "files": entry_files,
         }
-        # Optional: where the song can be found, and who made the chart (absent means hand-made).
+        # Optional: where the song can be found. Every catalog chart is hand-made, so there's no chart origin to list.
         if s.get("sourceUrl"):
             entry["sourceUrl"] = s["sourceUrl"]
-        if s.get("chart"):
-            chart = s["chart"]
-            if chart.get("origin") not in ("authored", "generated"):
-                sys.exit(f"{s['id']}: chart.origin must be 'authored' or 'generated'")
-            entry["chart"] = {k: chart[k] for k in ("origin", "generator", "version") if chart.get(k)}
         songs.append(entry)
 
     catalog = {

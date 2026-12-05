@@ -37,7 +37,7 @@ The `riffover_` keys in `song.ini` are explained in [Chart format](chart-format.
 
 ### Or author it by hand
 
-Write a song folder with `song.ini` and `notes.mid` or `notes.chart`, or a single `.sng` file, in any charting tool that writes the community formats. Riffover plays them from your songs folder; `tools/chartgen export` converts between `notes.mid`, `notes.chart` and `.sng`.
+Write a song folder with `song.ini` and `notes.mid` or `notes.chart`, or a single `.sng` file, in any charting tool that writes the community formats. Riffover plays them from your songs folder; `tools/chartexport` converts between `notes.mid`, `notes.chart` and `.sng`.
 
 ### What Riffover plays
 

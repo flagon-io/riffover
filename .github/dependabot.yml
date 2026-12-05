@@ -42,7 +42,7 @@ updates:
     directories:
       - /game
       - /game/tests/Riffover.Tests
-      - /tools/chartgen
+      - /tools/chartexport
       - /tools/eval
     schedule:
       interval: weekly

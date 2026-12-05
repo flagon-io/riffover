@@ -13,7 +13,7 @@ Freely licensed songs that players can download in the game and play without a m
 catalog.json                       the listing the game reads (cached 5 minutes)
 songs/<id>/song.ogg                backing track (everything but the guitar)
 songs/<id>/guitar.ogg              guitar stem, when the song has one
-songs/<id>/chart.mid               the chart (Frets on Fire notes.mid): hand-made, or made by tools/chartgen
+songs/<id>/chart.mid               the chart (Frets on Fire notes.mid): hand-made
 songs/<id>/cover.png               cover art: the pack's, or a plain generated one
 songs/<id>/license.txt, readme.txt license and credit files the license requires
 ```
@@ -71,32 +71,17 @@ Credentials come from the environment: `CLOUDFLARE_ACCOUNT_ID`, plus either `CLO
 Only songs whose license allows redistribution in a game that may be sold: CC0, CC BY, CC BY-SA, or a permissive license like MIT. Never NC or ND. Follow the [sourcing policy](../../docs/catalog-sources.md#sourcing-policy): check the license on the authoritative page and record it.
 
 1. Convert the audio to Ogg Vorbis (44.1 kHz, quality 5, no clipping) as `song.ogg` (plus `guitar.ogg` if there's a separate guitar stem).
-2. No hand-made chart? Make one with [`tools/chartgen`](../chartgen/README.md) and check its numbers.
+2. The chart: made by a person, with a license that allows redistribution (or the charter's written permission, recorded). A `notes.chart` converts with [`tools/chartexport`](../chartexport/README.md) `--format mid`.
 3. Put the license text in `license.txt` and a `readme.txt` with the credit, source page, license, date checked, what was changed, and who made the chart.
-4. Add an entry to `songs.json`: a credit line that meets the license (and says the chart was generated, and for BY-SA that the chart shares the license), `sourceUrl`, `licenseCheckedOn`, `chart` for a generated chart, and the files.
+4. Add an entry to `songs.json`: a credit line that meets the license and names the charter (for BY-SA, it says the chart shares the license), `sourceUrl`, `licenseCheckedOn`, and the files.
 5. Publish, then add it to [catalog sources](../../docs/catalog-sources.md).
 
 ## Current songs
 
-299 songs: the 8 from the Frets on Fire packs with their hand-made charts, and 291 charted by Riffover's charter.
+8 songs, all with hand-made charts: the Frets on Fire packs.
 
 | Artist | Songs | License | Chart |
 | --- | --- | --- | --- |
 | Muldjord (El Senator) | 4 | CC BY-SA 3.0 | hand-made |
 | Sectoid | 4 | MIT | hand-made |
-| Kevin MacLeod | 80 | CC BY 4.0 | generated |
-| TeknoAXE | 99 | CC BY 4.0 | generated |
-| Ozzed | 36 | CC BY-SA 3.0 | generated |
-| Eric Skiff | 12 | CC BY 4.0 | generated |
-| Balthasar | 2 | CC BY 3.0 | generated |
-| Mathias Klingner | 14 | CC BY 3.0 | generated |
-| Balthasar | 2 | CC BY 4.0 | generated |
-| Choknuty Propeller | 12 | CC BY 4.0 | generated |
-| Voodoo Puppets | 5 | CC BY 3.0 | generated |
-| Kerosyn | 9 | CC BY-SA 4.0 | generated |
-| Kenji | 7 | CC BY-SA 3.0 | generated |
-| Shearer | 4 | CC BY-SA 4.0 | generated |
-| Sonatema | 5 | CC0 1.0 | generated |
-| Steve Pordon | 4 | Public domain | generated |
 
-Every song, with its source page and credit: [docs/catalog-sources.md](../../docs/catalog-sources.md).

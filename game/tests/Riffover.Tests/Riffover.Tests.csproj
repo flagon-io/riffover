@@ -26,7 +26,6 @@
     <!-- Community chart import (song.ini, notes.chart, .sng, the folder scanner). -->
     <Compile Include="../../src/Charts/Import/*.cs" Link="Linked/Import/%(Filename)%(Extension)" />
     <Compile Include="../../src/Audio/OpusFile.cs" Link="Linked/OpusFile.cs" />
-    <Compile Include="../../src/Charts/MidiChartWriter.cs" Link="Linked/MidiChartWriter.cs" />
     <Compile Include="../../src/Catalog/CatalogIndex.cs" Link="Linked/CatalogIndex.cs" />
     <Compile Include="../../src/Catalog/SourceSong.cs" Link="Linked/SourceSong.cs" />
     <!-- Discover's sources: URL checks, the protocol parser, merging, packages, the client and the hub. -->

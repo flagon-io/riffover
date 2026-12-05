@@ -132,10 +132,10 @@ Charts are timed to the audio the charter used. With the song's own audio they l
 
 **EXPORT CHART** (F6 on the setlist) copies a learned song's folder (`song.ini` + `notes.mid`) into a folder you pick, such as another game's songs folder, as `Artist - Title`. Only the chart is written, never audio. Songs from your songs folders and from DISCOVER aren't exported: the first are already community song folders, and the second come with their own.
 
-To convert between the formats, `tools/chartgen` rewrites any song folder or `.sng`:
+To convert between the formats, `tools/chartexport` rewrites any song folder or `.sng`:
 
 ```sh
-dotnet run --project tools/chartgen -c Release -- export <song folder or .sng>... --out <folder> [--format chart|mid|sng]
+dotnet run --project tools/chartexport -c Release -- <song folder or .sng>... --out <folder> [--format chart|mid|sng]
 ```
 
-It writes every part, difficulty and marker in the tables above (forced flags only where the target format's natural rule would read a note differently, Expert+ kicks, cymbals, dynamics, flams, fills, lanes, solos, disco flips, sections, time signatures) and keeps the song.ini keys that don't change how the notes read. The round trips are tested. Tracks Riffover doesn't read (vocals, venue, 6-fret, pro guitar) aren't in the rewritten file; the original is untouched. See [tools/chartgen](../tools/chartgen/README.md).
+It writes every part, difficulty and marker in the tables above (forced flags only where the target format's natural rule would read a note differently, Expert+ kicks, cymbals, dynamics, flams, fills, lanes, solos, disco flips, sections, time signatures) and keeps the song.ini keys that don't change how the notes read. The round trips are tested. Tracks Riffover doesn't read (vocals, venue, 6-fret, pro guitar) aren't in the rewritten file; the original is untouched. See [tools/chartexport](../tools/chartexport/README.md).

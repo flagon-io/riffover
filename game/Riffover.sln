@@ -6,7 +6,7 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Riffover", "Riffover.csproj
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Riffover.Eval", "..\tools\eval\Riffover.Eval.csproj", "{4A300B1F-3E4F-4FC3-96C1-856147B35E03}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Riffover.ChartGen", "..\tools\chartgen\Riffover.ChartGen.csproj", "{E5ACDC78-1C3D-4F2C-BE3C-DEAD303DFDB2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Riffover.ChartExport", "..\tools\chartexport\Riffover.ChartExport.csproj", "{E5ACDC78-1C3D-4F2C-BE3C-DEAD303DFDB2}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
