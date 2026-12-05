@@ -132,7 +132,9 @@ public partial class Hud
             _bucketsFor = m.Title;
         }
 
-        _learnEyebrow.Text = cueing ? "GETTING READY" : $"LEARNING  ·  LISTENING TO {m.ListeningSource.ToUpperInvariant()}";
+        _learnEyebrow.Text = cueing ? "GETTING READY"
+            : m.ListeningSource.Length == 0 ? "LEARNING"
+            : $"LEARNING  ·  LISTENING TO {m.ListeningSource.ToUpperInvariant()}";
         _learnTitle.Text = m.Title;
         _learnArtist.Text = m.Artist;
         _learnTimes.Text = cueing ? "Rewinding to the top…" : $"{Time(m.LearnThrough)} / {Time(m.LearnDuration)}";

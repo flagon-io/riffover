@@ -169,7 +169,7 @@ public partial class Main
         m.LearnThrough = _learnStage == LearnStage.Listening ? LearnedThroughSec : 0;
         m.LearnDuration = _songSnap.DurationSec;
         m.Level = _phase == Phase.Learning ? _recorder.Level : 0;
-        m.ListeningSource = _recorder.Source;
+        m.ListeningSource = _recorder.Listening;
 
         m.CountIn = _phase == Phase.Intro ? _clicksPlayed : 0;
         m.Resuming = _resuming;

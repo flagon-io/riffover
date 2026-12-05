@@ -25,6 +25,9 @@ public interface IAudioRecorder : IDisposable
     /// <summary>What the current/last capture hears, for the debug line (e.g. "&lt;app&gt; only").</summary>
     string Source { get; }
 
+    /// <summary>What the learn screen says it's listening to: the app's name, "all sound" (the whole system), or "" before a capture.</summary>
+    string Listening { get; }
+
     /// <summary>Seconds of audio captured so far.</summary>
     double RecordedSeconds { get; }
 
@@ -65,6 +68,7 @@ public sealed class NullAudioRecorder : IAudioRecorder
     public bool IsRecording => false;
     public string? LastError => "Loopback capture is Windows-only for now.";
     public string Source => "none";
+    public string Listening => "";
     public double RecordedSeconds => 0;
     public float Level => 0;
     public double StartLatencySec => 0;
@@ -105,6 +109,7 @@ public sealed class WasapiLoopbackRecorder : IAudioRecorder
     public bool IsRecording { get; private set; }
     public string? LastError { get; private set; }
     public string Source { get; private set; } = "not started";
+    public string Listening { get; private set; } = "";
 
     private volatile float _level;
     public float Level => _level;
@@ -133,6 +138,7 @@ public sealed class WasapiLoopbackRecorder : IAudioRecorder
         {
             _capture = CreateCapture(appId, out var source);
             Source = source;
+            Listening = source.EndsWith(" only", StringComparison.Ordinal) ? source[..^" only".Length] : "all sound";
             var format = _capture.WaveFormat;
             var audio = new MonoAccumulator(KindOf(format), format.Channels, format.SampleRate);
             lock (_lock)
