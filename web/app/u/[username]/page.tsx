@@ -125,9 +125,7 @@ async function Profile({ params }: Props) {
 const headerClass = "flex flex-col gap-6 border-b border-white/10 pb-8 sm:flex-row sm:items-center";
 
 async function Stats({ userId, own, signedIn, privateNote }: { userId: string; own: boolean; signedIn: boolean; privateNote: boolean }) {
-  const s = await profileStats(userId);
-  // Plays held for review stay off the profile for everyone but their owner, like on the boards.
-  const shown = (list: PlayView[]) => (own ? list : list.filter((v) => v.status === "ok" || v.status === "approved"));
+  const s = await profileStats(userId, own);
   const tiles: [string, string][] = [
     ["Plays", formatScore(s.lifetime.plays)],
     ["Songs", formatScore(s.lifetime.songs)],
@@ -190,14 +188,14 @@ async function Stats({ userId, own, signedIn, privateNote }: { userId: string; o
 
       <div className="grid gap-x-12 lg:grid-cols-2">
         <Block title="Top plays" eyebrow="Ranked charts">
-          <Plays plays={shown(s.top)} own={own} signedIn={signedIn} empty="No ranked plays yet." />
+          <Plays plays={s.top} own={own} signedIn={signedIn} empty="No ranked plays yet." />
         </Block>
         <Block title="Recent" eyebrow="Latest plays">
-          <Plays plays={shown(s.recent)} own={own} signedIn={signedIn} empty="Nothing played yet." showDate />
+          <Plays plays={s.recent} own={own} signedIn={signedIn} empty="Nothing played yet." showDate />
         </Block>
       </div>
       <Block title="Personal bests" eyebrow="Learned and imported charts · unranked">
-        <Plays plays={shown(s.personal)} own={own} signedIn={signedIn} empty="No personal charts played yet. Charts the game learns from a song, or imports, count here." />
+        <Plays plays={s.personal} own={own} signedIn={signedIn} empty="No personal charts played yet. Charts the game learns from a song, or imports, count here." />
       </Block>
     </>
   );

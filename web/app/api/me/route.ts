@@ -7,7 +7,7 @@ import { allowOnly, error, json, profileJson, withDevice } from "@/lib/server/pl
 export const GET = withDevice("profile:read", async ({ request, url }, caller) => {
   const found = await findProfile(caller.username);
   if (found.kind !== "found") return error(404, "Not Found");
-  const body = profileJson(found.profile, await profileStats(found.profile.id), url, siteOrigin(request));
+  const body = profileJson(found.profile, await profileStats(found.profile.id, true), url, siteOrigin(request));
   return json({ ...body, scope: caller.scope.join(" ") });
 });
 

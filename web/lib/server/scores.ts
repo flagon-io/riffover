@@ -463,9 +463,10 @@ export type ProfileStats = {
   personal: PlayView[];
 };
 
-export async function profileStats(userId: string): Promise<ProfileStats> {
+/** A player's stats. Runs held for review count only when `includeHeld` (the player looking at their own). */
+export async function profileStats(userId: string, includeHeld = false): Promise<ProfileStats> {
   const db = await getDb();
-  const mine = and(eq(play.userId, userId), ne(play.status, "removed"));
+  const mine = and(eq(play.userId, userId), includeHeld ? ne(play.status, "removed") : inArray(play.status, ["ok", "approved"]));
   const [life] = await db
     .select({
       plays: count(),
