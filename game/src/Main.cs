@@ -228,7 +228,7 @@ public partial class Main : Node
         _judge.Judged += OnJudged;
         _judge.StreakMilestone += n =>
         {
-            _crowd.Cheer();
+            _crowd.Cheer(n >= 100 ? 1f : n >= 50 ? 0.6f : 0.35f);
             _stage.CrowdBurst(n >= 100 ? 1f : 0.6f);
             Banner($"{n} NOTE STREAK!");
         };
@@ -236,12 +236,12 @@ public partial class Main : Node
         {
             if (hit == total)
             {
-                _crowd.Roar();
+                _crowd.Cheer(1f);
                 _stage.CrowdBurst(1f);
             }
             else if (hit * 2 >= total)
             {
-                _crowd.Cheer();
+                _crowd.Cheer(0.5f);
                 _stage.CrowdBurst(0.5f);
             }
 
@@ -1395,13 +1395,10 @@ public partial class Main : Node
 
         if (!abandoned)
         {
-            if (pct >= 70)
+            _crowd.Applause(pct / 100f);
+            if (pct >= 85)
             {
-                _crowd.Roar();
-            }
-            else if (pct < 40)
-            {
-                _crowd.Groan();
+                _stage.CrowdBurst(1f);
             }
         }
 

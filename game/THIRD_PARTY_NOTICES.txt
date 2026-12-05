@@ -3,6 +3,36 @@ Third-party notices for Riffover
 Riffover is built with the Godot Engine (https://godotengine.org), used under the MIT License, and the components it bundles, each under the license named below.
 
 ================================================================
+Crowd sounds
+
+The crowd sounds in game/assets/audio are cut, looped and re-encoded (Ogg Vorbis) from these
+recordings. Licenses were checked on each file's Wikimedia Commons page on 2026-12-05.
+
+murmur.ogg (24 s loop, from 0:06-0:32)
+  "large-crowd-medium-distance-stereo" by eguobyte
+  https://commons.wikimedia.org/wiki/File:360703_eguobyte_large-crowd-medium-distance-stereo.wav
+  (originally https://freesound.org/people/eguobyte/sounds/360703/)
+  License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+roar.ogg (0:56.5-1:07) and cheer.ogg (0:47-0:54.5)
+  "Football game Austria vs. Sweden" (WWS FootballAustriavs.Sweden.ogg)
+  by Work With Sounds / Torsten Nilsson, via Wikimedia Commons
+  https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg
+  License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+  Changes: excerpts trimmed, faded in and out, level normalized, re-encoded.
+
+cheer_2.ogg (0:00.3-0:06.3)
+  "applause-2" by Sandermotions
+  https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav
+  (originally https://freesound.org/people/Sandermotions/sounds/277021/)
+  License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+applause.ogg (0:00-0:14)
+  "Sound Effects - Applause after a concert" by Amada44
+  https://commons.wikimedia.org/wiki/File:Sound_Effects_-_Applause_after_a_concert.ogg
+  License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
+
+================================================================
 Godot Engine
 ================================================================
 

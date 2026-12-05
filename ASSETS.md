@@ -14,13 +14,18 @@ listed here with a source and a license that allows redistribution.
 | `fonts/OFL-*.txt` | License texts for the fonts above | The font projects | SIL OFL 1.1 | Yes |
 | `brand/wordmark.svg` | Riffover wordmark | Made for this project | Not MIT: brand art, see [TRADEMARKS.md](TRADEMARKS.md) | Yes |
 | `shaders/*.gdshader` | Stage shaders (ported from `web/components/stage/shaders.ts`) | Written for this project | MIT (this repo) | Yes |
-| `audio/README.md` | Notes on optional crowd sounds | Written for this project | MIT (this repo) | Yes |
+| `audio/README.md`, `audio/CREDITS.txt` | Notes on the crowd sounds, and their credits | Written for this project | MIT (this repo) | Yes |
+| `audio/murmur.ogg` | Crowd murmur loop (cut from "large-crowd-medium-distance-stereo", eguobyte) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:360703_eguobyte_large-crowd-medium-distance-stereo.wav) (from Freesound 360703) | CC0 1.0 | Yes |
+| `audio/roar.ogg`, `audio/cheer.ogg` | Crowd roar and cheer (excerpts of "Football game Austria vs. Sweden", Work With Sounds / Torsten Nilsson) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:WWS_FootballAustriavs.Sweden.ogg) | CC BY 4.0 (credited in `audio/CREDITS.txt` and `game/THIRD_PARTY_NOTICES.txt`) | Yes, with attribution |
+| `audio/cheer_2.ogg` | Applause (cut from "applause-2", Sandermotions) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav) (from Freesound 277021) | CC0 1.0 | Yes |
+| `audio/applause.ogg` | End-of-set applause (cut from "Sound Effects - Applause after a concert", Amada44) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sound_Effects_-_Applause_after_a_concert.ogg) | CC0 1.0 | Yes |
 
 The `*.import` and `*.uid` files next to these are Godot metadata generated from them.
 
-**No audio files ship yet.** Crowd, count-in and UI sounds are synthesized at runtime
-(`game/src/Audio/Synth.cs`). Any samples added to `game/assets/audio/` later need an entry here
-(CC0 or original recordings).
+Licenses for the sounds were checked on each file's Commons page on 2026-12-05. The groan,
+count-in clicks, miss clunk and menu blips are still synthesized at runtime
+(`game/src/Audio/Synth.cs`). Any samples added to `game/assets/audio/` need an entry here and in
+`game/assets/audio/CREDITS.txt` (CC0 or CC BY only).
 
 ## Elsewhere in the repo
 
