@@ -103,7 +103,7 @@ export function SignUpForm({ countries, defaultCountry }: { countries: { code: s
             {password && (
               <span className="mt-1 flex flex-wrap gap-x-3 text-xs" aria-live="polite">
                 <Check ok={checks.long}>15+ characters</Check>
-                <span className="text-white/35">or</span>
+                <span className="text-white/60">or</span>
                 <Check ok={checks.min}>8+ characters</Check>
                 <Check ok={checks.number}>a number</Check>
                 <Check ok={checks.lowercase}>a lowercase letter</Check>

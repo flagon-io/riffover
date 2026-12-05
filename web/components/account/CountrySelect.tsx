@@ -51,7 +51,7 @@ export function CountrySelect({
           aria-expanded={open}
           aria-controls={`${id}-list`}
           aria-invalid={invalid}
-          className={cn(inputClass, "flex items-center justify-between gap-3 text-left", !picked && "text-white/35")}
+          className={cn(inputClass, "flex items-center justify-between gap-3 text-left", !picked && "text-white/60")}
         >
           <span className="truncate">{picked ? picked.name : "Select your country or region"}</span>
           <ChevronsUpDown className="size-4 shrink-0 text-white/50" aria-hidden="true" />

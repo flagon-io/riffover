@@ -47,15 +47,15 @@ export default function UploadPage() {
           </p>
           <p className="mt-4 text-sm text-white/70">
             Infringing uploads are removed, and accounts that keep uploading them lose upload access. Read the{" "}
-            <Link href="/content-policy" className="font-bold text-amber underline-offset-4 hover:underline">
+            <Link href="/content-policy" className="font-bold text-amber underline underline-offset-4 hover:decoration-2">
               content policy
             </Link>
             . Rights holders:{" "}
-            <Link href="/content-policy#takedown" className="font-bold text-amber underline-offset-4 hover:underline">
+            <Link href="/content-policy#takedown" className="font-bold text-amber underline underline-offset-4 hover:decoration-2">
               takedown requests
             </Link>{" "}
             go to{" "}
-            <a href={`mailto:${site.contentEmail}`} className="font-bold text-amber underline-offset-4 hover:underline">
+            <a href={`mailto:${site.contentEmail}`} className="font-bold text-amber underline underline-offset-4 hover:decoration-2">
               {site.contentEmail}
             </a>
             .
@@ -83,7 +83,7 @@ async function Form() {
         <Button href="/sign-in?next=/discover/upload">Sign in to share</Button>
         <p className="text-sm text-white/60">
           No account?{" "}
-          <Link href="/sign-up" className="font-bold text-amber underline-offset-4 hover:underline">
+          <Link href="/sign-up" className="font-bold text-amber underline underline-offset-4 hover:decoration-2">
             Create one
           </Link>
           . You don&apos;t need one to play.

@@ -123,7 +123,7 @@ export function DifficultyTable({ item }: { item: MarketItem }) {
               <caption className="sr-only">{cap(inst)}: notes per difficulty</caption>
               <tbody>
                 {rows.map((d) => (
-                  <tr key={d} className={cn("border-b border-white/10", !p[d] && "text-white/30")}>
+                  <tr key={d} className={cn("border-b border-white/10", !p[d] && "text-white/60")}>
                     <th scope="row" className="w-36 py-3 pr-4 text-left font-display text-3xl leading-none font-normal uppercase sm:w-48 sm:text-4xl">
                       {difficultyLabel(d)}
                     </th>

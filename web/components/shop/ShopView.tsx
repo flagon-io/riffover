@@ -242,7 +242,7 @@ function Spec({ p, large = false }: { p: Product; large?: boolean }) {
     >
       <div className="flex items-start justify-between gap-4">
         <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/55">{p.maker ?? ""}</span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/35">{p.category === "guitars" ? "5-fret" : p.category}</span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60">{p.category === "guitars" ? "5-fret" : p.category}</span>
       </div>
       <div>
         <p className={`font-display uppercase leading-[0.95] text-balance ${large ? "text-6xl sm:text-8xl" : "text-5xl"}`}>{model}</p>
@@ -316,7 +316,7 @@ function Tee() {
       style={{ backgroundImage: "radial-gradient(60% 50% at 50% 50%, #ffb22e22, transparent 70%)" }}
     >
       <div className="flex items-start justify-end">
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/35">Front print</span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60">Front print</span>
       </div>
       <Wordmark className="mx-auto h-auto w-[78%]" />
       <p className="text-center text-xs font-bold uppercase tracking-[0.22em] text-white/55">Black tee</p>

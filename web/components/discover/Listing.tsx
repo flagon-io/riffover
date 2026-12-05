@@ -37,7 +37,7 @@ export function OpenInRiffover({ item }: { item: MarketItem }) {
       </div>
       <p className="mt-4 max-w-xl text-sm text-white/55">
         The game opens the song and asks before it downloads anything ({formatSize(item.totalSize)}). Don&apos;t have Riffover?{" "}
-        <Link href="/download" className="text-amber underline-offset-4 hover:underline">
+        <Link href="/download" className="text-amber underline underline-offset-4 hover:decoration-2">
           Download it
         </Link>
         : it&apos;s free, on Windows for now. Nothing happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the
@@ -64,13 +64,13 @@ export function ListingHero({ item }: { item: MarketItem }) {
       </div>
       <div className="min-w-0 md:pt-2">
         <p className="eyebrow text-amber">
-          {item.kind === "song" ? "Free song" : "Chart"} <span className="text-white/35">·</span> {sourceLabel(item.source)}
+          {item.kind === "song" ? "Free song" : "Chart"} <span className="text-white/60">·</span> {sourceLabel(item.source)}
         </p>
         <h1 className="mt-3 font-display text-5xl leading-[0.92] break-words sm:text-7xl">{item.title}</h1>
         <p className="mt-3 text-xl font-semibold text-white/60">{item.artist || "Unknown artist"}</p>
         <StatRow stats={stats} className="mt-8 border-y border-white/10 py-4" />
         <p className="mt-5 text-sm text-white/65">
-          <span className="eyebrow mr-2 text-[10px] text-white/45">{kindCopy[item.kind].label}</span>
+          <span className="eyebrow mr-2 text-[10px] text-white/60">{kindCopy[item.kind].label}</span>
           {kindCopy[item.kind].long}
         </p>
         {freeToKeep(item.license.id) && <KeepBadge license={item.license} className="mt-5" />}
@@ -101,7 +101,7 @@ function Section({ eyebrow, title, children, aside }: { eyebrow: string; title: 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid gap-1 border-b border-white/[0.08] py-3 sm:grid-cols-[11rem_1fr] sm:gap-6">
-      <dt className="eyebrow pt-0.5 text-[10px] text-white/45">{label}</dt>
+      <dt className="eyebrow pt-0.5 text-[10px] text-white/60">{label}</dt>
       <dd className="min-w-0 text-white/90">{children}</dd>
     </div>
   );
@@ -194,7 +194,7 @@ export function FileTable({ item, links = true }: { item: MarketItem; links?: bo
                 f.label
               )}
             </span>
-            <span className="order-last col-span-2 truncate font-mono text-[11px] text-white/35 sm:order-none sm:col-span-1" title={f.sha256 ? `sha256 ${f.sha256}` : undefined}>
+            <span className="order-last col-span-2 truncate font-mono text-[11px] text-white/60 sm:order-none sm:col-span-1" title={f.sha256 ? `sha256 ${f.sha256}` : undefined}>
               {f.sha256 ? `sha256 ${f.sha256.slice(0, 24)}…` : ""}
             </span>
             <span className="text-right font-mono text-[12px] tracking-[0.1em] text-white/65 uppercase">{formatSize(f.size)}</span>

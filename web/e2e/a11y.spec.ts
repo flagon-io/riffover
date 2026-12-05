@@ -28,6 +28,9 @@ const pages = [
 ];
 
 async function check(page: Page) {
+  // Scroll-reveal sections fade in as they enter the viewport (animation-timeline: view()), so a card half way
+  // in is momentarily translucent and reads as low contrast. Check the resting state, as reduced motion shows it.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   // Wait for the page to settle: fonts loaded and no skeletons left.
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 15_000 });

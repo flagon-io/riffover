@@ -48,7 +48,7 @@ export function FileList({ l }: { l: Listing }) {
             </a>
             <span className="ml-2 text-sm text-white/50">{formatBytes(f.size)}</span>
           </div>
-          {f.sha256 && <code className="truncate font-mono text-[11px] text-white/40" title={`sha256 ${f.sha256}`}>sha256 {f.sha256.slice(0, 16)}…</code>}
+          {f.sha256 && <code className="truncate font-mono text-[11px] text-white/60" title={`sha256 ${f.sha256}`}>sha256 {f.sha256.slice(0, 16)}…</code>}
         </li>
       ))}
     </ul>

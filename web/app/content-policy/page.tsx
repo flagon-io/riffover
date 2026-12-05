@@ -110,7 +110,7 @@ export default function ContentPolicy() {
             <h2 className="mt-2 font-display text-3xl uppercase">Takedown requests</h2>
             <p className="mt-4 leading-relaxed text-white/80">
               If something on Discover uses your work without permission, email{" "}
-              <a href={`mailto:${site.contentEmail}`} className="font-bold text-amber underline-offset-4 hover:underline">
+              <a href={`mailto:${site.contentEmail}`} className="font-bold text-amber underline underline-offset-4 hover:decoration-2">
                 {site.contentEmail}
               </a>{" "}
               with a link to the listing, what you own, and how to reach you. We take the listing down while we look into it, and reply as soon as we can.

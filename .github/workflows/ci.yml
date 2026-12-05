@@ -60,9 +60,6 @@ jobs:
   a11y:
     name: Website accessibility (axe, WCAG 2.2 AA)
     runs-on: ubuntu-latest
-    # Not required yet: it reports what's still failing while the existing violations are fixed.
-    # Remove this line once the job is green, so new violations fail CI.
-    continue-on-error: true
     defaults:
       run:
         working-directory: web

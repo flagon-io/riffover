@@ -38,8 +38,8 @@ export default function DiscoverSkeleton() {
           <div className="min-w-[14rem] flex-1">
             <span className="eyebrow block text-[10px] text-white/50">Search</span>
             <div className="relative mt-1">
-              <Search className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-white/45" />
-              <div className="flex h-11 w-full items-center border-b-2 border-white/20 pr-8 pl-7 font-mono text-[15px] tracking-[0.02em] text-white/40">
+              <Search className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-white/60" />
+              <div className="flex h-11 w-full items-center border-b-2 border-white/20 pr-8 pl-7 font-mono text-[15px] tracking-[0.02em] text-white/60">
                 Title, artist or charter
               </div>
             </div>

@@ -121,7 +121,7 @@ export default function Nav() {
                   className="flex h-14 items-center justify-between border-b border-white/10 text-sm font-bold uppercase tracking-[0.12em] text-white/80 aria-[current=page]:text-amber"
                 >
                   {p.label}
-                  <span aria-hidden="true" className="text-white/30">→</span>
+                  <span aria-hidden="true" className="text-white/60">→</span>
                 </Link>
               </li>
             ))}
@@ -132,13 +132,13 @@ export default function Nav() {
                 className="flex h-14 items-center justify-between border-b border-white/10 text-sm font-bold uppercase tracking-[0.12em] text-white/80"
               >
                 Account
-                <span aria-hidden="true" className="text-white/30">→</span>
+                <span aria-hidden="true" className="text-white/60">→</span>
               </Link>
             </li>
             <li>
               <a href={site.repo} rel="noopener" className="flex h-14 items-center justify-between text-sm font-bold uppercase tracking-[0.12em] text-white/80">
                 GitHub
-                <span aria-hidden="true" className="text-white/30">↗</span>
+                <span aria-hidden="true" className="text-white/60">↗</span>
               </a>
             </li>
           </ul>

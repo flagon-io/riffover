@@ -226,7 +226,14 @@ function rehypeDocs(published: ReadonlySet<string>, out: { toc: TocEntry[]; head
         ];
         parent.children[index] = el("div", { className: ["code-block"] }, [el("div", { className: ["code-head"] }, head), node]);
         return "skip";
+      } else if (node.tagName === "input" && node.properties.type === "checkbox") {
+        // GFM task-list boxes: read-only, so say what the state means instead of leaving an unlabeled control.
+        node.properties.ariaLabel = node.properties.checked ? "Done" : "Not done yet";
       } else if (node.tagName === "table" && parent && index !== undefined) {
+        // An empty corner cell (a row-label column) is a data cell, not a header with no name.
+        visit(node, "element", (cell: Element) => {
+          if (cell.tagName === "th" && !hastToString(cell).trim()) cell.tagName = "td";
+        });
         parent.children[index] = el("div", { className: ["table-wrap"], tabIndex: 0 }, [node]);
         return "skip";
       } else if (node.tagName === "h1" && parent && index !== undefined && !out.heading) {

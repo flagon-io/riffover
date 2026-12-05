@@ -162,7 +162,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
             Search
           </label>
           <div className="group/search relative mt-1">
-            <Search className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-white/45 group-focus-within/search:text-amber" aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-white/60 group-focus-within/search:text-amber" aria-hidden="true" />
             <input
               id={searchId}
               type="search"
@@ -370,7 +370,7 @@ function FilterRow({ f, s, query, items, onToggle }: { f: FilterDef; s: MarketSt
           {f.label}
           {f.kind !== "single" && <span className="sr-only"> (pick any)</span>}
         </p>
-        {f.hint && <p className="mt-1 hidden text-xs text-white/40 sm:block">{f.hint}</p>}
+        {f.hint && <p className="mt-1 hidden text-xs text-white/60 sm:block">{f.hint}</p>}
       </div>
       {f.kind === "single" ? (
         <ToggleGroup type="single" value={picked[0] ?? ""} onValueChange={(v) => onToggle(v || picked[0])} aria-labelledby={id} className="w-full flex-col items-stretch gap-1 pr-3">
@@ -496,7 +496,7 @@ function Pages({ page, pages, onPage }: { page: number; pages: number; onPage: (
       </button>
       {near.map((p, n) => (
         <span key={p} className="flex items-center gap-2">
-          {n > 0 && p - near[n - 1] > 1 && <span className="text-white/40" aria-hidden="true">…</span>}
+          {n > 0 && p - near[n - 1] > 1 && <span className="text-white/60" aria-hidden="true">…</span>}
           <button
             type="button"
             onClick={() => go(p)}
