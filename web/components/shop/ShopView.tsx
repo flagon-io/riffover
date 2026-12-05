@@ -41,7 +41,7 @@ export default function ShopView({ category }: { category?: Category }) {
                   <h2 id={`shop-${id}`} className="text-3xl font-bold uppercase tracking-tight sm:text-4xl">
                     {cat.title}
                   </h2>
-                  <Link href={cat.href} className="text-sm font-bold uppercase tracking-[0.12em] text-neutral-500 hover:text-neutral-950">
+                  <Link href={cat.href} className="text-sm font-bold uppercase tracking-[0.12em] text-neutral-600 hover:text-neutral-950">
                     See all →
                   </Link>
                 </div>
@@ -57,7 +57,7 @@ export default function ShopView({ category }: { category?: Category }) {
             </section>
           );
         })}
-        <p className="mx-auto max-w-7xl px-5 pb-16 text-sm text-neutral-500 sm:px-8">
+        <p className="mx-auto max-w-7xl px-5 pb-16 text-sm text-neutral-600 sm:px-8">
           {disclosure} See each listing for photos and the current price.{" "}
           Tried one of these with Riffover?{" "}
           <a href={`${site.repo}/issues`} rel="noopener" className="underline underline-offset-4 hover:text-neutral-950">
@@ -93,7 +93,7 @@ function Filters({ active }: { active?: Category }) {
                 }`}
               >
                 {t.label}
-                <span className={on ? "text-black/55" : "text-white/40"}>{count}</span>
+                <span className={on ? "text-black/70" : "text-white/60"}>{count}</span>
               </Link>
             </li>
           );
@@ -112,7 +112,7 @@ function Guide() {
   ];
   return (
     <section className="mx-auto max-w-7xl px-5 pt-12 sm:px-8 sm:pt-14" aria-labelledby="guide-title">
-      <h2 id="guide-title" className="text-xs font-bold uppercase tracking-[0.22em] text-neutral-500">
+      <h2 id="guide-title" className="text-xs font-bold uppercase tracking-[0.22em] text-neutral-600">
         Which guitar?
       </h2>
       <ul className="mt-4 grid gap-4 md:grid-cols-3">
@@ -146,7 +146,7 @@ function ProductCard({ p }: { p: Product }) {
       </div>
 
       <div className="mt-5 flex flex-1 flex-col">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-neutral-500">{p.edition}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-neutral-600">{p.edition}</p>
         <h3 className="mt-1.5 text-xl font-bold uppercase tracking-tight">
           {main ? (
             <a href={main.href} target="_blank" rel="sponsored noopener" className="hover:underline hover:underline-offset-4">
@@ -187,7 +187,7 @@ function ProductCard({ p }: { p: Product }) {
               Check price on Amazon <span aria-hidden="true">↗</span>
             </a>
           ) : (
-            <span className="inline-flex h-11 w-full items-center justify-center rounded-md border border-neutral-300 text-xs font-bold uppercase tracking-[0.08em] text-neutral-500">
+            <span className="inline-flex h-11 w-full items-center justify-center rounded-md border border-neutral-300 text-xs font-bold uppercase tracking-[0.08em] text-neutral-600">
               Not for sale yet
             </span>
           )}
@@ -200,8 +200,8 @@ function ProductCard({ p }: { p: Product }) {
 function SetupChip({ setup }: { setup: Setup }) {
   const s =
     setup === "default"
-      ? { c: "#1f9d55", bg: "#e3f6ea", label: "Default layout · no setup expected" }
-      : { c: "#9a6a00", bg: "#fdf1d3", label: "Bind once in Riffover" };
+      ? { c: "#157a41", bg: "#e3f6ea", label: "Default layout · no setup expected" }
+      : { c: "#7a5300", bg: "#fdf1d3", label: "Bind once in Riffover" };
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold" style={{ color: s.c, background: s.bg }}>
       <span className="size-1.5 rounded-full" style={{ background: s.c }} />
@@ -217,7 +217,7 @@ function SetupPill({ setup, tested = false }: { setup: Setup; tested?: boolean }
       {tested ? (
         <span className="font-bold text-neutral-700">✓ Tested with Riffover</span>
       ) : (
-        <span className="text-neutral-400">Not tested with Riffover yet</span>
+        <span className="text-neutral-600">Not tested with Riffover yet</span>
       )}
     </p>
   );
@@ -279,7 +279,7 @@ function Featured({ p }: { p: Product }) {
           )}
         </div>
         <div className="flex flex-col p-7 sm:p-10">
-          <p className="text-xs font-bold uppercase tracking-[0.22em] text-neutral-500">Featured guitar</p>
+          <p className="text-xs font-bold uppercase tracking-[0.22em] text-neutral-600">Featured guitar</p>
           <h2 id="featured-title" className="mt-3 font-display text-5xl uppercase leading-[0.95] sm:text-6xl">
             {p.name}
           </h2>

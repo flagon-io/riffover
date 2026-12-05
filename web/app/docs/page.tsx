@@ -51,7 +51,7 @@ export default async function DocsIndex() {
                   <Link href={`/docs/${d.slug}`} className="group grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] sm:items-baseline">
                     <span className="font-display text-2xl uppercase leading-tight text-white transition-colors group-hover:text-amber sm:text-[1.7rem]">{d.title}</span>
                     <span className="text-sm leading-relaxed text-white/65">{d.description}</span>
-                    <span aria-hidden="true" className="hidden font-mono text-[11px] uppercase tracking-[0.24em] text-white/40 transition-colors group-hover:text-amber sm:block">
+                    <span aria-hidden="true" className="hidden font-mono text-[11px] uppercase tracking-[0.24em] text-white/60 transition-colors group-hover:text-amber sm:block">
                       Read →
                     </span>
                   </Link>

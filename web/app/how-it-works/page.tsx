@@ -1,4 +1,5 @@
 import Closer from "@/components/sections/Closer";
+import Related from "@/components/sections/Related";
 import Steps from "@/components/sections/Steps";
 import { WorksWith } from "@/components/sections/Statement";
 import { pageMetadata } from "@/lib/meta";
@@ -16,6 +17,13 @@ export default function HowItWorks() {
     <>
       <Steps as="h1" />
       <WorksWith />
+      <Related
+        links={[
+          { href: "/features", title: "Features", line: "Guitar or drums, four difficulties, Surge and real guitar controllers." },
+          { href: "/faq", title: "FAQ", line: "Which music apps work, what happens to your audio, and latency." },
+          { href: "/docs/creating-content", title: "Make a chart", line: "Make songs and charts of your own and share them on Discover." },
+        ]}
+      />
       <Closer />
     </>
   );

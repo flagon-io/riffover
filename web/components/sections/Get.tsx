@@ -24,7 +24,7 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
       ],
       callout: (
         <div className="mx-auto mt-8 max-w-xl border-t border-white/10 pt-6 text-left text-sm leading-relaxed">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/45">Before you install</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-white/60">Before you install</p>
           <ul className="mt-3 space-y-1.5 text-white/60">
             <li>
               <b className="text-white/85">Unsigned:</b> if Windows SmartScreen warns you, choose More info, then Run anyway.
@@ -61,14 +61,14 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
       id: "macos",
       name: "macOS",
       supported: false,
-      note: "The game runs on a Mac; following your music app and listening to it there is still to build.",
+      note: "Planned. Charts and Discover songs carry straight over; following your music app and learning songs on a Mac are still to build.",
       options: [],
     },
     {
       id: "linux",
       name: "Linux",
       supported: false,
-      note: "The game runs on Linux; following players over MPRIS and listening through PipeWire are still to build.",
+      note: "Planned. Charts and Discover songs carry straight over; following players over MPRIS and learning songs through PipeWire are still to build.",
       options: [],
     },
   ];
@@ -98,7 +98,7 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
           aside={
             <Link href="/changelog" className="flex items-center gap-2 px-2 text-xs font-bold uppercase tracking-[0.12em] text-white/55 transition-colors hover:text-white">
               <span className="size-1.5 rounded-full bg-amber" />v{latest.version}
-              <span className="text-white/35">Changelog →</span>
+              <span className="text-white/55">Changelog →</span>
             </Link>
           }
         />
@@ -110,13 +110,13 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
             <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-lane-green shadow-[0_0_8px_#3ddc84]" />
             <span>
               <span className="block font-bold text-white/85">{r.label}</span>
-              <span className="mt-0.5 block text-white/45">{r.short}</span>
+              <span className="mt-0.5 block text-white/60">{r.short}</span>
             </span>
           </li>
         ))}
       </ul>
 
-      <p className="reveal mt-12 text-center text-sm text-white/40">
+      <p className="reveal mt-12 text-center text-sm text-white/60">
         MIT licensed.{" "}
         <a href={site.repo} rel="noopener" className="underline underline-offset-4 hover:text-white">
           Build it from source

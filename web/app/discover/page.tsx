@@ -19,11 +19,11 @@ export const metadata = pageMetadata({
 export default function Discover() {
   return (
     <>
-      <section className="relative overflow-hidden bg-ink px-5 pt-24 sm:pt-32">
+      <section className="relative overflow-hidden bg-ink px-5 pt-24 sm:px-8 sm:pt-32">
         <div className="pointer-events-none absolute -top-48 left-1/2 h-96 w-[70rem] -translate-x-1/2 rounded-full bg-hot/10 blur-3xl" aria-hidden="true" />
-        <div className="relative mx-auto max-w-7xl">
+        <div className="relative mx-auto max-w-[76rem]">
           <p className="eyebrow text-amber">
-            Songs and charts <span className="text-white/35">·</span> <span className="text-hot">Free songs, free culture</span>
+            Songs and charts <span className="text-white/55">·</span> <span className="text-hot">Free songs, free culture</span>
           </p>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
             <h1 className="font-display text-6xl leading-[0.9] uppercase sm:text-8xl lg:text-9xl">Discover</h1>
@@ -35,7 +35,7 @@ export default function Discover() {
             </div>
           </div>
         </div>
-        <div className="relative mx-auto mt-8 max-w-7xl border-t border-white/10 pt-6 pb-2">
+        <div className="relative mx-auto mt-8 max-w-[76rem] border-t border-white/10 pt-6 pb-2">
           <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12">
             <p className="max-w-2xl text-lg text-white/75">
               Songs you can play in Riffover with no music app at all: the music, the chart and the credits in one download. Every song with audio here is
@@ -58,8 +58,8 @@ export default function Discover() {
           </div>
         </div>
       </section>
-      <section id="listings" aria-labelledby="listings-title" className="scroll-mt-20 bg-ink px-5 pt-10 pb-20 sm:pt-14">
-        <div className="mx-auto max-w-7xl">
+      <section id="listings" aria-labelledby="listings-title" className="scroll-mt-20 bg-ink px-5 pt-10 pb-20 sm:px-8 sm:pt-14">
+        <div className="mx-auto max-w-[76rem]">
           <h2 id="listings-title" className="sr-only">
             Songs and charts
           </h2>

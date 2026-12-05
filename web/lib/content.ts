@@ -29,7 +29,7 @@ export const features = [
   {
     color: "#ff2e88",
     title: "Your audio stays home",
-    body: "Learning and playing songs needs no account and no API keys. Riffover reads what Windows already knows about your music and analyzes the audio on your PC. That audio is never saved or uploaded, and it's gone the moment the chart is built.",
+    body: "Learning and playing songs needs no account and no API keys. Riffover reads what your computer already knows about your music and analyzes the audio on your PC. That audio is never saved or uploaded, and it's gone the moment the chart is built.",
   },
   {
     color: lanes.green,
@@ -44,7 +44,7 @@ export const features = [
   {
     color: lanes.red,
     title: "Yours to keep",
-    body: "No login to play, and nothing that expires. Your charts, songs and scores are plain files on your PC, and the game is open source. If our servers ever go away, Riffover keeps working, and says plainly what it can't reach.",
+    body: "No account needed to play, and nothing that expires. Your charts, songs and scores are plain files on your PC, and the game is open source. If our servers ever go away, Riffover keeps working, and says plainly what it can't reach.",
   },
 ];
 
@@ -165,7 +165,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "What happens if Riffover's servers go down?",
-    a: "You keep playing. There's no login and no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Online parts like Discover say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
+    a: "You keep playing. No account is needed to play and there's no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Online parts like Discover say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
   },
   {
     q: "Can I fail a song?",
@@ -176,7 +176,7 @@ export const faqs: Faq[] = [
     a: "In a plain folder on your PC: %APPDATA%\\Riffover on Windows. Charts, downloaded songs, scores and settings all live there and survive updates and uninstalls. Back it up or copy it to another PC whenever you like.",
   },
   {
-    q: "Mac? Linux?",
-    a: "Both are planned. The game itself already runs anywhere Godot does. What's missing is the bridge to each OS's media controls and audio capture.",
+    q: "Mac? Linux? Phones?",
+    a: "Windows is the only build today. macOS and Linux are planned, and phones and tablets may follow one day. Playing community charts and Discover songs is the portable part: the game itself already runs anywhere Godot does. Learning a song from whatever's playing is the part that needs each system's media controls and audio capture, and today that's built for Windows only.",
   },
 ];

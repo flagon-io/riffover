@@ -37,7 +37,7 @@ export function website(): Thing {
 }
 
 /**
- * The game: free, open source, for Windows. A VideoGame is also a SoftwareApplication, so it carries the
+ * The game: free and open source. operatingSystem says where it runs today (Windows), not what it is. A VideoGame is also a SoftwareApplication, so it carries the
  * application fields search engines read (operatingSystem, applicationCategory, offers).
  */
 export function videoGame({ downloadUrl }: { downloadUrl?: string } = {}): Thing {

@@ -84,15 +84,15 @@ function FooterAnchor({ href, label }: FooterLink) {
 
 export default async function Footer() {
   return (
-    <footer className="border-t border-white/10 bg-black px-5 pt-14 pb-10">
-      <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-16">
+    <footer className="border-t border-white/10 bg-black px-5 pt-14 pb-10 sm:px-8">
+      <div className="mx-auto grid max-w-[76rem] gap-12 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-16">
         <div>
           <Link href="/" className="block w-fit" aria-label="Riffover home">
             <Wordmark detail="flat" className="h-10 w-auto" />
           </Link>
           <GemRow size={10} className="mt-5 flex w-fit" />
           <p className="mt-6 max-w-xs text-sm leading-relaxed text-white/70">
-            A free, open-source rhythm game for Windows. A game by{" "}
+            A free, open-source rhythm game for your computer. A game by{" "}
             <a href={site.company.url} rel="noopener" className="font-semibold text-white underline decoration-amber/60 underline-offset-4 hover:decoration-amber">
               Flagon, Inc.
             </a>
@@ -118,7 +118,7 @@ export default async function Footer() {
         </nav>
       </div>
 
-      <div className="mx-auto mt-14 max-w-7xl border-t border-white/10 pt-6 text-xs text-white/60">
+      <div className="mx-auto mt-14 max-w-[76rem] border-t border-white/10 pt-6 text-xs text-white/60">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="whitespace-nowrap">
             © {await year()}{" "}

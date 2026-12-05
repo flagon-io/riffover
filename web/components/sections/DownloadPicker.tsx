@@ -70,12 +70,12 @@ export default function DownloadPicker({
                 aria-selected={on}
                 onClick={() => setChosen(s.id)}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-[13px] font-semibold transition-colors sm:flex-none sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-sm ${
-                  on ? "bg-white text-black" : s.supported ? "text-white/75 hover:text-white" : "text-white/35 hover:text-white/60"
+                  on ? "bg-white text-black" : s.supported ? "text-white/75 hover:text-white" : "text-white/60 hover:text-white/80"
                 }`}
               >
                 <span className="hidden sm:inline [&>svg]:size-4">{icons[s.id]}</span>
                 {s.name}
-                {!s.supported && <span className={`text-[9px] font-bold uppercase tracking-[0.14em] ${on ? "text-black/50" : "text-white/30"}`}>Soon</span>}
+                {!s.supported && <span className={`text-[9px] font-bold uppercase tracking-[0.14em] ${on ? "text-black/50" : "text-white/55"}`}>Soon</span>}
               </button>
             );
           })}
@@ -111,7 +111,7 @@ export default function DownloadPicker({
               ),
             )
           ) : (
-            <span className={`${button} border border-white/10 text-white/35`}>Planned</span>
+            <span className={`${button} border border-white/10 text-white/55`}>Planned</span>
           )}
         </div>
         {current.supported && current.callout}

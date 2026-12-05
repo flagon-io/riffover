@@ -20,7 +20,7 @@ export function Statement() {
           <strong className="text-white">four difficulties</strong>.
         </p>
         <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em] text-white">
-          Free &amp; open source · Windows 10 &amp; 11 · Pre-alpha
+          Free &amp; open source · On Windows now, more to come · Pre-alpha
         </p>
         <Button href="/download" className="mt-6">
           Get Riffover
@@ -63,7 +63,7 @@ export function WorksWith() {
   return (
     <section className="bg-paper px-5 py-20 text-neutral-950 sm:py-24">
       <div className="reveal mx-auto max-w-5xl text-center">
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-neutral-500">Works with</p>
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-neutral-600">Works with</p>
         <h2 className="mt-3 text-3xl font-bold uppercase tracking-tight sm:text-4xl">What you already have</h2>
       </div>
       <ul className="reveal mx-auto mt-12 grid max-w-5xl grid-cols-2 border border-amber/70 md:grid-cols-4">
