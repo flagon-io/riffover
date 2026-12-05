@@ -114,3 +114,15 @@ describe("checkout with a Stripe key", () => {
     expect(await paidCheckout("not-a-session")).toBeNull();
   });
 });
+
+describe("price copy", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("says pay what you want only while paying is on, and free otherwise", async () => {
+    const { priceSentence, priceClause } = await import("@/lib/server/price");
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    expect(priceSentence()).toBe("Free to download.");
+    expect(priceClause()).toBe("it's free");
+    vi.stubEnv("STRIPE_SECRET_KEY", "rk_live_0123456789abcdef");
+    expect(priceSentence()).toBe("Pay what you want, even nothing.");
+  });
+});

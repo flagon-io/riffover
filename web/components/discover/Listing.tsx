@@ -4,6 +4,7 @@ import { Button } from "@/components/ui";
 import { contentsLine, formatLabel, formatLength, formatSize, freeToKeep, kindCopy, type MarketItem } from "@/lib/discover/listings";
 import { chartLine, Cover, DifficultyTable, KeepBadge, KindTag, sourceLabel, StatRow } from "./Bits";
 import CopyButton from "./CopyButton";
+import { priceClause } from "@/lib/server/price";
 
 /**
  * A listing page in the game's console language: the song card from FREE SONGS (eyebrow, Anton title,
@@ -40,7 +41,7 @@ export function OpenInRiffover({ item }: { item: MarketItem }) {
         <Link href="/download" className="text-amber underline underline-offset-4 hover:decoration-2">
           Download it
         </Link>
-        : pay what you want, even nothing, on Windows for now. Nothing happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the
+        : {priceClause()}, on Windows for now. Nothing happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the
         app.
       </p>
     </div>

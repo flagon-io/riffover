@@ -4,6 +4,7 @@ import { GemRow } from "@/components/ui";
 import Wordmark from "@/components/Wordmark";
 import FooterAccount from "./FooterAccount";
 import { site } from "@/lib/site";
+import { priceSentence } from "@/lib/server/price";
 
 /** Cached into the static shell; the year refreshes on the next deploy. */
 async function year() {
@@ -94,7 +95,7 @@ export default async function Footer() {
           </Link>
           <GemRow size={10} className="mt-5 flex w-fit" />
           <p className="mt-6 max-w-xs text-sm leading-relaxed text-white/70">
-            An open-source rhythm game for your computer. Pay what you want, even nothing. A game by{" "}
+            An open-source rhythm game for your computer. {priceSentence()} A game by{" "}
             <a href={site.company.url} rel="noopener" className="whitespace-nowrap font-semibold text-white underline decoration-amber/60 underline-offset-4 hover:decoration-amber">
               Flagon, Inc.
             </a>

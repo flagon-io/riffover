@@ -1,8 +1,11 @@
 import { type HeadingLevel, SectionHeading } from "@/components/ui";
-import { faqs } from "@/lib/content";
+import { costAnswerFree, costQuestion, faqs as allFaqs } from "@/lib/content";
 import { JsonLd, faqPage } from "@/lib/jsonld";
+import { payWhatYouWant } from "@/lib/server/price";
 
 export default function Faq({ as = "h2" }: { as?: HeadingLevel }) {
+  // With paying switched off, the cost answer says free instead of describing a slider that isn't there.
+  const faqs = payWhatYouWant() ? allFaqs : allFaqs.map((f) => (f.q === costQuestion ? { ...f, a: costAnswerFree } : f));
   return (
     <section id="faq" className="bg-paper px-5 py-24 text-neutral-950 sm:py-32">
       <SectionHeading as={as} tone="light" eyebrow="Roadie notes" title="Questions" />

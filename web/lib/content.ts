@@ -126,9 +126,15 @@ export const requirements = [
 
 export type Faq = { q: string; a: string };
 
+export const costQuestion = "What does it cost?";
+
+/** The cost answer when paying is switched off (no Stripe key): see lib/server/price.ts. */
+export const costAnswerFree =
+  "Nothing. Riffover is free and open source, and every build on GitHub is free to download.";
+
 export const faqs: Faq[] = [
   {
-    q: "What does it cost?",
+    q: costQuestion,
     a: "Whatever you want to pay. The download page suggests $10, and you can slide it all the way to $0: Riffover is open source, so it's the same game at any price, and paying supports its development. Paying unlocks nothing extra, and the code and every build on GitHub stay free.",
   },
   {

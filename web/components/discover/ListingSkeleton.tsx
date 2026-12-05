@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Loading, SkeletonBlock, SkeletonLine, SkeletonText } from "@/components/skeleton";
 import { kindCopy } from "@/lib/discover/listings";
+import { priceClause } from "@/lib/server/price";
 
 /**
  * A listing page while it loads (catalog songs and uploads alike): the hero's square cover and its
@@ -37,7 +38,7 @@ export default function ListingSkeleton() {
             </div>
             <p className="mt-4 max-w-xl text-sm">
               <SkeletonText>
-                The game opens the song and asks before it downloads anything (00.0 MB). Don&apos;t have Riffover? Download it: pay what you want, even nothing, on Windows for now. Nothing
+                The game opens the song and asks before it downloads anything (00.0 MB). Don&apos;t have Riffover? Download it: {priceClause()}, on Windows for now. Nothing
                 happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the app.
               </SkeletonText>
             </p>
