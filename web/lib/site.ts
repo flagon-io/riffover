@@ -33,6 +33,7 @@ export const pages = [
   { href: "/marketplace", label: "Marketplace" },
   { href: "/shop", label: "Shop" },
   { href: "/faq", label: "FAQ" },
+  { href: "/docs", label: "Docs" },
   { href: "/download", label: "Download" },
   { href: "/changelog", label: "Changelog" },
 ] as const;

@@ -39,6 +39,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} ${display.variable} ${mono.variable} scroll-smooth antialiased`}>
       <body className="bg-ink font-sans text-white">
+        <a href="#main" className="sr-only z-[80] bg-amber px-4 py-2 text-sm font-bold text-black focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+          Skip to content
+        </a>
         <div id="top" className="relative z-[60] bg-amber text-black">
           <p className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-2 px-5 text-center text-[11px] font-bold uppercase tracking-[0.14em] sm:text-xs">
             <span className="hidden sm:inline">Pre-alpha: unstable dev builds, not even early access yet ·</span>
@@ -48,7 +51,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </p>
         </div>
         <Nav />
-        <main>{children}</main>
+        <main id="main" tabIndex={-1} className="outline-none">
+          {children}
+        </main>
         <Footer />
         <Analytics />
       </body>
