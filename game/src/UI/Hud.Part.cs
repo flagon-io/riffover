@@ -6,15 +6,23 @@ namespace Riffover.UI;
 
 /// <summary>
 /// Part select: after picking a song, a player picks an instrument, then a difficulty. The
-/// instruments are three columns across the screen with the focus band sliding between them;
+/// instruments are columns across the screen (three to six: bass, rhythm and keys only show up
+/// when the song's chart has them; columns narrow and type shrinks to fit) with the focus band
+/// sliding between them;
 /// ones the game can't play yet carry a tag instead. Picking one opens its difficulties inside
 /// its own column, and every column stays where it is: with more players, each seat picks in
 /// its own column at the same time. With one player the other columns just dim.
 /// </summary>
 public partial class Hud
 {
-    private const float PartColumnWidth = 352;
+    private const float PartMaxColumnWidth = 352;
     private const float PartColumnGap = 24;
+    private const float PartStageWidth = 1216 - Margin;
+    private const int PartMaxColumns = 6;
+
+    /// <summary>The current column width (set by <see cref="LayoutPart"/> for the number of instruments offered).</summary>
+    private float PartColumnWidth = PartMaxColumnWidth;
+    private int _partLayoutCount = -1;
     private const float PartHeight = 440;
     private const float PartDiffTop = 122;
     private const float PartDiffRowHeight = 60;
@@ -25,9 +33,10 @@ public partial class Hud
     private Label _partArtist = null!;
     private Label _partStepText = null!;
     private Control _partDiff = null!;
+    private Control _partCta = null!;
     private Label _partDiffEyebrow = null!;
     private FocusBand _partBand = null!, _partDiffBand = null!;
-    private readonly List<(Control Column, Drawn Icon, Label Tag, Label Name, Label Blurb, Label Best)> _partCards = new();
+    private readonly List<(MarginContainer Column, Drawn Icon, Label Tag, Label Name, Label Blurb, Label Best)> _partCards = new();
     private readonly List<(Control Row, Label Name, Label Notes, Label Best, Drawn Meter)> _partRows = new();
 
     private void BuildPart(Control root)
@@ -55,11 +64,11 @@ public partial class Hud
         rule.OffsetBottom = 121;
         _part.AddChild(rule);
 
-        var stage = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(1216 - Margin, PartHeight) };
+        var stage = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(PartStageWidth, PartHeight) };
         _partBand = new FocusBand { Slant = 24, Speed = 22 };
         _partBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         stage.AddChild(_partBand);
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < PartMaxColumns; i++)
         {
             stage.AddChild(PartColumn(i));
         }
@@ -150,7 +159,7 @@ public partial class Hud
             _partRows.Add((row, name, notes, best, meter));
         }
 
-        var cta = Row(12);
+        var cta = _partCta = Row(12);
         cta.AddChild(Glyphs.Make("Enter", 26));
         cta.AddChild(Brand.Text("START", Brand.Display, 30, Brand.Amber));
         cta.Position = new Vector2(28, 26 + 4 * PartDiffRowHeight + 14);
@@ -159,9 +168,71 @@ public partial class Hud
         return view;
     }
 
+    /// <summary>
+    /// Size the columns for <paramref name="count"/> instruments: as wide as they can be (at most
+    /// the three-column width), with smaller type and a stacked difficulty row when narrow.
+    /// </summary>
+    private void LayoutPart(int count)
+    {
+        if (count == _partLayoutCount)
+        {
+            return;
+        }
+
+        _partLayoutCount = count;
+        var n = Math.Clamp(count, 1, PartMaxColumns);
+        PartColumnWidth = Math.Min(PartMaxColumnWidth, (PartStageWidth - PartColumnGap * (n - 1)) / n);
+        var compact = PartColumnWidth < 300;
+        var pad = compact ? 16 : 28;
+        var inner = PartColumnWidth - 2 * pad;
+        for (var i = 0; i < _partCards.Count; i++)
+        {
+            var (column, icon, _, name, blurb, best) = _partCards[i];
+            column.Position = new Vector2(i * (PartColumnWidth + PartColumnGap), 0);
+            column.Size = new Vector2(PartColumnWidth, PartHeight);
+            column.AddThemeConstantOverride("margin_left", pad);
+            column.AddThemeConstantOverride("margin_right", pad);
+            icon.CustomMinimumSize = new Vector2(inner, compact ? 140 : 170);
+            name.AddThemeFontSizeOverride("font_size", compact ? (PartColumnWidth < 200 ? 30 : 38) : 48);
+            blurb.AddThemeFontSizeOverride("font_size", compact ? 13 : 15);
+            Lines(blurb, inner, compact ? 5 : 4);
+            Lines(best, inner, compact ? 2 : 1);
+        }
+
+        var width = PartColumnWidth - 24;
+        _partDiff.Size = new Vector2(width, PartHeight - PartDiffTop);
+        _partDiffEyebrow.Position = new Vector2(pad, 0);
+        foreach (var (row, name, notes, best, meter) in _partRows)
+        {
+            row.Size = new Vector2(width, PartDiffRowHeight);
+            name.Position = new Vector2(pad, compact ? 2 : 4);
+            name.AddThemeFontSizeOverride("font_size", compact ? 24 : 32);
+            notes.Visible = !compact;
+            meter.Visible = !compact;
+            if (compact)
+            {
+                // Best score under the name: there's no room beside it.
+                best.HorizontalAlignment = HorizontalAlignment.Left;
+                best.Position = new Vector2(pad, 32);
+                best.Size = new Vector2(width - pad - 8, 18);
+                best.AddThemeFontSizeOverride("font_size", 12);
+            }
+            else
+            {
+                best.HorizontalAlignment = HorizontalAlignment.Right;
+                best.Position = new Vector2(width - 200, 14);
+                best.Size = new Vector2(176, 20);
+                best.AddThemeFontSizeOverride("font_size", 14);
+            }
+        }
+
+        _partCta.Position = new Vector2(pad, 26 + 4 * PartDiffRowHeight + 14);
+    }
+
     private void ApplyPart()
     {
         var m = _m;
+        LayoutPart(m.PartCards.Count);
         var choosing = m.PartStep == 0;
         _partEyebrow.Text = $"{m.PartPlayer}  ·  CHOOSE YOUR PART".ToUpperInvariant();
         _partStepText.Text = choosing ? "·  INSTRUMENT" : "·  DIFFICULTY";
@@ -172,6 +243,8 @@ public partial class Hud
         for (var i = 0; i < _partCards.Count; i++)
         {
             var (column, icon, tag, name, blurb, best) = _partCards[i];
+            // Re-applied every update: a size set while the old (wider) minimum is still cached gets clamped to it.
+            column.Size = new Vector2(PartColumnWidth, PartHeight);
             var c = i < m.PartCards.Count ? m.PartCards[i] : null;
             column.Visible = c != null;
             if (c == null)
@@ -213,7 +286,7 @@ public partial class Hud
             return;
         }
 
-        _partDiffEyebrow.Text = $"{m.PartPlayer}  ·  DIFFICULTY".ToUpperInvariant();
+        _partDiffEyebrow.Text = PartColumnWidth < 300 ? "DIFFICULTY" : $"{m.PartPlayer}  ·  DIFFICULTY".ToUpperInvariant();
         for (var i = 0; i < _partRows.Count; i++)
         {
             var (_, name, notes, best, meter) = _partRows[i];
@@ -239,28 +312,66 @@ public partial class Hud
         var ink = card is { Playable: false } ? new Color(1, 1, 1, 0.28f) : lit ? new Color(0.04f, 0.03f, 0.06f) : on ? Brand.AmberHot : new Color(1, 1, 1, 0.85f);
         var fill = new Color(ink, ink.A * 0.14f);
         var c = d.Size / 2;
-        switch (index)
+        // The art fits a 236 × 170 box; narrower columns scale it down about the middle.
+        var k = Math.Min(1f, Math.Min(d.Size.X / 236f, d.Size.Y / 170f));
+        d.DrawSetTransform(c * (1 - k), 0, new Vector2(k, k));
+        switch (card?.Icon ?? "guitar")
         {
-            case 0: // guitar: body, sound hole, neck, headstock, strings
-                d.DrawSetTransform(c + new Vector2(0, 10), -0.6f);
+            case "keys": // a keyboard: white keys, black keys, a panel
+                {
+                    var board = new Rect2(c + new Vector2(-110, -34), new Vector2(220, 80));
+                    d.DrawRect(board, fill);
+                    d.DrawRect(board, ink, false, 3);
+                    d.DrawRect(new Rect2(c + new Vector2(-100, -24), new Vector2(60, 10)), new Color(ink, ink.A * 0.6f));
+                    d.DrawCircle(c + new Vector2(70, -19), 5, new Color(ink, ink.A * 0.6f));
+                    d.DrawCircle(c + new Vector2(90, -19), 5, new Color(ink, ink.A * 0.6f));
+                    for (var w = 0; w <= 10; w++)
+                    {
+                        var x = -100 + w * 20f;
+                        d.DrawLine(c + new Vector2(x, -4), c + new Vector2(x, 38), ink, 2, true);
+                    }
+
+                    d.DrawLine(c + new Vector2(-100, -4), c + new Vector2(100, -4), ink, 2, true);
+                    d.DrawLine(c + new Vector2(-100, 38), c + new Vector2(100, 38), ink, 2, true);
+                    foreach (var b in new[] { 0, 1, 3, 4, 5, 7, 8 })
+                    {
+                        d.DrawRect(new Rect2(c + new Vector2(-100 + b * 20 + 13, -4), new Vector2(14, 25)), ink);
+                    }
+                }
+
+                break;
+            case "guitar" or "bass" or "rhythm": // body, sound hole (not on electric shapes), neck, headstock, strings
+                var bass = card?.Icon == "bass";
+                var electric = card?.Icon != "guitar";
+                d.DrawSetTransform(c * (1 - k) + (c + new Vector2(0, 10)) * k, card?.Icon == "rhythm" ? 0.6f : -0.6f, new Vector2(k, k));
                 d.DrawCircle(new Vector2(0, 30), 30, fill);
                 d.DrawCircle(new Vector2(0, -4), 22, fill);
                 d.DrawArc(new Vector2(0, 30), 30, -0.25f, Mathf.Pi + 0.25f, 40, ink, 3, true);
                 d.DrawArc(new Vector2(0, -4), 22, Mathf.Pi + 0.6f, Mathf.Tau - 0.6f, 32, ink, 3, true);
                 d.DrawLine(new Vector2(-21, 12), new Vector2(-29, 23), ink, 3, true);
                 d.DrawLine(new Vector2(21, 12), new Vector2(29, 23), ink, 3, true);
-                d.DrawArc(new Vector2(0, 14), 8, 0, Mathf.Tau, 24, ink, 2.5f, true);
-                d.DrawRect(new Rect2(-5, -86, 10, 66), fill);
-                d.DrawRect(new Rect2(-5, -86, 10, 66), ink, false, 2.5f);
-                d.DrawRect(new Rect2(-8, -104, 16, 18), ink);
-                for (var s = -1; s <= 1; s++)
+                if (!electric)
                 {
-                    d.DrawLine(new Vector2(s * 2.5f, -86), new Vector2(s * 2.5f, 46), new Color(ink, ink.A * 0.6f), 1, true);
+                    d.DrawArc(new Vector2(0, 14), 8, 0, Mathf.Tau, 24, ink, 2.5f, true);
+                }
+                else
+                {
+                    d.DrawRect(new Rect2(-12, 8, 24, 5), ink); // pickups
+                    d.DrawRect(new Rect2(-12, 22, 24, 5), ink);
+                }
+
+                var top = bass ? -112 : -86; // a bass has the longer neck
+                d.DrawRect(new Rect2(-5, top, 10, -20 - top), fill);
+                d.DrawRect(new Rect2(-5, top, 10, -20 - top), ink, false, 2.5f);
+                d.DrawRect(new Rect2(-8, top - 18, 16, 18), ink);
+                foreach (var s in bass ? new[] { -1.5f, 1.5f } : new[] { -2.5f, 0f, 2.5f })
+                {
+                    d.DrawLine(new Vector2(s, top), new Vector2(s, 46), new Color(ink, ink.A * 0.6f), 1, true);
                 }
 
                 d.DrawRect(new Rect2(-10, 44, 20, 4), ink);
                 break;
-            case 1: // drums: kick, two toms, a cymbal on a stand
+            case "drums": // kick, two toms, a cymbal on a stand
                 d.DrawCircle(c + new Vector2(0, 26), 36, fill);
                 d.DrawArc(c + new Vector2(0, 26), 36, 0, Mathf.Tau, 48, ink, 3, true);
                 d.DrawArc(c + new Vector2(0, 26), 12, 0, Mathf.Tau, 24, new Color(ink, ink.A * 0.6f), 2, true);

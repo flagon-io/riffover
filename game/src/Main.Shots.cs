@@ -107,6 +107,13 @@ public partial class Main
                 _partStep = _shot == "part-difficulty" ? 1 : 0;
                 _partInstrument = _shot == "part-soon" ? 1 : 0;
                 break;
+            case "part-six" or "part-six-difficulty" when song != null:
+                // A song whose chart has every part: six columns (bass picked, for the difficulty shot).
+                var every = Enum.GetValues<Instrument>().Where(i => i != Instrument.Vocals).ToDictionary(i => i, _ => new[] { 120, 240, 360, 480 });
+                EnterPartSelect(song with { Parts = every }, Phase.Setlist);
+                _partInstrument = 1;
+                _partStep = _shot == "part-six-difficulty" ? 1 : 0;
+                break;
             case "settings":
                 _phase = Phase.Settings;
                 break;

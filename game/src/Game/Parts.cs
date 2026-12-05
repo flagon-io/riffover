@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Riffover.Charts;
 
 namespace Riffover.Game;
@@ -15,8 +16,11 @@ public readonly record struct Part(Instrument Instrument, Difficulty Difficulty)
 /// <param name="ChartedSince">
 /// The charter version (<see cref="Charts.GeneratorInfo.Version"/>) that first wrote this part.
 /// Generated charts from before it can't have it, so the part is offered as a re-learn instead.
+/// Null: Riffover's charter doesn't write this part (it comes with imported charts).
 /// </param>
-public sealed record InstrumentInfo(Instrument Instrument, string Name, string Blurb, bool Playable = true, string? Soon = null, string ChartedSince = "1.0.0");
+/// <param name="Optional">Only offered on songs whose chart has it (part select shows 3 to 6 columns).</param>
+public sealed record InstrumentInfo(Instrument Instrument, string Name, string Blurb, bool Playable = true, string? Soon = null, string? ChartedSince = "1.0.0",
+    bool Optional = false);
 
 /// <summary>Whether a song's chart can be played on an instrument, and if not, why.</summary>
 public enum PartState
@@ -39,12 +43,22 @@ public static class Instruments
     public static readonly IReadOnlyList<InstrumentInfo> All = new[]
     {
         new InstrumentInfo(Instrument.Guitar, "Guitar", "Frets and strum, on a guitar controller or the keyboard."),
+        new InstrumentInfo(Instrument.Bass, "Bass", "The bass line on five lanes, played like guitar.", ChartedSince: null, Optional: true),
+        new InstrumentInfo(Instrument.Rhythm, "Rhythm", "Rhythm guitar on five lanes, played like guitar.", ChartedSince: null, Optional: true),
+        new InstrumentInfo(Instrument.Keys, "Keys", "The keyboard part on five lanes, played like guitar.", ChartedSince: null, Optional: true),
         new InstrumentInfo(Instrument.Drums, "Drums", "Four pads and a kick. On the keyboard: D F J K and Space. Drum kits are coming.", ChartedSince: "1.1.0"),
         new InstrumentInfo(Instrument.Vocals, "Vocals", "Sing along on a microphone, scored on pitch.", Playable: false,
             Soon: "Microphones are coming."),
     };
 
-    public static InstrumentInfo Info(Instrument instrument) => All[(int)instrument];
+    public static InstrumentInfo Info(Instrument instrument) => All.First(i => i.Instrument == instrument);
+
+    /// <summary>The instruments part select offers for a song: every main one, plus bass, rhythm and keys when its chart has them.</summary>
+    public static List<InstrumentInfo> OfferedFor(Charts.SongEntry? song) =>
+        All.Where(i => !i.Optional || (song != null && song.Has(i.Instrument))).ToList();
+
+    /// <summary>Whether an instrument plays on the five-lane guitar highway (everything but drums and vocals).</summary>
+    public static bool IsGuitarLike(Instrument instrument) => instrument is Instrument.Guitar or Instrument.Bass or Instrument.Rhythm or Instrument.Keys;
 
     /// <summary>
     /// Can this song be played on this instrument? The one check every path into a song goes
@@ -70,7 +84,7 @@ public static class Instruments
             return PartState.ChartTooOld; // from before charts recorded their charter: generated, and old
         }
 
-        if (p.Origin == Charts.ChartOrigin.Generated && p.Generator is { } g
+        if (info.ChartedSince != null && p.Origin == Charts.ChartOrigin.Generated && p.Generator is { } g
             && (!System.Version.TryParse(g.Version, out var made) || !System.Version.TryParse(info.ChartedSince, out var since) || made < since))
         {
             return PartState.ChartTooOld;
@@ -84,6 +98,7 @@ public static class Instruments
     {
         PartState.ComingSoon => ("COMING SOON", info.Soon ?? $"{info.Name} is coming."),
         PartState.ChartTooOld => ("RE-LEARN TO ADD", $"This song was charted before Riffover charted {info.Name.ToLowerInvariant()}. Re-learn it (F5 in the setlist) to add the part; your scores stay."),
+        PartState.NotInChart when info.ChartedSince == null => ("NOT IN THIS CHART", $"Riffover's charter doesn't write {info.Name.ToLowerInvariant()}; it comes with imported charts that have it."),
         PartState.NotInChart => ("NOT IN THIS CHART", $"This chart has no {info.Name.ToLowerInvariant()} part."),
         _ => ("", ""),
     };

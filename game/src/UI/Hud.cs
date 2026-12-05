@@ -93,7 +93,8 @@ public sealed record SongDetail(string Title, string Artist, string Meta, int[] 
 /// <param name="Soon">Why not, when it can't (shown in place of the blurb).</param>
 /// <param name="Ribbon">The tag on a choice that can't be picked ("COMING SOON", "RE-LEARN TO ADD").</param>
 /// <param name="Locked">The game can't play the instrument at all yet (pink tag), as opposed to this chart lacking it (amber).</param>
-public sealed record PartCard(string Name, string Blurb, bool Playable, string Soon, string Best, string Ribbon = "", bool Locked = false);
+/// <param name="Icon">Which instrument icon to draw: "guitar", "bass", "rhythm", "keys", "drums" or "vocals".</param>
+public sealed record PartCard(string Name, string Blurb, bool Playable, string Soon, string Best, string Ribbon = "", bool Locked = false, string Icon = "guitar");
 
 /// <summary>A difficulty on the part-select screen: notes in the chart and the player's best.</summary>
 public sealed record PartRow(string Name, int Notes, string Best);
