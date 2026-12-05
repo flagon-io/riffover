@@ -190,14 +190,16 @@ public partial class Hud
         PartColumnWidth = Math.Min(PartMaxColumnWidth, (PartStageWidth - PartColumnGap * (n - 1)) / n);
         var compact = PartColumnWidth < 300;
         var pad = compact ? 16 : 28;
-        var inner = PartColumnWidth - 2 * pad;
+        // The focus band is 24 narrower than the column: narrow columns keep their text inside it on the right too.
+        var padRight = compact ? pad + 24 : pad;
+        var inner = PartColumnWidth - pad - padRight;
         for (var i = 0; i < _partCards.Count; i++)
         {
             var (column, icon, _, name, blurb, best) = _partCards[i];
             column.Position = new Vector2(i * (PartColumnWidth + PartColumnGap), 0);
             column.Size = new Vector2(PartColumnWidth, PartHeight);
             column.AddThemeConstantOverride("margin_left", pad);
-            column.AddThemeConstantOverride("margin_right", pad);
+            column.AddThemeConstantOverride("margin_right", padRight);
             icon.CustomMinimumSize = new Vector2(inner, compact ? 140 : 170);
             name.AddThemeFontSizeOverride("font_size", compact ? (PartColumnWidth < 200 ? 30 : 38) : 48);
             blurb.AddThemeFontSizeOverride("font_size", compact ? 13 : 15);
@@ -233,6 +235,7 @@ public partial class Hud
         }
 
         _partCta.Position = new Vector2(pad, 26 + 4 * PartDiffRowHeight + 14);
+        _partCta.GetChild<Control>(0).Visible = !compact; // the ENTER key cap: no room beside START (the prompt bar still shows it)
     }
 
     private void ApplyPart()
