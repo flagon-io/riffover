@@ -13,6 +13,7 @@ uniform float energy;     // how excited the room is (the player's performance, 
 uniform float perf;       // the player's performance right now, 0..1
 uniform float burst;      // a big moment (streak, Surge, solo, the end), easing back to 0
 uniform int mode;         // 0 spreads from the front, 1 everyone together, 2 big moments
+uniform float beat_len = 0.5; // seconds per beat: fast songs bounce every other beat
 
 const float SHOULDER_Y = 1.375;
 const float SHOULDER_K = 0.47;
@@ -24,6 +25,8 @@ const float PI_ = 3.14159265;
 
 mat3 rot_x(float a) { float c = cos(a), s = sin(a); return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c, s), vec3(0.0, -s, c)); }
 mat3 rot_z(float a) { float c = cos(a), s = sin(a); return mat3(vec3(c, s, 0.0), vec3(-s, c, 0.0), vec3(0.0, 0.0, 1.0)); }
+
+#include "res://assets/shaders/figure_legs.gdshaderinc"
 
 // Moves one vertex. Returns false if the part is hidden for this person (then v collapses).
 // Also gives the vertex's colour (albedo) and glow (the phone screen).
@@ -62,11 +65,16 @@ bool crowd_rig(inout vec3 v, inout vec3 n, vec4 attr, vec2 deform, vec4 custom, 
 	float phone_w = smoothstep(0.0, 0.006, (pk - 0.3) * 0.55 - phone_at) * step(0.3, pk);
 	float up_w = smoothstep(0.0, 0.01, want * 0.7 - fist_at) * smoothstep(0.54, 0.56, want) * (1.0 - phone_w);
 
-	// The beat, a little late for each person; when the player is on fire, a wave across the room.
-	float ph = beat - lag - smoothstep(0.8, 0.9, perf) * (inst_origin.x + 8.0) * 0.06;
-	float bounce = abs(sin(PI_ * ph));
+	// The beat, a touch late for each person; when the player is on fire, a wave across the room.
+	// One bounce a beat, or every other beat when the song is fast.
+	float ph = beat - lag * 0.6 - smoothstep(0.8, 0.9, perf) * (inst_origin.x + 8.0) * 0.06;
+	float bp = beat_len < 0.4 ? ph * 0.5 : ph;
+	float p = fract(bp);
+	float dip = bounce_dip(p);
 	float half_beat = sin(PI_ * ph * 0.5);
-	float punch = max(0.0, sin(2.0 * PI_ * (beat - lag))) * want;
+	// The head and arms follow the body a little late (overlapping action).
+	float head_dip = bounce_dip(fract(bp - 0.07));
+	float punch = pow(max(0.0, cos(2.0 * PI_ * (fract(bp) - 0.12))), 3.0) * want; // a fist pumped just after the downbeat
 
 	// Hidden parts, and the phone only while filming.
 	bool hidden = part != 255u && (((mask >> part) & 1u) == 0u || (part == 12u && phone_w < 0.5));
@@ -80,7 +88,7 @@ bool crowd_rig(inout vec3 v, inout vec3 n, vec4 attr, vec2 deform, vec4 custom, 
 
 	if (rig == 1u) {
 		// Nods toward the stage on the beat (everyone but the jumpers).
-		float nod = move != 0u ? bounce * 0.16 * (0.3 + want) : 0.0;
+		float nod = head_dip * (move != 0u ? 0.16 * (0.3 + want) : 0.07 * want);
 		mat3 r = rot_x(-nod);
 		v = r * v + NECK;
 		n = r * n;
@@ -109,12 +117,15 @@ bool crowd_rig(inout vec3 v, inout vec3 n, vec4 attr, vec2 deform, vec4 custom, 
 		n = r * n;
 	}
 
-	// The whole person: jumpers jump (straight up), swayers sway, inside half their room.
-	float y = 0.0;
-	if (move == 0u && phone_w < 0.5) {
-		y = bounce * bounce * 0.16 * want;
-	}
-	y = max(y, bounce * 0.04 * want * up_w);
+	// Legs: everyone into it bends their knees on the beat; bouncers deepest, a few at the front
+	// (and the keenest) leave the ground at peak energy. Feet stay planted, so nobody slides.
+	float amp = (move == 0u ? 1.0 : 0.35) * (0.6 + 0.4 * keen) * (phone_w > 0.5 ? 0.4 : 1.0);
+	float drop = dip * (0.03 + 0.08 * want) * amp * smoothstep(0.05, 0.3, want);
+	float stretch = mix(1.0, bounce_stretch(p, dip), want * amp);
+	bool leg = rig == 0u && v.y < HIP_Y && (slot == 4u || slot == 5u); // trousers and shoes
+	v = pose_legs(v, n, leg, knee_angle(drop), stretch);
+	float jumper = move == 0u && phone_w < 0.5 ? smoothstep(0.75, 0.9, want) * step(depth * 0.7 + (1.0 - keen) * 0.5, 0.45) : 0.0;
+	float y = bounce_air(p) * 0.15 * jumper;
 	float sway = 0.0;
 	float shift = 0.0;
 	if (move == 1u) {

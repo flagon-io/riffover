@@ -1098,7 +1098,20 @@ public partial class StageScene : Node3D
     }
 
     /// <summary>Overrides the player's performance for the crowd (screenshots), or null.</summary>
-    public float? CrowdPerfOverride { get; set; }
+    public float? CrowdPerfOverride
+    {
+        get => _crowdPerfOverride;
+        set
+        {
+            _crowdPerfOverride = value;
+            if (value is { } v)
+            {
+                _crowdEnergy = _crowdPerfShown = v; // start there, no easing in
+            }
+        }
+    }
+
+    private float? _crowdPerfOverride;
 
     /// <summary>
     /// The graphics settings the stage owns: crowd density and outlines, light beams, the LED walls'
@@ -1274,6 +1287,7 @@ public partial class StageScene : Node3D
             m.SetShaderParameter("perf", _crowdPerfShown);
             m.SetShaderParameter("burst", _crowdBurst);
             m.SetShaderParameter("mode", (int)CrowdMode);
+            m.SetShaderParameter("beat_len", (float)_beatLen);
         }
 
         _crowdMat.SetShaderParameter("back_boost", MathF.Pow(1 - beatPhase, 3) * 0.3f * _crowdEnergy);

@@ -100,6 +100,8 @@ public static class CrowdModel
     public const float ElbowY = -0.29f;   // arm space: the elbow, straight down from the shoulder
     public const float ForearmLen = 0.25f;
     public const float PhoneBend = 2.35f;
+    public const float HipY = 0.86f;      // legs: the shader bends them at the knee, feet planted
+    public const float KneeY = 0.47f;
 
     /// <summary>Half the width a person needs in figure units, hanging arms included.</summary>
     public const double HalfWidth = 0.33;
@@ -402,6 +404,14 @@ public static class CrowdModel
             Lathe(new[] { (ra, 0f), (rb, d.Length()) }, seg, FromUp(d) * Matrix4x4.CreateTranslation(a));
         }
 
+        /// <summary>A tube with a middle ring at fraction <paramref name="t"/> (radius <paramref name="rm"/>): a joint.</summary>
+        public void Limb(Vector3 a, Vector3 b, float ra, float rb, int seg, float t, float rm)
+        {
+            var d = b - a;
+            var l = d.Length();
+            Lathe(new[] { (ra, 0f), (rm, l * t), (rb, l) }, seg, FromUp(d) * Matrix4x4.CreateTranslation(a));
+        }
+
         /// <summary>A closed cylinder from a to b (a drum, a stand's base).</summary>
         public void Drum(Vector3 a, Vector3 b, float r, int seg)
         {
@@ -478,7 +488,8 @@ public static class CrowdModel
         // Legs, shoes, hips.
         foreach (var x in new[] { -1f, 1f })
         {
-            m.With(Slot.Bottom).Limb(new Vector3(x * 0.088f, 0.07f, 0), new Vector3(x * 0.1f, 0.86f, 0), 0.052f, 0.078f, seg);
+            // A ring at the knee, so the shader can bend the leg there (shin and thigh).
+            m.With(Slot.Bottom).Limb(new Vector3(x * 0.088f, 0.07f, 0), new Vector3(x * 0.1f, HipY, 0), 0.052f, 0.078f, seg, (KneeY - 0.07f) / (HipY - 0.07f), 0.06f);
             m.With(Slot.Shoe).Box(new Vector3(0.1f, 0.07f, 0.24f), Xf(x * 0.09f, 0.035f, -0.045f));
         }
 

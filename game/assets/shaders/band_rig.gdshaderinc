@@ -36,6 +36,8 @@ mat3 rot_x(float a) { float c = cos(a), s = sin(a); return mat3(vec3(1.0, 0.0, 0
 mat3 rot_y(float a) { float c = cos(a), s = sin(a); return mat3(vec3(c, 0.0, -s), vec3(0.0, 1.0, 0.0), vec3(s, 0.0, c)); }
 mat3 rot_z(float a) { float c = cos(a), s = sin(a); return mat3(vec3(c, s, 0.0), vec3(-s, c, 0.0), vec3(0.0, 0.0, 1.0)); }
 
+#include "res://assets/shaders/figure_legs.gdshaderinc"
+
 vec4 mirror_pose(vec4 p) { return vec4(p.x, -p.y, p.z, -p.w); }
 
 vec3 band_color(uint slot, uint role) {
@@ -134,12 +136,17 @@ bool band_rig(inout vec3 v, inout vec3 n, vec4 attr, vec2 deform, vec4 custom, o
 		n = r * n;
 	}
 
-	// The whole member: a knee bob on the beat, jumps, guitarists lean back on a big moment.
-	float y = -bounce * 0.035 * e * a;
+	// The whole member: knees bending on the beat, jumps, guitarists lean back on a big moment.
+	float y = 0.0;
 	float lean = 0.0;
 	if (role == 2u) {
-		y = -DRUMMER_SIT + y * 0.3;
+		y = -DRUMMER_SIT;
 	} else {
+		float p = fract(beat);
+		float dip = bounce_dip(p);
+		float drop = dip * (0.02 + 0.06 * e) * a + (age > -0.2 && age < 0.05 ? 0.08 * a : 0.0);
+		bool leg = rig == 0u && v.y < HIP_Y && (slot == 4u || slot == 5u);
+		v = pose_legs(v, n, leg, knee_angle(drop), mix(1.0, bounce_stretch(p, dip), e * a));
 		y += jump * 0.32;
 		lean = role <= 1u ? hype * 0.28 - bounce * 0.06 * e * a : -bounce * 0.03 * e * a;
 	}
