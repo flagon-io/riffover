@@ -19,9 +19,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [catalog, community] = await Promise.all([getCatalog(), getApprovedForSitemap()]);
   const catalogUpdated = date(catalog?.updated);
   const communityDates = community.map((c) => date(c.listedAt));
-  const discoverUpdated = newest(catalogUpdated, ...communityDates);
+  const exploreUpdated = newest(catalogUpdated, ...communityDates);
   const released = newest(...releases.map((r) => date(r.date)));
-  const lastModified: Partial<Record<string, Date>> = { "/explore": discoverUpdated, "/changelog": released };
+  const lastModified: Partial<Record<string, Date>> = { "/explore": exploreUpdated, "/changelog": released };
 
   return [
     { url: site.url, changeFrequency: "weekly", priority: 1 },

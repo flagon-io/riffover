@@ -1,5 +1,5 @@
 import { route } from "@/lib/api";
-import { parseVote, RATEABLE_ID, voteName } from "@/lib/discover/ratings";
+import { parseVote, RATEABLE_ID, voteName } from "@/lib/explore/ratings";
 import { authenticate } from "@/lib/server/devices";
 import { readJson } from "@/lib/server/http";
 import { allowOnly, clientIp, error, json, segment, throttle, withDevice } from "@/lib/server/players-api";

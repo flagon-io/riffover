@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { uploadRequestSchema } from "@/lib/discover/package";
-import { checkChart, checkImage, checkOggVorbis, checkText, sha256Hex } from "@/lib/discover/validate";
+import { uploadRequestSchema } from "@/lib/explore/package";
+import { checkChart, checkImage, checkOggVorbis, checkText, sha256Hex } from "@/lib/explore/validate";
 import { makeMidi, makeOgg, makePng, text } from "./fixtures";
 
 describe("Ogg Vorbis check", () => {

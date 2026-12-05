@@ -4,7 +4,7 @@ import { LayoutGrid, List, Search, SlidersHorizontal, ThumbsUp, X } from "lucide
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import { searchDiscover } from "@/app/explore/actions";
+import { searchExplore } from "@/app/explore/actions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shadcn/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/shadcn/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/shadcn/toggle-group";
@@ -16,30 +16,30 @@ import {
   clearFilter,
   FILTERS,
   type FilterDef,
-  type MarketState,
+  type ExploreState,
   optionCount,
   type Query,
   parseState,
   SORTS,
   toggle,
   toParams,
-} from "@/lib/discover/filters";
-import { formatLength, formatSize, freeToKeep, kindCopy, type MarketItem, type MarketKind, type MarketSort } from "@/lib/discover/listings";
-import { ratingSummary, upPercent } from "@/lib/discover/ratings";
+} from "@/lib/explore/filters";
+import { formatLength, formatSize, freeToKeep, kindCopy, type ExploreItem, type ExploreKind, type ExploreSort } from "@/lib/explore/listings";
+import { ratingSummary, upPercent } from "@/lib/explore/ratings";
 import { cn } from "@/lib/utils";
 import { Cover, KindTag, originLabel } from "./Bits";
-import { differences, listingNorms, type Norms, normLine } from "@/lib/discover/norms";
+import { differences, listingNorms, type Norms, normLine } from "@/lib/explore/norms";
 
 export const PAGE_SIZE = 24;
 
-const TYPES: { value: "all" | MarketKind; label: string }[] = [
+const TYPES: { value: "all" | ExploreKind; label: string }[] = [
   { value: "all", label: "All" },
   { value: "song", label: "Songs" },
   { value: "chart", label: "Charts" },
 ];
 
 /** Under the type switch: what the picked type means. */
-const typeNote: Record<"all" | MarketKind, string> = {
+const typeNote: Record<"all" | ExploreKind, string> = {
   all: "Songs come with their music and play right in Riffover. Charts are notes only, for playing along to your own copy.",
   song: kindCopy.song.long,
   chart: kindCopy.chart.long,
@@ -60,20 +60,20 @@ function useWide() {
 /**
  * Explore, in the game's console language: a type switch (ALL · SONGS · CHARTS), one filter bar
  * (search, Filters, sort, view), removable chips, and the filter panel, all driven by the filter config
- * (lib/discover/filters.ts). Every choice lives in the address via history.replaceState, so any view
+ * (lib/explore/filters.ts). Every choice lives in the address via history.replaceState, so any view
  * can be shared and the back button isn't flooded.
  *
  * The search box asks the server (the same full-text, typo-tolerant search as the official source's API)
  * a moment after typing stops; until it answers, words are matched locally so results never lag a keystroke.
  */
-export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
+export default function ExploreBrowser({ items }: { items: ExploreItem[] }) {
   const params = useSearchParams();
-  const [s, setS] = useState<MarketState>(() => parseState(new URLSearchParams(params.toString())));
+  const [s, setS] = useState<ExploreState>(() => parseState(new URLSearchParams(params.toString())));
   const [panelOpen, setPanelOpen] = useState(false);
   const wide = useWide();
   const searchId = useId();
 
-  const update = (next: MarketState) => {
+  const update = (next: ExploreState) => {
     setS(next);
     const qs = toParams(next).toString();
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
@@ -86,7 +86,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
     if (!q) return;
     let live = true;
     const t = setTimeout(() => {
-      searchDiscover(q)
+      searchExplore(q)
         .then((keys) => {
           if (live && keys) setRanked({ q, keys });
         })
@@ -97,7 +97,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
       clearTimeout(t);
     };
   }, [q]);
-  const query: Query & { sort: MarketSort } = { q: s.q, values: s.values, sort: s.sort, ranked: ranked?.q === q ? ranked.keys : null };
+  const query: Query & { sort: ExploreSort } = { q: s.q, values: s.values, sort: s.sort, ranked: ranked?.q === q ? ranked.keys : null };
 
   const results = applyState(items, query);
   // What nearly every result shares is said once, above the list; cards only mention where they differ.
@@ -108,9 +108,9 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
   const shown = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const chips = activeChips(s);
   const panelCount = activeCount(s);
-  const type = (s.values.type?.[0] as MarketKind | undefined) ?? "all";
+  const type = (s.values.type?.[0] as ExploreKind | undefined) ?? "all";
   const typeIndex = TYPES.findIndex((t) => t.value === type);
-  const setType = (v: "all" | MarketKind) => update(v === "all" ? clearFilter(s, "type") : { ...s, page: 1, values: { ...s.values, type: [v] } });
+  const setType = (v: "all" | ExploreKind) => update(v === "all" ? clearFilter(s, "type") : { ...s, page: 1, values: { ...s.values, type: [v] } });
   const anything = chips.length > 0 || type !== "all" || s.q.trim() !== "";
 
   return (
@@ -128,7 +128,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
         <ToggleGroup
           type="single"
           value={type}
-          onValueChange={(v) => v && setType(v as "all" | MarketKind)}
+          onValueChange={(v) => v && setType(v as "all" | ExploreKind)}
           aria-label="Listing type"
           className="gap-1 sm:gap-4"
         >
@@ -249,7 +249,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
             <span className="eyebrow block text-[10px] text-white/50" id={`${searchId}-sort`}>
               Sort
             </span>
-            <Select value={s.sort} onValueChange={(v) => update({ ...s, sort: v as MarketSort, page: 1 })}>
+            <Select value={s.sort} onValueChange={(v) => update({ ...s, sort: v as ExploreSort, page: 1 })}>
               <SelectTrigger
                 aria-labelledby={`${searchId}-sort`}
                 className="eyebrow mt-1 h-11 min-w-36 border-white/15 bg-black/30 px-3 text-[12px] text-white shadow-none hover:border-white/30 focus-visible:border-amber focus-visible:ring-0 data-[size=default]:h-11 dark:bg-black/30 dark:hover:bg-black/30 [&_svg]:text-white/60"
@@ -268,7 +268,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
           <ToggleGroup
             type="single"
             value={s.view}
-            onValueChange={(v) => v && update({ ...s, view: v as MarketState["view"] })}
+            onValueChange={(v) => v && update({ ...s, view: v as ExploreState["view"] })}
             aria-label="View"
             className="h-11 gap-1"
           >
@@ -345,7 +345,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
 }
 
 /** One filter group in the panel, like a settings row: label on the left, its options as text toggles; the picked ones sit on the amber band. */
-function FilterRow({ f, s, query, items, onToggle }: { f: FilterDef; s: MarketState; query: Query; items: MarketItem[]; onToggle: (value: string) => void }) {
+function FilterRow({ f, s, query, items, onToggle }: { f: FilterDef; s: ExploreState; query: Query; items: ExploreItem[]; onToggle: (value: string) => void }) {
   const picked = s.values[f.key] ?? [];
   const id = useId();
   const options = f.options.map((o) => ({ ...o, count: optionCount(items, query, f.key, o.value) }));
@@ -405,7 +405,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
 }
 
 /** "Artist · 3:17 · 👍 94% · CC BY-SA 3.0", the license green when it's free to keep; the rating only once someone has rated it. */
-function MetaLine({ item, className }: { item: MarketItem; className?: string }) {
+function MetaLine({ item, className }: { item: ExploreItem; className?: string }) {
   const length = formatLength(item.durationSec);
   const liked = upPercent(item.rating);
   return (
@@ -427,7 +427,7 @@ function MetaLine({ item, className }: { item: MarketItem; className?: string })
 }
 
 /** A grid card: the cover in its own square box, the text below it; the text area lights the amber band on hover and focus. */
-function GridItem({ item, norms, priority }: { item: MarketItem; norms: Norms; priority: boolean }) {
+function GridItem({ item, norms, priority }: { item: ExploreItem; norms: Norms; priority: boolean }) {
   return (
     <Link href={item.href} className="group block outline-none focus-visible:outline-none">
       <div className="cut-lg relative overflow-hidden outline-offset-3 transition-[outline-color] group-hover:outline-2 group-hover:outline-amber group-focus-visible:outline-2 group-focus-visible:outline-amber">
@@ -444,7 +444,7 @@ function GridItem({ item, norms, priority }: { item: MarketItem; norms: Norms; p
 }
 
 /** A list row, like a row of the game's song list: thumbnail, title, the meta line, what sets it apart, and its size. */
-function ListItem({ item, norms }: { item: MarketItem; norms: Norms }) {
+function ListItem({ item, norms }: { item: ExploreItem; norms: Norms }) {
   return (
     <Link href={item.href} className="band-row flex items-center gap-4 py-3 pr-6 outline-none focus-visible:outline-none sm:gap-6">
       <span className="cut-sm w-14 shrink-0 overflow-hidden sm:w-16">
@@ -468,7 +468,7 @@ function ListItem({ item, norms }: { item: MarketItem; norms: Norms }) {
 }
 
 /** Only what sets this listing apart from the rest in view ("Guitar · Expert only · Hand-made chart"); nothing when it's like the others. */
-function Differences({ item, norms, className }: { item: MarketItem; norms: Norms; className?: string }) {
+function Differences({ item, norms, className }: { item: ExploreItem; norms: Norms; className?: string }) {
   const diff = differences(item, norms, originLabel);
   if (!diff.length) return null;
   return <span data-tone className={cn("block truncate font-mono text-[10px] tracking-[0.18em] text-amber/80 uppercase", className)}>{diff.join(" · ")}</span>;

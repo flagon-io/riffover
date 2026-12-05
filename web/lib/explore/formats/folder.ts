@@ -7,7 +7,7 @@ import { type Inflate, isZip, readZipEntries, type ZipEntry, zipEntryData, crc32
 
 /**
  * Song folders in the community layout (song.ini, notes.mid or notes.chart, audio stems, album art),
- * whether they arrive as a .zip or packed into a .sng, checked the way game/src/Discover/PackageArchive.cs
+ * whether they arrive as a .zip or packed into a .sng, checked the way game/src/Explore/PackageArchive.cs
  * unpacks them and read the way game/src/Charts/Import/ChartImporter.cs imports them. The archive rules
  * are docs/search-protocol.md's: at most 64 files and 300 MB unpacked, only known file types, no paths
  * that leave the folder, nothing executable.

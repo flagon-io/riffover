@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Catalog } from "@/lib/discover/catalog";
-import { parseCatalog } from "@/lib/discover/catalog";
-import type { ProtocolSong } from "@/lib/discover/protocol";
-import { trackKey } from "@/lib/discover/track-keys";
+import type { Catalog } from "@/lib/explore/catalog";
+import { parseCatalog } from "@/lib/explore/catalog";
+import type { ProtocolSong } from "@/lib/explore/protocol";
+import { trackKey } from "@/lib/explore/track-keys";
 
 /*
  * Riffover's official source (app/api/explore/*) against PGlite, with pg_trgm. The catalog and chart
@@ -23,9 +23,9 @@ const { GET: match } = await import("@/app/api/explore/match/route");
 const { GET: suggest } = await import("@/app/api/explore/suggest/route");
 const { GET: browse } = await import("@/app/api/explore/browse/route");
 const { GET: root } = await import("@/app/api/route");
-const { ensureIndex, resetIndexClock, searchKeys } = await import("@/lib/server/discover-search");
+const { ensureIndex, resetIndexClock, searchKeys } = await import("@/lib/server/explore-search");
 const { getDb } = await import("@/lib/server/db");
-const { discoverSong, submission, submissionFile, user } = await import("@/lib/server/db/schema");
+const { exploreSong, submission, submissionFile, user } = await import("@/lib/server/db/schema");
 
 const sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const file = (path: string, size = 1000) => ({ path, size, sha256: sha });
@@ -265,7 +265,7 @@ describe("the index", () => {
     await ensureIndex(true);
     expect(await searchKeys("feelings")).toEqual([]);
     const db = await getDb();
-    expect((await db.select().from(discoverSong)).length).toBe(5);
+    expect((await db.select().from(exploreSong)).length).toBe(5);
 
     catalogState.catalog = CATALOG;
     await ensureIndex(true);

@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
-import { type ChartSummary, chartFormatOf, chartSummary } from "@/lib/discover/chart-stats";
-import { songSummary } from "@/lib/discover/song-summary";
-import { serverInflate, sha256Hex } from "@/lib/discover/validate";
+import { type ChartSummary, chartFormatOf, chartSummary } from "@/lib/explore/chart-stats";
+import { songSummary } from "@/lib/explore/song-summary";
+import { serverInflate, sha256Hex } from "@/lib/explore/validate";
 import { approvedSongFiles } from "./submissions";
 
 /** Charts never change under the same sha256, so their summaries are cached for as long as the cache keeps them. */

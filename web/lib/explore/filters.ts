@@ -1,5 +1,5 @@
 import { DIFFICULTIES, INSTRUMENTS } from "./chart-stats";
-import { freeToKeep, kindCopy, type MarketItem, type MarketSort, sortListings } from "./listings";
+import { freeToKeep, kindCopy, type ExploreItem, type ExploreSort, sortListings } from "./listings";
 
 /**
  * Explore's filters, from one config: each entry says how it's labelled, how it sits in the URL
@@ -24,13 +24,13 @@ type Base = {
 
 export type FilterDef =
   /** single: one option at a time. multi: any number. Both test an option against a listing. */
-  | (Base & { kind: "single" | "multi"; test: (item: MarketItem, value: string) => boolean })
+  | (Base & { kind: "single" | "multi"; test: (item: ExploreItem, value: string) => boolean })
   /** range: options are buckets of a number on the listing ([min, max), either end open); a listing without the number never matches. */
-  | (Base & { kind: "range"; value: (item: MarketItem) => number | null; buckets: Record<string, [number | null, number | null]> });
+  | (Base & { kind: "range"; value: (item: ExploreItem) => number | null; buckets: Record<string, [number | null, number | null]> });
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-function range(key: string, label: string, param: string, hint: string, value: (i: MarketItem) => number | null, buckets: [string, string, number | null, number | null][]): FilterDef {
+function range(key: string, label: string, param: string, hint: string, value: (i: ExploreItem) => number | null, buckets: [string, string, number | null, number | null][]): FilterDef {
   return {
     key,
     label,
@@ -59,7 +59,7 @@ export const FILTERS: FilterDef[] = [
     param: "inst",
     kind: "multi",
     options: INSTRUMENTS.map((v) => ({ value: v, label: cap(v) })),
-    test: (i, v) => i.instruments.includes(v as MarketItem["instruments"][number]),
+    test: (i, v) => i.instruments.includes(v as ExploreItem["instruments"][number]),
   },
   {
     key: "difficulty",
@@ -68,7 +68,7 @@ export const FILTERS: FilterDef[] = [
     kind: "multi",
     hint: "Charts with any of these.",
     options: DIFFICULTIES.map((v) => ({ value: v, label: cap(v) })),
-    test: (i, v) => i.difficulties.includes(v as MarketItem["difficulties"][number]),
+    test: (i, v) => i.difficulties.includes(v as ExploreItem["difficulties"][number]),
   },
   {
     key: "license",
@@ -117,29 +117,29 @@ export const FILTERS: FilterDef[] = [
 
 export const filterByKey = Object.fromEntries(FILTERS.map((f) => [f.key, f])) as Record<string, FilterDef>;
 
-export const SORTS: { value: MarketSort; label: string }[] = [
+export const SORTS: { value: ExploreSort; label: string }[] = [
   { value: "new", label: "Newest" },
   { value: "top", label: "Top rated" },
   { value: "title", label: "Title" },
   { value: "artist", label: "Artist" },
 ];
 
-export type MarketView = "grid" | "list";
+export type ExploreView = "grid" | "list";
 
 /** Everything Explore's controls hold; all of it lives in the URL. */
-export type MarketState = {
+export type ExploreState = {
   q: string;
   /** Picked options per filter key. */
   values: Record<string, string[]>;
-  sort: MarketSort;
-  view: MarketView;
+  sort: ExploreSort;
+  view: ExploreView;
   page: number;
 };
 
-export const emptyState: MarketState = { q: "", values: {}, sort: "new", view: "grid", page: 1 };
+export const emptyState: ExploreState = { q: "", values: {}, sort: "new", view: "grid", page: 1 };
 
 /** Reads the state from a query string, dropping anything unknown. */
-export function parseState(params: URLSearchParams): MarketState {
+export function parseState(params: URLSearchParams): ExploreState {
   const values: Record<string, string[]> = {};
   for (const f of FILTERS) {
     const known = new Set(f.options.map((o) => o.value));
@@ -152,7 +152,7 @@ export function parseState(params: URLSearchParams): MarketState {
 }
 
 /** The query string for a state; defaults are left out, so a plain /explore stays plain. */
-export function toParams(s: MarketState): URLSearchParams {
+export function toParams(s: ExploreState): URLSearchParams {
   const p = new URLSearchParams();
   if (s.q.trim()) p.set("q", s.q.trim());
   for (const f of FILTERS) {
@@ -166,18 +166,18 @@ export function toParams(s: MarketState): URLSearchParams {
 }
 
 /** Turns an option on or off (a single filter swaps it in), and goes back to page 1. */
-export function toggle(s: MarketState, key: string, value: string): MarketState {
+export function toggle(s: ExploreState, key: string, value: string): ExploreState {
   const f = filterByKey[key];
   const now = s.values[key] ?? [];
   const next = now.includes(value) ? now.filter((v) => v !== value) : f.kind === "single" ? [value] : [...now, value];
   return { ...s, page: 1, values: { ...s.values, [key]: next } };
 }
 
-export const clearFilter = (s: MarketState, key: string): MarketState => ({ ...s, page: 1, values: { ...s.values, [key]: [] } });
+export const clearFilter = (s: ExploreState, key: string): ExploreState => ({ ...s, page: 1, values: { ...s.values, [key]: [] } });
 
-export const clearAll = (s: MarketState): MarketState => ({ ...s, q: "", page: 1, values: {} });
+export const clearAll = (s: ExploreState): ExploreState => ({ ...s, q: "", page: 1, values: {} });
 
-function optionMatches(f: FilterDef, item: MarketItem, value: string) {
+function optionMatches(f: FilterDef, item: ExploreItem, value: string) {
   if (f.kind !== "range") return f.test(item, value);
   const n = f.value(item);
   const [min, max] = f.buckets[value] ?? [null, null];
@@ -185,32 +185,32 @@ function optionMatches(f: FilterDef, item: MarketItem, value: string) {
 }
 
 /** Every word of the search in the title, artist or charter: the instant, local match while the server's search is on its way. */
-export function matchesQuery(item: MarketItem, q: string) {
+export function matchesQuery(item: ExploreItem, q: string) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hay = `${item.title} ${item.artist} ${item.charter ?? ""}`.toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 
-/** A listing's key in the search index (lib/server/discover-search.ts): "official:<id>" or "community:<id>". */
-export const searchKey = (item: Pick<MarketItem, "source" | "id">) => `${item.source}:${item.id}`;
+/** A listing's key in the search index (lib/server/explore-search.ts): "official:<id>" or "community:<id>". */
+export const searchKey = (item: Pick<ExploreItem, "source" | "id">) => `${item.source}:${item.id}`;
 
 /**
  * What the filtering needs: the search, the picked options and, once the server has answered for this
  * search, `ranked`: the matching keys, best first, from the same full-text and typo-tolerant search the API
  * uses. Without it the search falls back to matchesQuery.
  */
-export type Query = Pick<MarketState, "q" | "values"> & { ranked?: string[] | null };
+export type Query = Pick<ExploreState, "q" | "values"> & { ranked?: string[] | null };
 
 function searchMatcher(s: Query) {
   if (!s.q.trim()) return () => true;
   if (s.ranked) {
     const set = new Set(s.ranked);
-    return (item: MarketItem) => set.has(searchKey(item));
+    return (item: ExploreItem) => set.has(searchKey(item));
   }
-  return (item: MarketItem) => matchesQuery(item, s.q);
+  return (item: ExploreItem) => matchesQuery(item, s.q);
 }
 
-function passes(item: MarketItem, s: Query, skip?: string, matches = searchMatcher(s)) {
+function passes(item: ExploreItem, s: Query, skip?: string, matches = searchMatcher(s)) {
   if (!matches(item)) return false;
   return FILTERS.every((f) => {
     const picked = s.values[f.key];
@@ -222,7 +222,7 @@ function passes(item: MarketItem, s: Query, skip?: string, matches = searchMatch
  * The listings that match the search and every filter, sorted. With a ranked search and the default sort,
  * the best matches come first; Title and Artist still sort alphabetically.
  */
-export function applyState(items: MarketItem[], s: Query & { sort?: MarketSort }): MarketItem[] {
+export function applyState(items: ExploreItem[], s: Query & { sort?: ExploreSort }): ExploreItem[] {
   const matches = searchMatcher(s);
   const kept = items.filter((i) => passes(i, s, undefined, matches));
   if (s.q.trim() && s.ranked && (s.sort ?? "new") === "new") {
@@ -233,14 +233,14 @@ export function applyState(items: MarketItem[], s: Query & { sort?: MarketSort }
 }
 
 /** How many listings an option would show, given everything else that's picked (for the panel's counts). */
-export function optionCount(items: MarketItem[], s: Query, key: string, value: string) {
+export function optionCount(items: ExploreItem[], s: Query, key: string, value: string) {
   const f = filterByKey[key];
   const matches = searchMatcher(s);
   return items.filter((i) => passes(i, s, key, matches) && optionMatches(f, i, value)).length;
 }
 
 /** The picked options as removable chips, in config order. Type is left out: it has its own switch. */
-export function activeChips(s: MarketState, skip: string[] = ["type"]) {
+export function activeChips(s: ExploreState, skip: string[] = ["type"]) {
   return FILTERS.flatMap((f) =>
     skip.includes(f.key)
       ? []
@@ -249,4 +249,4 @@ export function activeChips(s: MarketState, skip: string[] = ["type"]) {
 }
 
 /** How many options are picked in the panel (for the Filters button). */
-export const activeCount = (s: MarketState, skip: string[] = ["type"]) => activeChips(s, skip).length;
+export const activeCount = (s: ExploreState, skip: string[] = ["type"]) => activeChips(s, skip).length;

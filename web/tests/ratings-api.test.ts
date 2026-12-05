@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { ProtocolSong } from "@/lib/discover/protocol";
+import type { ProtocolSong } from "@/lib/explore/protocol";
 import { signUp } from "./helpers";
 
 /*
@@ -18,9 +18,9 @@ const ratingRoute = await import("@/app/api/explore/[id]/rating/route");
 const { GET: songsRoute } = await import("@/app/api/explore/songs/route");
 const { GET: browseRoute } = await import("@/app/api/explore/browse/route");
 const { decide } = await import("@/lib/server/devices");
-const { searchDoc } = await import("@/lib/discover/protocol");
+const { searchDoc } = await import("@/lib/explore/protocol");
 const { getDb } = await import("@/lib/server/db");
-const { chart, chartVote, discoverSong, play, user } = await import("@/lib/server/db/schema");
+const { chart, chartVote, exploreSong, play, user } = await import("@/lib/server/db/schema");
 
 const API = "http://localhost:3100/api";
 type Handler = (r: Request) => Promise<Response>;
@@ -59,7 +59,7 @@ function song(id: string, title: string): ProtocolSong {
 
 async function list(id: string, title: string, listedAt: string) {
   const db = await getDb();
-  await db.insert(discoverSong).values(searchDoc("official", song(id, title), { listedAt, licenseId: "cc-by-4.0" }));
+  await db.insert(exploreSong).values(searchDoc("official", song(id, title), { listedAt, licenseId: "cc-by-4.0" }));
 }
 
 const FP_OLD = "a".repeat(64);

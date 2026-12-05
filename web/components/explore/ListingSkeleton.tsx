@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Loading, SkeletonBlock, SkeletonLine, SkeletonText } from "@/components/skeleton";
-import { kindCopy } from "@/lib/discover/listings";
+import { kindCopy } from "@/lib/explore/listings";
 import { statCellClass } from "./Bits";
 import { priceClause } from "@/lib/server/price";
 

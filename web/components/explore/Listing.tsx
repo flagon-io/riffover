@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui";
-import { contentsLine, formatLabel, formatLength, formatSize, freeToKeep, kindCopy, type MarketItem } from "@/lib/discover/listings";
+import { contentsLine, formatLabel, formatLength, formatSize, freeToKeep, kindCopy, type ExploreItem } from "@/lib/explore/listings";
 import { chartLine, Cover, DifficultyTable, KeepBadge, KindTag, sourceLabel, StatRow } from "./Bits";
 import CopyButton from "./CopyButton";
 import { priceClause } from "@/lib/server/price";
-import { type Rating, ratingCount, upPercent } from "@/lib/discover/ratings";
+import { type Rating, ratingCount, upPercent } from "@/lib/explore/ratings";
 
 /** "94% · Liked by 210 ratings" in the stat row, or "— · No ratings yet". */
 function ratingStat(r: Rating) {
@@ -20,7 +20,7 @@ function ratingStat(r: Rating) {
  */
 
 /** The "Open in Riffover" button, the download link next to it, and what to do if nothing happens. */
-export function OpenInRiffover({ item }: { item: MarketItem }) {
+export function OpenInRiffover({ item }: { item: ExploreItem }) {
   if (!item.deepLink)
     return (
       <div className="space-y-4">
@@ -57,7 +57,7 @@ export function OpenInRiffover({ item }: { item: MarketItem }) {
 }
 
 /** The top of a listing page: big cover on the left; eyebrow, title, artist, stat row, keep badge and the open button on the right. */
-export function ListingHero({ item }: { item: MarketItem }) {
+export function ListingHero({ item }: { item: ExploreItem }) {
   const length = formatLength(item.durationSec);
   const stats = [
     ...(item.bpm ? [{ value: item.bpm, label: "BPM" }] : []),
@@ -120,7 +120,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const linkClass = "underline decoration-white/30 underline-offset-4 hover:text-amber hover:decoration-amber";
 
 /** Who made it, the license, the credit line (with a copy button), and where it comes from. */
-export function Credits({ item }: { item: MarketItem }) {
+export function Credits({ item }: { item: ExploreItem }) {
   const keep = freeToKeep(item.license.id);
   return (
     <Section eyebrow="Credits" title="Who made it" aside={item.credit ? <CopyButton text={item.credit} label="Copy credit" /> : undefined}>
@@ -179,7 +179,7 @@ export function Credits({ item }: { item: MarketItem }) {
 }
 
 /** The difficulty table. */
-export function Difficulties({ item }: { item: MarketItem }) {
+export function Difficulties({ item }: { item: ExploreItem }) {
   return (
     <Section eyebrow="The chart" title="Difficulties">
       <DifficultyTable item={item} />
@@ -188,7 +188,7 @@ export function Difficulties({ item }: { item: MarketItem }) {
 }
 
 /** What a download holds, with sizes, checksums and a link to each file. */
-export function FileTable({ item, links = true }: { item: MarketItem; links?: boolean }) {
+export function FileTable({ item, links = true }: { item: ExploreItem; links?: boolean }) {
   return (
     <Section eyebrow="What you download" title="Files" aside={<span className="font-mono text-[12px] tracking-[0.14em] text-white/55 uppercase">{formatSize(item.totalSize)} total</span>}>
       <p className="mb-4 max-w-2xl text-sm text-white/55">The game checks every file&apos;s size and sha256 checksum before it installs the song.</p>

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ListingBody, ListingFrame, listingMetadata } from "@/components/discover/ListingBody";
-import ListingSkeleton from "@/components/discover/ListingSkeleton";
+import { ListingBody, ListingFrame, listingMetadata } from "@/components/explore/ListingBody";
+import ListingSkeleton from "@/components/explore/ListingSkeleton";
 import { findCatalogItem, getCatalog } from "@/lib/server/catalog";
-import Unavailable from "@/components/discover/Unavailable";
+import Unavailable from "@/components/explore/Unavailable";
 import { withListingRating } from "@/lib/server/ratings";
 import { type BoardParams, LeaderboardSkeleton, SongLeaderboard } from "@/components/scores/Leaderboard";
 

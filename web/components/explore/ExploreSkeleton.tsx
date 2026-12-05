@@ -4,7 +4,7 @@ import { Loading, SkeletonBlock, SkeletonLine } from "@/components/skeleton";
 /**
  * Explore while its listings load: the browser's own chrome (type switch, filter bar), drawn as it will
  * be but inert, with skeletons where the data goes: the tab counts, the result line and a page of cards.
- * Mirrors DiscoverBrowser's markup and spacing; keep the two in step.
+ * Mirrors ExploreBrowser's markup and spacing; keep the two in step.
  */
 
 const TYPES = ["All", "Songs", "Charts"];
@@ -12,7 +12,7 @@ const PAGE_SIZE = 24;
 
 const tab = "eyebrow inline-flex h-9 shrink-0 items-center rounded-none border-b-2 border-transparent px-2 text-[13px] whitespace-nowrap text-white/55";
 
-export default function DiscoverSkeleton() {
+export default function ExploreSkeleton() {
   return (
     <Loading label="Loading Explore…">
       <div>

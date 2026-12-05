@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
-import { CATALOG_ID, CATALOG_URL, type Catalog, catalogFileUrl, parseCatalog } from "@/lib/discover/catalog";
-import { fromCatalog, fromCommunity, type MarketItem, mergeListings } from "@/lib/discover/listings";
+import { CATALOG_ID, CATALOG_URL, type Catalog, catalogFileUrl, parseCatalog } from "@/lib/explore/catalog";
+import { fromCatalog, fromCommunity, type ExploreItem, mergeListings } from "@/lib/explore/listings";
 import { catalogChartParts, communityChartParts } from "./chart-stats";
 import { env } from "./env";
 import { type Listing, listApproved } from "./submissions";
@@ -31,7 +31,7 @@ export async function getCatalog(): Promise<Catalog | null> {
  * and quietly empty for a production build with no database configured (a local `next build`), where there are no
  * uploads to list.
  */
-export async function getApprovedForSitemap(): Promise<Pick<MarketItem, "href" | "listedAt">[]> {
+export async function getApprovedForSitemap(): Promise<Pick<ExploreItem, "href" | "listedAt">[]> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 600, expire: 86_400 });
   if (env.isProd() && !env.databaseUrl()) return [];
@@ -44,13 +44,13 @@ export async function getApprovedForSitemap(): Promise<Pick<MarketItem, "href" |
 }
 
 /** A catalog song as a listing, with its chart's parts and note counts. */
-export async function catalogItem(catalog: Catalog, song: Catalog["songs"][number]): Promise<MarketItem> {
+export async function catalogItem(catalog: Catalog, song: Catalog["songs"][number]): Promise<ExploreItem> {
   const parts = await catalogChartParts(catalogFileUrl(catalog.base, song.files.chart), song.files.chart.sha256);
   return fromCatalog(song, catalog.base, parts, catalog.updated);
 }
 
 /** A catalog song's listing by id, or null when there's no such song (or the catalog can't be read). */
-export async function findCatalogItem(id: string): Promise<MarketItem | null> {
+export async function findCatalogItem(id: string): Promise<ExploreItem | null> {
   if (!CATALOG_ID.test(id)) return null;
   const catalog = await getCatalog();
   const song = catalog?.songs.find((s) => s.id === id);
@@ -58,13 +58,13 @@ export async function findCatalogItem(id: string): Promise<MarketItem | null> {
 }
 
 /** An approved upload as a listing, with its chart's parts and note counts. */
-export async function communityItem(l: Listing): Promise<MarketItem> {
+export async function communityItem(l: Listing): Promise<ExploreItem> {
   const sha = l.files.find((f) => f.role === "chart" || f.role === "package")?.sha256;
   return fromCommunity(l, sha && l.status === "approved" ? await communityChartParts(l.id, sha) : null);
 }
 
 /** Everything Explore lists. `catalogOk` is false when catalog.json couldn't be read (community uploads still list). */
-export async function loadMarket(): Promise<{ items: MarketItem[]; catalogOk: boolean; communityOk: boolean }> {
+export async function loadExplore(): Promise<{ items: ExploreItem[]; catalogOk: boolean; communityOk: boolean }> {
   const [catalog, community] = await Promise.all([
     getCatalog(),
     listApproved().catch((e) => {

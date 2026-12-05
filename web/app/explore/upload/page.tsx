@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
-import UploadForm from "@/components/discover/UploadForm";
+import UploadForm from "@/components/explore/UploadForm";
 import { Loading, SkeletonButton, SkeletonLine } from "@/components/skeleton";
 import { Button } from "@/components/ui";
 import { site } from "@/lib/site";

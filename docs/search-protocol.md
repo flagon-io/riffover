@@ -18,7 +18,7 @@ A source can return either of these:
 
 All endpoints are plain HTTPS `GET` requests that return JSON (`application/json; charset=utf-8`). There are no cookies, no sessions and no authentication. Sources should answer CORS requests from any origin and send `Cache-Control` headers.
 
-## Discovery: `GET {base}/`
+## Manifest: `GET {base}/`
 
 The base URL returns the source's manifest. Riffover fetches it when the player adds the source, and again at most once a day.
 
@@ -73,7 +73,7 @@ The core use: the player is already listening to something, so Riffover asks eve
 
 Parameters: `artist`, `title` (required), `duration_sec` (the music app's reported length) and optionally `album`. Return the best matches first, in the same shape as search. Treat a length within ±2 seconds as the same recording, the same tolerance Riffover's track keys use; the game drops results further off than that.
 
-Compare names the way Riffover's track keys do, so "Song (Remastered 2011)" by "Artist feat. Guest" matches "Song" by "Artist": `tools/fixtures/track-keys.json` lists the cases, and the game's `TrackKeys` and the website's `web/lib/discover/track-keys.ts` both pass it. The official source tries exact normalized names first, then a looser pass (similar names within ±2 s, or the same names on a listing whose length isn't known).
+Compare names the way Riffover's track keys do, so "Song (Remastered 2011)" by "Artist feat. Guest" matches "Song" by "Artist": `tools/fixtures/track-keys.json` lists the cases, and the game's `TrackKeys` and the website's `web/lib/explore/track-keys.ts` both pass it. The official source tries exact normalized names first, then a looser pass (similar names within ±2 s, or the same names on a listing whose length isn't known).
 
 ## Suggest: `GET {base}/suggest?q=`
 

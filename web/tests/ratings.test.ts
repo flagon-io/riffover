@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseVote, RATEABLE_ID, ratingSummary, upPercent, voteName, wilsonLowerBound } from "@/lib/discover/ratings";
-import { sortListings, type MarketItem } from "@/lib/discover/listings";
+import { parseVote, RATEABLE_ID, ratingSummary, upPercent, voteName, wilsonLowerBound } from "@/lib/explore/ratings";
+import { sortListings, type ExploreItem } from "@/lib/explore/listings";
 
 describe("chart ratings", () => {
   it("ranks by the Wilson lower bound on the 👍 share", () => {
@@ -42,7 +42,7 @@ describe("chart ratings", () => {
   });
 
   it("sorts Explore's Top rated by it, newest first among equals", () => {
-    const item = (id: string, listedAt: string, rating?: { up: number; down: number }) => ({ id, listedAt, title: id, artist: "a", rating }) as MarketItem;
+    const item = (id: string, listedAt: string, rating?: { up: number; down: number }) => ({ id, listedAt, title: id, artist: "a", rating }) as ExploreItem;
     const items = [item("few", "2026-01-03", { up: 3, down: 0 }), item("none", "2026-01-04"), item("many", "2026-01-01", { up: 95, down: 5 }), item("old-none", "2026-01-02")];
     expect(sortListings(items, "top").map((i) => i.id)).toEqual(["many", "few", "none", "old-none"]);
   });

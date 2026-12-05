@@ -9,7 +9,7 @@ import { fold, normalizeArtist, normalizeTitle } from "./track-keys";
  * Riffover's official source: the source protocol (docs/search-protocol.md) as this site implements it at
  * https://api.riffover.com/explore. This file is the pure half: the protocol's Song built from a catalog
  * song or an approved upload, the search-index row for it, and the query parameters. The database half
- * is lib/server/discover-search.ts; the routes are app/api/explore/.
+ * is lib/server/explore-search.ts; the routes are app/api/explore/.
  */
 
 export const PROTOCOL = "riffover-source/1";

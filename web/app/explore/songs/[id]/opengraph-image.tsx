@@ -1,4 +1,4 @@
-import { listingOg } from "@/components/discover/ListingBody";
+import { listingOg } from "@/components/explore/ListingBody";
 import { findCatalogItem } from "@/lib/server/catalog";
 import { ogContentType, ogImage, ogSize } from "@/lib/og";
 

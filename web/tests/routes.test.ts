@@ -8,7 +8,7 @@ import { GET as download } from "@/app/explore/[id]/files/[role]/route";
 import { POST as finalize } from "@/app/uploads/[id]/finalize/route";
 import { GET as localGet, PUT as localPut } from "@/app/uploads/local/route";
 import { POST as start } from "@/app/uploads/route";
-import { sha256Hex } from "@/lib/discover/validate";
+import { sha256Hex } from "@/lib/explore/validate";
 import { getDb } from "@/lib/server/db";
 import { submission, user } from "@/lib/server/db/schema";
 import { listApproved, listPending } from "@/lib/server/submissions";

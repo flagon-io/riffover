@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, lte, notInArray, type SQL, sql } from "drizzle-orm";
-import { catalogFileUrl } from "@/lib/discover/catalog";
+import { catalogFileUrl } from "@/lib/explore/catalog";
 import {
   catalogProtocolSong,
   communityProtocolSong,
@@ -10,20 +10,20 @@ import {
   searchDoc,
   type SongsQuery,
   searchTokens,
-} from "@/lib/discover/protocol";
-import { DURATION_TOLERANCE_SEC, fold, normalizeArtist, normalizeTitle } from "@/lib/discover/track-keys";
+} from "@/lib/explore/protocol";
+import { DURATION_TOLERANCE_SEC, fold, normalizeArtist, normalizeTitle } from "@/lib/explore/track-keys";
 import { getCatalog } from "./catalog";
 import { catalogChartParts, communityChartParts } from "./chart-stats";
 import { getDb } from "./db";
-import { discoverIndexState, discoverSong } from "./db/schema";
+import { exploreIndexState, exploreSong } from "./db/schema";
 import { listApproved } from "./submissions";
-import { communityHasAudio } from "@/lib/discover/listings";
-import { type Rating, wilsonLowerBound } from "@/lib/discover/ratings";
+import { communityHasAudio } from "@/lib/explore/listings";
+import { type Rating, wilsonLowerBound } from "@/lib/explore/ratings";
 import { ratingsFor } from "./ratings";
 
 /**
  * Search for Riffover's official source (the API at api.riffover.com/explore and the website's Explore
- * page): Postgres full-text search plus pg_trgm similarity, over a small table (discover_song) that mirrors
+ * page): Postgres full-text search plus pg_trgm similarity, over a small table (explore_song) that mirrors
  * the two things Explore lists, catalog.json and approved community uploads.
  *
  * Why a table and not search in memory: one query ranks, filters and pages both kinds together, the
@@ -39,7 +39,7 @@ const CHECK_EVERY_MS = 60_000;
 
 type Part = { source: "official" | "community"; docs: SearchDoc[] };
 
-const state = globalThis as unknown as { riffoverDiscoverIndex?: { checkedAt: number; running: Promise<void> | null } };
+const state = globalThis as unknown as { riffoverExploreIndex?: { checkedAt: number; running: Promise<void> | null } };
 
 /** Builds the catalog's rows, or null when catalog.json can't be read. */
 async function catalogPart(): Promise<Part | null> {
@@ -58,7 +58,7 @@ async function catalogPart(): Promise<Part | null> {
 /** Builds approved uploads' rows, or null when the database can't list them. */
 async function communityPart(): Promise<Part | null> {
   const listings = await listApproved().catch((e) => {
-    console.error("[discover-search] community listings", e);
+    console.error("[explore-search] community listings", e);
     return null;
   });
   if (!listings) return null;
@@ -82,22 +82,22 @@ const fingerprint = (docs: SearchDoc[]) =>
 async function syncPart(part: Part) {
   const db = await getDb();
   const fp = fingerprint(part.docs);
-  const [current] = await db.select().from(discoverIndexState).where(eq(discoverIndexState.source, part.source)).limit(1);
+  const [current] = await db.select().from(exploreIndexState).where(eq(exploreIndexState.source, part.source)).limit(1);
   if (current?.fingerprint === fp) return;
   await db.transaction(async (tx) => {
     const ids = part.docs.map((d) => d.id);
     await tx
-      .delete(discoverSong)
-      .where(ids.length ? and(eq(discoverSong.source, part.source), notInArray(discoverSong.id, ids)) : eq(discoverSong.source, part.source));
+      .delete(exploreSong)
+      .where(ids.length ? and(eq(exploreSong.source, part.source), notInArray(exploreSong.id, ids)) : eq(exploreSong.source, part.source));
     for (const d of part.docs) {
       const { id, ...rest } = d;
-      await tx.insert(discoverSong).values(d).onConflictDoUpdate({ target: discoverSong.id, set: rest });
+      await tx.insert(exploreSong).values(d).onConflictDoUpdate({ target: exploreSong.id, set: rest });
       void id;
     }
     await tx
-      .insert(discoverIndexState)
+      .insert(exploreIndexState)
       .values({ source: part.source, fingerprint: fp, count: part.docs.length, syncedAt: new Date() })
-      .onConflictDoUpdate({ target: discoverIndexState.source, set: { fingerprint: fp, count: part.docs.length, syncedAt: new Date() } });
+      .onConflictDoUpdate({ target: exploreIndexState.source, set: { fingerprint: fp, count: part.docs.length, syncedAt: new Date() } });
   });
 }
 
@@ -106,7 +106,7 @@ let lastHealth: IndexHealth = { official: true, community: true };
 
 /** Brings the index up to date when it hasn't been checked for a minute (or `force`). Never throws. */
 export async function ensureIndex(force = false): Promise<IndexHealth> {
-  const s = (state.riffoverDiscoverIndex ??= { checkedAt: 0, running: null });
+  const s = (state.riffoverExploreIndex ??= { checkedAt: 0, running: null });
   if (!force && Date.now() - s.checkedAt < CHECK_EVERY_MS) {
     if (s.running) await s.running;
     return lastHealth;
@@ -118,7 +118,7 @@ export async function ensureIndex(force = false): Promise<IndexHealth> {
       lastHealth = { official: !!official, community: !!community };
       s.checkedAt = Date.now();
     } catch (e) {
-      console.error("[discover-search] index", e);
+      console.error("[explore-search] index", e);
       lastHealth = { official: false, community: false };
       s.checkedAt = Date.now() - CHECK_EVERY_MS + 10_000; // try again in ten seconds
     } finally {
@@ -131,7 +131,7 @@ export async function ensureIndex(force = false): Promise<IndexHealth> {
 
 /** Tests: forget when the index was last checked. */
 export function resetIndexClock() {
-  state.riffoverDiscoverIndex = { checkedAt: 0, running: null };
+  state.riffoverExploreIndex = { checkedAt: 0, running: null };
 }
 
 /* ---------- Queries ---------- */
@@ -145,18 +145,18 @@ const toHit = (r: { id: string; song: unknown }): Hit => ({ key: r.id, song: r.s
 
 function filters(q: SongsQuery): SQL[] {
   const where: SQL[] = [];
-  if (q.part) where.push(sql`${q.part} = any(${discoverSong.instruments})`);
-  if (q.difficulty) where.push(sql`${q.difficulty} = any(${discoverSong.difficulties})`);
-  if (q.minSec !== null) where.push(gte(discoverSong.durationSec, q.minSec));
-  if (q.maxSec !== null) where.push(lte(discoverSong.durationSec, q.maxSec));
-  if (q.delivers) where.push(eq(discoverSong.hasAudio, q.delivers === "package"));
+  if (q.part) where.push(sql`${q.part} = any(${exploreSong.instruments})`);
+  if (q.difficulty) where.push(sql`${q.difficulty} = any(${exploreSong.difficulties})`);
+  if (q.minSec !== null) where.push(gte(exploreSong.durationSec, q.minSec));
+  if (q.maxSec !== null) where.push(lte(exploreSong.durationSec, q.maxSec));
+  if (q.delivers) where.push(eq(exploreSong.hasAudio, q.delivers === "package"));
   if (q.artist) {
     const a = normalizeArtist(q.artist);
-    where.push(sql`(${discoverSong.matchArtist} = ${a} or similarity(${discoverSong.matchArtist}, ${a}) >= 0.5)`);
+    where.push(sql`(${exploreSong.matchArtist} = ${a} or similarity(${exploreSong.matchArtist}, ${a}) >= 0.5)`);
   }
   if (q.title) {
     const t = normalizeTitle(q.title);
-    where.push(sql`(${discoverSong.matchTitle} = ${t} or similarity(${discoverSong.matchTitle}, ${t}) >= 0.5)`);
+    where.push(sql`(${exploreSong.matchTitle} = ${t} or similarity(${exploreSong.matchTitle}, ${t}) >= 0.5)`);
   }
   return where;
 }
@@ -171,22 +171,22 @@ export async function searchSongs(q: SongsQuery): Promise<{ hits: Hit[]; more: b
   if (tokens.length) {
     const tsq = sql`to_tsquery('simple', ${tokens.map((t) => `${t}:*`).join(" & ")})`;
     const text = tokens.join(" ");
-    where.push(sql`(${discoverSong.search} @@ ${tsq} or word_similarity(${text}, ${discoverSong.searchText}) >= ${FUZZY})`);
-    score = sql`(case when ${discoverSong.search} @@ ${tsq} then 1 else 0 end) + ts_rank(${discoverSong.search}, ${tsq}) + word_similarity(${text}, ${discoverSong.searchText})`;
+    where.push(sql`(${exploreSong.search} @@ ${tsq} or word_similarity(${text}, ${exploreSong.searchText}) >= ${FUZZY})`);
+    score = sql`(case when ${exploreSong.search} @@ ${tsq} then 1 else 0 end) + ts_rank(${exploreSong.search}, ${tsq}) + word_similarity(${text}, ${exploreSong.searchText})`;
   }
-  const newest = [sql`${discoverSong.listedAt} desc nulls last`, asc(discoverSong.artist), asc(discoverSong.title)];
+  const newest = [sql`${exploreSong.listedAt} desc nulls last`, asc(exploreSong.artist), asc(exploreSong.title)];
   const order =
     q.sort === "title"
-      ? [asc(discoverSong.title), asc(discoverSong.artist)]
+      ? [asc(exploreSong.title), asc(exploreSong.artist)]
       : q.sort === "artist"
-        ? [asc(discoverSong.artist), asc(discoverSong.title)]
+        ? [asc(exploreSong.artist), asc(exploreSong.title)]
         : q.sort === "new" || !score
           ? newest
           : [desc(score), ...newest];
   if (q.sort === "popular") return popular(where, order, q);
   const rows = await db
-    .select({ id: discoverSong.id, song: discoverSong.song })
-    .from(discoverSong)
+    .select({ id: exploreSong.id, song: exploreSong.song })
+    .from(exploreSong)
     .where(where.length ? and(...where) : undefined)
     .orderBy(...order)
     .limit(q.limit + 1)
@@ -196,18 +196,18 @@ export async function searchSongs(q: SongsQuery): Promise<{ hits: Hit[]; more: b
 
 /**
  * sort=popular: best rated first, by the lower bound of the Wilson score interval on the 👍 share
- * (lib/discover/ratings.ts), then the newest-first order. The index is small (hundreds of rows), so it ranks
+ * (lib/explore/ratings.ts), then the newest-first order. The index is small (hundreds of rows), so it ranks
  * every match's id in memory and reads only the page's songs.
  */
 async function popular(where: SQL[], order: SQL[], q: SongsQuery): Promise<{ hits: Hit[]; more: boolean }> {
   const db = await getDb();
-  const ids = (await db.select({ id: discoverSong.id }).from(discoverSong).where(where.length ? and(...where) : undefined).orderBy(...order)).map((r) => r.id);
+  const ids = (await db.select({ id: exploreSong.id }).from(exploreSong).where(where.length ? and(...where) : undefined).orderBy(...order)).map((r) => r.id);
   const ratings = await ratingsFor(ids).catch(() => new Map<string, Rating>());
   const score = new Map(ids.map((id) => [id, wilsonLowerBound(ratings.get(id) ?? { up: 0, down: 0 })]));
   const ranked = [...ids].sort((a, b) => score.get(b)! - score.get(a)!);
   const page = ranked.slice(q.offset, q.offset + q.limit);
   if (!page.length) return { hits: [], more: false };
-  const rows = await db.select({ id: discoverSong.id, song: discoverSong.song }).from(discoverSong).where(inArray(discoverSong.id, page));
+  const rows = await db.select({ id: exploreSong.id, song: exploreSong.song }).from(exploreSong).where(inArray(exploreSong.id, page));
   const byId = new Map(rows.map((r) => [r.id, r]));
   return { hits: page.flatMap((id) => (byId.has(id) ? [toHit(byId.get(id)!)] : [])), more: ranked.length > q.offset + q.limit };
 }
@@ -223,23 +223,23 @@ export async function matchSongs(m: MatchQuery, limit = 25): Promise<Hit[]> {
   const db = await getDb();
   const a = normalizeArtist(m.artist);
   const t = normalizeTitle(m.title);
-  const near = m.durationSec === null ? sql`true` : sql`abs(${discoverSong.durationSec} - ${m.durationSec}) <= ${DURATION_TOLERANCE_SEC}`;
-  const sameNames = a ? sql`${discoverSong.matchArtist} = ${a} and ${discoverSong.matchTitle} = ${t}` : sql`${discoverSong.matchTitle} = ${t}`;
+  const near = m.durationSec === null ? sql`true` : sql`abs(${exploreSong.durationSec} - ${m.durationSec}) <= ${DURATION_TOLERANCE_SEC}`;
+  const sameNames = a ? sql`${exploreSong.matchArtist} = ${a} and ${exploreSong.matchTitle} = ${t}` : sql`${exploreSong.matchTitle} = ${t}`;
   const exact = await db
-    .select({ id: discoverSong.id, song: discoverSong.song })
-    .from(discoverSong)
+    .select({ id: exploreSong.id, song: exploreSong.song })
+    .from(exploreSong)
     .where(sql`${sameNames} and ${near}`)
-    .orderBy(sql`${discoverSong.listedAt} desc nulls last`)
+    .orderBy(sql`${exploreSong.listedAt} desc nulls last`)
     .limit(limit);
   if (exact.length >= limit) return exact.map(toHit);
   const similar = a
-    ? sql`similarity(${discoverSong.matchTitle}, ${t}) >= 0.6 and similarity(${discoverSong.matchArtist}, ${a}) >= 0.6`
-    : sql`similarity(${discoverSong.matchTitle}, ${t}) >= 0.75`;
+    ? sql`similarity(${exploreSong.matchTitle}, ${t}) >= 0.6 and similarity(${exploreSong.matchArtist}, ${a}) >= 0.6`
+    : sql`similarity(${exploreSong.matchTitle}, ${t}) >= 0.75`;
   const loose = await db
-    .select({ id: discoverSong.id, song: discoverSong.song })
-    .from(discoverSong)
-    .where(sql`((${similar} and ${near}) or (${sameNames} and ${discoverSong.durationSec} is null))`)
-    .orderBy(sql`similarity(${discoverSong.matchTitle}, ${t}) + similarity(${discoverSong.matchArtist}, ${a}) desc`)
+    .select({ id: exploreSong.id, song: exploreSong.song })
+    .from(exploreSong)
+    .where(sql`((${similar} and ${near}) or (${sameNames} and ${exploreSong.durationSec} is null))`)
+    .orderBy(sql`similarity(${exploreSong.matchTitle}, ${t}) + similarity(${exploreSong.matchArtist}, ${a}) desc`)
     .limit(limit);
   const seen = new Set(exact.map((r) => r.id));
   return [...exact, ...loose.filter((r) => !seen.has(r.id))].slice(0, limit).map(toHit);
@@ -254,10 +254,10 @@ export async function suggest(q: string, limit = 10): Promise<string[]> {
   const tsq = sql`to_tsquery('simple', ${tokens.map((t) => `${t}:*`).join(" & ")})`;
   const text = tokens.join(" ");
   const rows = await db
-    .select({ artist: discoverSong.artist, title: discoverSong.title })
-    .from(discoverSong)
-    .where(sql`${discoverSong.search} @@ ${tsq} or word_similarity(${text}, ${discoverSong.searchText}) >= ${FUZZY}`)
-    .orderBy(sql`(case when ${discoverSong.search} @@ ${tsq} then 1 else 0 end) + word_similarity(${text}, ${discoverSong.searchText}) desc`, asc(discoverSong.title))
+    .select({ artist: exploreSong.artist, title: exploreSong.title })
+    .from(exploreSong)
+    .where(sql`${exploreSong.search} @@ ${tsq} or word_similarity(${text}, ${exploreSong.searchText}) >= ${FUZZY}`)
+    .orderBy(sql`(case when ${exploreSong.search} @@ ${tsq} then 1 else 0 end) + word_similarity(${text}, ${exploreSong.searchText}) desc`, asc(exploreSong.title))
     .limit(limit * 2);
   const out: string[] = [];
   for (const r of rows) {
@@ -275,11 +275,11 @@ const ROW_SIZE = 25;
 export async function browse(): Promise<BrowseRow[]> {
   await ensureIndex();
   const db = await getDb();
-  const newest = [sql`${discoverSong.listedAt} desc nulls last`, asc(discoverSong.artist), asc(discoverSong.title)];
+  const newest = [sql`${exploreSong.listedAt} desc nulls last`, asc(exploreSong.artist), asc(exploreSong.title)];
   const row = async (id: string, title: string, where: SQL | undefined): Promise<BrowseRow> => {
     const rows = await db
-      .select({ id: discoverSong.id, song: discoverSong.song })
-      .from(discoverSong)
+      .select({ id: exploreSong.id, song: exploreSong.song })
+      .from(exploreSong)
       .where(where)
       .orderBy(...newest)
       .limit(ROW_SIZE);
@@ -287,13 +287,13 @@ export async function browse(): Promise<BrowseRow[]> {
   };
   const rows = await Promise.all([
     row("new", "New", undefined),
-    row("free", "Free songs (CC)", eq(discoverSong.isOpen, true)),
-    row("authored", "Hand-made charts", eq(discoverSong.chartOrigin, "authored")),
-    row("generated", "Generated charts", eq(discoverSong.chartOrigin, "generated")),
-    row("part-guitar", "Guitar", sql`'guitar' = any(${discoverSong.instruments})`),
-    row("part-bass", "Bass", sql`'bass' = any(${discoverSong.instruments})`),
-    row("part-drums", "Drums", sql`'drums' = any(${discoverSong.instruments})`),
-    row("part-vocals", "Vocals", sql`'vocals' = any(${discoverSong.instruments})`),
+    row("free", "Free songs (CC)", eq(exploreSong.isOpen, true)),
+    row("authored", "Hand-made charts", eq(exploreSong.chartOrigin, "authored")),
+    row("generated", "Generated charts", eq(exploreSong.chartOrigin, "generated")),
+    row("part-guitar", "Guitar", sql`'guitar' = any(${exploreSong.instruments})`),
+    row("part-bass", "Bass", sql`'bass' = any(${exploreSong.instruments})`),
+    row("part-drums", "Drums", sql`'drums' = any(${exploreSong.instruments})`),
+    row("part-vocals", "Vocals", sql`'vocals' = any(${exploreSong.instruments})`),
   ]);
   return rows.filter((r) => r.items.length > 0);
 }

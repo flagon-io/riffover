@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { listingOg } from "@/components/discover/ListingBody";
-import { fromCommunity } from "@/lib/discover/listings";
+import { listingOg } from "@/components/explore/ListingBody";
+import { fromCommunity } from "@/lib/explore/listings";
 import { ogContentType, ogImage, ogSize } from "@/lib/og";
 import { getListing } from "@/lib/server/submissions";
 

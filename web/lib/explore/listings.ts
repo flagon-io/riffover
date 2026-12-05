@@ -12,15 +12,15 @@ const NO_VOTES: Rating = { up: 0, down: 0 };
  * or an approved community upload ("community"). Explore page, the listing pages, the sitemap and
  * the "Open in Riffover" links all work from this shape.
  */
-export type MarketSource = "official" | "community";
+export type ExploreSource = "official" | "community";
 
 /**
  * What a listing delivers (the source protocol's `delivers`): a "song" is a full package, music included,
  * that plays right in Riffover; a "chart" is notes only, played along to your own copy in your music app.
  */
-export type MarketKind = "song" | "chart";
+export type ExploreKind = "song" | "chart";
 
-export const kindCopy: Record<MarketKind, { label: string; short: string; long: string }> = {
+export const kindCopy: Record<ExploreKind, { label: string; short: string; long: string }> = {
   song: {
     label: "Song",
     short: "Music included",
@@ -33,9 +33,9 @@ export const kindCopy: Record<MarketKind, { label: string; short: string; long: 
   },
 };
 
-export type MarketItem = {
-  source: MarketSource;
-  kind: MarketKind;
+export type ExploreItem = {
+  source: ExploreSource;
+  kind: ExploreKind;
   /** Catalog id, or submission id. */
   id: string;
   /** The listing page on this site. */
@@ -80,7 +80,7 @@ export type MarketItem = {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** riffover://song/<catalog id> or riffover://community/<submission id>; null for an id the game would refuse. */
-export function deepLink(source: MarketSource, id: string): string | null {
+export function deepLink(source: ExploreSource, id: string): string | null {
   if (source === "official") return CATALOG_ID.test(id) && !id.startsWith("community-") ? `riffover://song/${id}` : null;
   const lower = id.toLowerCase();
   return UUID.test(lower) ? `riffover://community/${lower}` : null;
@@ -144,7 +144,7 @@ export const communityHasAudio = (l: Pick<Listing, "files">, summary: ChartSumma
   return c ? c.stems.length > 0 : l.files.some((f) => f.role === "package");
 };
 
-export function fromCatalog(song: CatalogSong, base: string, summary: ChartSummary | null = null, listedAt: string | null = null): MarketItem {
+export function fromCatalog(song: CatalogSong, base: string, summary: ChartSummary | null = null, listedAt: string | null = null): ExploreItem {
   const parts = summary?.parts ?? null;
   const files = Object.entries(song.files)
     .map(([role, f]) => ({ role, label: catalogLabels[role] ?? role, size: f.size, sha256: f.sha256, url: catalogFileUrl(base, f) }))
@@ -181,7 +181,7 @@ export function fromCatalog(song: CatalogSong, base: string, summary: ChartSumma
   };
 }
 
-export function fromCommunity(l: Listing, summary: ChartSummary | null = null): MarketItem {
+export function fromCommunity(l: Listing, summary: ChartSummary | null = null): ExploreItem {
   const parts = summary?.parts ?? null;
   const files = l.files.map((f) => ({
     role: f.role,
@@ -243,12 +243,12 @@ export function contentsLine(c: SongContents) {
   return c.stems.length ? `Chart + audio stems: ${c.stems.join(", ")}` : "Chart only";
 }
 
-export type MarketSort = "new" | "top" | "title" | "artist";
+export type ExploreSort = "new" | "top" | "title" | "artist";
 
 const cmp = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
 
 /** Sorted for Explore: newest first (catalog songs carry the catalog's date), or by title or artist. */
-export function sortListings(items: MarketItem[], sort: MarketSort = "new"): MarketItem[] {
+export function sortListings(items: ExploreItem[], sort: ExploreSort = "new"): ExploreItem[] {
   return [...items].sort((a, b) => {
     if (sort === "title") return cmp(a.title, b.title) || cmp(a.artist, b.artist);
     if (sort === "artist") return cmp(a.artist, b.artist) || cmp(a.title, b.title);
@@ -261,10 +261,10 @@ export function sortListings(items: MarketItem[], sort: MarketSort = "new"): Mar
 }
 
 /** Catalog songs and community uploads as one list, newest first. */
-export const mergeListings = (catalog: MarketItem[], community: MarketItem[]) => sortListings([...catalog, ...community], "new");
+export const mergeListings = (catalog: ExploreItem[], community: ExploreItem[]) => sortListings([...catalog, ...community], "new");
 
 /** Total notes of a part at a difficulty, if known. */
-export const notesAt = (i: MarketItem, inst: Instrument, d: Difficulty) => i.parts?.[inst]?.[d] ?? null;
+export const notesAt = (i: ExploreItem, inst: Instrument, d: Difficulty) => i.parts?.[inst]?.[d] ?? null;
 
 export function formatSize(bytes: number) {
   if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;

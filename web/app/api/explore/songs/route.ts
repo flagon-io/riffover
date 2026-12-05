@@ -1,7 +1,7 @@
-import { absolutize, encodeCursor, parseSongsQuery, withRating } from "@/lib/discover/protocol";
+import { absolutize, encodeCursor, parseSongsQuery, withRating } from "@/lib/explore/protocol";
 import { ratingsOrEmpty } from "@/lib/server/ratings";
-import { CACHE, invalid, readOnly, sourceRoute } from "@/lib/server/discover-api";
-import { searchSongs } from "@/lib/server/discover-search";
+import { CACHE, invalid, readOnly, sourceRoute } from "@/lib/server/explore-api";
+import { searchSongs } from "@/lib/server/explore-search";
 
 /** GET api.riffover.com/explore/songs: search (q, artist, title, part, difficulty, min_sec, max_sec, delivers, sort, cursor, limit). */
 export const GET = sourceRoute(CACHE.listings, async ({ params, site }) => {

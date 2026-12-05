@@ -196,15 +196,15 @@ const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 
 /**
  * Explore's search index: one row per song the official source lists (catalog songs and approved
- * community uploads), rebuilt from those two by lib/server/discover-search.ts whenever either changes. It's
+ * community uploads), rebuilt from those two by lib/server/explore-search.ts whenever either changes. It's
  * a cache, never the record: dropping every row only means the next search rebuilds it.
  *
  * `search` is Postgres full-text search over accent-folded text; `search_text` carries the same text for
  * pg_trgm's typo-tolerant similarity. `match_artist` / `match_title` are the game's track-key
- * normalization (lib/discover/track-keys.ts), for /match.
+ * normalization (lib/explore/track-keys.ts), for /match.
  */
-export const discoverSong = pgTable(
-  "discover_song",
+export const exploreSong = pgTable(
+  "explore_song",
   {
     /** "official:<catalog id>" or "community:<submission id>". */
     id: text("id").primaryKey(),
@@ -236,15 +236,15 @@ export const discoverSong = pgTable(
     song: jsonb("song").notNull(),
   },
   (t) => [
-    index("discover_song_search_idx").using("gin", t.search),
-    index("discover_song_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
-    index("discover_song_match_idx").on(t.matchArtist, t.matchTitle),
-    index("discover_song_listed_idx").on(t.listedAt),
+    index("explore_song_search_idx").using("gin", t.search),
+    index("explore_song_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
+    index("explore_song_match_idx").on(t.matchArtist, t.matchTitle),
+    index("explore_song_listed_idx").on(t.listedAt),
   ],
 );
 
 /** What each part of the index was built from (a fingerprint per source), so it's only rebuilt when that changes. */
-export const discoverIndexState = pgTable("discover_index_state", {
+export const exploreIndexState = pgTable("explore_index_state", {
   source: text("source").primaryKey(),
   fingerprint: text("fingerprint").notNull(),
   count: integer("count").notNull(),
@@ -477,7 +477,7 @@ export const chartVote = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** The listing: discover_song.id, as play.song_source names it. */
+    /** The listing: explore_song.id, as play.song_source names it. */
     songRef: text("song_ref").notNull(),
     vote: smallint("vote").notNull(),
     /** The chart of the voter's latest completed play of it, when they voted (for per-version ratings later). */
@@ -497,8 +497,8 @@ export const schema = {
   rateLimit,
   submission,
   submissionFile,
-  discoverSong,
-  discoverIndexState,
+  exploreSong,
+  exploreIndexState,
   usernameRedirect,
   deviceAuthorization,
   deviceSession,

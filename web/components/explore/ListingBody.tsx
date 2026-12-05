@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { freeToKeep, keepBadgeText, type MarketItem } from "@/lib/discover/listings";
+import { freeToKeep, keepBadgeText, type ExploreItem } from "@/lib/explore/listings";
 import { JsonLd, breadcrumbs, musicRecording } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/meta";
 import { listingOgImage } from "@/lib/og";
@@ -8,7 +8,7 @@ import EscBack from "./EscBack";
 import { Credits, Difficulties, FileTable, ListingHero } from "./Listing";
 
 /** Title, description and share card text for a listing page (catalog or community); the image comes from the route's opengraph-image.tsx. */
-export function listingMetadata(item: MarketItem): Metadata {
+export function listingMetadata(item: ExploreItem): Metadata {
   const keep = freeToKeep(item.license.id) ? " Free to download and keep." : "";
   const base = pageMetadata({
     path: item.href,
@@ -19,7 +19,7 @@ export function listingMetadata(item: MarketItem): Metadata {
 }
 
 /** The share card for a listing. */
-export function listingOg(item: MarketItem) {
+export function listingOg(item: ExploreItem) {
   const keep = freeToKeep(item.license.id);
   return listingOgImage({
     title: item.title,
@@ -32,7 +32,7 @@ export function listingOg(item: MarketItem) {
 }
 
 /** A listing page's body, for catalog songs and approved uploads alike. */
-export function ListingBody({ item }: { item: MarketItem }) {
+export function ListingBody({ item }: { item: ExploreItem }) {
   return (
     <article>
       <ListingHero item={item} />

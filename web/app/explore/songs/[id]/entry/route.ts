@@ -1,5 +1,5 @@
-import { CATALOG_ID } from "@/lib/discover/catalog";
-import { catalogSourceSong } from "@/lib/discover/source-song";
+import { CATALOG_ID } from "@/lib/explore/catalog";
+import { catalogSourceSong } from "@/lib/explore/source-song";
 import { getCatalog } from "@/lib/server/catalog";
 import { error, json } from "@/lib/server/http";
 

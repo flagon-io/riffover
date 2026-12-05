@@ -1,7 +1,7 @@
-import { absolutize, parseMatchQuery, withRating } from "@/lib/discover/protocol";
+import { absolutize, parseMatchQuery, withRating } from "@/lib/explore/protocol";
 import { ratingsOrEmpty } from "@/lib/server/ratings";
-import { CACHE, invalid, readOnly, sourceRoute } from "@/lib/server/discover-api";
-import { matchSongs } from "@/lib/server/discover-search";
+import { CACHE, invalid, readOnly, sourceRoute } from "@/lib/server/explore-api";
+import { matchSongs } from "@/lib/server/explore-search";
 
 /** GET api.riffover.com/explore/match: charts for the recording that's playing (artist, title, duration_sec, album). */
 export const GET = sourceRoute(CACHE.listings, async ({ params, site }) => {

@@ -1,4 +1,4 @@
-import { communitySourceSong } from "@/lib/discover/source-song";
+import { communitySourceSong } from "@/lib/explore/source-song";
 import { error, json } from "@/lib/server/http";
 import { downloadUrl, getListing } from "@/lib/server/submissions";
 

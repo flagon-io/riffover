@@ -1,4 +1,4 @@
-import { roleNames, type FileRole } from "@/lib/discover/package";
+import { roleNames, type FileRole } from "@/lib/explore/package";
 import { error } from "@/lib/server/http";
 import { getCurrentUser, isActiveAdmin } from "@/lib/server/session";
 import { canView, downloadUrl, getListing, ownerOf } from "@/lib/server/submissions";

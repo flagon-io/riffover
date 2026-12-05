@@ -72,8 +72,8 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 `/explore` is Riffover's official source: it implements the [source protocol](search-protocol.md), which the game reads from every source a player adds. It searches Riffover's catalog and approved community uploads together.
 
 - **Its own conventions.** Bodies follow the protocol, not the conventions above: camelCase Song fields, and lists as `{ "items": [...], "next": "<cursor>" }` with an opaque cursor instead of a `Link` header. Any source can be written against the protocol, and the game reads them all with one parser, so the official source speaks it exactly. Errors, `Request-Id` and `Api-Version` are the same as everywhere else.
-- **Search** runs in Postgres: a weighted full-text index (title, then artist, then album and charter) with prefix matching as you type, plus `pg_trgm` similarity so typos still find the song. Listings live in a search table (`discover_song`, migration `0002_discover_search`) that each server instance refreshes from the catalog and the approved uploads at most once a minute; if one of them can't be read, its last rows stay.
-- **Match** compares names with the same normalization as the game's track keys (`web/lib/discover/track-keys.ts`, checked against `tools/fixtures/track-keys.json`), within ±2 seconds, then tries a looser pass.
+- **Search** runs in Postgres: a weighted full-text index (title, then artist, then album and charter) with prefix matching as you type, plus `pg_trgm` similarity so typos still find the song. Listings live in a search table (`explore_song`) that each server instance refreshes from the catalog and the approved uploads at most once a minute; if one of them can't be read, its last rows stay.
+- **Match** compares names with the same normalization as the game's track keys (`web/lib/explore/track-keys.ts`, checked against `tools/fixtures/track-keys.json`), within ±2 seconds, then tries a looser pass.
 - **Caching and limits.** Listings send `Cache-Control: public, max-age=60, s-maxage=300, stale-while-revalidate=600`. Requests are rate limited per IP (300 a minute) with the database limiter; over it gets a `429` with `Retry-After`.
 - **File URLs** for community uploads point at the website's stable `/explore/<id>/files/<role>` redirects, so a cached response never holds an expired signed URL.
 
@@ -88,7 +88,7 @@ Players rate an Explore listing of Riffover's own source 👍 or 👎 from the g
 - **`GET /explore/{id}/rating`** answers the same shape: with a bearer token, `vote` is the caller's own (or null); without one it's always null.
 - **Only after a finished run.** The server needs a verified play of that listing by the caller, played to the end and not removed by review, so the game uploads the replay first and votes after. Without one: `403` with `"code": "finish_a_run"` and the message "Finish a run of this chart to rate it." The vote keeps the chart fingerprint of that latest finished run.
 - **Errors:** `401` without a valid token (an invalid token on `GET` too), `404` for an id that isn't listed on Explore, `422` for a vote that isn't `up` or `down`, `415`/`400` for a body that isn't JSON. Votes are limited to 120 an hour per player (reads to 600).
-- **On listings.** `/explore/songs`, `/explore/match` and `/explore/browse` carry each Song's `rating` (`{ "up": 197, "down": 13 }`), counted when the response is made; cached responses may be a few minutes behind. `sort=popular` ranks by the lower bound of the Wilson score interval (95%) on the 👍 share (`web/lib/discover/ratings.ts`).
+- **On listings.** `/explore/songs`, `/explore/match` and `/explore/browse` carry each Song's `rating` (`{ "up": 197, "down": 13 }`), counted when the response is made; cached responses may be a few minutes behind. `sort=popular` ranks by the lower bound of the Wilson score interval (95%) on the 👍 share (`web/lib/explore/ratings.ts`).
 
 ## Players and scores
 

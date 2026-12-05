@@ -1,5 +1,5 @@
 import { DIFFICULTIES, type Difficulty, difficultyLabel, INSTRUMENTS } from "./chart-stats";
-import { formatLabel, formatShort, type MarketItem } from "./listings";
+import { formatLabel, formatShort, type ExploreItem } from "./listings";
 
 /**
  * What almost every listing in view has in common: its kind, format, parts, difficulties and chart origin.
@@ -7,12 +7,12 @@ import { formatLabel, formatShort, type MarketItem } from "./listings";
  * cards don't all repeat "GUITAR · DRUMS" and the same four difficulty bars.
  */
 export type Norms = {
-  kind: MarketItem["kind"] | null;
+  kind: ExploreItem["kind"] | null;
   /** How it's delivered (a notes.mid song folder, a notes.chart, a .sng, a zip): the protocol's file formats. */
-  format: MarketItem["format"];
+  format: ExploreItem["format"];
   instruments: string | null;
   difficulties: string | null;
-  origin: MarketItem["chartOrigin"];
+  origin: ExploreItem["chartOrigin"];
 };
 
 /** A value counts as the norm when at least this share of the listings have it. */
@@ -30,7 +30,7 @@ function mode<T>(values: T[]): T | null {
   return n / values.length >= NORM_SHARE ? best : null;
 }
 
-export function listingNorms(items: MarketItem[]): Norms {
+export function listingNorms(items: ExploreItem[]): Norms {
   return {
     kind: mode(items.map((i) => i.kind)),
     format: mode(items.map((i) => i.format ?? null)),
@@ -66,7 +66,7 @@ export function normLine(norms: Norms): string[] {
 }
 
 /** What a card says because it differs from the norm, e.g. ["Guitar", "Expert only", "Hand-made chart"]. */
-export function differences(item: MarketItem, norms: Norms, originLabel: (i: MarketItem) => string): string[] {
+export function differences(item: ExploreItem, norms: Norms, originLabel: (i: ExploreItem) => string): string[] {
   const out: string[] = [];
   if (setKey(item.instruments) !== norms.instruments && item.instruments.length) out.push(instrumentsLine(item.instruments));
   if (setKey(item.difficulties) !== norms.difficulties && item.difficulties.length) out.push(difficultyRange(item.difficulties));

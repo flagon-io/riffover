@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseCatalog } from "@/lib/discover/catalog";
-import { chartStats, difficultiesOf } from "@/lib/discover/chart-stats";
-import { contentsLine, deepLink, formatLabel, freeToKeep, fromCatalog, fromCommunity, mergeListings, sortListings } from "@/lib/discover/listings";
+import { parseCatalog } from "@/lib/explore/catalog";
+import { chartStats, difficultiesOf } from "@/lib/explore/chart-stats";
+import { contentsLine, deepLink, formatLabel, freeToKeep, fromCatalog, fromCommunity, mergeListings, sortListings } from "@/lib/explore/listings";
 import { makeDotChart, makeMidi } from "./fixtures";
-import { activeChips, applyState, clearAll, optionCount, parseState, toggle, toParams, emptyState } from "@/lib/discover/filters";
-import { catalogSourceSong, spdxId } from "@/lib/discover/source-song";
+import { activeChips, applyState, clearAll, optionCount, parseState, toggle, toParams, emptyState } from "@/lib/explore/filters";
+import { catalogSourceSong, spdxId } from "@/lib/explore/source-song";
 import type { Listing } from "@/lib/server/submissions";
 
 const sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";

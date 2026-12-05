@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import StatusBadge from "@/components/discover/StatusBadge";
+import StatusBadge from "@/components/explore/StatusBadge";
 import { RowSkeleton, SettingsHeader, SettingsSection, SectionSkeleton } from "@/components/settings/Section";
 import { Loading, SkeletonText } from "@/components/skeleton";
 import { listForUser } from "@/lib/server/submissions";

@@ -1,5 +1,5 @@
 {
-  "about": "Shared fixtures for song identity (track keys). The game (game/src/Charts/TrackKeys.cs, TrackKeysFixtureTests) and the website's search API (web/lib/discover/track-keys.ts, tests/track-keys.test.ts) must both produce exactly these keys. Add a case here whenever either side changes.",
+  "about": "Shared fixtures for song identity (track keys). The game (game/src/Charts/TrackKeys.cs, TrackKeysFixtureTests) and the website's search API (web/lib/explore/track-keys.ts, tests/track-keys.test.ts) must both produce exactly these keys. Add a case here whenever either side changes.",
   "keys": [
     { "artist": "  Guns N’ Roses ", "title": "Sweet Child O’ Mine", "durationSec": 355.6, "key": "guns n' roses|sweet child o' mine|356" },
     { "artist": "AC/DC", "title": "Back In  Black – Live", "durationSec": 0, "key": "ac/dc|back in black - live|0" },

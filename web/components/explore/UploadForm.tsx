@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
-import { DIFFICULTIES, difficultyLabel, INSTRUMENTS } from "@/lib/discover/chart-stats";
-import type { SongMeta } from "@/lib/discover/formats/ini";
-import { type FileRole, fileRoles, formatBytes, issuesToErrors, licenseById, licenses, MAX_PACKAGE_SIZE, uploadRequestSchema } from "@/lib/discover/package";
-import { previewChart, previewIni, previewPackage, type UploadPreview } from "@/lib/discover/read-upload";
+import { DIFFICULTIES, difficultyLabel, INSTRUMENTS } from "@/lib/explore/chart-stats";
+import type { SongMeta } from "@/lib/explore/formats/ini";
+import { type FileRole, fileRoles, formatBytes, issuesToErrors, licenseById, licenses, MAX_PACKAGE_SIZE, uploadRequestSchema } from "@/lib/explore/package";
+import { previewChart, previewIni, previewPackage, type UploadPreview } from "@/lib/explore/read-upload";
 import { Field, Input, inputClass, Notice, SubmitButton } from "../forms";
 
 type Errors = Record<string, string[]>;

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import DiscoverBrowser from "@/components/discover/DiscoverBrowser";
-import DiscoverSkeleton from "@/components/discover/DiscoverSkeleton";
-import Unavailable from "@/components/discover/Unavailable";
+import ExploreBrowser from "@/components/explore/ExploreBrowser";
+import ExploreSkeleton from "@/components/explore/ExploreSkeleton";
+import Unavailable from "@/components/explore/Unavailable";
 import { Button } from "@/components/ui";
 import { JsonLd, breadcrumbs } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/meta";
-import { searchKey } from "@/lib/discover/filters";
-import { loadMarket } from "@/lib/server/catalog";
+import { searchKey } from "@/lib/explore/filters";
+import { loadExplore } from "@/lib/server/catalog";
 import { ratingsOrEmpty } from "@/lib/server/ratings";
 
 export const metadata = pageMetadata({
@@ -64,7 +64,7 @@ export default function Explore() {
           <h2 id="listings-title" className="sr-only">
             Songs and charts
           </h2>
-          <Suspense fallback={<DiscoverSkeleton />}>
+          <Suspense fallback={<ExploreSkeleton />}>
             <Listings />
           </Suspense>
           <p className="mt-16 max-w-3xl border-t border-white/10 pt-6 text-sm text-white/50">
@@ -84,10 +84,9 @@ export default function Explore() {
 
 async function Listings() {
   await connection();
-  const market = await loadMarket();
-  const { catalogOk, communityOk } = market;
-  const ratings = await ratingsOrEmpty(market.items.map(searchKey));
-  const items = market.items.map((i) => ({ ...i, rating: ratings.get(searchKey(i)) }));
+  const { items: listed, catalogOk, communityOk } = await loadExplore();
+  const ratings = await ratingsOrEmpty(listed.map(searchKey));
+  const items = listed.map((i) => ({ ...i, rating: ratings.get(searchKey(i)) }));
   if (items.length === 0 && (!catalogOk || !communityOk)) return <Unavailable />;
   return (
     <>
@@ -100,7 +99,7 @@ async function Listings() {
               : "Community uploads can't be loaded right now, so only the Riffover catalog is listed."}
         </p>
       )}
-      <DiscoverBrowser items={items} />
+      <ExploreBrowser items={items} />
     </>
   );
 }

@@ -1,5 +1,5 @@
-import { PROTOCOL } from "@/lib/discover/protocol";
-import { CACHE, readOnly, sourceRoute } from "@/lib/server/discover-api";
+import { PROTOCOL } from "@/lib/explore/protocol";
+import { CACHE, readOnly, sourceRoute } from "@/lib/server/explore-api";
 
 /**
  * GET api.riffover.com/explore: the manifest of Riffover's official source (docs/search-protocol.md). The

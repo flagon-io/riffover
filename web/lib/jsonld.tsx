@@ -1,4 +1,4 @@
-import type { MarketItem } from "@/lib/discover/listings";
+import type { ExploreItem } from "@/lib/explore/listings";
 import { site } from "@/lib/site";
 
 /**
@@ -104,7 +104,7 @@ const isoDuration = (sec: number) => {
  * An Explore listing as a MusicRecording, only when the facts are real: a named artist and a license link.
  * A listing missing either gets no recording node (null) rather than a guessed one.
  */
-export function musicRecording(item: MarketItem): Thing | null {
+export function musicRecording(item: ExploreItem): Thing | null {
   if (!item.artist.trim() || !item.license.url) return null;
   return {
     "@type": "MusicRecording",

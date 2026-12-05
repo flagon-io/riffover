@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { chartSummary } from "@/lib/discover/chart-stats";
-import { readDotChart } from "@/lib/discover/formats/dotchart";
-import { analyzePackage, stemsOf } from "@/lib/discover/formats/folder";
-import { parseSongIni, songMeta } from "@/lib/discover/formats/ini";
-import { readMidiChart } from "@/lib/discover/formats/midi";
-import { readSng } from "@/lib/discover/formats/sng";
-import { songSummary } from "@/lib/discover/song-summary";
-import { checkChart, checkFile, checkPackage, checkSongIni, serverInflate } from "@/lib/discover/validate";
+import { chartSummary } from "@/lib/explore/chart-stats";
+import { readDotChart } from "@/lib/explore/formats/dotchart";
+import { analyzePackage, stemsOf } from "@/lib/explore/formats/folder";
+import { parseSongIni, songMeta } from "@/lib/explore/formats/ini";
+import { readMidiChart } from "@/lib/explore/formats/midi";
+import { readSng } from "@/lib/explore/formats/sng";
+import { songSummary } from "@/lib/explore/song-summary";
+import { checkChart, checkFile, checkPackage, checkSongIni, serverInflate } from "@/lib/explore/validate";
 import { makeDotChart, makeMidi, makeMidiTracks, makeOgg, makePng, makeSng, makeSongIni, makeZip, songFolder, text } from "./fixtures";
 
 const iniPairs: [string, string][] = [

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
-import { audioIssues, fileKind, fileRoles, type FileRole, issuesToErrors, licenseById, storedName, uploadRequestSchema } from "@/lib/discover/package";
-import { checkFile, sha256Hex } from "@/lib/discover/validate";
+import { audioIssues, fileKind, fileRoles, type FileRole, issuesToErrors, licenseById, storedName, uploadRequestSchema } from "@/lib/explore/package";
+import { checkFile, sha256Hex } from "@/lib/explore/validate";
 import { getDb } from "./db";
 import { submission, submissionFile, user } from "./db/schema";
 import { env } from "./env";

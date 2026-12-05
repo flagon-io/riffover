@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { issuesToErrors } from "@/lib/discover/package";
+import { issuesToErrors } from "@/lib/explore/package";
 import { error, json, readJson, requireAdmin } from "@/lib/server/http";
 import { review } from "@/lib/server/submissions";
 

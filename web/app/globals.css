@@ -537,7 +537,7 @@ details[open] .faq-icon {
   }
 }
 
-/* ---------- Buttons: one system, the game's (Hud.Market's action buttons, Brand.Pill) ----------
+/* ---------- Buttons: one system, the game's (Hud.Explore's action buttons, Brand.Pill) ----------
    Flat fills in the cut, bold tracked caps, no glow and no shadow. Primary: amber with ink type and the
    chip. Secondary: a white/12 fill with white type. Danger: lane red. Dark: for the light (paper) pages.
    Disabled: a white/4 fill with faint type, like a dimmed game button. Hover only shifts the fill; focus is

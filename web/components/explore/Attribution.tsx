@@ -1,4 +1,4 @@
-import { fileRoles, formatBytes } from "@/lib/discover/package";
+import { fileRoles, formatBytes } from "@/lib/explore/package";
 import type { Listing } from "@/lib/server/submissions";
 
 /** Everything a listing has to credit: who made the music and the chart, the license, the credit line, the source. */

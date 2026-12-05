@@ -1,7 +1,7 @@
-import { absolutize, withRating } from "@/lib/discover/protocol";
+import { absolutize, withRating } from "@/lib/explore/protocol";
 import { ratingsOrEmpty } from "@/lib/server/ratings";
-import { CACHE, readOnly, sourceRoute } from "@/lib/server/discover-api";
-import { browse } from "@/lib/server/discover-search";
+import { CACHE, readOnly, sourceRoute } from "@/lib/server/explore-api";
+import { browse } from "@/lib/server/explore-search";
 
 /** GET api.riffover.com/explore/browse: rows for the game's Explore front page (New, Free songs, Hand-made, Generated, by instrument). */
 export const GET = sourceRoute(CACHE.listings, async ({ site }) => {

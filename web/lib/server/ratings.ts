@@ -1,12 +1,12 @@
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
-import type { Rating } from "@/lib/discover/ratings";
+import type { Rating } from "@/lib/explore/ratings";
 import { getDb } from "./db";
-import { chartVote, discoverSong, play } from "./db/schema";
-import { ensureIndex } from "./discover-search";
+import { chartVote, exploreSong, play } from "./db/schema";
+import { ensureIndex } from "./explore-search";
 
 /*
  * Chart ratings (👍/👎) on Explore listings of Riffover's own source. Players vote from the game after
- * finishing a run of the chart; listings carry the counts (lib/discover/ratings.ts ranks by them).
+ * finishing a run of the chart; listings carry the counts (lib/explore/ratings.ts ranks by them).
  */
 
 /** 👍 and 👎 counts for each id, in one grouped query. Ids nobody has voted on come back as zeros. */
@@ -39,7 +39,7 @@ export async function ratingsOrEmpty(ids: string[]): Promise<Map<string, Rating>
 /** Whether the id is listed on Explore. Checks the index again (it's rebuilt at most once a minute) before saying no. */
 export async function isListed(id: string): Promise<boolean> {
   const db = await getDb();
-  const find = async () => (await db.select({ id: discoverSong.id }).from(discoverSong).where(eq(discoverSong.id, id)).limit(1)).length > 0;
+  const find = async () => (await db.select({ id: exploreSong.id }).from(exploreSong).where(eq(exploreSong.id, id)).limit(1)).length > 0;
   if (await find()) return true;
   await ensureIndex();
   return find();
