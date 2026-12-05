@@ -1,0 +1,72 @@
+---
+title: Graphics and requirements
+description: "What Riffover needs to run, the GRAPHICS presets and settings, and what we've measured on real hardware."
+section: Guides
+order: 4
+---
+
+# Graphics and requirements
+
+## What you need
+
+- **Windows 10 or 11** today. macOS and Linux are planned.
+- **A graphics chip with Vulkan or Direct3D 12 support.** Riffover's stage is built to run on the graphics built into ordinary laptops, not only on gaming cards.
+- **A keyboard or a guitar controller**, and music playing in an app that shows up in Windows' media controls (see the [FAQ](https://www.riffover.com/#faq)).
+
+### What we've measured
+
+The 3D stage's GPU time per frame, with a song playing, at a 1920x1080 window. A 60 fps frame has 16.7 ms.
+
+| Graphics chip | Preset | Render scale | GPU time (median) | Holds 60 fps? |
+| --- | --- | --- | --- | --- |
+| Intel UHD-class integrated graphics (13th-gen laptop chip) | LOW | 50% | 5.9 ms | Yes |
+| | LOW | 67% (LOW's default) | 8.2 ms | Yes |
+| | LOW | 100% | 11.4 ms | Yes |
+| | MEDIUM | 67% | 12.4 ms | Yes |
+| | MEDIUM | 100% | 19.3 ms | No: AUTO picks LOW here |
+| | HIGH | 100% | 23.5 ms | No |
+| NVIDIA RTX 4090 | LOW / MEDIUM / HIGH | 100% | 0.2 / 0.3 / 0.4 ms | Yes, with room to spare |
+
+We haven't measured other chips yet. If you play on something that isn't here, the numbers are easy to get (see [Measuring](#measuring)) and we'd love to add them.
+
+## Gameplay never depends on the frame rate
+
+Riffover reads your controller 240 times a second while a song plays, whatever the frame rate, and stamps each press when it's read. The judge and the song clock run on audio time, not on frames. So capping the frame rate at 30 or running on a slow GPU makes the picture less smooth, but your timing is judged exactly the same. At a 30 fps cap we measured input read every 4.2 ms (median, 4.5 ms at the 99th percentile) while 30 frames a second were drawn.
+
+## Presets
+
+**SETTINGS → GRAPHICS** has four presets. Change any setting and the preset shows CUSTOM. Settings apply as you change them and are saved.
+
+- **AUTO** (the default) measures your PC while the stage plays and picks LOW, MEDIUM or HIGH. If songs run slow for a while it steps down, between songs, never in the middle of one.
+- **LOW**: the stage at 67% scale with FSR upscaling, about 60 people in the crowd, no outlines, beams, glow or LED wall detail, and lighter highway effects. The band still plays and the crowd still bounces on the beat.
+- **MEDIUM**: full scale, about 120 people with outlines, beams and glow, FXAA.
+- **HIGH**: full scale, about 200 people, the LED wall's full detail, 4x MSAA.
+
+## Settings
+
+| Setting | What it does |
+| --- | --- |
+| Render scale | How much of the window's resolution the 3D stage renders at (50% to 100%). The menus and HUD stay sharp. |
+| Upscaling | FSR 1 or plain bilinear, for a render scale below 100%. |
+| Anti-aliasing | Off, FXAA, MSAA 2x or MSAA 4x. |
+| Crowd | LOW (about 60 people), MEDIUM (about 120) or HIGH (about 200). |
+| Crowd outlines | The ink outlines around the crowd and the band. |
+| Light beams | The sweeping beams and the band's spotlights. |
+| LED walls | Detailed (beat rings and sparkle) or simple screens behind the stage. |
+| Glow | Bloom around lights, notes and flames. |
+| Haze | The stage haze the lights shine through. |
+| Highway effects | Full, reduced or off: sparks when you hit notes, and dust drifting in the lights. |
+| Crowd reacts | From the front (the front rows go first and the energy spreads back), all together, or big moments only. Not part of the presets. |
+| Frame rate cap | 30, 60, 120, 144 or unlimited. |
+| VSync | Waits for your screen, so there's no tearing. |
+| Window | Windowed, borderless or fullscreen, and the window's size when windowed. |
+
+## Measuring
+
+The numbers above come from the game's own measuring mode, run from the `game/` folder of a checkout:
+
+```sh
+godot --path . -- --shot=playing --out=shot.png --size=1920x1080 --measure=300 --graphics=low --scale=67
+```
+
+It plays the stage for 300 frames and prints the GPU's name, the window size, the median and 95th-percentile GPU time, the number of people, draw calls and triangles. Add `--gpu-index 1` before `--path` to pick another GPU on a laptop with two.

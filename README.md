@@ -28,6 +28,8 @@ Pre-alpha dev builds for Windows are cut by hand from `main` when there's someth
 - **RiffoverSetup.exe** installs for your user (no admin) to `%LOCALAPPDATA%\Programs\Riffover` and updates itself: when a newer build is out, the main menu shows **UPDATE**.
 - **Riffover-windows-portable.zip**: unzip and run. It tells you when there's a newer build but doesn't install it.
 
+Riffover's stage runs on ordinary laptop graphics: on the LOW preset it holds 60 fps at 1080p on Intel UHD-class integrated graphics, and GRAPHICS starts on AUTO, which picks a preset for your PC. Timing never depends on the frame rate. The measured numbers and every setting are in [Graphics and requirements](docs/graphics.md).
+
 They're unsigned and untested by hand, so expect SmartScreen to warn you (More info, then Run anyway) and expect bugs. Learned songs, scores and settings live in `%APPDATA%\Riffover` and survive updates and uninstalls. The update check is one request to GitHub for the release's `latest.json`, at launch and every four hours; nothing is sent.
 
 ## Repo layout
@@ -255,4 +257,5 @@ npm run build
 - [ ] macOS bridge (the system now-playing info, plus ScreenCaptureKit to capture the now-playing app's audio), Linux (MPRIS for any player, plus a PipeWire monitor)
 - [x] Packaged dev builds: an installer that updates itself from the main menu, plus a portable zip (no Python needed)
 - [ ] Signed builds and a stable release channel
-- [ ] Real crowd and count-in samples in `game/assets/audio/` (the procedural placeholders are just placeholders)
+- [x] Real crowd samples in `game/assets/audio/` (murmur, cheers, roar, applause; freely licensed, credited in `game/assets/audio/CREDITS.txt`)
+- [ ] Real count-in sticks and a groan for misses in `game/assets/audio/` (still procedural placeholders)

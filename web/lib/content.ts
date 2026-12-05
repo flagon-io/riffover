@@ -101,6 +101,11 @@ export const requirements = [
     sub: "Any app that shows up in Windows' media controls with a song position. Desktop players work best; browser players are hit or miss.",
     short: "Any app in Windows' media controls; desktop players work best",
   },
+  {
+    label: "Laptop graphics are enough",
+    sub: "LOW holds 60 fps at 1080p on Intel UHD-class integrated graphics. AUTO picks a preset for your PC.",
+    short: "LOW holds 1080p60 on Intel UHD-class integrated graphics",
+  },
   { label: "A keyboard or a guitar controller", sub: "Xbox 360 and Xbox One/Series guitars work out of the box. Drum kits are coming.", short: "Xbox 360 and One/Series guitars work out of the box" },
 ];
 
@@ -114,6 +119,10 @@ export const faqs: Faq[] = [
   {
     q: "Is it finished?",
     a: "Not even close, and we'd rather you knew before you download. Riffover is pre-alpha. What's out now are unstable development builds, cut straight from the work in progress with nobody testing them by hand first. That's earlier than early access. Expect bugs, missing features and things that change between builds. They're unsigned, so Windows SmartScreen may warn you (choose More info, then Run anyway). The installed version updates itself from the main menu, and your songs, scores and settings stay put.",
+  },
+  {
+    q: "Will it run on my PC?",
+    a: "Probably. Riffover is built to run on the graphics built into ordinary laptops: on the LOW preset it holds 60 fps at 1080p on Intel UHD-class integrated graphics, the slowest chip we've measured. GRAPHICS starts on AUTO, which measures your PC while the stage plays and picks LOW, MEDIUM or HIGH. Your timing never depends on the frame rate: Riffover reads your controller 240 times a second whatever it's drawing, so notes are judged the same at 30 fps as at 144. The measured numbers are in the docs under Graphics and requirements.",
   },
   {
     q: "Which music apps work?",
