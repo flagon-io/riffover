@@ -125,8 +125,27 @@ public partial class Main
 
                 _phase = Phase.Cue;
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "results" or "drums":
+            case "intro" or "playing" or "surge" or "paused" or "results" or "drums" or "extras":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
+                if (_shot == "extras" && _chart != null)
+                {
+                    // Open notes, taps and a 3/4 time signature, to check how they're drawn.
+                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    var notes = _chart.NotesFor(Instrument.Guitar, Difficulty.Expert);
+                    for (var i = 0; i < notes.Count; i++)
+                    {
+                        if (notes[i].T is > 40 and < 45)
+                        {
+                            notes[i].Open = i % 5 == 0;
+                            notes[i].Tap = i % 5 == 2;
+                            notes[i].Len = notes[i].Open && i % 10 == 0 ? 0.6 : notes[i].Len;
+                        }
+                    }
+
+                    _chart.Parts[Chart.Key(Instrument.Guitar)][Chart.Key(Difficulty.Expert)] = notes;
+                    _chart.TimeSignatures = new() { new TimeSignature { T = _chart.Beats.FirstOrDefault(), Num = 3, Den = 4 } };
+                }
+
                 if (_shot == "drums" && _chart != null)
                 {
                     Player1.Part = new Part(Instrument.Drums, Difficulty.Expert);
