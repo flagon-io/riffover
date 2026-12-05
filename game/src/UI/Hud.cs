@@ -341,6 +341,7 @@ public partial class Hud : CanvasLayer
     private Control _bar = null!;
     private HBoxContainer _barPrompts = null!;
     private Label _barPad = null!;
+    private Control _barPadRow = null!;
     private Drawn _barDot = null!;
     private string _barKey = "";
 
@@ -691,6 +692,7 @@ public partial class Hud : CanvasLayer
         pad.Row.GrowVertical = Control.GrowDirection.Both;
         pad.Row.OffsetRight = -28;
         _bar.AddChild(pad.Row);
+        _barPadRow = pad.Row;
     }
 
     /// <summary>What clicking a prompt does: the same as pressing it, where the mouse has a way in.</summary>
@@ -717,6 +719,7 @@ public partial class Hud : CanvasLayer
             _barKey = key;
             foreach (var child in _barPrompts.GetChildren())
             {
+                _barPrompts.RemoveChild(child); // out of the row's width now, not at the end of the frame
                 child.QueueFree();
             }
 
@@ -738,6 +741,11 @@ public partial class Hud : CanvasLayer
 
         var color = !m.ControllerConnected ? Brand.Faint : m.ControllerActive ? Brand.AmberHot : Brand.Green.Lightened(0.3f);
         SetStatus(_barDot, _barPad, m.ControllerLine, color);
+
+        // Screens with many prompts (the setlist) would run into the controller status: drop the status then.
+        var promptsEnd = _barPrompts.OffsetLeft + _barPrompts.GetCombinedMinimumSize().X;
+        var padStart = _bar.Size.X + _barPadRow.OffsetRight - _barPadRow.GetCombinedMinimumSize().X;
+        _barPadRow.Visible = promptsEnd + 24 <= padStart;
     }
 
     // --- Main menu -----------------------------------------------------------------
@@ -1196,6 +1204,7 @@ public partial class Hud : CanvasLayer
         _settingsName = Lines(Brand.Text("", Brand.Display, 38), ColumnWidth, 1);
         col.AddChild(_settingsName);
         _settingsValue = Lines(Brand.Text("", Brand.Display, 60, Brand.Amber), ColumnWidth, 1);
+        _settingsValue.VerticalAlignment = VerticalAlignment.Center;
         col.AddChild(_settingsValue);
         col.AddChild(Gap(6));
         col.AddChild(Hairline(ColumnWidth));
@@ -1254,7 +1263,20 @@ public partial class Hud : CanvasLayer
         _settingsList.Apply(m.Menu, m.MenuIndex);
         var item = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
         _settingsName.Text = item?.Label ?? "";
-        _settingsValue.Text = item == null || item.Value.Length == 0 ? "" : item.Adjustable ? $"◂ {item.Value} ▸" : item.Value;
+        var value = item == null || item.Value.Length == 0 ? "" : item.Adjustable ? $"◂ {item.Value} ▸" : item.Value;
+        if (value != _settingsValue.Text)
+        {
+            // Long values ("◂ AUTO · MEDIUM ▸") step the font down to fit the column instead of cutting off.
+            _settingsValue.Text = value;
+            var size = 60;
+            while (size > 32 && Brand.Display.GetStringSize(value, HorizontalAlignment.Left, -1, size).X > ColumnWidth)
+            {
+                size -= 4;
+            }
+
+            _settingsValue.AddThemeFontSizeOverride("font_size", size);
+        }
+
         _settingsHint.Text = item?.Hint ?? "";
         _settingsQrBox.Visible = m.AccountQr != null;
         _settingsQrPage.Text = m.AccountPage.ToUpperInvariant();
