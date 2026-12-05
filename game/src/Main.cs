@@ -1174,7 +1174,7 @@ public partial class Main : Node
             LoadJudge(resumePos + 0.05);
         }
 
-        _switch.Local.DuckGuitar(false);
+        _switch.Local.UnduckAll();
         _introStage = IntroStage.Counting;
     }
 
@@ -1340,6 +1340,7 @@ public partial class Main : Node
     private void RefreshLibrary()
     {
         _libraryDirty = false;
+        _stemsBySource.Clear(); // a rescan may have changed what's in the songs folder
         EnsureCatalogCharts();
         _library = SongLibrary.Scan();
         _learnedKeys = _library.Select(s => s.TrackKey).ToHashSet();

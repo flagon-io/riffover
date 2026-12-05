@@ -202,6 +202,11 @@ public partial class Main
                     s.SetPlayLatency(app, Math.Clamp(s.PlayLatencyFor(app) + d * 10, 0, 1000));
                     Save();
                 }),
+            new("songaudio", new MenuItem("SONG AUDIO", s.PreferSongAudio ? "SONG'S OWN" : "MUSIC APP",
+                    s.PreferSongAudio
+                        ? "Imported songs that come with their audio play it right here, and your part drops out when you miss. Your music app is used for everything else."
+                        : "Always play along with your music app, even for imported songs that come with their own audio.", Adjustable: true),
+                () => ToggleSongAudio(), _ => ToggleSongAudio()),
             new("keyboard", new MenuItem("KEYBOARD PLAY", s.KeyboardTapMode ? "TAP FRETS" : "FRETS + STRUM",
                     s.KeyboardTapMode ? "Keyboard: press A S D F G as notes arrive. Guitars always strum." : "Keyboard: hold A S D F G and strum with Enter, Space or the arrow keys, like a guitar.", Adjustable: true),
                 () => ToggleTap(), _ => ToggleTap()),
@@ -230,6 +235,12 @@ public partial class Main
         // Start delay applies to the pinned app, else the one currently showing.
         string LatencyApp() => PlayerApps.Key(s.PinnedPlayerAppId ?? _bridge.Current.AppId);
         string LatencyAppName() => PlayerApps.DisplayName(s.PinnedPlayerAppId ?? _bridge.Current.AppId);
+
+        void ToggleSongAudio()
+        {
+            s.PreferSongAudio = !s.PreferSongAudio;
+            Save();
+        }
 
         void ToggleTap()
         {
@@ -1031,6 +1042,11 @@ public partial class Main
 
     private void TickCue(MediaSnapshot snap, double now)
     {
+        if (_localWait != null)
+        {
+            return; // loading an imported song's own audio (TickLocalAudio starts it)
+        }
+
         if (_cueSong != null && snap.HasTrack && snap.TimelineOk && KeyOf(snap) == _cueSong.TrackKey && Settled)
         {
             _cueSong = null;
@@ -1048,6 +1064,11 @@ public partial class Main
 
     private string CueStatus(MediaSnapshot snap)
     {
+        if (_localWait != null)
+        {
+            return "Loading the song's own audio from your songs folder…";
+        }
+
         if (!_bridge.IsAvailable)
         {
             return $"Can't see your music app: {_bridge.LastError}";

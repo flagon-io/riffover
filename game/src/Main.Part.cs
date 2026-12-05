@@ -155,6 +155,12 @@ public partial class Main
             return;
         }
 
+        // An imported song that came with its own audio plays that (unless Settings says not to).
+        if (StartImportedLocal(song))
+        {
+            return;
+        }
+
         DeactivateLocal();
         var snap = _bridge.Current;
         if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == song.TrackKey && Settled)

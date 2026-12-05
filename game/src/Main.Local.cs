@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -7,6 +8,7 @@ using Riffover.Audio;
 using Riffover.Bridge;
 using Riffover.Catalog;
 using Riffover.Charts;
+using Riffover.Charts.Import;
 using Riffover.Game;
 
 namespace Riffover;
@@ -24,6 +26,13 @@ namespace Riffover;
 ///
 /// "Learning" a downloaded song needs no playback either: its files are decoded and charted
 /// directly, replacing the song's own chart. DISCOVER can put that one back.
+///
+/// Imported community songs that came with their own audio stems (song.ogg, guitar.opus, drums_1.ogg…
+/// in the song folder or the .sng) play the same way, from those files read in place
+/// (<see cref="SongAudio"/>), unless Settings → Song audio says to follow the music app. Their
+/// stems load in the background from part select on (Opus takes a few seconds to decode); if
+/// they aren't ready at START, the cue screen says so and the song starts when they are. A miss
+/// drops the stem of the part being played (<see cref="Chart.Stems"/>).
 /// </summary>
 public partial class Main
 {
@@ -33,6 +42,18 @@ public partial class Main
     private SongCatalog _catalog = null!;
     private SwitchableBridge _switch = null!;
     private CatalogSong? _localSong;
+
+    /// <summary>The imported song (its song folder or .sng) playing from its own audio, if any.</summary>
+    private string? _localImported;
+
+    /// <summary>Stems being read for an imported song (one song at a time), from part select on.</summary>
+    private (string Source, Task<(List<StemAudio> Stems, List<string> Problems)> Task)? _stemLoad;
+
+    /// <summary>An imported song waiting on the cue screen for its stems to load.</summary>
+    private SongEntry? _localWait;
+
+    /// <summary>Stems found per imported source (folder or .sng), so the setlist can ask every frame.</summary>
+    private readonly Dictionary<string, List<StemSource>> _stemsBySource = new(StringComparer.OrdinalIgnoreCase);
 
     private void InitCatalog(IMediaBridge system)
     {
@@ -107,26 +128,219 @@ public partial class Main
         _switch.Local.Unload();
         _switch.UseLocal = false;
         _localSong = null;
+        _localImported = null;
         _candidateKey = KeyOf(_bridge.Current);
         _candidateSince = Now;
         GD.Print("[local] back to the music app");
     }
 
-    /// <summary>Guitar stem out on a miss, back on a hit.</summary>
+    /// <summary>The stem of the part being played drops out on a miss and comes back on a hit.</summary>
     private void DuckOnJudgement(JudgementKind kind)
     {
-        if (!PlayingLocal)
+        if (!PlayingLocal || DuckStem() is not { } stem)
         {
             return;
         }
 
         if (kind is JudgementKind.Miss or JudgementKind.Overstrum)
         {
-            _switch.Local.DuckGuitar(true);
+            _switch.Local.DuckStem(stem, true);
         }
         else if (kind is JudgementKind.Perfect or JudgementKind.Good)
         {
-            _switch.Local.DuckGuitar(false);
+            _switch.Local.DuckStem(stem, false);
+        }
+    }
+
+    /// <summary>
+    /// Which stem a miss drops: a downloaded song's guitar stem while playing guitar; an imported
+    /// song's stem for the part being played (its chart says which); otherwise none.
+    /// </summary>
+    private string? DuckStem()
+    {
+        if (_localSong != null)
+        {
+            return MyPart.Instrument == Instrument.Guitar ? "guitar" : null;
+        }
+
+        return _localImported != null ? _chart?.Stems?.GetValueOrDefault(Chart.Key(MyPart.Instrument)) : null;
+    }
+
+    // --- Imported songs' own audio -----------------------------------------------
+
+    /// <summary>
+    /// The stems of an imported song that came with its own audio, or null when it has none, it
+    /// isn't imported, or Settings says to follow the music app.
+    /// </summary>
+    private List<StemSource>? ImportedStemsFor(SongEntry song)
+    {
+        if (!_settings.PreferSongAudio || !song.Imported || song.Provenance?.ImportedFrom is not { } source)
+        {
+            return null;
+        }
+
+        if (!_stemsBySource.TryGetValue(source, out var stems))
+        {
+            _stemsBySource[source] = stems = SongAudio.Locate(source);
+        }
+
+        return stems.Count > 0 ? stems : null;
+    }
+
+    /// <summary>Start reading an imported song's stems in the background (once; only one song is kept).</summary>
+    private void PrefetchStems(SongEntry song)
+    {
+        if (ImportedStemsFor(song) is not { } stems || song.Provenance?.ImportedFrom is not { } source)
+        {
+            return;
+        }
+
+        if (_stemLoad?.Source == source || (PlayingLocal && _localImported == source))
+        {
+            return;
+        }
+
+        GD.Print($"[local] reading {stems.Count} stem file(s) of {source}");
+        _stemLoad = (source, Task.Run(() => SongAudio.LoadAll(stems)));
+    }
+
+    /// <summary>
+    /// StartSong for an imported song with its own audio: play it now if its stems are loaded,
+    /// or wait for them on the cue screen. False when it has no audio of its own (or it couldn't
+    /// be played): follow the music app as usual.
+    /// </summary>
+    private bool StartImportedLocal(SongEntry song)
+    {
+        if (ImportedStemsFor(song) == null)
+        {
+            return false;
+        }
+
+        var source = song.Provenance!.ImportedFrom!;
+        if (PlayingLocal && _localImported == source)
+        {
+            BeginIntro(_bridge.Current);
+            return true;
+        }
+
+        PrefetchStems(song);
+        if (_stemLoad is { Task.IsCompleted: false })
+        {
+            // Opus stems take a few seconds to decode: wait on the cue screen.
+            _localWait = song;
+            _cueSong = song;
+            _cueRelearn = false;
+            _phase = Phase.Cue;
+            GD.Print($"[flow] waiting for {song.TrackKey}'s own audio");
+            return true;
+        }
+
+        if (!ActivateImported(song))
+        {
+            return false;
+        }
+
+        BeginIntro(_bridge.Current);
+        return true;
+    }
+
+    /// <summary>
+    /// Hand the stage to the in-game player with an imported song's stems loaded (they must be
+    /// done loading). Pauses the music app if it's playing, and says which audio plays.
+    /// </summary>
+    private bool ActivateImported(SongEntry song)
+    {
+        var source = song.Provenance!.ImportedFrom!;
+        if (_stemLoad is not { } load || load.Source != source || !load.Task.IsCompleted)
+        {
+            return false;
+        }
+
+        _stemLoad = null; // the streams keep what they need; let the decoded copies go
+        var (loaded, problems) = load.Task.IsCompletedSuccessfully ? load.Task.Result : (new List<StemAudio>(), new List<string> { load.Task.Exception?.GetBaseException().Message ?? "?" });
+        foreach (var p in problems)
+        {
+            GD.PrintErr($"[local] {source}: {p}");
+        }
+
+        var streams = new List<(string, AudioStream)>();
+        foreach (var stem in loaded)
+        {
+            try
+            {
+                if (LocalAudioBridge.StreamOf(stem) is { } stream)
+                {
+                    streams.Add((stem.Stem, stream));
+                }
+            }
+            catch (Exception ex)
+            {
+                GD.PrintErr($"[local] {stem.Source.FileName}: {ex.Message}");
+            }
+        }
+
+        DeactivateLocal();
+        var system = _switch.System.Current;
+        var appHadIt = system.HasTrack && system.State == PlaybackState.Playing && KeyOf(system) == song.TrackKey;
+        if (streams.Count == 0 || !_switch.Local.Load(song.Title, song.Artist, song.DurationSec, streams))
+        {
+            Toast($"Couldn't play “{Short(song.Title)}” from its own audio", (problems.FirstOrDefault() ?? _switch.Local.LastError ?? "") + " Using your music app instead.");
+            return false;
+        }
+
+        if (system.State == PlaybackState.Playing)
+        {
+            _ = _switch.System.PauseAsync();
+        }
+
+        _switch.UseLocal = true;
+        _localSong = null;
+        _localImported = source;
+        _candidateKey = KeyOf(_bridge.Current);
+        _candidateSince = Now - TrackSettleSec;
+        GD.Print($"[local] playing imported {song.TrackKey} from its own audio ({streams.Count} stream(s))");
+        Toast(appHadIt ? "Playing the song's own audio" : $"Playing “{Short(song.Title)}” from your songs folder",
+            appHadIt
+                ? "It's in your songs folder with its audio, so Riffover plays that instead of your music app. Settings → Song audio to change."
+                : "Its own audio, right here: your part drops out when you miss.");
+        return true;
+    }
+
+    /// <summary>Per frame: read stems ahead from part select, and start a song that was waiting for them.</summary>
+    private void TickLocalAudio()
+    {
+        if (_phase == Phase.Part && _partSong != null)
+        {
+            PrefetchStems(_partSong);
+        }
+
+        if (_localWait == null)
+        {
+            return;
+        }
+
+        if (_phase != Phase.Cue)
+        {
+            _localWait = null; // cancelled
+            return;
+        }
+
+        if (_stemLoad is { Task.IsCompleted: false })
+        {
+            return;
+        }
+
+        var song = _localWait;
+        _localWait = null;
+        _cueSong = null;
+        if (ActivateImported(song))
+        {
+            BeginIntro(_bridge.Current);
+        }
+        else
+        {
+            DeactivateLocal();
+            BeginCue(song); // play it from the music app instead
         }
     }
 
@@ -199,6 +413,7 @@ public partial class Main
     /// <summary>Per frame: finished downloads become library songs.</summary>
     private void TickCatalog()
     {
+        TickLocalAudio();
         while (_catalog.TryTakeDone(out var done))
         {
             if (!done.Ok)

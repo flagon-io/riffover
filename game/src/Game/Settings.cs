@@ -132,6 +132,13 @@ public sealed class Settings
     public float CrowdVolumeDb { get; set; } = -4f;
 
     /// <summary>
+    /// Imported songs that came with their own audio stems play that audio in Riffover's own
+    /// player (with your part dropping out when you miss), even when your music app has the song
+    /// too. Off: always follow the music app. See docs/importing-charts.md.
+    /// </summary>
+    public bool PreferSongAudio { get; set; } = true;
+
+    /// <summary>
     /// Folders of community charts to import (song folders with song.ini and notes.chart or
     /// notes.mid, and .sng files), scanned at startup and on Rescan. See docs/importing-charts.md.
     /// </summary>

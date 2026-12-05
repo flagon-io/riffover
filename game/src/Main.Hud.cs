@@ -121,6 +121,7 @@ public partial class Main
         }
 
         m.CueStatus = _phase == Phase.Cue ? CueStatus(snap) : "";
+        m.CueLoading = _phase == Phase.Cue && _localWait != null;
         var cueApp = _settings.PinnedPlayerAppId ?? snap.AppId;
         m.CueApp = _phase == Phase.Cue ? _cueApp : PlayerApps.DisplayName(cueApp);
 
@@ -315,7 +316,7 @@ public partial class Main
                 ? (downloaded.License.Name.ToUpperInvariant(), "LICENSE")
                 : (s.LearnedAt.ToLocalTime().ToString("MMM d").ToUpperInvariant(), added);
             m.Detail = new SongDetail(s.Title, s.Artist, meta.ToUpperInvariant(),
-                s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null)
+                s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null, downloaded == null && ImportedStemsFor(s) != null)
             {
                 Stats = new[] { ($"{s.Bpm:0}", "BPM"), (length, "LENGTH"), third },
                 Note = downloaded != null ? "" : s.NewerFormat ? "MADE BY A NEWER RIFFOVER" : s.OldChart ? "OLD CHART: RE-LEARN FOR A BETTER ONE" : "",

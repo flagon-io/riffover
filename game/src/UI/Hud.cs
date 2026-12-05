@@ -78,7 +78,8 @@ public sealed record SetlistRow(string Title, string Artist, string Detail, stri
 /// <summary>The setlist's selected song: per-difficulty note counts and bests.</summary>
 /// <param name="Source">Where the chart came from: which charter version, in which game build, from which app.</param>
 /// <param name="Downloaded">A downloaded free song: it plays in the game's own player, no music app involved.</param>
-public sealed record SongDetail(string Title, string Artist, string Meta, int[] Notes, string[] Bests, bool NowPlaying, string Source = "", bool Downloaded = false)
+/// <param name="OwnAudio">An imported song with its own audio: it plays in the game's own player, from the songs folder.</param>
+public sealed record SongDetail(string Title, string Artist, string Meta, int[] Notes, string[] Bests, bool NowPlaying, string Source = "", bool Downloaded = false, bool OwnAudio = false)
 {
     /// <summary>The big numbers under the title: ("129", "BPM"), ("2:37", "LENGTH"), ("DEC 4", "LEARNED").</summary>
     public (string Value, string Label)[] Stats { get; init; } = Array.Empty<(string, string)>();
@@ -191,6 +192,9 @@ public sealed class HudModel
 
     /// <summary>The app a picked song will be started in ("" = any).</summary>
     public string CueApp = "";
+
+    /// <summary>The cue screen is waiting for an imported song's own audio to load, not for the music app.</summary>
+    public bool CueLoading;
 
     // Learning.
     public double LearnThrough;
@@ -1097,7 +1101,9 @@ public partial class Hud : CanvasLayer
             return;
         }
 
-        _dEyebrow.Text = det.NowPlaying ? "●  PLAYING NOW" : det.Downloaded ? "FREE SONG  ·  PLAYS RIGHT HERE" : "SELECTED";
+        _dEyebrow.Text = det.Downloaded ? (det.NowPlaying ? "●  PLAYING NOW" : "FREE SONG  ·  PLAYS RIGHT HERE")
+            : det.OwnAudio ? "IMPORTED  ·  PLAYS ITS OWN AUDIO"
+            : det.NowPlaying ? "●  PLAYING NOW" : "SELECTED";
         _dEyebrow.AddThemeColorOverride("font_color", det.NowPlaying ? Brand.Green.Lightened(0.3f) : Brand.Amber);
         _dTitle.Text = det.Title;
         _dArtist.Text = det.Artist;
@@ -1132,6 +1138,8 @@ public partial class Hud : CanvasLayer
             _dAction.AddThemeColorOverride("font_color", Brand.Amber);
             _dHint.Text = det.Downloaded
                 ? "A downloaded song: it plays right here, no music app needed. Riffover counts you in."
+                : det.OwnAudio
+                ? "It came with its own audio, so it plays right here from your songs folder, and your part drops out when you miss. (Settings → Song audio to use your music app.)"
                 : det.NowPlaying
                 ? $"Riffover pauses {app}, rewinds to the top and counts you in."
                 : $"Then start this song in {app}. As soon as it plays, the show starts.";
@@ -1351,6 +1359,14 @@ public partial class Hud : CanvasLayer
                 _cueTitle.Text = model.Title;
                 _cueArtist.Text = model.Artist;
                 _cueStatus.Text = model.CueStatus;
+                if (model.CueLoading)
+                {
+                    _cueEyebrow.Text = "LOADING THE SONG'S AUDIO";
+                    _cueSteps[0].Text = "Riffover is reading this song's own audio from your songs folder.";
+                    _cueSteps[1].Text = "It counts you in as soon as it's ready.";
+                    break;
+                }
+
                 _cueEyebrow.Text = model.CueApp.Length > 0 ? $"WAITING FOR {model.CueApp.ToUpperInvariant()}" : "WAITING FOR YOUR MUSIC APP";
                 _cueSteps[0].Text = "Find this song in your music app (any app that shows in Windows' media controls).";
                 _cueSteps[1].Text = "Play it from the start.";
