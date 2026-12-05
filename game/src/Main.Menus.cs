@@ -656,11 +656,44 @@ public partial class Main
 
     // --- Main menu actions ---------------------------------------------------
 
+    // LEARN / PLAY pressed while the track info was still settling (TrackSettleSec after a
+    // change). Rather than drop the press (the player then has to press again) or act on a
+    // half-updated title, hold it and run it once the info settles on the same song.
+    private Action<MediaSnapshot>? _pendingStart;
+    private string _pendingKey = "";
+
+    private bool DeferUntilSettled(MediaSnapshot snap, Action<MediaSnapshot> start)
+    {
+        if (Settled)
+        {
+            return false;
+        }
+
+        _pendingStart = start;
+        _pendingKey = KeyOf(snap);
+        return true;
+    }
+
+    private void TickPendingStart(MediaSnapshot snap)
+    {
+        if (_pendingStart == null || !Settled)
+        {
+            return;
+        }
+
+        var start = _pendingStart;
+        _pendingStart = null;
+        if (_phase is Phase.Menu or Phase.Setlist && snap.HasTrack && KeyOf(snap) == _pendingKey)
+        {
+            start(snap);
+        }
+    }
+
     private void PlayCurrent(MediaSnapshot snap)
     {
-        if (!Settled)
+        if (DeferUntilSettled(snap, PlayCurrent))
         {
-            return; // track info still settling; ignore rather than act on a stale title
+            return;
         }
 
         var song = _library.FirstOrDefault(s => s.TrackKey == KeyOf(snap));
@@ -676,7 +709,7 @@ public partial class Main
 
     private void LearnCurrent(MediaSnapshot snap)
     {
-        if (!Settled)
+        if (DeferUntilSettled(snap, LearnCurrent))
         {
             return;
         }

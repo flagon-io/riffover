@@ -72,6 +72,10 @@ public partial class Main : Node
     private const double RewindToleranceSec = 3.5;
     private const double RewindGiveUpSec = 5.0;
 
+    // Learning starts from the very top: only a song this close to 0:00 (and playing) is heard
+    // as is; anything later is restarted first, so the intro is in the chart.
+    private const double LearnFromTopSec = 0.75;
+
     // A title change this early in a learn pass is SMTC correcting stale metadata, not a skip.
     private const double MetadataCorrectionSec = 10;
 
@@ -523,6 +527,7 @@ public partial class Main : Node
         {
             case Phase.Menu or Phase.Setlist or Phase.Part or Phase.Market or Phase.Settings or Phase.Paused or Phase.Results:
                 DrainMenuInputs();
+                TickPendingStart(snap);
                 break;
             case Phase.Cue:
                 DrainMenuInputs();
@@ -658,7 +663,7 @@ public partial class Main : Node
         _learnLatency = 0;
         _phase = Phase.Learning;
 
-        var atTop = PositionNow(snap) <= RewindToleranceSec;
+        var atTop = PositionNow(snap) <= LearnFromTopSec;
         var playing = snap.State == PlaybackState.Playing;
         if (!atTop || !playing)
         {
