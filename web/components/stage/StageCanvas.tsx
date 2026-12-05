@@ -68,6 +68,11 @@ export default function StageCanvas({ variant, onSong, onReady }: StageCanvasPro
       if (typeof cancelIdleCallback === "function") cancelIdleCallback(idle);
       else window.clearTimeout(idle);
       document.removeEventListener("visibilitychange", onVis);
+      // Next keeps a page you navigate away from alive but hidden (display: none), and runs this cleanup.
+      // Drop the canvas there: shown again, a kept canvas came back at a stale size (a small picture in
+      // the top-left corner). The effect runs again when the page is shown, and mounts a fresh one.
+      setMounted(false);
+      setVisible(false);
     };
   }, []);
 

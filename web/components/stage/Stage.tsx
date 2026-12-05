@@ -16,6 +16,8 @@ export default function Stage({ variant, className = "" }: { variant: Variant; c
   const [song, setSong] = useState<Song | null>(null);
   const onReady = useCallback(() => setReady(true), []);
   const onSong = useCallback((s: Song) => setSong(s), []);
+  // Hidden with its page (see StageCanvas), the canvas is dropped: fade the fresh one in again when it's back.
+  useEffect(() => () => setReady(false), []);
 
   return (
     <div className={`stage-poster absolute inset-0 overflow-hidden ${className}`}>
