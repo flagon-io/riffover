@@ -32,7 +32,7 @@ public enum DeepLinkKind
 /// A single trailing slash is tolerated (some browsers add one); a query, fragment, user info, port,
 /// percent-escapes, whitespace inside or anything non-ASCII is not.
 ///
-/// One more shape, for adding a Explore source: riffover://add-source?url=https%3A%2F%2Fcharts.example.com.
+/// One more shape, for adding an Explore source: riffover://add-source?url=https%3A%2F%2Fcharts.example.com.
 /// Its only query parameter is url, decoded once and checked like a typed source address, except that a link
 /// can never add a local (private-address or plain http) source.
 /// </summary>
