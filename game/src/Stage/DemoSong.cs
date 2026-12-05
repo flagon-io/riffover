@@ -14,8 +14,8 @@ public sealed class DemoSong
     private const int LoopBeats = 32;
     public const double Loop = LoopBeats * Beat;
 
-    /// <summary>A demo note. Open notes sit on the centre lane; taps are the later notes of a run.</summary>
-    public readonly record struct DemoNote(double T, int Lane, double Len, bool Open = false, bool Tap = false);
+    /// <summary>A demo note. Open notes sit on the centre lane; the later notes of a fast run are HOPOs (white-hot caps), as on the website (chart.ts); the demo has no taps.</summary>
+    public readonly record struct DemoNote(double T, int Lane, double Len, bool Open = false, bool Hopo = false);
 
     public static readonly IReadOnlyList<DemoNote> Chart = BuildChart(7);
 
@@ -133,7 +133,7 @@ public sealed class DemoSong
                 var dir = lane > 2 ? -1 : 1;
                 for (var i = 0; i < 4; i++)
                 {
-                    notes.Add(new DemoNote((beat + i * 0.25) * Beat, Math.Clamp(lane + dir * i, 0, 4), 0, Tap: i > 0));
+                    notes.Add(new DemoNote((beat + i * 0.25) * Beat, Math.Clamp(lane + dir * i, 0, 4), 0, Hopo: i > 0));
                 }
 
                 beat += 1;

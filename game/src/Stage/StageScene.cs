@@ -237,7 +237,7 @@ public partial class StageScene : Node3D
             {
                 if (n.T > _time || n.T + n.Len > _time)
                 {
-                    _gems.Add(new GemView(n.T, n.Lane, n.Len, false, n.T <= _time && _demo.IsHeld(n.Lane), Open: n.Open, Tap: n.Tap));
+                    _gems.Add(new GemView(n.T, n.Lane, n.Len, false, n.T <= _time && _demo.IsHeld(n.Lane), Open: n.Open, Hopo: n.Hopo));
                 }
             }
 
