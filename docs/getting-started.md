@@ -45,7 +45,9 @@ If STUDIO says the app doesn't report a song position, Riffover can't follow it.
 
 If a source on EXPLORE already has a chart for that exact recording, CREATE also shows **GET CHART**: download a hand-made chart instead of auto charting the song.
 
-The rows marked COMING SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart), **EDIT A CHART**, and **YOUR CHARTS**, where every auto chart, take and edit is kept as a version: pick the one you play, delete the ones you don't need, and, signed in, publish the one you choose to EXPLORE. Select one to read what it will do.
+**YOUR CHARTS** lists every song you've charted. Charting one again makes a new version and keeps the old one: open a song to see its versions, choose **USE THIS ONE** on the one PLAY should use, or **DELETE** the ones you don't need (press it twice; never the one in use). Each version keeps its own scores, and the song's best says which version it was set on.
+
+The rows marked COMING SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart) and **EDIT A CHART**. Select one to read what it will do.
 
 ### From EXPLORE
 

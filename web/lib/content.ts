@@ -159,7 +159,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Does my audio get uploaded anywhere?",
-    a: "No. The learn pass listens to the song on your PC, holds the audio in memory while it analyzes it, and drops it the moment it's done, whether or not a chart came out of it. It never writes that audio to disk or sends it anywhere. Charts are small files in your user folder.",
+    a: "Only if you upload it yourself. AUTO CHART listens to the song on your PC, holds the audio in memory while it analyzes it, and drops it the moment it's done, whether or not a chart came out of it: it's never saved or sent anywhere. The charts you make stay on your PC as small files until you choose to share one. Uploading to Explore on this site is separate and always your choice: charts are welcome for any song, but audio is only accepted when it's your own work or openly licensed for sharing, and you confirm that before anything is sent.",
   },
   {
     q: "Do I need an account?",

@@ -57,7 +57,9 @@ export const releases: Release[] = [
         area: "Menus",
         items: [
           "The main menu is PLAY, STUDIO and EXPLORE: songs Riffover knows, charts for songs it doesn't know yet, and charts other people made.",
-          "STUDIO is where new charts start: LEARN and GET CHART for what's playing live there, and only STUDIO shows what your music app is playing.",
+          "STUDIO is where new charts start: CREATE has AUTO CHART and GET CHART for what's playing, and only STUDIO shows what your music app is playing.",
+          "Charting a song again makes a new version and keeps the one you had. YOUR CHARTS in STUDIO lists every version: pick the one PLAY uses, delete the ones you don't need, and see the space each takes.",
+          "Scores are kept per version, and a song's best says which version it was set on, so a higher score on an older version stays visible.",
           "A new look: buttons, cards and the HUD share Riffover's cut corners.",
           "Long menus scroll, following your focus, so Settings never runs under the footer.",
         ],
@@ -119,7 +121,7 @@ export const releases: Release[] = [
         area: "Coming",
         items: [
           "RECORD in STUDIO: play over any song and get your own chart from what you played, with every take kept as a version and, if you ask, notes lined up to the beat.",
-          "YOUR CHARTS in STUDIO: every auto chart, take and edit kept as a version of the song's chart. Pick the one you play, delete the ones you don't need (with the space they take shown), and, signed in, publish the one you choose to Explore.",
+          "Recorded takes and edits kept as versions too, and, signed in, PUBLISH: put the version you choose on Explore, and publish a newer one whenever you like.",
           "A chart editor in STUDIO: fix notes with your mouse or guitar, test from any spot, share on Explore.",
           "Drum kit controllers and vocals.",
         ],
