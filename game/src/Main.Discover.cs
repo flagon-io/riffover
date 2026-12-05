@@ -16,7 +16,7 @@ namespace Riffover;
 
 /// <summary>
 /// Discover's sources (docs/search-protocol.md): Riffover's own (preinstalled) and any the player adds in
-/// Settings → DISCOVER SOURCES or with a riffover://add-source link. <see cref="DiscoverHub"/> asks them all, each on
+/// Settings → EXPLORE SOURCES or with a riffover://add-source link. <see cref="DiscoverHub"/> asks them all, each on
 /// its own, so one that's down never breaks the rest (docs/works-without-riffover.md).
 ///
 /// Installing a result:

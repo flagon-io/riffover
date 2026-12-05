@@ -30,7 +30,7 @@ public sealed record SourceLicense
 
 /// <summary>
 /// A song as a source describes it: the "Song" object of the source protocol (docs/search-protocol.md).
-/// Riffover's own website is the first source: GET /discover/&lt;id&gt;/entry answers with an approved
+/// Riffover's own website is the first source: GET /explore/&lt;id&gt;/entry answers with an approved
 /// community upload in this shape, its files carrying short-lived signed download URLs. This is the one
 /// parser for it; <see cref="Parse"/> turns it into a <see cref="CatalogSong"/> the download code installs
 /// like any catalog song, after checking everything as untrusted input.
@@ -66,7 +66,7 @@ public sealed record SourceSong
     private static readonly Regex SafeId = new("^[A-Za-z0-9_-]{1,64}$", RegexOptions.CultureInvariant);
 
     /// <summary>Where the entry for a community upload lives.</summary>
-    public static string CommunityUrl(string site, string submissionId) => $"{site.TrimEnd('/')}/discover/{submissionId}/entry";
+    public static string CommunityUrl(string site, string submissionId) => $"{site.TrimEnd('/')}/explore/{submissionId}/entry";
 
     /// <summary>The file name a role and format are stored under ("chart.mid", "song.ogg"), or null for one the game can't use.</summary>
     public static string? LocalName(string role, string format)

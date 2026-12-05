@@ -19,12 +19,12 @@ public class SourceListTests
             new() { Url = "https://charts.example.com/api", Name = "Example" },
             new() { Url = "http://evil.example.com", Name = "Plain http" },
             new() { Url = "https://192.168.1.2", Name = "Sneaky local" },
-            new() { Url = "http://localhost:3103/api/discover", Name = "Dev", Local = true },
+            new() { Url = "http://localhost:3103/api/explore", Name = "Dev", Local = true },
             new() { Url = "https://charts.example.com/api/", Name = "Duplicate" },
             null!,
         };
         var list = SourceList.Sanitize(saved);
-        Assert.Equal(new[] { SourceList.OfficialUrl, "https://charts.example.com/api", "http://localhost:3103/api/discover" }, list.Select(s => s.Url));
+        Assert.Equal(new[] { SourceList.OfficialUrl, "https://charts.example.com/api", "http://localhost:3103/api/explore" }, list.Select(s => s.Url));
         Assert.True(list[2].Local);
     }
 

@@ -10,7 +10,7 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// Settings → DISCOVER SOURCES: the sources Discover asks (docs/search-protocol.md). Riffover's own is preinstalled;
+/// Settings → EXPLORE SOURCES: the sources Discover asks (docs/search-protocol.md). Riffover's own is preinstalled;
 /// it can be turned off and back on, never removed. Others are added by typing or pasting their address
 /// (a local address here counts as explicitly local), or from a riffover://add-source link, which can't add
 /// local ones. Either way the source's manifest is read first and a confirm shows its name, description and
@@ -47,10 +47,10 @@ public partial class Main
         _settingsPage = SettingsPage.Main;
     }
 
-    /// <summary>The sources page was opened from DISCOVER (F4), so BACK returns there.</summary>
+    /// <summary>The sources page was opened from EXPLORE (F4), so BACK returns there.</summary>
     private bool _sourcesFromDiscover;
 
-    /// <summary>DISCOVER → F4: add or manage sources without a trip through Settings.</summary>
+    /// <summary>EXPLORE → F4: add or manage sources without a trip through Settings.</summary>
     private void OpenSourcesFromDiscover()
     {
         _crowd.MenuConfirm();
@@ -74,8 +74,8 @@ public partial class Main
     private MenuEntry SourcesEntry()
     {
         var on = _settings.Sources.Count(s => s.Enabled);
-        return new MenuEntry("sources", new MenuItem("DISCOVER SOURCES", $"{on} ON",
-            "Where DISCOVER finds songs and charts. Riffover's own source comes with the game; add others by their address here, or press F4 in DISCOVER."), EnterSourcesPage);
+        return new MenuEntry("sources", new MenuItem("EXPLORE SOURCES", $"{on} ON",
+            "Where EXPLORE finds songs and charts. Riffover's own source comes with the game; add others by their address here, or press F4 in EXPLORE."), EnterSourcesPage);
     }
 
     private List<MenuEntry> SourcesMenu()
@@ -118,8 +118,8 @@ public partial class Main
             StartOrSubmitSourceInput));
         list.Add(new MenuEntry("proxy", new MenuItem("LOCAL PROXY", _settings.AllowLocalProxy ? "ALLOWED" : "BLOCKED",
             _settings.AllowLocalProxy
-                ? "DISCOVER may go through your system proxy even though it's on this PC or your network. Sources' own links still can't point at local addresses."
-                : "Office networks and VPN tools often send web traffic through a proxy on your own network. DISCOVER never connects to local addresses, so a source can't reach devices on your network; if DISCOVER can't reach anything at work or behind a VPN tool, allow your proxy here.",
+                ? "EXPLORE may go through your system proxy even though it's on this PC or your network. Sources' own links still can't point at local addresses."
+                : "Office networks and VPN tools often send web traffic through a proxy on your own network. EXPLORE never connects to local addresses, so a source can't reach devices on your network; if EXPLORE can't reach anything at work or behind a VPN tool, allow your proxy here.",
             Adjustable: true), ToggleLocalProxy, _ => ToggleLocalProxy()));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => SourcesBack()));
         return list;
@@ -150,7 +150,7 @@ public partial class Main
         var list = new List<MenuEntry>
         {
             new("toggle", new MenuItem(s.Enabled ? $"TURN OFF {name}" : $"TURN ON {name}", SourceState(s, status),
-                SourceAbout(s, status) + (s.Enabled ? " DISCOVER asks it while it's on." : " DISCOVER won't ask it until you turn it back on.")),
+                SourceAbout(s, status) + (s.Enabled ? " EXPLORE asks it while it's on." : " EXPLORE won't ask it until you turn it back on.")),
                 () => ToggleSource(url)),
         };
         if (!s.Official)
@@ -171,8 +171,8 @@ public partial class Main
         _settings.Save();
         _hub.RefreshBrowse();
         Toast(_settings.AllowLocalProxy ? "Local proxy allowed" : "Local proxy blocked", _settings.AllowLocalProxy
-            ? "DISCOVER can now go through your system proxy."
-            : "DISCOVER won't connect to a proxy on your network.");
+            ? "EXPLORE can now go through your system proxy."
+            : "EXPLORE won't connect to a proxy on your network.");
     }
 
     private void ToggleSource(string url)
@@ -187,8 +187,8 @@ public partial class Main
         s.Enabled = !s.Enabled;
         SourcesChanged();
         Toast(s.Enabled ? $"{s.Name} is on" : $"{s.Name} is off", s.Official && !s.Enabled
-            ? "DISCOVER won't ask Riffover's listings. Turn them back on here any time."
-            : s.Enabled ? "DISCOVER asks it again." : "DISCOVER won't ask it until you turn it back on.");
+            ? "EXPLORE won't ask Riffover's listings. Turn them back on here any time."
+            : s.Enabled ? "EXPLORE asks it again." : "EXPLORE won't ask it until you turn it back on.");
     }
 
     private void RemoveSource(string url)
@@ -292,7 +292,7 @@ public partial class Main
 
         SourcesChanged();
         _menuSel[Phase.Settings] = "src:" + c.Config.Key;
-        Toast($"Added {c.Manifest.Name}", "Its songs and charts show in DISCOVER, marked with its name.");
+        Toast($"Added {c.Manifest.Name}", "Its songs and charts show in EXPLORE, marked with its name.");
     }
 
     private void CancelAddSource()

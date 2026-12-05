@@ -29,10 +29,10 @@ public sealed class SourceConfig
     public string Key => SourceList.KeyOf(Url);
 }
 
-/// <summary>The player's sources: Riffover's preinstalled, plus any they add (Settings → DISCOVER SOURCES or a riffover://add-source link).</summary>
+/// <summary>The player's sources: Riffover's preinstalled, plus any they add (Settings → EXPLORE SOURCES or a riffover://add-source link).</summary>
 public static class SourceList
 {
-    public const string OfficialUrl = "https://api.riffover.com/discover";
+    public const string OfficialUrl = "https://api.riffover.com/explore";
     public const string OfficialName = "Riffover";
     public const int MaxSources = 16;
 
@@ -49,11 +49,11 @@ public static class SourceList
     public static List<SourceConfig> Sanitize(IEnumerable<SourceConfig>? saved)
     {
         var list = new List<SourceConfig>();
-        var official = saved?.FirstOrDefault(s => s != null && s.Url == OfficialUrl);
+        var official = saved?.FirstOrDefault(s => s != null && (s.Official || s.Url == OfficialUrl));
         list.Add(new SourceConfig { Url = OfficialUrl, Name = OfficialName, Official = true, Enabled = official?.Enabled ?? true, AddedAt = official?.AddedAt ?? default });
         foreach (var s in saved ?? Enumerable.Empty<SourceConfig>())
         {
-            if (s == null || s.Url == OfficialUrl || list.Count >= MaxSources)
+            if (s == null || s.Official || s.Url == OfficialUrl || list.Count >= MaxSources)
             {
                 continue;
             }

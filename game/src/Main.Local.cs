@@ -26,7 +26,7 @@ namespace Riffover;
 /// marketplace, the bridge goes back to the music app.
 ///
 /// "Learning" a downloaded song needs no playback either: its files are decoded and charted
-/// directly, replacing the song's own chart. DISCOVER can put that one back.
+/// directly, replacing the song's own chart. EXPLORE can put that one back.
 ///
 /// Imported community songs that came with their own audio stems (song.ogg, guitar.opus, drums_1.ogg…
 /// in the song folder or the .sng) play the same way, from those files read in place

@@ -3,10 +3,10 @@ using Riffover.Discover;
 
 namespace Riffover.Tests.Discover;
 
-/// <summary>Settings → DISCOVER SOURCES → LOCAL PROXY lets only the system proxy itself be a local address.</summary>
+/// <summary>Settings → EXPLORE SOURCES → LOCAL PROXY lets only the system proxy itself be a local address.</summary>
 public class LocalProxyTests
 {
-    private static readonly Uri Source = new("https://songs.example.com/api/discover");
+    private static readonly Uri Source = new("https://songs.example.com/api/explore");
 
     [Fact]
     public void The_proxy_the_request_goes_through_is_recognized()

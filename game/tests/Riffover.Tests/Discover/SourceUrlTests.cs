@@ -46,7 +46,7 @@ public class SourceUrlTests
         Assert.False(SourceUrl.TryNormalize("https://example.com/" + new string('a', 600), false, out _, out _, out _));
 
     [Theory]
-    [InlineData("http://localhost:3103/api/discover")]
+    [InlineData("http://localhost:3103/api/explore")]
     [InlineData("http://192.168.1.20:8080")]
     [InlineData("https://nas.local/charts")]
     public void Local_sources_are_allowed_when_added_in_settings(string text)

@@ -10,7 +10,7 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// DISCOVER (Phase.Market in code): songs and charts from the player's sources (Main.Discover.cs), browse
+/// EXPLORE (Phase.Market in code): songs and charts from the player's sources (Main.Discover.cs), browse
 /// first, because players often hold a guitar and can't type.
 ///
 /// Tabs, switched with ◀ ▶ (yellow/blue):
@@ -274,7 +274,7 @@ public partial class Main
         _marketDeleteArmed = "";
     }
 
-    /// <summary>Per frame in DISCOVER: suggestions a moment after typing (two letters on), the search a moment later.</summary>
+    /// <summary>Per frame in EXPLORE: suggestions a moment after typing (two letters on), the search a moment later.</summary>
     private void TickMarketSearch()
     {
         if (_phase != Phase.Market)

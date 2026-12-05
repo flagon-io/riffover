@@ -55,7 +55,7 @@ public partial class Hud
         _studioList.Apply(m.Menu, m.MenuIndex);
         var page = m.StudioPage;
         _studioTitle.Text = page.Length > 0 ? page : "STUDIO";
-        _studioEyebrow.Text = m.StudioMade ? "STUDIO  ·  NEW CHART  ·  READY"
+        _studioEyebrow.Text = m.StudioMade ? "STUDIO  ·  CREATE  ·  READY"
             : m.StudioLearn ? "STUDIO" : page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
         var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
         if (selected?.Badge == MenuItem.ComingSoon)
@@ -63,7 +63,7 @@ public partial class Hud
             // A coming-soon tool or step: the card shows its plan.
             _npEyebrow.Text = "COMING SOON";
             _npTitle.Text = selected.Label;
-            _npArtist.Text = m.StudioMade ? "What's next for this chart" : m.StudioLearn ? "Part of NEW CHART" : page.Length > 0 ? $"Part of {page}" : "Being built for STUDIO";
+            _npArtist.Text = m.StudioMade ? "What's next for this chart" : m.StudioLearn ? "Part of CREATE" : page.Length > 0 ? $"Part of {page}" : "Being built for STUDIO";
             SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
             _npHint.Text = selected.Hint;
         }
@@ -74,7 +74,7 @@ public partial class Hud
             _npTitle.Text = page;
             _npArtist.Text = "In your setlist on all four difficulties";
             SetStatus(_npDot, _npStatus, "READY TO PLAY", Brand.Green.Lightened(0.3f));
-            _npHint.Text = selected?.Hint.Length > 0 ? selected.Hint : "Back to NEW CHART.";
+            _npHint.Text = selected?.Hint.Length > 0 ? selected.Hint : "Back to CREATE.";
         }
         else if (m.StudioLearn)
         {
@@ -96,9 +96,9 @@ public partial class Hud
         }
         else
         {
-            // STUDIO's own menu: what NEW CHART does. What's playing stays on NEW CHART's page.
+            // STUDIO's own menu: what CREATE does. What's playing stays on CREATE's page.
             _npEyebrow.Text = "STUDIO";
-            _npTitle.Text = "NEW CHART";
+            _npTitle.Text = "CREATE";
             _npArtist.Text = "Chart any song in one listen";
             SetStatus(_npDot, _npStatus, "LISTENS ONLY WHEN YOU CHOOSE", Brand.Green.Lightened(0.3f));
             _npHint.Text = Riffover.Main.LearnOverview;

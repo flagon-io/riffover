@@ -150,23 +150,23 @@ public sealed class HudModel
     /// <summary>STUDIO's "what next" page for a chart just made.</summary>
     public bool StudioMade;
 
-    /// <summary>The settings page open below the main one (DISCOVER SOURCES, a source's name, ACCOUNT, GRAPHICS), or empty.</summary>
+    /// <summary>The settings page open below the main one (EXPLORE SOURCES, a source's name, ACCOUNT, GRAPHICS), or empty.</summary>
     public string SettingsPage = "";
 
-    /// <summary>The page above <see cref="SettingsPage"/> when it isn't SETTINGS itself (a source's page sits under DISCOVER SOURCES).</summary>
+    /// <summary>The page above <see cref="SettingsPage"/> when it isn't SETTINGS itself (a source's page sits under EXPLORE SOURCES).</summary>
     public string SettingsPageParent = "";
 
     /// <summary>The open STUDIO tool's one-line summary and its plan, for the side card.</summary>
     public string StudioPageTagline = "", StudioPageHint = "";
 
-    /// <summary>STUDIO's NEW CHART page is open: the side card shows what the music app is playing.</summary>
+    /// <summary>STUDIO's CREATE page is open: the side card shows what the music app is playing.</summary>
     public bool StudioLearn;
     public bool ControllerConnected;
     /// <summary>A controller sent input in the last moment: the pill flashes.</summary>
     public bool ControllerActive;
     public string BestLine = "";
 
-    // Status toast ("Learned “Unholy”!", errors and hints). Age in seconds, for fading.
+    // Status toast ("Charted “Unholy”!", errors and hints). Age in seconds, for fading.
     public string Message = "";
     public string MessageSub = "";
     public double MessageAge;
@@ -982,7 +982,7 @@ public partial class Hud : CanvasLayer
         // Sharing charts is planned, not built: shown so it's clear where it will live.
         var share = Brand.Text("SHARE  ·  SOON", Brand.Tracked, 10, new Color(1, 1, 1, 0.3f));
         share.MouseFilter = Control.MouseFilterEnum.Pass;
-        share.TooltipText = "Sharing charts on Riffover Discover is coming. Charts only, never the music.";
+        share.TooltipText = "Sharing charts on Riffover Explore is coming. Charts only, never the music.";
         sourceRow.AddChild(share);
         d.AddChild(sourceRow);
 
@@ -1042,7 +1042,7 @@ public partial class Hud : CanvasLayer
         if (empty)
         {
             _setEmpty.Text = noSongs
-                ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, then NEW CHART, and choose AUTO CHART. Riffover listens once and charts it.\n\nOr grab free songs from DISCOVER, or point Settings → Songs folder at charts you already have."
+                ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, then CREATE, and choose AUTO CHART. Riffover listens once and charts it.\n\nOr grab free songs from EXPLORE, or point Settings → Songs folder at charts you already have."
                 : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
             _setBand.Show(null);
             return;

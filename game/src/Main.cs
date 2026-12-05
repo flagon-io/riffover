@@ -16,7 +16,7 @@ namespace Riffover;
 /// <summary>
 /// The show runner. Menus (main, setlist, settings) lead into one of two flows:
 ///
-///   AUTO CHART (STUDIO → NEW CHART): now-playing track → rewind → Learning (listen to the whole song) → Analyzing → menu
+///   AUTO CHART (STUDIO → CREATE): now-playing track → rewind → Learning (listen to the whole song) → Analyzing → menu
 ///   PLAY:  Intro (pause the app, rewind, count-in, play) → Playing ⇄ Paused → Results
 ///
 /// Your music app is the jukebox: whichever app Windows' media controls show (or the one pinned
@@ -358,7 +358,7 @@ public partial class Main : Node
                 return;
             }
 
-            // In DISCOVER, Start switches a downloaded song's chart and Select deletes it.
+            // In EXPLORE, Start switches a downloaded song's chart and Select deletes it.
             if (_phase == Phase.Market && e is InputEventJoypadButton { Pressed: true } marketPad
                 && marketPad.ButtonIndex is JoyButton.Back or JoyButton.Start)
             {
@@ -1054,7 +1054,7 @@ public partial class Main : Node
         if (result.Ok && request.Source.App == CatalogAppName)
         {
             _libraryDirty = true;
-            EnterStudioMade(request.Title, $"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter replaced the one it came with (scores stay). DISCOVER can put that chart back.");
+            EnterStudioMade(request.Title, $"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter replaced the one it came with (scores stay). EXPLORE can put that chart back.");
         }
         else if (result.Ok)
         {

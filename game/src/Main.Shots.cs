@@ -366,7 +366,7 @@ public partial class Main
                 break;
             default:
                 _phase = Phase.Menu;
-                Toast($"Learned “{_songSnap.Title}”!", "It's in your setlist on all four difficulties. Choose PLAY to rock it.");
+                Toast($"Charted “{_songSnap.Title}”!", "It's in your setlist on all four difficulties. PLAY IT now, or AUTO CHART AGAIN for another version.");
                 break;
         }
     }

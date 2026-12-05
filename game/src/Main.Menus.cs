@@ -98,17 +98,17 @@ public partial class Main
                 $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
-        // PLAY, STUDIO, DISCOVER: songs Riffover knows, songs it doesn't know yet, and charts other people made.
+        // PLAY, STUDIO, EXPLORE: songs Riffover knows, songs it doesn't know yet, and charts other people made.
         // The main menu never shows what the music app is playing: that's STUDIO's business, entered on purpose.
         var count = _library.Count;
         list.Add(new MenuEntry("setlist", new MenuItem("PLAY", Badge: count == 0 ? "NO SONGS YET" : $"{count} SONG{(count == 1 ? "" : "S")}",
             Hint: count == 0
-                ? "No songs yet. Chart one in STUDIO, or grab free songs from DISCOVER."
+                ? "No songs yet. Chart one in STUDIO, or grab free songs from EXPLORE."
                 : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
         list.Add(new MenuEntry("studio", new MenuItem("STUDIO", "",
             "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."), EnterStudioMenu));
 
-        list.Add(new MenuEntry("market", new MenuItem("DISCOVER", "",
+        list.Add(new MenuEntry("market", new MenuItem("EXPLORE", "",
             "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."),
             EnterMarket));
         if (UpdateEntry() is { } update)
@@ -132,7 +132,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// STUDIO: making charts for songs Riffover doesn't know. NEW CHART: AUTO CHART what's playing in the music app, or GET
+    /// STUDIO: making charts for songs Riffover doesn't know. CREATE: AUTO CHART what's playing in the music app, or GET
     /// CHART when a source already has one. Only here does Riffover show and act on what the music app is playing.
     /// </summary>
     private List<MenuEntry> StudioMenu(MediaSnapshot snap)
@@ -152,14 +152,14 @@ public partial class Main
             return LearnMenu(snap);
         }
 
-        // NEW CHART opens its page: what's playing, and AUTO CHART when you're ready. Nothing is listened to from here.
+        // CREATE opens its page: what's playing, and AUTO CHART when you're ready. Nothing is listened to from here.
         var list = new List<MenuEntry>
         {
-            new("new", new MenuItem("NEW CHART", Hint: LearnOverview), OpenLearnPage),
+            new("new", new MenuItem("CREATE", Hint: LearnOverview), OpenLearnPage),
         };
 
         // What STUDIO is growing into: selectable, so each says what it will do, and choosing one opens its plan.
-        // RECORD lives on NEW CHART's page, next to AUTO CHART.
+        // RECORD lives on CREATE's page, next to AUTO CHART.
         foreach (var tool in StudioSoon.Where(t => t.Id != "record"))
         {
             list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, Hint: tool.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool(tool.Id)));
@@ -169,9 +169,9 @@ public partial class Main
         return list;
     }
 
-    /// <summary>What NEW CHART does, for STUDIO's side card while its row is selected.</summary>
+    /// <summary>What CREATE does, for STUDIO's side card while its row is selected.</summary>
     public const string LearnOverview =
-        "Play any song in your music app, then open NEW CHART: it shows what's playing, and nothing happens until you choose. AUTO CHART rewinds the song, listens once and charts it for guitar and drums; run it again whenever you like for another version. Soon you'll RECORD your own, too.";
+        "Play any song in your music app, then open CREATE: it shows what's playing, and nothing happens until you choose. AUTO CHART rewinds the song, listens once and charts it for guitar and drums; run it again whenever you like for another version. Soon you'll RECORD your own, too.";
 
     /// <summary>STUDIO's LEARN page is open: the song the music app is playing, START, and GET CHART when a source has one.</summary>
     private bool _studioLearn;
@@ -213,7 +213,7 @@ public partial class Main
             ("over", "RECORD OVER IT", "Play along with this chart and replace the parts you'd play differently: punch in on just a section, or record the whole thing. The result is a new version."),
             ("edit", "EDIT IT", "Open this version in the chart editor: fix notes with your mouse or guitar, then test it from any spot. Saving makes a new version."),
             ("versions", "VERSIONS", "Every version of this song's chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."),
-            ("publish", "PUBLISH", "Signed in, put this version on DISCOVER with your name on it (the chart only, never the audio). It stays private until you do, and you can publish a newer version whenever you like."),
+            ("publish", "PUBLISH", "Signed in, put this version on EXPLORE with your name on it (the chart only, never the audio). It stays private until you do, and you can publish a newer version whenever you like."),
         };
         foreach (var (id, label, hint) in soon)
         {
@@ -258,7 +258,7 @@ public partial class Main
         // Charts on Discover for what's playing, when it isn't in the setlist yet (Main.Discover.cs). Never waits for the sources.
         if (snap.HasTrack && FindSong(snap) == null && MatchesFor(snap) is { Count: > 0 } matches)
         {
-            list.Add(new MenuEntry("getchart", new MenuItem("GET CHART", Badge: $"{matches.Count} ON DISCOVER",
+            list.Add(new MenuEntry("getchart", new MenuItem("GET CHART", Badge: $"{matches.Count} ON EXPLORE",
                 Hint: matches.Count == 1
                     ? $"{matches[0].SourceName} has a chart for “{Short(snap.Title)}”{(matches[0].Result.Song.Charter is { } by ? $" by {by}" : "")}. Get it, then PLAY along with {AppLabel(snap)}."
                     : $"Your sources have {matches.Count} charts for “{Short(snap.Title)}”. Pick one, then PLAY along with {AppLabel(snap)}."),
@@ -314,7 +314,7 @@ public partial class Main
                 ("COMPARE", "Two versions side by side on the highway, with what changed marked."),
                 ("DELETE A VERSION", "Remove versions you don't want (press twice to be sure). The one you use can't be deleted."),
                 ("SPACE USED", "What each song's versions take on disk, and what deleting the old ones would free. Charts are small; nothing fills your disk without you seeing it here."),
-                ("PUBLISH", "Signed in, pick the version to put on DISCOVER with your name on it: the chart only, never the song's audio. Your versions stay private until you publish one; publish a newer one whenever you like and DISCOVER updates."),
+                ("PUBLISH", "Signed in, pick the version to put on EXPLORE with your name on it: the chart only, never the song's audio. Your versions stay private until you publish one; publish a newer one whenever you like and EXPLORE updates."),
             }),
     };
 
@@ -460,7 +460,7 @@ public partial class Main
         }
     }
 
-    /// <summary>The settings menu with DISCOVER SOURCES right after MUSIC APP, near the top where it's seen without scrolling.</summary>
+    /// <summary>The settings menu with EXPLORE SOURCES right after MUSIC APP, near the top where it's seen without scrolling.</summary>
     private List<MenuEntry> WithSourcesEntry(List<MenuEntry> entries)
     {
         var at = entries.FindIndex(e => e.Id == "player");
@@ -619,7 +619,7 @@ public partial class Main
                 return true;
         }
 
-        // Typing searches the setlist and DISCOVER.
+        // Typing searches the setlist and EXPLORE.
         if (_phase is Phase.Setlist or Phase.Market && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
         {
             var c = char.ConvertFromUtf32((int)key.Unicode);
@@ -1171,7 +1171,7 @@ public partial class Main
         if (CatalogSongFor(song.TrackKey) != null)
         {
             _crowd.MenuBack();
-            Toast($"“{Short(song.Title)}” is a downloaded song", "Delete it from DISCOVER's FREE SONGS tab, where you can also switch its chart.");
+            Toast($"“{Short(song.Title)}” is a downloaded song", "Delete it from EXPLORE's FREE SONGS tab, where you can also switch its chart.");
             return;
         }
 
@@ -1229,7 +1229,7 @@ public partial class Main
         if (CatalogSongFor(KeyOf(snap)) != null)
         {
             return new MenuEntry("relearn", new MenuItem("AUTO CHART", "",
-                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the hand-made chart it came with. Your scores stay; DISCOVER can put that chart back."),
+                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the hand-made chart it came with. Your scores stay; EXPLORE can put that chart back."),
                 () => LearnCurrent(snap));
         }
 

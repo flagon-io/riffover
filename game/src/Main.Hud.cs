@@ -103,13 +103,13 @@ public partial class Main
         {
             SettingsPage.Sources => _sourceOpen != null && _addConfirm == null
                 ? (_settings.Sources.FirstOrDefault(s => s.Url == _sourceOpen)?.Name ?? "SOURCE").ToUpperInvariant()
-                : "DISCOVER SOURCES",
+                : "EXPLORE SOURCES",
             SettingsPage.Account => "ACCOUNT",
             SettingsPage.Graphics => "GRAPHICS",
             _ => "",
         };
-        m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "DISCOVER SOURCES" : "";
-        m.StudioPage = tool?.Label ?? (_phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "NEW CHART" : "");
+        m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "EXPLORE SOURCES" : "";
+        m.StudioPage = tool?.Label ?? (_phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "CREATE" : "");
         m.StudioMade = _phase == Phase.Studio && _studioTool == null && _studioMade != null;
         m.StudioLearn = _phase == Phase.Studio && _studioLearn;
         m.StudioPageTagline = tool?.Tagline ?? "";
