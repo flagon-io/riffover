@@ -5,9 +5,10 @@
  * short links SiteStripe made. The rules that keep them allowed and honest:
  * - Every shop page carries the Associates disclosure, and links are rel="sponsored".
  * - No prices (they go stale; Associates only allows live prices from its API) and no Amazon product
- *   images (only through Amazon's product API; SiteStripe no longer offers image links). Cards are
- *   typographic spec cards instead: no drawing pretending to be the product. A `photo` is only ever
- *   one we took ourselves.
+ *   images (only through Amazon's product API; SiteStripe no longer offers image links). Cards show
+ *   our own low-poly illustration of the product instead (components/shop/ProductArt.tsx: hand-drawn
+ *   shapes, never traced from or copied out of a store listing, no maker logos), with the text over it.
+ *   A `photo` is only ever one we took ourselves. A new product needs a drawing there too.
  * - Compatibility says only what's known. Riffover's default guitar layout is built for controllers that
  *   show up in Windows as an Xbox controller (XInput); anything else is mapped once in the binding wizard.
  *   A card says "Tested with Riffover" only for an edition we've played on (`tested`); the rest say they

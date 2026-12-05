@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Eyebrow, GemRow } from "@/components/ui";
-import Wordmark from "@/components/Wordmark";
+import ProductArt from "@/components/shop/ProductArt";
+import { Eyebrow } from "@/components/ui";
 import {
     type Category,
     categories,
@@ -10,7 +10,7 @@ import {
     products,
     type Setup,
 } from "@/lib/shop";
-import { laneColors, site } from "@/lib/site";
+import { site } from "@/lib/site";
 
 /** The shop, all of it (`category` unset) or one category; each is its own page so filters are real links. */
 export default function ShopView({ category }: { category?: Category }) {
@@ -218,13 +218,8 @@ function ProductCard({ p }: { p: Product }) {
     const main = p.variants[0];
     return (
         <article className="group flex h-full flex-col">
-            <div className="relative grid aspect-4/3 place-items-center overflow-hidden cut-xl bg-[#ececef] ring-1 ring-neutral-200 transition-transform duration-300 group-hover:-translate-y-1">
-                <Art p={p} />
-                {p.soon && (
-                    <span className="absolute top-4 left-4 cut-xs bg-amber px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black">
-                        Coming soon
-                    </span>
-                )}
+            <div className="relative aspect-4/3 overflow-hidden cut-xl bg-night transition-transform duration-300 group-hover:-translate-y-1">
+                <Spec p={p} />
             </div>
 
             <div className="mt-5 flex flex-1 flex-col">
@@ -345,53 +340,48 @@ function SetupPill({
     );
 }
 
-function Art({ p }: { p: Product }) {
-    if (p.category === "merch")
-        return p.id === "logo-tee" ? <Tee /> : <Stickers />;
-    return <Spec p={p} />;
-}
-
 /**
- * A spec card in place of a product photo: maker, model, edition and finishes, set like a gear label.
- * It never pretends to be a picture of the product (we can't use the store's photos).
+ * The card's picture: our own low-poly drawing of the product, with its maker, model and edition set over
+ * it like a gear label. A scrim keeps the text readable; the drawing sits up and to the right, clear of it.
  */
 function Spec({ p, large = false }: { p: Product; large?: boolean }) {
     const model =
         p.maker && p.name.startsWith(p.maker)
             ? p.name.slice(p.maker.length).trim()
             : p.name;
-    const tint =
-        p.category === "guitars"
-            ? laneColors[(p.id.length * 3) % laneColors.length]
-            : "#8b5cf6";
+    const badge = p.badge ?? (p.soon ? "Coming soon" : undefined);
     return (
-        <div
-            className="absolute inset-0 flex flex-col justify-between bg-neutral-950 p-6 text-white sm:p-8"
-            style={{
-                backgroundImage: `radial-gradient(90% 70% at 85% 0%, ${tint}33, transparent 60%), radial-gradient(80% 60% at 0% 100%, #8b5cf622, transparent 60%)`,
-            }}
-        >
-            <div className="flex items-start justify-between gap-4">
-                <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/55">
+        <div className="absolute inset-0 overflow-hidden bg-night text-white">
+            <ProductArt p={p} className="absolute inset-0 size-full" />
+            <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-linear-to-t from-ink via-ink/60 via-40% to-transparent to-70%"
+            />
+            <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-ink/70 to-transparent"
+            />
+            <div className="relative flex h-full flex-col justify-between p-6 sm:p-8">
+                <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/70">
                     {p.maker ?? ""}
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60">
-                    {p.category === "guitars" ? "5-fret" : p.category}
-                </span>
-            </div>
-            <div>
-                <p
-                    className={`font-display uppercase leading-[0.95] text-balance ${large ? "text-6xl sm:text-8xl" : "text-5xl"}`}
-                >
-                    {model}
-                </p>
-                <p className="mt-3 text-sm font-bold uppercase tracking-[0.14em] text-amber">
-                    {p.edition}
-                </p>
-            </div>
-            {/* Keeps the model name in the same place whether or not there's a badge. */}
-            <div className="flex h-6 items-end">
-                {p.badge && <Badge>{p.badge}</Badge>}
+                <div className="text-shadow-lg text-shadow-ink">
+                    <p
+                        className={`font-display uppercase leading-[0.95] text-balance ${large ? "text-5xl sm:text-7xl lg:text-8xl" : "text-4xl sm:text-5xl lg:text-4xl"}`}
+                    >
+                        {model}
+                    </p>
+                    {!p.soon && (
+                        <p className="mt-2 text-sm font-bold uppercase tracking-[0.14em] text-amber">
+                            {p.edition}
+                        </p>
+                    )}
+                    {badge && (
+                        <div className="mt-3 flex">
+                            <Badge className="text-shadow-none">{badge}</Badge>
+                        </div>
+                    )}
+                </div>
             </div>
         </div>
     );
@@ -485,41 +475,5 @@ function Featured({ p }: { p: Product }) {
                 </div>
             </div>
         </section>
-    );
-}
-
-/** The tee's print, shown as a print preview: we don't have a photo of a real shirt yet. */
-function Tee() {
-    return (
-        <div
-            className="absolute inset-0 flex flex-col justify-between bg-neutral-950 p-6 text-white sm:p-8"
-            style={{
-                backgroundImage:
-                    "radial-gradient(60% 50% at 50% 50%, #ffb22e22, transparent 70%)",
-            }}
-        >
-            <div className="flex items-start justify-end">
-                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60">
-                    Front print
-                </span>
-            </div>
-            <Wordmark className="mx-auto h-auto w-[78%]" />
-            <p className="text-center text-xs font-bold uppercase tracking-[0.22em] text-white/55">
-                Black tee
-            </p>
-        </div>
-    );
-}
-
-function Stickers() {
-    return (
-        <div className="relative grid h-[70%] w-[78%] place-items-center">
-            <div className="absolute top-[12%] left-[6%] -rotate-6 cut-lg bg-neutral-950 px-6 py-5 shadow-xl ring-4 ring-white">
-                <Wordmark detail="flat" className="h-10 w-auto" />
-            </div>
-            <div className="absolute right-[6%] bottom-[10%] grid size-28 rotate-6 place-items-center rounded-full bg-neutral-950 shadow-xl ring-4 ring-white">
-                <GemRow size={12} />
-            </div>
-        </div>
     );
 }

@@ -1,0 +1,1000 @@
+import type { ReactNode } from "react";
+import type { Product } from "@/lib/shop";
+import { laneColors, lanes } from "@/lib/site";
+
+/*
+ * Our own low-poly drawings of each shop product, shown behind a card's text so shoppers can see what
+ * they'd be clicking into. Hand-built shapes (never traced from a store photo), faceted and lit from the
+ * top left like gems on the stage, on the site's night backdrop. No maker logos or wordmarks.
+ *
+ * Every drawing shares one 400×300 frame. Products sit in the upper right so the card's text, set at the
+ * bottom left over a scrim, never fights them.
+ */
+
+type Pt = readonly [number, number];
+
+const W = 400;
+const H = 300;
+
+// ---------------------------------------------------------------- color
+
+function rgb(c: string): [number, number, number] {
+  const n = parseInt(c.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mix(a: string, b: string, t: number) {
+  const x = rgb(a);
+  const y = rgb(b);
+  const v = x.map((ch, i) => Math.round(ch + (y[i] - ch) * Math.min(1, Math.max(0, t))));
+  return `#${v.map((ch) => ch.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Lit (k > 0, toward a warm white) or shadowed (k < 0, toward black). */
+function shade(c: string, k: number) {
+  return k >= 0 ? mix(c, "#fff1d8", k * 0.36) : mix(c, "#000000", -k * 0.55);
+}
+
+/** A stable pseudo-random number in [-1, 1], so server and client draw the same facets. */
+function noise(seed: string, i: number) {
+  let h = 2166136261 ^ i;
+  for (let j = 0; j < seed.length; j++) h = Math.imul(h ^ seed.charCodeAt(j), 16777619);
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
+  return (((h ^ (h >>> 15)) >>> 0) / 0xffffffff) * 2 - 1;
+}
+
+// ---------------------------------------------------------------- shapes
+
+const pts = (p: readonly Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+
+const rect = (x: number, y: number, w: number, h: number): Pt[] => [
+  [x, y],
+  [x + w, y],
+  [x + w, y + h],
+  [x, y + h],
+];
+
+/** A rectangle with its corners cut: the low-poly stand-in for a rounded one. */
+const chamfer = (x: number, y: number, w: number, h: number, c: number): Pt[] => [
+  [x + c, y],
+  [x + w - c, y],
+  [x + w, y + c],
+  [x + w, y + h - c],
+  [x + w - c, y + h],
+  [x + c, y + h],
+  [x, y + h - c],
+  [x, y + c],
+];
+
+const ngon = (cx: number, cy: number, rx: number, n: number, ry = rx, rot = 0): Pt[] =>
+  Array.from({ length: n }, (_, i) => {
+    const a = rot + (i / n) * Math.PI * 2;
+    return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry] as Pt;
+  });
+
+// ---------------------------------------------------------------- faceting
+
+type PartOptions = {
+  /** How far in the bevel ring sits (1 = no bevel). */
+  inset?: number;
+  /** How strongly the light shapes it. */
+  gloss?: number;
+  /** Outline color; defaults to a darker shade of the fill. */
+  edge?: string;
+  edgeWidth?: number;
+  opacity?: number;
+  /** A warm rim light along the edges facing the light, so dark parts stand off the night backdrop. */
+  rim?: boolean;
+};
+
+/**
+ * Builds one drawing out of faceted parts. Each part is a polygon split into a bevel ring and a fan of
+ * triangles, each shaded by which way it faces the light. `angle` is how far the drawing will be turned,
+ * so the light stays at the top left of the card whatever the product's tilt.
+ */
+class Kit {
+  private n = 0;
+  readonly nodes: ReactNode[] = [];
+  private light: Pt;
+
+  constructor(
+    private id: string,
+    angle = 0,
+  ) {
+    const a = (-angle * Math.PI) / 180;
+    const [lx, ly] = [-0.5, -0.866];
+    this.light = [lx * Math.cos(a) - ly * Math.sin(a), lx * Math.sin(a) + ly * Math.cos(a)];
+  }
+
+  part(outline: readonly Pt[], color: string, o: PartOptions = {}) {
+    const { inset = 0.6, gloss = 1, edgeWidth = 0.8, opacity = 1 } = o;
+    const key = `${this.id}-${this.n++}`;
+    const cx = outline.reduce((s, p) => s + p[0], 0) / outline.length;
+    const cy = outline.reduce((s, p) => s + p[1], 0) / outline.length;
+    const inner = outline.map(([x, y]) => [cx + (x - cx) * inset, cy + (y - cy) * inset] as Pt);
+    const tris: [Pt[], string][] = [];
+    const rims: [Pt, Pt, number][] = [];
+    const count = outline.length;
+    for (let i = 0; i < count; i++) {
+      const a = outline[i];
+      const b = outline[(i + 1) % count];
+      const a2 = inner[i];
+      const b2 = inner[(i + 1) % count];
+      let nx = b[1] - a[1];
+      let ny = -(b[0] - a[0]);
+      const len = Math.hypot(nx, ny) || 1;
+      nx /= len;
+      ny /= len;
+      if (nx * ((a[0] + b[0]) / 2 - cx) + ny * ((a[1] + b[1]) / 2 - cy) < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const k = (nx * this.light[0] + ny * this.light[1]) * gloss;
+      const j = noise(key, i) * 0.08;
+      if (o.rim && k > 0.15) rims.push([a, b, Math.min(1, k)]);
+      tris.push([[a, b, b2], shade(color, k * 0.9 + j)]);
+      tris.push([[a, b2, a2], shade(color, k * 0.65 + j * 0.5)]);
+      tris.push([[[cx, cy], a2, b2], shade(color, k * 0.16 + noise(key, i + 99) * 0.07 + 0.04 * gloss)]);
+    }
+    this.nodes.push(
+      <g key={key} opacity={opacity}>
+        <clipPath id={`${key}c`}>
+          <polygon points={pts(outline)} />
+        </clipPath>
+        <g clipPath={`url(#${key}c)`}>
+          {tris.map(([t, fill], i) => (
+            <polygon key={i} points={pts(t)} fill={fill} stroke={fill} strokeWidth={0.6} strokeLinejoin="round" />
+          ))}
+        </g>
+        {edgeWidth > 0 && (
+          <polygon
+            points={pts(outline)}
+            fill="none"
+            stroke={o.edge ?? shade(color, -0.6)}
+            strokeWidth={edgeWidth}
+            strokeLinejoin="round"
+          />
+        )}
+        {rims.map(([a, b, t], i) => (
+          <line
+            key={`r${i}`}
+            x1={a[0]}
+            y1={a[1]}
+            x2={b[0]}
+            y2={b[1]}
+            stroke="#ffc98a"
+            strokeOpacity={t * 0.7}
+            strokeWidth={1.3}
+            strokeLinecap="round"
+          />
+        ))}
+      </g>,
+    );
+    return this;
+  }
+
+  raw(node: ReactNode) {
+    this.nodes.push(<g key={`${this.id}-${this.n++}`}>{node}</g>);
+    return this;
+  }
+}
+
+// ---------------------------------------------------------------- guitars
+//
+// Guitars are drawn lying flat, headstock to the left, body to the right, strings along y = 0. The nut
+// is at x = 0, the neck meets the body near x = 160, the body ends near x = 320.
+
+type Head = "gibson" | "strat" | "riff";
+type Frets = "color" | "marked";
+
+type GuitarSpec = {
+  body: Pt[];
+  color: string;
+  head: Head;
+  neck?: string;
+  board?: string;
+  frets?: Frets;
+  guard?: { pts: Pt[]; color: string };
+  /** Cream edge binding (Les Paul). */
+  binding?: string;
+  strum?: { x: number; color: string };
+  knobs?: Pt[];
+  hardware?: string;
+  whammy?: boolean;
+  /** Five small buttons up by the body (Riffmaster). */
+  solo?: boolean;
+  extra?: (k: Kit) => void;
+};
+
+const fretColors = laneColors;
+
+const heads: Record<Head, Pt[]> = {
+  // Open-book headstock, three tuners a side.
+  gibson: [
+    [2, -9],
+    [-8, -15],
+    [-46, -20],
+    [-56, -15],
+    [-51, -5],
+    [-55, 0],
+    [-51, 5],
+    [-56, 15],
+    [-46, 20],
+    [-8, 15],
+    [2, 9],
+  ],
+  // Six in a line along the top.
+  strat: [
+    [2, -9],
+    [-10, -17],
+    [-30, -21],
+    [-52, -18],
+    [-64, -10],
+    [-62, -2],
+    [-40, 2],
+    [-14, 9],
+    [2, 9],
+  ],
+  // Angular and swept back.
+  riff: [
+    [2, -9],
+    [-12, -19],
+    [-54, -24],
+    [-62, -13],
+    [-46, 4],
+    [-12, 10],
+    [2, 9],
+  ],
+};
+
+function tuners(head: Head): Pt[] {
+  if (head === "gibson") return [-16, -28, -40].flatMap((x) => [[x, -21] as Pt, [x, 21] as Pt]);
+  if (head === "strat") return [-14, -23, -32, -41, -50, -58].map((x, i) => [x, -18 - (i < 3 ? i : 5 - i) * 0.8] as Pt);
+  return [-18, -30, -42, -54].map((x) => [x, -24] as Pt);
+}
+
+/** Neck, fretboard, headstock and fret buttons: shared by the guitars and the spare neck. */
+function drawNeck(k: Kit, s: { head: Head; neck: string; board: string; frets: Frets; hardware: string; to?: number }) {
+  const to = s.to ?? 172;
+  for (const [x, y] of tuners(s.head)) k.part(ngon(x, y, 3.4, 6), s.hardware, { inset: 0.4, edgeWidth: 0.5 });
+  k.part(heads[s.head], s.neck, { inset: 0.55, rim: true });
+  k.part(
+    [
+      [-1, -9.5],
+      [to, -11],
+      [to, 11],
+      [-1, 9.5],
+    ],
+    s.neck,
+    { inset: 0.7, gloss: 0.6 },
+  );
+  k.part(
+    [
+      [0, -8],
+      [to, -9.5],
+      [to, 9.5],
+      [0, 8],
+    ],
+    s.board,
+    { inset: 0.75, gloss: 0.4, edgeWidth: 0.4 },
+  );
+  // The nut.
+  k.part(rect(-1.5, -8.5, 3, 17), "#e8e2d4", { inset: 0.5, edgeWidth: 0 });
+  fretColors.forEach((c, i) => {
+    const x = 6 + i * 12;
+    if (s.frets === "color") {
+      k.part(chamfer(x, -7, 10, 14, 1.6), c, { inset: 0.55, gloss: 1.2, edgeWidth: 0.6 });
+    } else {
+      k.part(chamfer(x, -7, 10, 14, 1.6), s.board === "#111114" ? "#26262c" : shade(s.board, 0.2), {
+        inset: 0.55,
+        gloss: 1.1,
+        edgeWidth: 0.6,
+      });
+      k.part(rect(x + 1, -7.4, 8, 2.2), c, { inset: 0.6, gloss: 0.4, edgeWidth: 0 });
+    }
+  });
+}
+
+function drawGuitar(k: Kit, s: GuitarSpec) {
+  const hardware = s.hardware ?? "#c9ccd4";
+  // Body first so the neck sits on it.
+  k.part(s.body, s.color, { inset: 0.74, gloss: 1, rim: !s.binding, edge: s.binding, edgeWidth: s.binding ? 2.2 : 0.9 });
+  s.extra?.(k);
+  if (s.guard) k.part(s.guard.pts, s.guard.color, { inset: 0.7, gloss: 0.8 });
+  drawNeck(k, {
+    head: s.head,
+    neck: s.neck ?? s.color,
+    board: s.board ?? "#111114",
+    frets: s.frets ?? "color",
+    hardware,
+  });
+  if (s.solo) {
+    fretColors.forEach((c, i) => {
+      const x = 108 + i * 10;
+      k.part(chamfer(x, -6, 8, 12, 1.4), "#222228", { inset: 0.55, edgeWidth: 0.5 });
+      k.part(rect(x + 1, -6.3, 6, 1.6), c, { inset: 0.6, edgeWidth: 0 });
+    });
+  }
+  if (s.strum) {
+    const x = s.strum.x;
+    // The strum bar sits in a housing across the strings, like a bridge pickup.
+    k.part(chamfer(x - 9, -30, 18, 60, 4), "#0c0c10", { inset: 0.7, gloss: 0.6 });
+    k.part(chamfer(x - 5.5, -27, 11, 54, 3), s.strum.color, { inset: 0.5, gloss: 1.4 });
+  }
+  for (const [x, y] of s.knobs ?? []) k.part(ngon(x, y, 5.5, 7), hardware, { inset: 0.45, gloss: 1.3, edgeWidth: 0.6 });
+  if (s.whammy) {
+    k.raw(
+      <polyline
+        points={pts([
+          [s.strum ? s.strum.x + 20 : 270, 8],
+          [s.strum ? s.strum.x + 34 : 284, 28],
+          [s.strum ? s.strum.x + 30 : 280, 58],
+        ])}
+        fill="none"
+        stroke={hardware}
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />,
+    );
+  }
+}
+
+const bodies = {
+  // Single cut: a round shoulder on top, one horn at the bottom.
+  lesPaul: [
+    [166, -11],
+    [168, -36],
+    [182, -56],
+    [206, -64],
+    [232, -60],
+    [250, -53],
+    [272, -60],
+    [298, -57],
+    [316, -40],
+    [323, -12],
+    [321, 18],
+    [311, 45],
+    [291, 63],
+    [262, 69],
+    [234, 63],
+    [216, 57],
+    [198, 60],
+    [178, 57],
+    [161, 47],
+    [154, 34],
+    [166, 26],
+    [170, 13],
+  ] as Pt[],
+  // Two pointed horns, a thin body with a slim waist.
+  sg: [
+    [166, -11],
+    [152, -24],
+    [138, -42],
+    [137, -50],
+    [152, -48],
+    [174, -40],
+    [204, -48],
+    [242, -53],
+    [276, -49],
+    [300, -33],
+    [309, -8],
+    [307, 18],
+    [298, 40],
+    [276, 53],
+    [242, 56],
+    [204, 50],
+    [176, 42],
+    [152, 49],
+    [137, 47],
+    [140, 33],
+    [154, 20],
+    [166, 11],
+  ] as Pt[],
+  // Two round horns, the top one longer: the classic double cut.
+  strat: [
+    [166, -11],
+    [152, -22],
+    [134, -38],
+    [130, -48],
+    [140, -55],
+    [164, -56],
+    [188, -51],
+    [208, -45],
+    [228, -52],
+    [258, -61],
+    [287, -55],
+    [304, -37],
+    [310, -10],
+    [308, 16],
+    [299, 41],
+    [279, 60],
+    [249, 66],
+    [220, 60],
+    [201, 52],
+    [182, 58],
+    [160, 60],
+    [144, 54],
+    [139, 42],
+    [148, 29],
+    [160, 17],
+    [166, 11],
+  ] as Pt[],
+  // Offset and sharp: long top horn, short bottom horn, angular bouts.
+  riffmaster: [
+    [166, -11],
+    [152, -26],
+    [136, -42],
+    [128, -53],
+    [134, -60],
+    [158, -58],
+    [186, -46],
+    [212, -50],
+    [252, -60],
+    [288, -50],
+    [308, -26],
+    [313, 4],
+    [305, 33],
+    [283, 55],
+    [248, 63],
+    [214, 55],
+    [188, 59],
+    [158, 54],
+    [146, 46],
+    [154, 30],
+    [166, 11],
+  ] as Pt[],
+};
+
+const guitars: Record<string, GuitarSpec> = {
+  riffmaster: {
+    body: bodies.riffmaster,
+    color: "#17171c",
+    head: "riff",
+    neck: "#1b1b20",
+    frets: "marked",
+    solo: true,
+    // Gray pickguard carrying the d-pad and small buttons.
+    guard: {
+      pts: [
+        [176, -20],
+        [196, -38],
+        [228, -36],
+        [246, -22],
+        [252, 2],
+        [276, 26],
+        [266, 44],
+        [232, 50],
+        [196, 44],
+        [180, 24],
+      ],
+      color: "#3a3b43",
+    },
+    strum: { x: 226, color: "#d7dae2" },
+    knobs: [[276, 34]],
+    whammy: true,
+    hardware: "#b9bcc6",
+    extra: (k) => {
+      // D-pad on the pickguard, and a small row of buttons.
+      k.part(
+        [
+          [196, -26],
+          [202, -26],
+          [202, -20],
+          [208, -20],
+          [208, -14],
+          [202, -14],
+          [202, -8],
+          [196, -8],
+          [196, -14],
+          [190, -14],
+          [190, -20],
+          [196, -20],
+        ],
+        "#121216",
+        { inset: 0.6, edgeWidth: 0.5 },
+      );
+      for (const y of [28, 36]) k.part(ngon(198, y, 2.6, 6), "#121216", { inset: 0.4, edgeWidth: 0.4 });
+    },
+  },
+  "crkd-les-paul-xbox": {
+    body: bodies.lesPaul,
+    color: "#141418",
+    head: "gibson",
+    binding: "#e8dcc0",
+    frets: "marked",
+    guard: {
+      pts: [
+        [206, 18],
+        [230, 13],
+        [252, 24],
+        [258, 46],
+        [240, 54],
+        [214, 47],
+      ],
+      color: "#e9dfc8",
+    },
+    strum: { x: 262, color: "#d9dce4" },
+    knobs: [
+      [284, 22],
+      [300, 30],
+      [276, 40],
+      [292, 48],
+    ],
+    hardware: "#cfd2da",
+    whammy: false,
+    extra: (k) => {
+      // The black tribal finish: sharp gray flame shards across the top.
+      const shards: Pt[][] = [
+        [
+          [214, -54],
+          [246, -40],
+          [282, -50],
+          [256, -30],
+          [300, -24],
+          [258, -18],
+          [232, -28],
+        ],
+        [
+          [284, -2],
+          [312, -18],
+          [300, 4],
+          [316, 14],
+          [292, 12],
+        ],
+        [
+          [182, -40],
+          [204, -28],
+          [196, -14],
+          [190, -26],
+        ],
+        [
+          [236, 58],
+          [262, 44],
+          [294, 50],
+          [270, 58],
+        ],
+      ];
+      for (const s of shards) k.part(s, "#6e6e78", { inset: 0.5, gloss: 0.8, edgeWidth: 0, opacity: 0.85 });
+    },
+  },
+  "crkd-sg": {
+    body: bodies.sg,
+    color: "#8e1b22",
+    head: "gibson",
+    neck: "#6e161b",
+    frets: "marked",
+    // The black batwing pickguard.
+    guard: {
+      pts: [
+        [170, -20],
+        [190, -34],
+        [214, -34],
+        [228, -22],
+        [236, -6],
+        [252, 12],
+        [270, 26],
+        [258, 40],
+        [228, 40],
+        [196, 34],
+        [176, 22],
+      ],
+      color: "#121215",
+    },
+    strum: { x: 246, color: "#d9dce4" },
+    knobs: [
+      [272, 22],
+      [286, 30],
+      [270, 40],
+      [284, 46],
+    ],
+    hardware: "#cfd2da",
+  },
+  "crkd-les-paul-multi": {
+    body: bodies.lesPaul,
+    color: "#101013",
+    head: "gibson",
+    binding: "#e8dcc0",
+    frets: "marked",
+    guard: {
+      pts: [
+        [206, 18],
+        [230, 13],
+        [252, 24],
+        [258, 46],
+        [240, 54],
+        [214, 47],
+      ],
+      color: "#141418",
+    },
+    strum: { x: 262, color: "#e3c27a" },
+    knobs: [
+      [284, 22],
+      [300, 30],
+      [276, 40],
+      [292, 48],
+    ],
+    // Gold hardware on the ebony finish.
+    hardware: "#d9b667",
+  },
+  "wireless-pc-guitar": {
+    body: bodies.strat,
+    color: "#2c2d36",
+    head: "strat",
+    neck: "#24252c",
+    frets: "color",
+    guard: {
+      pts: [
+        [168, -14],
+        [178, -38],
+        [204, -42],
+        [236, -34],
+        [258, -14],
+        [266, 16],
+        [252, 40],
+        [216, 48],
+        [180, 42],
+        [168, 16],
+      ],
+      color: "#5b5d6a",
+    },
+    strum: { x: 232, color: "#e8eaf0" },
+    knobs: [
+      [272, 30],
+      [262, 44],
+    ],
+    whammy: true,
+  },
+  "doyo-pc": {
+    body: bodies.strat,
+    color: "#1c1c22",
+    head: "strat",
+    neck: "#1f1f25",
+    frets: "color",
+    // White pickguard on the black body.
+    guard: {
+      pts: [
+        [168, -14],
+        [178, -38],
+        [204, -42],
+        [236, -34],
+        [258, -14],
+        [266, 16],
+        [252, 40],
+        [216, 48],
+        [180, 42],
+        [168, 16],
+      ],
+      color: "#e9e9ee",
+    },
+    strum: { x: 232, color: "#2a2a30" },
+    knobs: [
+      [272, 30],
+      [262, 44],
+    ],
+    whammy: true,
+  },
+};
+
+/** A small USB dongle, for the guitars that come with one. */
+function dongle(k: Kit) {
+  k.part(chamfer(0, -7, 26, 14, 3), "#1a1a1f", { inset: 0.55, gloss: 1.2 });
+  k.part(rect(26, -5, 14, 10), "#c9ccd4", { inset: 0.5, gloss: 1.2 });
+  k.part(ngon(8, 0, 1.6, 6), lanes.blue, { inset: 0.5, edgeWidth: 0 });
+}
+
+// ---------------------------------------------------------------- the drawings
+
+/** A guitar tilted up to the right, its body in the card's upper right. */
+function Guitar({ id }: { id: string }) {
+  const spec = guitars[id];
+  const angle = -14;
+  const k = new Kit(id, angle);
+  drawGuitar(k, spec);
+  const withDongle = id === "wireless-pc-guitar" || id === "doyo-pc";
+  const d = new Kit(`${id}-d`, 28);
+  if (withDongle) dongle(d);
+  return (
+    <>
+      <Shadow cx={250} cy={194} rx={160} ry={14} />
+      <g transform={`translate(222 110) rotate(${angle}) translate(-140 0)`}>{k.nodes}</g>
+      {withDongle && <g transform="translate(330 196) rotate(24)">{d.nodes}</g>}
+    </>
+  );
+}
+
+/** The wireless receiver: a black puck with a lit connect button and its USB cable. */
+function Receiver() {
+  const k = new Kit("rx");
+  k.part(
+    [
+      [-34, -46],
+      [34, -46],
+      [44, -34],
+      [48, 34],
+      [38, 50],
+      [-38, 50],
+      [-48, 34],
+      [-44, -34],
+    ],
+    "#16161b",
+    { inset: 0.66, gloss: 1.3, rim: true },
+  );
+  k.part(ngon(0, -38, 40, 10, 9), "#232329", { inset: 0.6, gloss: 0.8 });
+  k.raw(<ellipse cx={0} cy={-12} rx={21} ry={21} fill="none" stroke="#7dff8a" strokeWidth={3} opacity={0.9} />);
+  k.raw(<ellipse cx={0} cy={-12} rx={27} ry={27} fill="#7dff8a" opacity={0.08} />);
+  k.part(ngon(0, -12, 17, 9), "#2e2f36", { inset: 0.5, gloss: 1.2 });
+  // Cable out of the bottom, then the plug.
+  const cable = new Kit("rx-c", 0);
+  cable.raw(
+    <polyline
+      points={pts([
+        [0, 50],
+        [6, 70],
+        [-12, 86],
+        [-48, 90],
+        [-80, 82],
+        [-104, 70],
+      ])}
+      fill="none"
+      stroke="#101014"
+      strokeWidth={5}
+      strokeLinejoin="round"
+    />,
+  );
+  cable.part(chamfer(-128, 63, 26, 14, 3), "#1a1a1f", { inset: 0.55 });
+  cable.part(rect(-146, 65, 18, 10), "#c9ccd4", { inset: 0.5, gloss: 1.2 });
+  return (
+    <>
+      <Shadow cx={286} cy={206} rx={110} ry={16} />
+      <g transform="translate(300 100) scale(1.1)">
+        {cable.nodes}
+        {k.nodes}
+      </g>
+    </>
+  );
+}
+
+/** The wall hanger: a walnut plate with a padded yoke, holding a guitar by its headstock. */
+function Hanger() {
+  const plate = new Kit("hang-p");
+  plate.part(chamfer(-24, -64, 48, 128, 10), "#4a3020", { inset: 0.72, gloss: 1.1 });
+  // Walnut grain: a few darker slivers.
+  for (const x of [-12, 2, 13])
+    plate.part(
+      [
+        [x, -54],
+        [x + 3, -10],
+        [x + 1, 54],
+        [x - 2, 0],
+      ],
+      "#2e1d12",
+      { inset: 0.5, edgeWidth: 0, opacity: 0.6 },
+    );
+  for (const y of [-48, 48]) plate.part(ngon(0, y, 4, 6), "#c9ccd4", { inset: 0.4, gloss: 1.3, edgeWidth: 0.5 });
+  // The arm out to the yoke.
+  plate.part(chamfer(-62, -6, 50, 12, 3), "#18181c", { inset: 0.55, gloss: 1.2 });
+
+  // A guitar hung upside down: headstock in the yoke, neck running down.
+  const neck = new Kit("hang-n", 90);
+  drawNeck(neck, { head: "gibson", neck: "#2b1d16", board: "#141012", frets: "marked", hardware: "#cfd2da", to: 260 });
+
+  const yoke = new Kit("hang-y");
+  // The U, with soft tips.
+  yoke.part(
+    [
+      [-22, -20],
+      [-15, -20],
+      [-15, 2],
+      [15, 2],
+      [15, -20],
+      [22, -20],
+      [22, 9],
+      [-22, 9],
+    ],
+    "#18181c",
+    { inset: 0.7, gloss: 1.2 },
+  );
+  for (const x of [-18.5, 18.5]) yoke.part(chamfer(x - 4.5, -30, 9, 12, 3), "#2a2a30", { inset: 0.5 });
+
+  return (
+    <>
+      <g transform="translate(316 104)">{plate.nodes}</g>
+      <g transform="translate(232 82) rotate(90) scale(1.2)">{neck.nodes}</g>
+      <g transform="translate(232 104)">{yoke.nodes}</g>
+    </>
+  );
+}
+
+/** The spare Les Paul neck: neck and headstock with its connector, frets up. */
+function Neck() {
+  const angle = -16;
+  const k = new Kit("neck", angle);
+  drawNeck(k, { head: "gibson", neck: "#18181d", board: "#111114", frets: "marked", hardware: "#cfd2da", to: 200 });
+  // The connector block at the body end, with its pins.
+  k.part(chamfer(200, -13, 18, 26, 3), "#26262c", { inset: 0.6, gloss: 1.1 });
+  for (const y of [-6, 0, 6]) k.part(rect(218, y - 1.5, 6, 3), "#d9b667", { inset: 0.5, edgeWidth: 0 });
+  return (
+    <>
+      <Shadow cx={250} cy={170} rx={150} ry={16} />
+      <g transform={`translate(110 140) rotate(${angle}) scale(1.08)`}>{k.nodes}</g>
+    </>
+  );
+}
+
+/** A black tee with the chrome-and-gold print. */
+function Tee() {
+  const k = new Kit("tee");
+  const half: Pt[] = [
+    [0, -58],
+    [-16, -60],
+    [-30, -70],
+    [-64, -60],
+    [-102, -30],
+    [-84, 2],
+    [-60, -12],
+    [-60, 82],
+  ];
+  const outline: Pt[] = [...half, ...[...half].reverse().map(([x, y]) => [-x, y] as Pt).slice(0, -1)];
+  k.part(outline, "#141418", { inset: 0.7, gloss: 1.1, rim: true });
+  k.part(
+    [
+      [-30, -70],
+      [-16, -60],
+      [0, -58],
+      [16, -60],
+      [30, -70],
+      [16, -54],
+      [0, -51],
+      [-16, -54],
+    ],
+    "#26262c",
+    { inset: 0.6 },
+  );
+  // The print: a gold bar over five fret rings.
+  k.part(chamfer(-40, -30, 80, 18, 5), "#ffb22e", { inset: 0.6, gloss: 1.2 });
+  k.part(chamfer(-34, -27, 68, 6, 2), "#e6e8ee", { inset: 0.6, gloss: 1.2, edgeWidth: 0 });
+  fretColors.forEach((c, i) => {
+    k.raw(<circle cx={-32 + i * 16} cy={2} r={5.5} fill="#0d0a14" stroke={c} strokeWidth={2.4} />);
+  });
+  return (
+    <>
+      <Shadow cx={286} cy={210} rx={120} ry={14} />
+      <g transform="translate(290 118) rotate(-6) scale(1.12)">{k.nodes}</g>
+    </>
+  );
+}
+
+/** Die-cut stickers: the fret rings, a gold chevron and single gems. */
+function Stickers() {
+  const k = new Kit("stk");
+  // Round sticker with the five rings.
+  k.part(ngon(0, 0, 46, 14), "#f4f2ee", { inset: 0.8, gloss: 0.7 });
+  k.part(ngon(0, 0, 39, 14), "#0d0a14", { inset: 0.7, gloss: 0.5, edgeWidth: 0 });
+  fretColors.forEach((c, i) => {
+    const a = Math.PI + (i / 4) * Math.PI;
+    k.raw(<circle cx={Math.cos(a) * 22} cy={Math.sin(a) * 22 + 10} r={6} fill="#0d0a14" stroke={c} strokeWidth={2.6} />);
+  });
+  const k2 = new Kit("stk2", 10);
+  k2.part(chamfer(-40, -24, 80, 48, 9), "#f4f2ee", { inset: 0.8, gloss: 0.7 });
+  k2.part(chamfer(-34, -18, 68, 36, 6), "#15111d", { inset: 0.7, edgeWidth: 0 });
+  k2.part(
+    [
+      [-22, 8],
+      [0, -10],
+      [22, 8],
+      [14, 8],
+      [0, -2],
+      [-14, 8],
+    ],
+    "#ffb22e",
+    { inset: 0.5, gloss: 1.3 },
+  );
+  const gems = new Kit("stk3");
+  [lanes.green, lanes.blue].forEach((c, i) => {
+    const x = i * 46;
+    gems.part(ngon(x, 0, 19, 6, 19, Math.PI / 6), "#f4f2ee", { inset: 0.8, gloss: 0.7 });
+    gems.part(ngon(x, 0, 13, 6, 13, Math.PI / 6), c, { inset: 0.45, gloss: 1.5 });
+  });
+  return (
+    <>
+      <Shadow cx={290} cy={206} rx={110} ry={12} />
+      <g transform="translate(250 92) rotate(-8)">{k.nodes}</g>
+      <g transform="translate(330 140) rotate(10)">{k2.nodes}</g>
+      <g transform="translate(300 40) rotate(4)">{gems.nodes}</g>
+    </>
+  );
+}
+
+function Shadow({ cx, cy, rx, ry }: { cx: number; cy: number; rx: number; ry: number }) {
+  return (
+    <g fill="#000">
+      {[1, 0.75, 0.5].map((t) => (
+        <ellipse key={t} cx={cx} cy={cy} rx={rx * t} ry={ry * t} opacity={0.12} />
+      ))}
+    </g>
+  );
+}
+
+/** The night backdrop: a field of dark facets, warming toward an amber glow behind the product. */
+function Backdrop({ glow }: { glow: Pt }) {
+  const cols = 9;
+  const rows = 7;
+  const v: Pt[][] = [];
+  for (let r = 0; r <= rows; r++) {
+    v.push([]);
+    for (let c = 0; c <= cols; c++) {
+      const edge = r === 0 || r === rows || c === 0 || c === cols;
+      const jx = edge ? 0 : noise("bx", r * 31 + c) * 16;
+      const jy = edge ? 0 : noise("by", r * 31 + c) * 14;
+      v[r].push([(c / cols) * W + jx, (r / rows) * H + jy]);
+    }
+  }
+  const tris: [Pt[], string][] = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const [a, b, cc, d] = [v[r][c], v[r][c + 1], v[r + 1][c + 1], v[r + 1][c]];
+      const flip = noise("bf", r * 17 + c) > 0;
+      const pair: Pt[][] = flip
+        ? [
+            [a, b, cc],
+            [a, cc, d],
+          ]
+        : [
+            [a, b, d],
+            [b, cc, d],
+          ];
+      pair.forEach((t, i) => {
+        const mx = (t[0][0] + t[1][0] + t[2][0]) / 3;
+        const my = (t[0][1] + t[1][1] + t[2][1]) / 3;
+        const dist = Math.hypot((mx - glow[0]) / 1.4, my - glow[1]) / 260;
+        const base = mix("#1f1828", "#0b0812", Math.min(1, my / H + 0.15));
+        const warm = mix(base, "#4a3016", Math.max(0, 1 - dist) ** 2 * 0.9);
+        tris.push([t, shade(warm, noise("bs", r * 97 + c * 3 + i) * 0.12)]);
+      });
+    }
+  return (
+    <>
+      {tris.map(([t, fill], i) => (
+        <polygon key={i} points={pts(t)} fill={fill} stroke={fill} strokeWidth={0.6} />
+      ))}
+    </>
+  );
+}
+
+/** The drawings that aren't guitars, by product id. */
+const others: Record<string, () => ReactNode> = {
+  "xbox-360-receiver": Receiver,
+  "wall-hanger": Hanger,
+  "crkd-neck": Neck,
+  "logo-tee": Tee,
+  "sticker-pack": Stickers,
+};
+
+/** Whether a product has a drawing (every product in the catalog should). */
+export const hasArt = (p: Product) => p.id in guitars || p.id in others;
+
+function Drawing({ p }: { p: Product }) {
+  if (p.id in guitars) return <Guitar id={p.id} />;
+  const Other = others[p.id];
+  return Other ? <Other /> : null;
+}
+
+/**
+ * The product's drawing on its backdrop, filling the frame it's put in. The backdrop covers the whole
+ * frame; the drawing keeps all of itself in view and hugs the top, so a frame taller than 4:3 (the featured
+ * card on wide screens) gains room for text below it rather than cropping the product. Decorative: the card
+ * says what it is.
+ */
+export default function ProductArt({ p, className = "" }: { p: Product; className?: string }) {
+  return (
+    <div className={className} aria-hidden="true">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
+        <Backdrop glow={[290, 110]} />
+      </svg>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMin meet" className="absolute inset-0 size-full">
+        <Drawing p={p} />
+      </svg>
+    </div>
+  );
+}
