@@ -141,7 +141,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Can I play drums?",
-    a: "Yes. Every song you learn gets a drum part too: kick, snare, hi-hat, toms and cymbals, at four difficulties. Play it on the keyboard with D F J K for the pads and Space for the kick. Drum kit controllers aren't supported yet; they're next. Songs you learned before drums arrived need a re-learn to get a drum part.",
+    a: "Yes. Every song you learn gets a drum part too: kick, snare, hi-hat, toms and cymbals, at four difficulties. Play it on the keyboard with D F J K for the pads and Space for the kick. Community drum charts play too, with their pro cymbals, accents and ghost notes drawn on the highway, fills, rolls and Expert+ (double kick). Drum kit controllers aren't supported yet; they're next. Songs you learned before drums arrived need a re-learn to get a drum part.",
   },
   {
     q: "The notes feel early or late. What do I do?",
@@ -157,7 +157,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Can I use charts I already have?",
-    a: "Yes. Riffover reads the song folders the rhythm-game charting community already uses: song.ini with notes.chart or notes.mid, and .sng files. Choose Settings, then Songs folder, and point it at yours. They join your setlist, and you play along with the same song in your music app. The originals stay where they are. See importing charts in the docs.",
+    a: "Yes. Riffover reads the song folders the rhythm-game charting community already uses: song.ini with notes.chart or notes.mid, and .sng files. Choose Settings, then Songs folder, and point it at yours. They join your setlist with what their charters put in: every part and difficulty including Expert+, star power (as Surge), solos, tap and forced notes, and pro drums. Play along with the same song in your music app, or set SONG AUDIO to the song's own audio when the folder has it. Riffover reads the originals where they are and never changes them. See importing charts in the docs.",
   },
   {
     q: "Can I add other song sources?",
