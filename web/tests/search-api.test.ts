@@ -47,7 +47,7 @@ function catalogSong(id: string, title: string, artist: string, durationSec: num
 const CATALOG = parseCatalog({
   version: 1,
   updated: "2026-12-05T06:50:10Z",
-  base: "https://content.riffover.com/",
+  base: "https://cdn.riffover.com/",
   songs: [
     catalogSong("muldjord-armygeddon", "Armygeddon", "Muldjord", 197.647),
     catalogSong("sectoid-feelings", "Feelings", "Sectoid", 288.003),
@@ -148,12 +148,12 @@ describe("/songs", () => {
       charter: "Frets on Fire pack",
       parts: { guitar: { easy: 100, medium: 200, hard: 300, expert: 400 } },
       license: { id: "CC-BY-SA-3.0", name: "CC BY-SA 3.0", url: "https://creativecommons.org/licenses/by-sa/3.0/" },
-      cover: "https://content.riffover.com/songs/muldjord-armygeddon/cover.png",
+      cover: "https://cdn.riffover.com/songs/muldjord-armygeddon/cover.png",
     });
     expect(armygeddon.files.find((f) => f.role === "chart")).toEqual({
       role: "chart",
       format: "mid",
-      url: "https://content.riffover.com/songs/muldjord-armygeddon/chart.mid",
+      url: "https://cdn.riffover.com/songs/muldjord-armygeddon/chart.mid",
       size: 50_000,
       sha256: sha,
     });

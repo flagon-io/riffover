@@ -1,5 +1,5 @@
 {
-  "$comment": "Songs in the Riffover catalog (content.riffover.com). publish.py reads this with a folder of song files, builds catalog.json and uploads both. Every song must be freely licensed for redistribution (see docs/catalog-sources.md); keep its license and credit files in 'files'. 'chart' says who made the chart (absent: hand-made); 'sourceUrl' and 'licenseCheckedOn' record where and when the license was verified.",
+  "$comment": "Songs in the Riffover catalog (cdn.riffover.com). publish.py reads this with a folder of song files, builds catalog.json and uploads both. Every song must be freely licensed for redistribution (see docs/catalog-sources.md); keep its license and credit files in 'files'. 'chart' says who made the chart (absent: hand-made); 'sourceUrl' and 'licenseCheckedOn' record where and when the license was verified.",
   "licenses": {
     "cc-by-3.0": {
       "name": "CC BY 3.0",

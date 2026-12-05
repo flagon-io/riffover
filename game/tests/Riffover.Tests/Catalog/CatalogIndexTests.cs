@@ -23,7 +23,7 @@ public class CatalogIndexTests
         """;
 
     private static string Catalog(params string[] songs) =>
-        $$"""{ "version": 1, "updated": "2026-12-05T06:50:00Z", "base": "https://content.riffover.com/", "songs": [{{string.Join(",", songs)}}] }""";
+        $$"""{ "version": 1, "updated": "2026-12-05T06:50:00Z", "base": "https://cdn.riffover.com/", "songs": [{{string.Join(",", songs)}}] }""";
 
     [Fact]
     public void Parses_songs_files_and_urls()
@@ -35,7 +35,7 @@ public class CatalogIndexTests
         Assert.Equal("MIT", song.License.Name);
         Assert.Equal(6183445 + 5418663 + 8620, song.TotalSize);
         Assert.Equal("song.ogg", CatalogSong.LocalName(song.Files[CatalogSong.SongFile]));
-        Assert.Equal("https://content.riffover.com/songs/sectoid-feelings/chart.mid", index.UrlOf(song.Files[CatalogSong.ChartFile]));
+        Assert.Equal("https://cdn.riffover.com/songs/sectoid-feelings/chart.mid", index.UrlOf(song.Files[CatalogSong.ChartFile]));
         Assert.Equal("Frets on Fire pack", song.ChartAuthor);
     }
 

@@ -138,7 +138,7 @@ public class SourceSongTests
     public void Catalog_files_never_carry_their_own_urls()
     {
         var json = """
-            { "version": 1, "base": "https://content.riffover.com", "songs": [{
+            { "version": 1, "base": "https://cdn.riffover.com", "songs": [{
               "id": "a", "title": "A", "artist": "B", "durationSec": 10,
               "files": {
                 "song":  { "path": "songs/a/song.ogg",  "size": 1, "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "url": "https://evil.example.com/x" },
@@ -146,6 +146,6 @@ public class SourceSongTests
               } }] }
             """;
         var index = CatalogIndex.Parse(json);
-        Assert.Equal("https://content.riffover.com/songs/a/song.ogg", index.UrlOf(index.Songs[0].Files["song"]));
+        Assert.Equal("https://cdn.riffover.com/songs/a/song.ogg", index.UrlOf(index.Songs[0].Files["song"]));
     }
 }

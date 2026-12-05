@@ -29,7 +29,7 @@ function song(id: string, extra: Record<string, unknown> = {}) {
   };
 }
 
-const catalogJson = (songs: unknown[]) => ({ version: 1, updated: "2026-12-05T06:50:10Z", base: "https://content.riffover.com/", songs });
+const catalogJson = (songs: unknown[]) => ({ version: 1, updated: "2026-12-05T06:50:10Z", base: "https://cdn.riffover.com/", songs });
 
 function listing(id: string, extra: Partial<Listing> = {}): Listing {
   return {
@@ -73,7 +73,7 @@ describe("catalog.json", () => {
         "not an object",
       ]),
     )!;
-    expect(c.base).toBe("https://content.riffover.com");
+    expect(c.base).toBe("https://cdn.riffover.com");
     expect(c.songs.map((s) => s.id)).toEqual(["muldjord-armygeddon"]);
     expect(c.songs[0].chartOrigin).toBe("authored"); // from the credit line
   });
@@ -81,7 +81,7 @@ describe("catalog.json", () => {
   it("refuses files it can't read", () => {
     expect(parseCatalog(null)).toBeNull();
     expect(parseCatalog({ ...catalogJson([]), version: 2 })).toBeNull();
-    expect(parseCatalog({ ...catalogJson([]), base: "http://content.riffover.com" })).toBeNull();
+    expect(parseCatalog({ ...catalogJson([]), base: "http://cdn.riffover.com" })).toBeNull();
   });
 
   it("reads chart provenance and difficulties wherever they're kept", () => {
@@ -116,7 +116,7 @@ describe("discover listings", () => {
   it("builds listing pages, covers, sizes and deep links", () => {
     const a = official.find((i) => i.id === "alpha")!;
     expect(a.href).toBe("/discover/songs/alpha");
-    expect(a.coverUrl).toBe("https://content.riffover.com/songs/alpha/cover.png");
+    expect(a.coverUrl).toBe("https://cdn.riffover.com/songs/alpha/cover.png");
     expect(a.totalSize).toBe(3_716_839 + 3_641_062 + 53_346 + 78_124);
     expect(a.charter).toBe("Frets on Fire pack");
     expect(a.deepLink).toBe("riffover://song/alpha");
@@ -249,8 +249,8 @@ describe("licenses", () => {
     const s = catalogSourceSong(c.songs[0], c.base);
     expect(s.license).toMatchObject({ id: "CC-BY-SA-3.0", url: "https://creativecommons.org/licenses/by-sa/3.0/" });
     expect(s.chartOrigin).toBe("authored");
-    expect(s.files.find((f) => f.role === "chart")).toMatchObject({ format: "mid", url: "https://content.riffover.com/songs/alpha/chart.mid", size: 53_346, sha256: sha });
-    expect(s.cover).toBe("https://content.riffover.com/songs/alpha/cover.png");
+    expect(s.files.find((f) => f.role === "chart")).toMatchObject({ format: "mid", url: "https://cdn.riffover.com/songs/alpha/chart.mid", size: 53_346, sha256: sha });
+    expect(s.cover).toBe("https://cdn.riffover.com/songs/alpha/cover.png");
   });
 });
 

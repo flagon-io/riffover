@@ -6,7 +6,7 @@ import { error, json } from "@/lib/server/http";
 /**
  * GET /discover/songs/:id/entry: a song of the game's free catalog as a source-protocol Song
  * (docs/search-protocol.md), the same shape as a community upload's entry. Files are public on
- * content.riffover.com.
+ * cdn.riffover.com.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

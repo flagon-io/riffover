@@ -7,7 +7,7 @@ order: 3
 
 # Catalog sources
 
-Every song in the free catalog (`tools/catalog/songs.json`, served from content.riffover.com) is openly licensed for redistribution, including in a game that may be sold. This page lists where each one came from, its license and its credit, and the rules for adding more.
+Every song in the free catalog (`tools/catalog/songs.json`, served from cdn.riffover.com) is openly licensed for redistribution, including in a game that may be sold. This page lists where each one came from, its license and its credit, and the rules for adding more.
 
 ## Sourcing policy
 

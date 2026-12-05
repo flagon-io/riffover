@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Publish the Riffover song catalog to Cloudflare R2 (served at https://content.riffover.com).
+"""Publish the Riffover song catalog to Cloudflare R2 (served at https://cdn.riffover.com).
 
     python tools/catalog/publish.py <songs folder> [--dry-run] [--save=catalog.json]
 
 Reads tools/catalog/songs.json, hashes every listed file under <songs folder>, writes
-catalog/v1/catalog.json and uploads whatever changed (an object whose size and sha256 already
+catalog.json and uploads whatever changed (an object whose size and sha256 already
 match the live catalog's entry is skipped), then the catalog last, so it never names a file that isn't there yet.
 
 Credentials come from the environment, never from files:
@@ -25,8 +25,8 @@ import urllib.request
 from datetime import datetime, timezone
 
 BUCKET = "riffover-content"
-PUBLIC = "https://content.riffover.com"
-CATALOG_KEY = "catalog/v1/catalog.json"
+PUBLIC = "https://cdn.riffover.com"
+CATALOG_KEY = "catalog.json"
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 CONTENT_TYPES = {

@@ -1,6 +1,6 @@
 # Song catalog
 
-Freely licensed songs that players can download in the game and play without a music app. They're served from the Cloudflare R2 bucket `riffover-content` at **https://content.riffover.com**.
+Freely licensed songs that players can download in the game and play without a music app. They're served from the Cloudflare R2 bucket `riffover-content` at **https://cdn.riffover.com**.
 
 | File | What it is |
 | --- | --- |
@@ -10,7 +10,7 @@ Freely licensed songs that players can download in the game and play without a m
 ## Layout in the bucket
 
 ```
-catalog/v1/catalog.json            the listing the game reads (cached 5 minutes)
+catalog.json                       the listing the game reads (cached 5 minutes)
 songs/<id>/song.ogg                backing track (everything but the guitar)
 songs/<id>/guitar.ogg              guitar stem, when the song has one
 songs/<id>/chart.mid               the chart (Frets on Fire notes.mid): hand-made, or made by tools/chartgen
@@ -26,7 +26,7 @@ Song files are immutable: they're cached for a year. To change a song, give it a
 {
   "version": 1,
   "updated": "2026-12-05T06:50:00Z",
-  "base": "https://content.riffover.com",
+  "base": "https://cdn.riffover.com",
   "songs": [
     {
       "id": "sectoid-feelings",

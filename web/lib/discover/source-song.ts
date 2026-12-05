@@ -5,7 +5,7 @@ import { type CatalogSong, catalogFileUrl } from "./catalog";
  * The "Song" object of the source protocol (docs/search-protocol.md): what a source returns for a song,
  * and what the game installs from. Discover's entry routes answer in this shape:
  *   GET /discover/<submission id>/entry   an approved community upload (signed, short-lived file URLs)
- *   GET /discover/songs/<catalog id>/entry a catalog song (public content.riffover.com URLs)
+ *   GET /discover/songs/<catalog id>/entry a catalog song (public cdn.riffover.com URLs)
  * The game reads it with game/src/Catalog/SourceSong.cs.
  */
 export type SourceFile = { role: string; format: string; url: string; size: number; sha256: string };

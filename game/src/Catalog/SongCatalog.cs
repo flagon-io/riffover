@@ -27,7 +27,7 @@ public enum CatalogStatus
 public sealed record DownloadDone(CatalogSong Song, bool Ok, string Message);
 
 /// <summary>
-/// The free song catalog: fetches catalog.json from content.riffover.com (keeping the last good
+/// The free song catalog: fetches catalog.json from cdn.riffover.com (keeping the last good
 /// copy in user://catalog so the list still shows offline), and downloads songs into
 /// user://songs/&lt;id&gt;/ one at a time. Each file goes to a .part file first, is checked against
 /// the size and SHA-256 the catalog lists, then moved into place; installed.json is written last,
@@ -38,7 +38,7 @@ public sealed record DownloadDone(CatalogSong Song, bool Ok, string Message);
 /// </summary>
 public sealed class SongCatalog : IDisposable
 {
-    public const string CatalogUrl = "https://content.riffover.com/catalog/v1/catalog.json";
+    public const string CatalogUrl = "https://cdn.riffover.com/catalog.json";
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(5);
 
     private readonly HttpClient _http;

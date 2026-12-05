@@ -153,13 +153,13 @@ To try it against a local site, start the game with `-- --site=http://localhost:
 
 ## Free songs (`game/src/Catalog/`, `game/src/Main.Local.cs`)
 
-The catalog only lists free, openly licensed songs (CC0, CC BY, CC BY-SA, MIT; see [catalog sources](catalog-sources.md)), so the audio can ship with the chart. It's served from R2 at content.riffover.com (see [`tools/catalog`](../tools/catalog/README.md) for the layout and publishing).
+The catalog only lists free, openly licensed songs (CC0, CC BY, CC BY-SA, MIT; see [catalog sources](catalog-sources.md)), so the audio can ship with the chart. It's served from R2 at cdn.riffover.com (see [`tools/catalog`](../tools/catalog/README.md) for the layout and publishing).
 
 ```mermaid
 sequenceDiagram
     participant G as Riffover
-    participant C as content.riffover.com
-    G->>C: GET catalog/v1/catalog.json (on opening DISCOVER, at most every 5 min)
+    participant C as cdn.riffover.com
+    G->>C: GET catalog.json (on opening DISCOVER, at most every 5 min)
     C-->>G: songs: title, artist, license, credit, files with size and SHA-256
     Note over G: saved to user://catalog/catalog.json for offline use
     G->>C: GET each file of the picked song

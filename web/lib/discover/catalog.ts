@@ -1,12 +1,12 @@
 /**
- * The game's free song catalog, catalog.json on content.riffover.com (written by tools/catalog/publish.py,
+ * The game's free song catalog, catalog.json on cdn.riffover.com (written by tools/catalog/publish.py,
  * read by game/src/Catalog/CatalogIndex.cs). The site lists it on Discover next to approved
  * community uploads. Everything here reads the file defensively: a song with an unsafe id or without the
  * files the game needs is dropped, and optional fields (chart provenance, difficulties, a source link)
  * are only used when they're there and make sense.
  */
 
-export const CATALOG_URL = "https://content.riffover.com/catalog/v1/catalog.json";
+export const CATALOG_URL = "https://cdn.riffover.com/catalog.json";
 
 /** Catalog ids, as the game accepts them (CatalogIndex.SafeId). Ids starting "community-" are the game's own names for community songs. */
 export const CATALOG_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;

@@ -43,7 +43,7 @@ They're plain files: back them up, move them to another PC, or open them in a te
 
 Only two things, and both are optional:
 
-- **Discover's sources.** Discover asks Riffover's listings (`api.riffover.com/discover`) and any other sources you've added, and downloads the free song list from `content.riffover.com`. If one can't be reached, Discover says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → SOURCES. Songs you've already downloaded keep playing.
+- **Discover's sources.** Discover asks Riffover's listings (`api.riffover.com/discover`) and any other sources you've added, and downloads the free song list from `cdn.riffover.com`. If one can't be reached, Discover says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → SOURCES. Songs you've already downloaded keep playing.
 - **Update checks** (dev builds). If the check fails, the game carries on with the version you have.
 
 ## If Riffover goes away
