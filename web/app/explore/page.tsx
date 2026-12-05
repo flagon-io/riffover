@@ -7,7 +7,9 @@ import Unavailable from "@/components/discover/Unavailable";
 import { Button } from "@/components/ui";
 import { JsonLd, breadcrumbs } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/meta";
+import { searchKey } from "@/lib/discover/filters";
 import { loadMarket } from "@/lib/server/catalog";
+import { ratingsOrEmpty } from "@/lib/server/ratings";
 
 export const metadata = pageMetadata({
   path: "/explore",
@@ -82,7 +84,10 @@ export default function Explore() {
 
 async function Listings() {
   await connection();
-  const { items, catalogOk, communityOk } = await loadMarket();
+  const market = await loadMarket();
+  const { catalogOk, communityOk } = market;
+  const ratings = await ratingsOrEmpty(market.items.map(searchKey));
+  const items = market.items.map((i) => ({ ...i, rating: ratings.get(searchKey(i)) }));
   if (items.length === 0 && (!catalogOk || !communityOk)) return <Unavailable />;
   return (
     <>

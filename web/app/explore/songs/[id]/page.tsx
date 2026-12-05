@@ -5,6 +5,7 @@ import { ListingBody, ListingFrame, listingMetadata } from "@/components/discove
 import ListingSkeleton from "@/components/discover/ListingSkeleton";
 import { findCatalogItem, getCatalog } from "@/lib/server/catalog";
 import Unavailable from "@/components/discover/Unavailable";
+import { withListingRating } from "@/lib/server/ratings";
 import { type BoardParams, LeaderboardSkeleton, SongLeaderboard } from "@/components/scores/Leaderboard";
 
 /** Catalog songs come from catalog.json at runtime (cached for ten minutes), so the page renders per id. */
@@ -35,7 +36,7 @@ async function Song({ params, searchParams }: Props) {
   if (item)
     return (
       <>
-        <ListingBody item={item} />
+        <ListingBody item={await withListingRating(item)} />
         <Suspense fallback={<LeaderboardSkeleton />}>
           <SongLeaderboard songRef={`official:${id}`} base={`/explore/songs/${id}`} searchParams={searchParams} />
         </Suspense>

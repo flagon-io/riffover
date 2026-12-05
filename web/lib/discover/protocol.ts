@@ -31,6 +31,8 @@ export type ProtocolSong = {
   cover?: string;
   updatedAt?: string;
   files: ProtocolFile[];
+  /** Players' 👍/👎 on the chart, from players who finished a run of it. Optional: Riffover's own source sends it, other sources may not. */
+  rating?: { up: number; down: number };
 };
 
 export const PARTS = ["guitar", "bass", "drums", "vocals"] as const;
@@ -113,6 +115,9 @@ export function absolutize(song: ProtocolSong, siteOrigin: string): ProtocolSong
     files: song.files.map((f) => ({ ...f, url: abs(f.url) })),
   };
 }
+
+/** A song with its rating counts (filled per response, never stored in the index). Unchanged without counts. */
+export const withRating = (song: ProtocolSong, rating: { up: number; down: number } | undefined): ProtocolSong => (rating ? { ...song, rating } : song);
 
 export type SearchDoc = {
   id: string;

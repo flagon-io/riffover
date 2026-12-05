@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
+import { LayoutGrid, List, Search, SlidersHorizontal, ThumbsUp, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
@@ -25,6 +25,7 @@ import {
   toParams,
 } from "@/lib/discover/filters";
 import { formatLength, formatSize, freeToKeep, kindCopy, type MarketItem, type MarketKind, type MarketSort } from "@/lib/discover/listings";
+import { ratingSummary, upPercent } from "@/lib/discover/ratings";
 import { cn } from "@/lib/utils";
 import { Cover, KindTag, originLabel } from "./Bits";
 import { differences, listingNorms, type Norms, normLine } from "@/lib/discover/norms";
@@ -403,13 +404,20 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   );
 }
 
-/** "Artist · 3:17 · CC BY-SA 3.0", the license green when it's free to keep. */
+/** "Artist · 3:17 · 👍 94% · CC BY-SA 3.0", the license green when it's free to keep; the rating only once someone has rated it. */
 function MetaLine({ item, className }: { item: MarketItem; className?: string }) {
   const length = formatLength(item.durationSec);
+  const liked = upPercent(item.rating);
   return (
     <p className={cn("truncate text-sm", className)}>
       <span className="opacity-75">{item.artist || "Unknown artist"}</span>
       {length && <span className="opacity-75"> · {length}</span>}
+      {liked !== null && (
+        <span className="opacity-75" title={ratingSummary(item.rating)}>
+          {" · "}
+          <ThumbsUp className="inline size-3.5 -translate-y-px" aria-hidden="true" /> {liked}%<span className="sr-only"> liked</span>
+        </span>
+      )}
       <span className="opacity-75"> · </span>
       <span data-tone className={freeToKeep(item.license.id) ? "text-lane-green" : "opacity-75"}>
         {item.license.name}

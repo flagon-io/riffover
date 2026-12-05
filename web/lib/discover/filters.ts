@@ -119,6 +119,7 @@ export const filterByKey = Object.fromEntries(FILTERS.map((f) => [f.key, f])) as
 
 export const SORTS: { value: MarketSort; label: string }[] = [
   { value: "new", label: "Newest" },
+  { value: "top", label: "Top rated" },
   { value: "title", label: "Title" },
   { value: "artist", label: "Artist" },
 ];

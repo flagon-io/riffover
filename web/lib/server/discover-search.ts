@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, lte, notInArray, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, notInArray, type SQL, sql } from "drizzle-orm";
 import { catalogFileUrl } from "@/lib/discover/catalog";
 import {
   catalogProtocolSong,
@@ -18,6 +18,8 @@ import { getDb } from "./db";
 import { discoverIndexState, discoverSong } from "./db/schema";
 import { listApproved } from "./submissions";
 import { communityHasAudio } from "@/lib/discover/listings";
+import { type Rating, wilsonLowerBound } from "@/lib/discover/ratings";
+import { ratingsFor } from "./ratings";
 
 /**
  * Search for Riffover's official source (the API at api.riffover.com/explore and the website's Explore
@@ -181,6 +183,7 @@ export async function searchSongs(q: SongsQuery): Promise<{ hits: Hit[]; more: b
         : q.sort === "new" || !score
           ? newest
           : [desc(score), ...newest];
+  if (q.sort === "popular") return popular(where, order, q);
   const rows = await db
     .select({ id: discoverSong.id, song: discoverSong.song })
     .from(discoverSong)
@@ -189,6 +192,24 @@ export async function searchSongs(q: SongsQuery): Promise<{ hits: Hit[]; more: b
     .limit(q.limit + 1)
     .offset(q.offset);
   return { hits: rows.slice(0, q.limit).map(toHit), more: rows.length > q.limit };
+}
+
+/**
+ * sort=popular: best rated first, by the lower bound of the Wilson score interval on the 👍 share
+ * (lib/discover/ratings.ts), then the newest-first order. The index is small (hundreds of rows), so it ranks
+ * every match's id in memory and reads only the page's songs.
+ */
+async function popular(where: SQL[], order: SQL[], q: SongsQuery): Promise<{ hits: Hit[]; more: boolean }> {
+  const db = await getDb();
+  const ids = (await db.select({ id: discoverSong.id }).from(discoverSong).where(where.length ? and(...where) : undefined).orderBy(...order)).map((r) => r.id);
+  const ratings = await ratingsFor(ids).catch(() => new Map<string, Rating>());
+  const score = new Map(ids.map((id) => [id, wilsonLowerBound(ratings.get(id) ?? { up: 0, down: 0 })]));
+  const ranked = [...ids].sort((a, b) => score.get(b)! - score.get(a)!);
+  const page = ranked.slice(q.offset, q.offset + q.limit);
+  if (!page.length) return { hits: [], more: false };
+  const rows = await db.select({ id: discoverSong.id, song: discoverSong.song }).from(discoverSong).where(inArray(discoverSong.id, page));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return { hits: page.flatMap((id) => (byId.has(id) ? [toHit(byId.get(id)!)] : [])), more: ranked.length > q.offset + q.limit };
 }
 
 /**

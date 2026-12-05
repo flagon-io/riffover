@@ -3,6 +3,9 @@ import { CATALOG_ID, type CatalogSong, catalogFileUrl, type ChartOrigin } from "
 import { type ChartFormat, type ChartParts, type ChartSummary, chartFormatOf, DIFFICULTIES, type Difficulty, difficultiesOf, type Instrument, type SongContents, type SongFormat } from "./chart-stats";
 import { STEM_ORDER } from "./formats/folder";
 import { fileRoles, type FileRole } from "./package";
+import { type Rating, wilsonLowerBound } from "./ratings";
+
+const NO_VOTES: Rating = { up: 0, down: 0 };
 
 /**
  * One Explore listing, whichever way it got there: a song from the game's free catalog ("official")
@@ -70,6 +73,8 @@ export type MarketItem = {
   deepLink: string | null;
   /** When it was listed, for sorting (community) and the sitemap. */
   listedAt: string | null;
+  /** Players' 👍/👎 counts, where the page loaded them (Explore and listing pages). */
+  rating?: Rating;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -238,7 +243,7 @@ export function contentsLine(c: SongContents) {
   return c.stems.length ? `Chart + audio stems: ${c.stems.join(", ")}` : "Chart only";
 }
 
-export type MarketSort = "new" | "title" | "artist";
+export type MarketSort = "new" | "top" | "title" | "artist";
 
 const cmp = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
 
@@ -247,6 +252,10 @@ export function sortListings(items: MarketItem[], sort: MarketSort = "new"): Mar
   return [...items].sort((a, b) => {
     if (sort === "title") return cmp(a.title, b.title) || cmp(a.artist, b.artist);
     if (sort === "artist") return cmp(a.artist, b.artist) || cmp(a.title, b.title);
+    if (sort === "top") {
+      const d = wilsonLowerBound(b.rating ?? NO_VOTES) - wilsonLowerBound(a.rating ?? NO_VOTES);
+      if (d) return d;
+    }
     return (b.listedAt ?? "").localeCompare(a.listedAt ?? "") || cmp(a.artist, b.artist) || cmp(a.title, b.title);
   });
 }

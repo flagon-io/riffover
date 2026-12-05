@@ -1,4 +1,5 @@
-import { absolutize, encodeCursor, parseSongsQuery } from "@/lib/discover/protocol";
+import { absolutize, encodeCursor, parseSongsQuery, withRating } from "@/lib/discover/protocol";
+import { ratingsOrEmpty } from "@/lib/server/ratings";
 import { CACHE, invalid, readOnly, sourceRoute } from "@/lib/server/discover-api";
 import { searchSongs } from "@/lib/server/discover-search";
 
@@ -8,7 +9,8 @@ export const GET = sourceRoute(CACHE.listings, async ({ params, site }) => {
   if (!parsed.ok) return invalid(parsed.errors);
   const q = parsed.value;
   const { hits, more } = await searchSongs(q);
-  return { items: hits.map((h) => absolutize(h.song, site)), next: more ? encodeCursor(q.offset + q.limit) : null };
+  const ratings = await ratingsOrEmpty(hits.map((h) => h.key));
+  return { items: hits.map((h) => withRating(absolutize(h.song, site), ratings.get(h.key))), next: more ? encodeCursor(q.offset + q.limit) : null };
 });
 
 export const { OPTIONS, POST, PUT, PATCH, DELETE } = readOnly();

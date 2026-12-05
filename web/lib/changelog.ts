@@ -100,6 +100,7 @@ export const releases: Release[] = [
           "Share songs and charts on riffover.com; they're listed once they're reviewed.",
           "Says plainly when a source can't be reached; everything you already have keeps working.",
           "Settings → Explore sources → LOCAL PROXY lets Explore go through a proxy on your own network (office networks, VPN tools). It's off unless you turn it on.",
+          "Rate a chart 👍 or 👎 once you've finished a run of it, signed in. Explore on riffover.com shows each chart's share and count, and can sort by Top rated.",
         ],
       },
       {

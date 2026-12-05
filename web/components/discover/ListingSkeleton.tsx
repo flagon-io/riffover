@@ -24,6 +24,7 @@ export default function ListingSkeleton() {
               ["5ch", "6ch"],
               ["6ch", "8ch"],
               ["9ch", "7ch"],
+              ["3ch", "18ch"],
             ].map(([value, label], n) => (
               <div key={value + label} className={statCellClass(n)}>
                 <SkeletonLine className="eyebrow text-[10px]" width={label} />

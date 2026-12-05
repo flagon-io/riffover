@@ -37,7 +37,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
   }
   ```
 
-  `errors` appears only for field-level failures (`422`), keyed by dot paths.
+  `errors` appears only for field-level failures (`422`), keyed by dot paths. A `code` (snake_case) appears where a client acts on one particular failure, such as `finish_a_run`.
 - **Every response carries a `Request-Id`** (UUID v7). Log it, and include it in bug reports.
 - **Methods:**
   - A method a resource doesn't support gets a `405`, with `Allow` listing the ones it does.
@@ -54,6 +54,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 | `GET` | `/explore/match` | Listings for one recording: `artist`, `title`, `duration_sec`, `album` |
 | `GET` | `/explore/suggest` | Up to 10 "Artist — Title" suggestions for `q` (2 letters or more) |
 | `GET` | `/explore/browse` | Explore's front-page rows |
+| `GET`, `PUT`, `DELETE` | `/explore/{id}/rating` | A listing's 👍/👎 counts and your vote; vote or take it back (bearer, `scores:write`) |
 | `POST` | `/devices/authorizations` | Start game sign-in: `device_name`, `platform` |
 | `POST` | `/devices/tokens` | Poll for, or refresh, the game's tokens |
 | `DELETE` | `/sessions/current` | Sign this device out (bearer) |
@@ -77,6 +78,17 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 - **File URLs** for community uploads point at the website's stable `/explore/<id>/files/<role>` redirects, so a cached response never holds an expired signed URL.
 
 The website's own [Explore page](https://www.riffover.com/explore) ranks its search with the same query.
+
+### Rating a chart
+
+Players rate an Explore listing of Riffover's own source 👍 or 👎 from the game, once they've finished a run of it. `{id}` is the listing as plays name it: `official:<catalog id>` or `community:<listing id>` (a Song's `id` with its source in front), URL-encoded (`official%3Asectoid-feelings`) or not.
+
+- **`PUT /explore/{id}/rating`** with `{ "vote": "up" }` or `{ "vote": "down" }` and a bearer token (`scores:write`). One vote per player and listing: voting again replaces it. It answers `200` with `{ "id": "official:sectoid-feelings", "up": 197, "down": 13, "vote": "up" }`.
+- **`DELETE /explore/{id}/rating`** takes the vote back (fine when there was none) and answers the same shape with `"vote": null`.
+- **`GET /explore/{id}/rating`** answers the same shape: with a bearer token, `vote` is the caller's own (or null); without one it's always null.
+- **Only after a finished run.** The server needs a verified play of that listing by the caller, played to the end and not removed by review, so the game uploads the replay first and votes after. Without one: `403` with `"code": "finish_a_run"` and the message "Finish a run of this chart to rate it." The vote keeps the chart fingerprint of that latest finished run.
+- **Errors:** `401` without a valid token (an invalid token on `GET` too), `404` for an id that isn't listed on Explore, `422` for a vote that isn't `up` or `down`, `415`/`400` for a body that isn't JSON. Votes are limited to 120 an hour per player (reads to 600).
+- **On listings.** `/explore/songs`, `/explore/match` and `/explore/browse` carry each Song's `rating` (`{ "up": 197, "down": 13 }`), counted when the response is made; cached responses may be a few minutes behind. `sort=popular` ranks by the lower bound of the Wilson score interval (95%) on the 👍 share (`web/lib/discover/ratings.ts`).
 
 ## Players and scores
 

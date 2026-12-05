@@ -7,7 +7,7 @@ import { site } from "./site";
  *   API resources only, never the website's pages.
  * - JSON only, on every response, errors and crashes included. Bodies are the resource itself (no
  *   envelope), snake_case, pretty-printed with a trailing newline so curl output reads well.
- * - Errors are { message, errors? }; the status code carries the outcome.
+ * - Errors are { message, code?, errors? }; the status code carries the outcome.
  * - No version in the path: clients pin a dated version with the Api-Version header. No header means the
  *   oldest supported version; an unknown one is a 400 listing the supported versions.
  * - Every response carries a Request-Id (UUID v7).
@@ -44,9 +44,12 @@ export function json(body: Body, init: { status?: number; headers?: Record<strin
   });
 }
 
-/** The one error shape: { message } plus field-level `errors` (dot paths → messages) on a 422. */
-export function error(status: number, message: string, extra: { errors?: Record<string, string[]>; headers?: Record<string, string> } = {}) {
-  return json(extra.errors ? { message, errors: extra.errors } : { message }, { status, headers: extra.headers });
+/**
+ * The one error shape: { message } plus field-level `errors` (dot paths → messages) on a 422, and a machine
+ * `code` (snake_case) where a client acts on one particular failure (e.g. "finish_a_run").
+ */
+export function error(status: number, message: string, extra: { code?: string; errors?: Record<string, string[]>; headers?: Record<string, string> } = {}) {
+  return json({ message, ...(extra.code ? { code: extra.code } : {}), ...(extra.errors ? { errors: extra.errors } : {}) }, { status, headers: extra.headers });
 }
 
 export const notFound = () => error(404, "Not Found");

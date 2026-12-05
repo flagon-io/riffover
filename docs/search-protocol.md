@@ -113,6 +113,7 @@ Row ids are the source's own, but these are recommended so rows mean the same th
   },
   "cover": "https://…/cover.jpg",       // optional, for the listing
   "updatedAt": "2026-12-05T00:00:00Z",
+  "rating": { "up": 197, "down": 13 },  // optional: players' 👍/👎 on the chart
   "files": [                            // what Riffover downloads when the player confirms
     { "role": "chart", "format": "mid", "url": "https://…/notes.mid",
       "size": 48213, "sha256": "…" },
@@ -135,6 +136,8 @@ Row ids are the source's own, but these are recommended so rows mean the same th
 **Package formats:** `sng` (the single-file song package used by community chart tools) and `zip` (a zipped song folder, below).
 
 **Audio formats:** `ogg` (Vorbis), `opus` and `mp3`.
+
+**Rating:** `rating` is optional, and a third-party source may leave it out. Riffover's own source sends it on every result: the 👍 and 👎 counts from signed-in players who finished a run of the chart (zeros before anyone has voted), filled in when the response is made and possibly a few minutes behind in cached responses. Players vote from the game ([the rating endpoint](api.md#rating-a-chart)); Riffover's source ranks `sort=popular` by the lower bound of the Wilson score interval (95%) on the 👍 share, so a few lucky votes don't outrank many.
 
 A result with only a `chart` file is a chart-only result. A result with a `song` file, or a `package` that contains audio, is a full package. File URLs may be short-lived signed URLs: Riffover fetches them right after the player confirms. They don't have to be on the source's own domain.
 

@@ -16,6 +16,7 @@ This page is for players who want to know what's going on, and for contributors 
 - **The game never sends a score.** When you finish a song it saves a *replay*: the chart's fingerprint, your settings and every input you made, with timings. Signed in, it uploads the replay in the background. The server plays the chart back with the same judge the game uses and records **its own** score.
 - **Leaderboards are per chart part**: one board for each song × instrument × difficulty, keyed by the chart's fingerprint, so a board only ever compares runs of exactly the same notes.
 - **Only known charts are ranked**: catalog songs and approved Explore uploads. Charts the game learned from your own audio, or charts you imported, count on your profile as personal bests, unranked.
+- **Rate charts after a run.** Signed in, you can give an Explore chart 👍 or 👎 once you've finished a run of it: the game uploads the replay, then the vote. One vote per chart, which you can change or take back; Explore shows the share and the count (see [Rating a chart](api.md#rating-a-chart)).
 - **Suspicious runs are held**, not rejected: they wait for a person to review them before they show on public boards.
 - **Offline first.** Nothing waits on the network. Replays queue on your PC and upload when they can; if Riffover's servers are gone, the game plays on (see [Riffover keeps working without us](works-without-riffover.md)).
 

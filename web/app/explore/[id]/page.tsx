@@ -11,6 +11,7 @@ import StatusBadge from "@/components/discover/StatusBadge";
 import { type BoardParams, LeaderboardSkeleton, SongLeaderboard } from "@/components/scores/Leaderboard";
 import { fromCommunity } from "@/lib/discover/listings";
 import { communityItem } from "@/lib/server/catalog";
+import { withListingRating } from "@/lib/server/ratings";
 import { getCurrentUser, isActiveAdmin } from "@/lib/server/session";
 import { canView, getListing, ownerOf } from "@/lib/server/submissions";
 
@@ -49,7 +50,7 @@ async function Listing({ params, searchParams }: Props) {
   if (listing.status === "approved")
     return (
       <>
-        <ListingBody item={await communityItem(listing)} />
+        <ListingBody item={await withListingRating(await communityItem(listing))} />
         <Suspense fallback={<LeaderboardSkeleton />}>
           <SongLeaderboard songRef={`community:${id}`} base={`/explore/${id}`} searchParams={searchParams} />
         </Suspense>

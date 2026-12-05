@@ -5,6 +5,14 @@ import { contentsLine, formatLabel, formatLength, formatSize, freeToKeep, kindCo
 import { chartLine, Cover, DifficultyTable, KeepBadge, KindTag, sourceLabel, StatRow } from "./Bits";
 import CopyButton from "./CopyButton";
 import { priceClause } from "@/lib/server/price";
+import { type Rating, ratingCount, upPercent } from "@/lib/discover/ratings";
+
+/** "94% · Liked by 210 ratings" in the stat row, or "— · No ratings yet". */
+function ratingStat(r: Rating) {
+  const pct = upPercent(r);
+  const n = ratingCount(r);
+  return pct === null ? { value: "—", label: "No ratings yet" } : { value: `${pct}%`, label: `Liked · ${n.toLocaleString("en-US")} rating${n === 1 ? "" : "s"}` };
+}
 
 /**
  * A listing page in the game's console language: the song card from FREE SONGS (eyebrow, Anton title,
@@ -56,6 +64,7 @@ export function ListingHero({ item }: { item: MarketItem }) {
     ...(length ? [{ value: length, label: "Length" }] : []),
     { value: formatSize(item.totalSize), label: "Download" },
     { value: item.license.name, label: "License" },
+    ...(item.rating ? [ratingStat(item.rating)] : []),
   ];
   return (
     <header className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12 lg:gap-16">

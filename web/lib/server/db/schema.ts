@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /*
  * Tables for accounts (Better Auth core + username, two-factor and database rate limiting) and the
@@ -466,6 +466,28 @@ export const avatarReport = pgTable(
   (t) => [uniqueIndex("avatar_report_once").on(t.userId, t.reporterId, t.avatarId)],
 );
 
+/**
+ * A player's 👍 (1) or 👎 (-1) on an Explore listing of Riffover's own source ("official:<id>" or
+ * "community:<id>"), allowed once they've finished a run of it. One per player and listing; voting again
+ * replaces it.
+ */
+export const chartVote = pgTable(
+  "chart_vote",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The listing: discover_song.id, as play.song_source names it. */
+    songRef: text("song_ref").notNull(),
+    vote: smallint("vote").notNull(),
+    /** The chart of the voter's latest completed play of it, when they voted (for per-version ratings later). */
+    fingerprint: text("fingerprint"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.songRef] }), index("chart_vote_song_idx").on(t.songRef), check("chart_vote_vote_check", sql`${t.vote} in (-1, 1)`)],
+);
+
 export const schema = {
   user,
   session,
@@ -486,4 +508,5 @@ export const schema = {
   scoreReport,
   follow,
   avatarReport,
+  chartVote,
 };
