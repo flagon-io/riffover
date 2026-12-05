@@ -166,8 +166,6 @@ public sealed class HudModel
     public string SettingsPageParent = "";
 
     /// <summary>The open STUDIO tool's one-line summary and its plan, for the side card.</summary>
-    public string StudioPageTagline = "", StudioPageHint = "";
-
     /// <summary>STUDIO's eyebrow when a page sets its own (RECORD's TAKE page); empty for the usual one.</summary>
     public string StudioEyebrow = "";
 
@@ -175,6 +173,14 @@ public sealed class HudModel
     public bool Recording;
 
     public int RecordNotes, RecordTake;
+
+    /// <summary>The chart editor is open: the in-song HUD shows the snap, the cursor's bar.beat and the part.</summary>
+    public bool Editing;
+
+    public string EditSnap = "", EditBar = "", EditInfo = "";
+
+    /// <summary>The pause screen's title: PAUSED, or EDITOR for the editor's menu.</summary>
+    public string PauseTitle = "PAUSED";
 
     /// <summary>STUDIO's CREATE page is open: the side card shows what the music app is playing.</summary>
     public bool StudioLearn;
@@ -1483,6 +1489,7 @@ public partial class Hud : CanvasLayer
             case Screen.Paused:
                 ApplyPlay();
                 _playTitle.GetParent<Control>().Visible = false;
+                _pauseTitle.Text = model.PauseTitle;
                 _pauseSong.Text = model.Title.Length > 0 ? $"{model.Title}  ·  {model.Artist}" : "";
                 _pauseList.Apply(model.Menu, model.MenuIndex);
                 break;

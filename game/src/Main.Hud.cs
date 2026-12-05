@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Riffover.Bridge;
 using Riffover.Charts;
+using Riffover.Game;
 using Riffover.Stage;
 using Riffover.UI;
 
@@ -23,7 +24,7 @@ public partial class Main
     /// </summary>
     private void DriveStage(double now)
     {
-        var live = _phase is Phase.Intro or Phase.Playing or Phase.Paused;
+        var live = _phase is Phase.Intro or Phase.Playing or Phase.Paused or Phase.Editor;
         _stage.Demo = !live;
         _stage.PlayView = live;
         _stage.Drums = OnDrums;
@@ -57,6 +58,11 @@ public partial class Main
         if (_rec != null)
         {
             RecordStageViews(t);
+        }
+
+        if (_edit is { Testing: false })
+        {
+            EditorStageViews(t);
         }
 
         // Marked stretches ahead: lanes, solos, the ending, and fills while Surge is ready.
@@ -104,7 +110,6 @@ public partial class Main
         BuildControllerStatus(m, now);
         m.BuildBadge = BuildBadge;
         m.AccountName = _account.SignedIn ? _account.DisplayName.ToUpperInvariant() : "";
-        var tool = _phase == Phase.Studio ? _studioTool : null;
         m.SettingsPage = _phase != Phase.Settings ? "" : _settingsPage switch
         {
             SettingsPage.Sources => _sourceOpen != null && _addConfirm == null
@@ -115,9 +120,9 @@ public partial class Main
             _ => "",
         };
         m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "EXPLORE SOURCES" : "";
-        m.StudioPage = tool?.Label ?? (_phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "CREATE" : "");
-        m.StudioMade = _phase == Phase.Studio && _studioTool == null && _studioMade != null;
-        m.StudioCard = _phase == Phase.Studio && _studioTool == null ? TakeCard() ?? VersionsCard() : null;
+        m.StudioPage = _phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "CREATE" : "";
+        m.StudioMade = _phase == Phase.Studio && _studioMade != null;
+        m.StudioCard = _phase == Phase.Studio ? TakeCard() ?? VersionsCard() : null;
         m.StudioEyebrow = _rec is { Reviewing: true } ? "STUDIO  ·  RECORD" : "";
         if (_rec is { Reviewing: true } rec && _phase == Phase.Studio)
         {
@@ -128,8 +133,6 @@ public partial class Main
             m.StudioPage = _versionsKey is { } vk && SongByKey(vk) is { } vs ? Short(vs.Title).ToUpperInvariant() : "YOUR CHARTS";
         }
         m.StudioLearn = _phase == Phase.Studio && _studioLearn;
-        m.StudioPageTagline = tool?.Tagline ?? "";
-        m.StudioPageHint = tool?.Hint ?? "";
         m.Screen = _phase switch
         {
             Phase.Studio => Screen.Studio,
@@ -141,7 +144,7 @@ public partial class Main
             Phase.Learning => _learnStage == LearnStage.Rewinding ? Screen.Cueing : Screen.Learning,
             Phase.Analyzing => Screen.Analyzing,
             Phase.Intro => Screen.Intro,
-            Phase.Playing => Screen.Playing,
+            Phase.Playing or Phase.Editor => Screen.Playing,
             Phase.Paused => Screen.Paused,
             Phase.Results => Screen.Results,
             Phase.Binding => Screen.Binding,
@@ -206,6 +209,15 @@ public partial class Main
 
         m.CountIn = _phase == Phase.Intro ? _clicksPlayed : 0;
         m.Resuming = _resuming;
+        m.Editing = _edit is { Testing: false };
+        m.PauseTitle = _edit is { Testing: false } ? "EDITOR" : "PAUSED";
+        if (_edit is { Testing: false } ed)
+        {
+            m.EditSnap = ed.Edit.SnapLabel;
+            m.EditBar = ed.Edit.Position;
+            m.EditInfo = $"{Instruments.Info(ed.Instrument).Name.ToUpperInvariant()} EXPERT  ·  {ed.Edit.Count} NOTES{(ed.Dirty ? "  ·  UNSAVED" : ed.SavedAs is { } sv ? $"  ·  SAVED AS VERSION {sv}" : "")}";
+        }
+
         m.Recording = _rec is { Reviewing: false };
         m.RecordNotes = _rec?.Live?.Count ?? 0;
         m.RecordTake = (_rec?.Takes.Count ?? 0) + 1;
@@ -252,6 +264,11 @@ public partial class Main
             Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
             Phase.Results => "↑↓ choose · Enter select · Esc menu",
             Phase.Paused => "Esc resume",
+            Phase.Editor => _edit!.Playing
+                ? guitar ? "PLAYING · frets place gems at the snap · Start stop" : "PLAYING · A S D F G place gems at the snap · Space stop"
+                : guitar
+                    ? "Strum ▲▼ step · frets toggle gems · d-pad ◀▶ snap · Start play · Select menu"
+                    : "↑↓ step · PgUp/PgDn bar · A S D F G or 1-5 toggle · O open · H hammer-on · Shift+↑↓ sustain · Del · Space play · T test · Ctrl+Z/S · Esc menu",
             Phase.Playing or Phase.Intro when _rec != null => OnDrums
                 ? "RECORDING · every hit is written down · pads D F J K, kick Space · Esc stop or start over"
                 : guitar

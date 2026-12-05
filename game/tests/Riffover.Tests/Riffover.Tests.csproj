@@ -42,6 +42,7 @@
     <!-- RECORD: what the player plays becomes notes, and lower difficulties are made from Expert. -->
     <Compile Include="../../src/Charts/TakeRecorder.cs" Link="Linked/TakeRecorder.cs" />
     <Compile Include="../../src/Charts/ChartReducer.cs" Link="Linked/ChartReducer.cs" />
+    <Compile Include="../../src/Charts/ChartEdit.cs" Link="Linked/ChartEdit.cs" />
     <Compile Include="../../src/Game/Scores.cs" Link="Linked/Scores.cs" />
     <Compile Include="../../src/Game/Parts.cs" Link="Linked/Parts.cs" />
     <!-- Verified scores: the canonical judge chart (fingerprint), replays and the replay runner. Shared fixtures in tools/fixtures/judge-replays.json. -->

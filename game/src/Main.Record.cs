@@ -302,7 +302,6 @@ public partial class Main
         _chart = null;
         _controls.ClearQueue();
         _phase = Phase.Studio;
-        _studioTool = null;
         _studioLearn = false;
         _studioMade = null;
         _chartsList = false;

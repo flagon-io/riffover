@@ -215,15 +215,6 @@ public partial class Main
             case "studio":
                 _phase = Phase.Studio;
                 break;
-            case "studio-edit":
-                _phase = Phase.Studio;
-                OpenStudioTool("edit");
-                _menuSel[Phase.Studio] = "back";
-                break;
-            case "studio-soon":
-                _phase = Phase.Studio;
-                _menuSel[Phase.Studio] = "versions";
-                break;
             case "studio-learn":
                 _phase = Phase.Studio;
                 OpenLearnPage();
@@ -306,6 +297,21 @@ public partial class Main
                 }
 
                 _phase = Phase.Cue;
+                break;
+            case "editor":
+                if (song != null)
+                {
+                    // The editor on the shot song, cursor mid-song, one gem just toggled.
+                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    OpenEditor(song, _songSnap);
+                    if (_edit != null)
+                    {
+                        _edit.Edit.MoveTo(40);
+                        _edit.Edit.Toggle(2);
+                        ParkEditorClock();
+                    }
+                }
+
                 break;
             case "record-take":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
@@ -702,7 +708,7 @@ public partial class Main
         m.Title = _songSnap.Title;
         m.Artist = _songSnap.Artist;
         m.PlayerPlaying = true;
-        if (_shot is "title" or "menu" or "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-learn" or "studio-made" or "studio-charts" or "studio-versions" or "studio-version" or "studio-version-delete")
+        if (_shot is "title" or "menu" or "studio" or "studio-learn" or "studio-made" or "studio-charts" or "studio-versions" or "studio-version" or "studio-version-delete")
         {
             m.Learned = _learnedKeys.Contains(_songKey);
         }

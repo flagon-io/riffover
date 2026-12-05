@@ -42,6 +42,7 @@ export const releases: Release[] = [
           "Every chart records which charter version and game build made it, so older charts are offered a re-learn.",
           "Re-learn or forget any song from the setlist; your scores stay.",
           "RECORD in STUDIO: riff over any song and everything you play is written down. Save the take you like as a version, with Hard, Medium and Easy made from it and, if you ask, notes lined up to the beat.",
+          "A chart editor in STUDIO (EDIT IT on a song's pages): step through the song on the highway, toggle notes with your keyboard or guitar, add sustains, hammer-ons and open notes, undo anything, play from any spot and TEST FROM HERE. Saving keeps the edit as a version. It edits the chart, never the music.",
         ],
       },
       {
@@ -125,8 +126,7 @@ export const releases: Release[] = [
       {
         area: "Coming",
         items: [
-          "Edits kept as versions too, and, signed in, PUBLISH: put the version you choose on Explore, and publish a newer one whenever you like.",
-          "A chart editor in STUDIO: fix notes with your mouse or guitar, test from any spot, share on Explore.",
+          "Signed in, PUBLISH: put the version you choose on Explore, and publish a newer one whenever you like.",
           "Drum kit controllers and vocals.",
         ],
       },

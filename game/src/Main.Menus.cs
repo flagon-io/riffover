@@ -133,7 +133,6 @@ public partial class Main
     private void EnterStudioMenu()
     {
         _phase = Phase.Studio;
-        _studioTool = null;
         _studioLearn = false;
         _studioMade = null;
         _chartsList = false;
@@ -151,11 +150,6 @@ public partial class Main
         if (_rec is { Reviewing: true })
         {
             return TakeMenu();
-        }
-
-        if (_studioTool is { } open)
-        {
-            return StudioToolMenu(open);
         }
 
         if (_versionsKey is { } versionsOf)
@@ -186,12 +180,13 @@ public partial class Main
                 OpenChartsList),
         };
 
-        // What STUDIO is growing into: selectable, so each says what it will do, and choosing one opens its plan.
-        foreach (var tool in StudioSoon)
-        {
-            list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, Hint: tool.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool(tool.Id)));
-        }
-
+        list.Add(new MenuEntry("edit", new MenuItem("EDIT A CHART",
+            Hint: "Fix any chart you've made on the highway: step through the song, toggle gems with your frets, play it from any spot and TEST FROM HERE. Pick the song in YOUR CHARTS, then EDIT."),
+            () =>
+            {
+                OpenChartsList();
+                Toast("Pick a song to edit", "Then choose EDIT on its page.");
+            }));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }
@@ -236,20 +231,15 @@ public partial class Main
         }
 
         list.Add(RecordEntry(snap, SongByKey(key), "over", "RECORD OVER IT"));
+        list.Add(EditEntry(SongByKey(key), snap));
         (string Id, string Label, string Hint)[] soon =
         {
-            ("edit", "EDIT IT", "Open this version in the chart editor: fix notes with your mouse or guitar, then test it from any spot. Saving makes a new version."),
             ("publish", "PUBLISH", "Signed in, put this version on EXPLORE with your name on it (the chart only, never the audio). It stays private until you do, and you can publish a newer version whenever you like."),
         };
-        foreach (var (id, label, hint) in soon.Take(1))
-        {
-            list.Add(new MenuEntry(id, new MenuItem(label, Hint: hint, Badge: MenuItem.ComingSoon), () => Toast($"{label} is coming soon", "Being built for STUDIO.")));
-        }
-
         var versions = SongByKey(key) is { } made && CanVersion(made) ? VersionsOf(made.Path).List.Count : 0;
         list.Add(new MenuEntry("versions", new MenuItem("VERSIONS", Badge: versions > 1 ? $"{versions} VERSIONS" : "",
             Hint: "Every version of this song's chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."), () => OpenVersions(key)));
-        foreach (var (id, label, hint) in soon.Skip(1))
+        foreach (var (id, label, hint) in soon)
         {
             list.Add(new MenuEntry(id, new MenuItem(label, Hint: hint, Badge: MenuItem.ComingSoon), () => Toast($"{label} is coming soon", "Being built for STUDIO.")));
         }
@@ -298,63 +288,6 @@ public partial class Main
                 () => GetChartForPlaying(snap)));
         }
 
-        list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
-        return list;
-    }
-
-    private sealed record StudioToolPlan(string Id, string Label, string Tagline, string Hint, (string Label, string Hint)[] Steps);
-
-    /// <summary>
-    /// STUDIO's planned tools, shown as coming soon: each opens a page with its planned steps (selectable, each with
-    /// what it will do, none working yet). Plans only: nothing behind them is built.
-    /// </summary>
-    private static readonly StudioToolPlan[] StudioSoon =
-    {
-        new("edit", "EDIT A CHART", "Fix any chart with your mouse or guitar",
-            "Open any chart on a timeline: place, drag and stretch notes with your mouse or your guitar, fix the tempo, mark Surge phrases, and test it from any spot in one press.",
-            new[]
-            {
-                ("OPEN A CHART", "Anything in your setlist: a learned song, a recorded take, a download or an import."),
-                ("TIMELINE", "The highway laid flat: scroll and zoom through the song with a beat grid that notes snap to."),
-                ("NOTES", "Place, drag, stretch and delete notes with the mouse, or play them in on your guitar."),
-                ("TEMPO", "Tap the tempo and drag the beat lines onto the song, tempo changes included."),
-                ("SECTIONS", "Mark the verse, chorus and solo, to jump around and to practice later."),
-                ("SURGE PHRASES", "Choose which phrases glow and charge Surge."),
-                ("HOPOS & TAPS", "Mark which notes play without a strum."),
-                ("DIFFICULTIES", "Write Expert, then make Hard, Medium and Easy from it, and fix any of them by hand."),
-                ("TEST FROM HERE", "One press drops you on stage at the cursor, and you're back where you were when you stop."),
-            }),
-        new("versions", "YOUR CHARTS", "Every chart you make, and every version of it",
-            "Every song you've charted in STUDIO, each with all its versions: auto charts, recorded takes and edits. Pick the one you play, clear out the ones you don't need, and publish the one you're proud of.",
-            new[]
-            {
-                ("YOUR SONGS", "Every song you've charted, newest first, with how many versions each has and the space they take."),
-                ("VERSIONS", "Each version of a song's chart: when you made it, how (auto chart, a take, an edit) and which charter made it."),
-                ("USE THIS ONE", "Pick the version PLAY uses. The newest isn't always best: if a fresh auto chart came out worse, switch back."),
-                ("PLAY ANY VERSION", "Try a version on stage without making it the one you use."),
-                ("COMPARE", "Two versions side by side on the highway, with what changed marked."),
-                ("DELETE A VERSION", "Remove versions you don't want (press twice to be sure). The one you use can't be deleted."),
-                ("SPACE USED", "What each song's versions take on disk, and what deleting the old ones would free. Charts are small; nothing fills your disk without you seeing it here."),
-                ("PUBLISH", "Signed in, pick the version to put on EXPLORE with your name on it: the chart only, never the song's audio. Your versions stay private until you publish one; publish a newer one whenever you like and EXPLORE updates."),
-            }),
-    };
-
-    /// <summary>The STUDIO tool page that's open (a coming-soon plan), or null on STUDIO's own menu.</summary>
-    private StudioToolPlan? _studioTool;
-
-    private void OpenStudioTool(string id)
-    {
-        _studioTool = StudioSoon.FirstOrDefault(t => t.Id == id);
-        _menuSel.Remove(Phase.Studio);
-    }
-
-    /// <summary>A coming-soon tool's page: its planned steps, each selectable with what it will do, then BACK.</summary>
-    private List<MenuEntry> StudioToolMenu(StudioToolPlan tool)
-    {
-        var list = tool.Steps
-            .Select((step, i) => new MenuEntry($"{tool.Id}:{i}", new MenuItem(step.Label, Hint: step.Hint, Badge: MenuItem.ComingSoon),
-                () => Toast($"{step.Label} is coming soon", $"Part of {tool.Label}, being built for STUDIO.")))
-            .ToList();
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }
@@ -489,7 +422,7 @@ public partial class Main
         return entries;
     }
 
-    private List<MenuEntry> PauseMenu() => _rec != null ? RecordPauseMenu() : new()
+    private List<MenuEntry> PauseMenu() => _edit != null ? EditMenu() : _rec != null ? RecordPauseMenu() : new()
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
         new("restart", new MenuItem("RESTART", "", "From the top."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); RestartSong(); }),
@@ -970,13 +903,8 @@ public partial class Main
             case Phase.Studio when _rec is { Reviewing: true }:
                 TakeBack();
                 break;
-            case Phase.Studio when _studioTool == null && VersionsBack():
+            case Phase.Studio when VersionsBack():
                 _crowd.MenuBack();
-                break;
-            case Phase.Studio when _studioTool is { } tool:
-                _crowd.MenuBack();
-                _studioTool = null;
-                _menuSel[Phase.Studio] = tool.Id;
                 break;
             case Phase.Studio when _studioMade != null:
                 _crowd.MenuBack();
@@ -1021,6 +949,18 @@ public partial class Main
                 _crowd.MenuBack();
                 _cueSong = null;
                 _phase = Phase.Setlist;
+                break;
+            case Phase.Paused when _edit != null:
+                _crowd.MenuBack();
+                if (_edit.LeaveArmed)
+                {
+                    _edit.LeaveArmed = false;
+                }
+                else
+                {
+                    ResumeEditor();
+                }
+
                 break;
             case Phase.Paused:
                 _crowd.MenuConfirm();

@@ -218,6 +218,17 @@ public partial class Hud
     private void ApplyScoreHud()
     {
         var m = _m;
+        if (m.Editing)
+        {
+            _scoreLabel.Text = "SNAP";
+            _scoreLabel.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.6f));
+            _score.Text = m.EditSnap;
+            _streakLabel.Text = "BAR";
+            _streak.Text = m.EditBar;
+            _accuracy.Text = m.EditInfo;
+            return;
+        }
+
         if (m.Recording)
         {
             // RECORD: nothing is scored. The red dot blinks with the beat of the clock; the count is what's been written down.

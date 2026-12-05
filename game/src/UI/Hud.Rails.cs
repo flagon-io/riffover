@@ -25,7 +25,7 @@ public partial class Hud
     /// <summary>Follows the highway: the tile's right edge stays clear of the crowd rail's cap.</summary>
     private void ProcessRails()
     {
-        _railMult.Visible = _m.RailsKnown && !_m.Recording; // RECORD scores nothing
+        _railMult.Visible = _m.RailsKnown && !_m.Recording && !_m.Editing; // RECORD and the editor score nothing
         if (!_railMult.Visible)
         {
             return;
@@ -80,7 +80,7 @@ public partial class Hud
         }
 
         d.DrawSetTransform(Vector2.Zero);
-        if (m.NoFail)
+        if (m.NoFail && !m.Editing)
         {
             // The crowd rail can't end the song: say so beside it.
             const string nf = "NO FAIL";

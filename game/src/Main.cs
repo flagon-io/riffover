@@ -44,6 +44,7 @@ public partial class Main : Node
         Paused,
         Results,
         Binding,
+        Editor,
     }
 
     private enum IntroStage
@@ -400,6 +401,17 @@ public partial class Main : Node
             return;
         }
 
+        if (_phase == Phase.Editor)
+        {
+            // The chart editor reads keys itself; the guitar's frets and strum still go through Controls.
+            if (HandleEditorInput(e, now) || (e is InputEventJoypadButton or InputEventJoypadMotion && _controls.Handle(e, now)))
+            {
+                MarkHandled();
+            }
+
+            return;
+        }
+
         if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape })
         {
             OnEscapeInSong();
@@ -510,6 +522,9 @@ public partial class Main : Node
             case Phase.Learning:
                 CancelLearning("Learning cancelled", "Nothing was saved.");
                 break;
+            case Phase.Intro or Phase.Playing when _edit is { Testing: true }:
+                EndTest(); // TEST FROM HERE: straight back to the editor
+                break;
             case Phase.Intro or Phase.Playing:
                 EnterPause(sendPause: true);
                 break;
@@ -590,7 +605,14 @@ public partial class Main : Node
             _zones.Add(new Stage.StageZone(ending.T, ending.Len, Stage.ZoneKind.Ending));
         }
 
-        StartReplay(chart, playableFrom);
+        if (_edit != null)
+        {
+            _replayRec = null; // TEST FROM HERE is never a scored run
+        }
+        else
+        {
+            StartReplay(chart, playableFrom);
+        }
     }
 
     private void SetPart(Part part)
@@ -611,7 +633,7 @@ public partial class Main : Node
     public override void _Process(double delta)
     {
         _pacer.BeginIteration();
-        _pacer.Precise = _phase is Phase.Intro or Phase.Playing;
+        _pacer.Precise = _phase is Phase.Intro or Phase.Playing || _edit is { Playing: true };
         DrainXboxOneGuitars();
         var now = Now;
         PollControllers(now);
@@ -637,7 +659,7 @@ public partial class Main : Node
         if (TickShot())
         {
             DriveStage(now);
-            UpdateHud(_shot is "studio" or "studio-soon" or "studio-edit" or "studio-learn" or "studio-getchart" ? _songSnap : snap);
+            UpdateHud(_shot is "studio" or "studio-learn" or "studio-getchart" ? _songSnap : snap);
             return;
         }
 
@@ -665,6 +687,9 @@ public partial class Main : Node
                 break;
             case Phase.Playing:
                 TickPlaying(snap, now, delta);
+                break;
+            case Phase.Editor:
+                TickEditor(snap, now);
                 break;
         }
 
@@ -744,7 +769,7 @@ public partial class Main : Node
             }
 
             // Ending the song mid-judge would pull the chart out from under the judge: TickPlaying does it.
-            _failPending |= _health.Empty && !NoFail;
+            _failPending |= _health.Empty && !NoFail && _edit == null;
         }
 
         switch (j.Kind)
@@ -790,6 +815,7 @@ public partial class Main : Node
         }
 
         EndRecording();
+        EndEditor();
         _phase = Phase.Menu;
         DeactivateLocal();
         _bridge.LockedAppId = null; // follow whatever's playing again
@@ -807,7 +833,6 @@ public partial class Main : Node
     {
         EnterMenu(toast, sub);
         _phase = Phase.Studio;
-        _studioTool = null;
         _studioLearn = true;
         _studioMade = null;
         _chartsList = false;
@@ -1379,6 +1404,12 @@ public partial class Main : Node
     /// <param name="stoppedAt">When the music stopped, if before now (the app paused it), so the highway stops there too.</param>
     private void EnterPause(bool sendPause, double? stoppedAt = null)
     {
+        if (_edit is { Testing: true })
+        {
+            EndTest(); // the app paused during TEST FROM HERE: back to the editor
+            return;
+        }
+
         GD.Print($"[flow] paused {_songKey}");
         if (sendPause)
         {
@@ -1420,6 +1451,12 @@ public partial class Main : Node
         if (_rec != null)
         {
             FinishTake(); // a take ended: the TAKE page, not results
+            return;
+        }
+
+        if (_edit is { Testing: true })
+        {
+            EndTest();
             return;
         }
 

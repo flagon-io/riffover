@@ -58,7 +58,7 @@ public partial class Hud
         var page = m.StudioPage;
         _studioTitle.Text = page.Length > 0 ? page : "STUDIO";
         _studioEyebrow.Text = m.StudioEyebrow.Length > 0 ? m.StudioEyebrow : m.StudioCard != null ? "STUDIO  ·  YOUR CHARTS" : m.StudioMade ? "STUDIO  ·  CREATE  ·  READY"
-            : m.StudioLearn ? "STUDIO" : page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
+            : m.StudioLearn ? "STUDIO" : StudioEyebrow;
         var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
         if (m.StudioCard is { } card)
         {
@@ -74,7 +74,7 @@ public partial class Hud
             // A coming-soon tool or step: the card shows its plan.
             _npEyebrow.Text = "COMING SOON";
             _npTitle.Text = selected.Label;
-            _npArtist.Text = m.StudioMade ? "What's next for this chart" : m.StudioLearn ? "Part of CREATE" : page.Length > 0 ? $"Part of {page}" : "Being built for STUDIO";
+            _npArtist.Text = m.StudioMade ? "What's next for this chart" : m.StudioLearn ? "Part of CREATE" : "Being built for STUDIO";
             SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
             _npHint.Text = selected.Hint;
         }
@@ -95,15 +95,6 @@ public partial class Hud
             {
                 _npHint.Text = selected.Hint;
             }
-        }
-        else if (page.Length > 0)
-        {
-            // A tool page with BACK selected: the tool's own plan.
-            _npEyebrow.Text = "COMING SOON";
-            _npTitle.Text = page;
-            _npArtist.Text = m.StudioPageTagline;
-            SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
-            _npHint.Text = m.StudioPageHint;
         }
         else
         {

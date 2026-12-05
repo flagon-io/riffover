@@ -53,6 +53,7 @@ public partial class Main
     private static (string How, string Charter) HowMade(Provenance? p) => p switch
     {
         { Generator.Id: TakeRecorder.GeneratorId } => (VersionHow.Take, ""),
+        { Generator.Id: ChartEdit.GeneratorId } => (VersionHow.Edit, ""),
         { Origin: ChartOrigin.Generated } => (VersionHow.AutoChart, p.Generator?.Version ?? ""),
         _ => (VersionHow.HandMade, ""),
     };
@@ -208,6 +209,7 @@ public partial class Main
 
         list.Add(AutoChartAgainEntry(song, snap));
         list.Add(RecordEntry(snap, song, "record", "RECORD OVER IT"));
+        list.Add(EditEntry(song, snap, "edit", "EDIT"));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }
