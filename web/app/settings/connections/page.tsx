@@ -25,7 +25,7 @@ export default function ConnectionsSettingsPage() {
           <div className="flex flex-col gap-3 border-b border-white/[0.08] py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="font-semibold text-white">Steam</p>
-              <p className="mt-1 max-w-xl text-sm leading-relaxed text-white/55">
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-white/60">
                 Sign in with your Steam account, and let the game sign in through Steam without a code. Not available yet; until then, sign in with your email and password.
               </p>
             </div>
@@ -50,7 +50,7 @@ async function Connections() {
             <li key={a.id} className="flex flex-col gap-3 border-b border-white/[0.08] py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="font-semibold text-white">{p.name}</p>
-                <p className="mt-1 text-sm text-white/55">{[p.text, `since ${when(a.createdAt)}`].filter(Boolean).join(" · ")}</p>
+                <p className="mt-1 text-sm text-white/60">{[p.text, `since ${when(a.createdAt)}`].filter(Boolean).join(" · ")}</p>
               </div>
               <Tag tone="green">Connected</Tag>
             </li>

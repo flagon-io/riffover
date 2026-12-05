@@ -22,7 +22,7 @@ export function PeopleList({ people, verb, unfollow }: { people: Person[]; verb:
                 </Link>
                 {p.mutual && <Tag tone="amber">Friend</Tag>}
               </p>
-              <p className="mt-0.5 text-sm text-white/55">
+              <p className="mt-0.5 text-sm text-white/60">
                 {verb} {when(p.since)}
               </p>
             </div>

@@ -15,7 +15,7 @@ export default function SettingsNav() {
   return (
     <>
       <div className="md:hidden">
-        <label htmlFor="settings-section" className="eyebrow block text-[11px] text-white/50">
+        <label htmlFor="settings-section" className="eyebrow block text-[11px] text-white/60">
           Section
         </label>
         <select

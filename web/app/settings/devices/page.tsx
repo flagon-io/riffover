@@ -39,7 +39,7 @@ async function Devices() {
   const others = games.length + browsers.filter((b) => b.id !== currentId).length;
   return (
     <>
-      <SettingsSection title="Game" aside={<span className="eyebrow text-[11px] text-white/45">{games.length === 1 ? "1 device" : `${games.length} devices`}</span>}>
+      <SettingsSection title="Game" aside={<span className="eyebrow text-[11px] text-white/60">{games.length === 1 ? "1 device" : `${games.length} devices`}</span>}>
         {games.length === 0 ? (
           <div className="border-l-2 border-amber/70 pl-4 text-sm leading-relaxed text-white/70">
             <p className="font-semibold text-white">No game signed in yet.</p>
@@ -58,7 +58,7 @@ async function Devices() {
               <li key={g.id} className="flex flex-col gap-3 border-b border-white/[0.08] py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="font-semibold text-white">{g.name}</p>
-                  <p className="mt-1 text-sm text-white/55">
+                  <p className="mt-1 text-sm text-white/60">
                     {[PLATFORMS[g.platform] ?? g.platform, `last used ${when(g.lastUsedAt)}`, g.lastLocation && `near ${g.lastLocation}`, `signed in ${when(g.createdAt)}`].filter(Boolean).join(" · ")}
                   </p>
                 </div>
@@ -71,7 +71,7 @@ async function Devices() {
         )}
       </SettingsSection>
 
-      <SettingsSection title="Browsers" aside={<span className="eyebrow text-[11px] text-white/45">{browsers.length === 1 ? "1 browser" : `${browsers.length} browsers`}</span>}>
+      <SettingsSection title="Browsers" aside={<span className="eyebrow text-[11px] text-white/60">{browsers.length === 1 ? "1 browser" : `${browsers.length} browsers`}</span>}>
         <ul className="border-t border-white/[0.08]">
           {browsers.map((b) => {
             const name = describeUserAgent(b.userAgent) ?? "Unknown browser";
@@ -83,7 +83,7 @@ async function Devices() {
                     {name}
                     {isCurrent && <Tag tone="amber">This browser</Tag>}
                   </p>
-                  <p className="mt-1 text-sm text-white/55">{[`active ${when(b.updatedAt)}`, `signed in ${when(b.createdAt)}`].join(" · ")}</p>
+                  <p className="mt-1 text-sm text-white/60">{[`active ${when(b.updatedAt)}`, `signed in ${when(b.createdAt)}`].join(" · ")}</p>
                 </div>
                 {!isCurrent && (
                   <ActionButton action={signOutBrowser.bind(null, b.id)} label={`Sign out ${name}`}>

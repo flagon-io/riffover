@@ -10,7 +10,7 @@ export default function ReportButton({ playId }: { playId: string }) {
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, start] = useTransition();
   const id = useId();
-  if (result?.ok) return <span className="text-xs text-white/50">Reported</span>;
+  if (result?.ok) return <span className="text-xs text-white/60">Reported</span>;
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60 hover:text-lane-red">

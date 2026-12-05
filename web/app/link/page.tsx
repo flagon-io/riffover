@@ -102,7 +102,7 @@ async function LinkBody({ searchParams }: { searchParams: Promise<{ code?: strin
               Next
             </button>
           </div>
-          <p className="text-sm text-white/50">In the game: Settings → ACCOUNT → SIGN IN shows it. Codes last ten minutes.</p>
+          <p className="text-sm text-white/60">In the game: Settings → ACCOUNT → SIGN IN shows it. Codes last ten minutes.</p>
         </form>
       </div>
     );
@@ -111,11 +111,11 @@ async function LinkBody({ searchParams }: { searchParams: Promise<{ code?: strin
     <div className="space-y-6">
       <p className="text-lg text-white/80">
         <strong className="text-white">{pending.deviceName}</strong>
-        {pending.platform !== "steam" && <span className="text-white/55"> ({PLATFORM[pending.platform] ?? pending.platform})</span>} wants to sign in as{" "}
+        {pending.platform !== "steam" && <span className="text-white/60"> ({PLATFORM[pending.platform] ?? pending.platform})</span>} wants to sign in as{" "}
         <strong className="text-amber">{viewer.displayUsername}</strong>.
       </p>
       <CodeBox code={pending.userCode} />
-      <p className="text-sm text-white/55">
+      <p className="text-sm text-white/60">
         Check the code matches the one on your screen. Only sign in a device you&apos;re using: it will be able to upload your scores and read your profile
         and friends, nothing else. You can sign it out any time in Settings → Devices.
       </p>
@@ -127,7 +127,7 @@ async function LinkBody({ searchParams }: { searchParams: Promise<{ code?: strin
 function CodeBox({ code }: { code: string }) {
   return (
     <div className="border-y border-white/10 py-5">
-      <p className="eyebrow text-[10px] text-white/45">Code</p>
+      <p className="eyebrow text-[10px] text-white/60">Code</p>
       <p className="mt-1 font-display text-6xl leading-none tracking-wide text-amber">{code}</p>
     </div>
   );

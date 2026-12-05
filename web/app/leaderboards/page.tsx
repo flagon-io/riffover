@@ -66,7 +66,7 @@ async function Totals() {
     <dl className={tilesClass}>
       {TILE_LABELS.map((label, i) => (
         <div key={label} className={tileClass}>
-          <dt className="eyebrow text-[10px] text-white/45">{label}</dt>
+          <dt className="eyebrow text-[10px] text-white/60">{label}</dt>
           <dd className="mt-2 font-display text-3xl leading-none tabular-nums" title={formatScore(values[i])}>
             {compact(values[i])}
           </dd>
@@ -154,7 +154,7 @@ async function Trending({ searchParams }: { searchParams: Promise<Params> }) {
         </nav>
       </Heading>
       {rows.length === 0 ? (
-        <p className="border-b border-white/[0.08] py-5 text-white/55">No verified runs in this period yet.</p>
+        <p className="border-b border-white/[0.08] py-5 text-white/60">No verified runs in this period yet.</p>
       ) : (
         <ol>
           {rows.map((r, i) => {
@@ -170,9 +170,9 @@ async function Trending({ searchParams }: { searchParams: Promise<Params> }) {
                   ) : (
                     r.title
                   )}
-                  <span className="font-normal text-white/50"> · {r.artist}</span>
+                  <span className="font-normal text-white/60"> · {r.artist}</span>
                 </p>
-                <p className="text-right font-mono text-[11px] tracking-[0.12em] text-white/55 uppercase">
+                <p className="text-right font-mono text-[11px] tracking-[0.12em] text-white/60 uppercase">
                   {formatScore(r.plays)} runs · {formatScore(r.players)} players
                 </p>
               </li>
@@ -190,10 +190,10 @@ async function Latest() {
   return (
     <section>
       <Heading title="Latest runs">
-        <p className="mt-3 flex h-8 items-center font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">Newest verified scores on ranked charts</p>
+        <p className="mt-3 flex h-8 items-center font-mono text-[11px] tracking-[0.14em] text-white/60 uppercase">Newest verified scores on ranked charts</p>
       </Heading>
       {plays.length === 0 ? (
-        <p className="border-b border-white/[0.08] py-5 text-white/55">No verified runs yet.</p>
+        <p className="border-b border-white/[0.08] py-5 text-white/60">No verified runs yet.</p>
       ) : (
         <ul>
           {plays.map((v) => {
@@ -205,7 +205,7 @@ async function Latest() {
                     <Link href={`/u/${v.username}`} className="hover:text-amber">
                       {v.displayName}
                     </Link>
-                    <span className="font-normal text-white/50"> on </span>
+                    <span className="font-normal text-white/60"> on </span>
                     {to ? (
                       <Link href={`${to}#leaderboard`} className="hover:text-amber">
                         {v.title}
@@ -214,7 +214,7 @@ async function Latest() {
                       v.title
                     )}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] tracking-[0.12em] text-white/45 uppercase">
+                  <p className="mt-0.5 font-mono text-[11px] tracking-[0.12em] text-white/60 uppercase">
                     {instrumentLabel(v.instrument)} {difficultyLabel(v.difficulty)} · {formatDate(v.playedAt)}
                   </p>
                 </div>

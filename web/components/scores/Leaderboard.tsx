@@ -94,7 +94,7 @@ export async function SongLeaderboard({ songRef, base, searchParams }: { songRef
   return (
     <Section
       aside={
-        <p className="font-mono text-[12px] tracking-[0.14em] text-white/55 uppercase">
+        <p className="font-mono text-[12px] tracking-[0.14em] text-white/60 uppercase">
           {formatScore(totals.plays)} plays · {formatScore(totals.players)} players
         </p>
       }
@@ -250,7 +250,7 @@ export function BoardTable({
                     {e.displayName}
                   </Link>
                   {me && <span className="eyebrow ml-2 text-[9px] text-amber">You</span>}
-                  {friend && <span className="eyebrow ml-2 text-[9px] text-white/50">Friend</span>}
+                  {friend && <span className="eyebrow ml-2 text-[9px] text-white/60">Friend</span>}
                   {e.noFail && <span className="eyebrow ml-2 text-[9px] text-white/60" title="Played with NO FAIL on">No fail</span>}
                 </td>
                 <td className="py-3 pr-4 text-right font-display text-xl leading-none tabular-nums">{formatScore(e.score)}</td>
@@ -268,7 +268,7 @@ export function BoardTable({
                 </td>
                 <td className="py-3 pr-4 text-right tabular-nums text-white/60">{e.overstrums + e.ghostInputs}</td>
                 <td className="hidden py-3 pr-4 text-white/60 md:table-cell">{DEVICE_LABEL[e.device] ?? e.device}</td>
-                <td className="hidden py-3 pr-4 whitespace-nowrap text-white/50 sm:table-cell">{formatDate(e.playedAt)}</td>
+                <td className="hidden py-3 pr-4 whitespace-nowrap text-white/60 sm:table-cell">{formatDate(e.playedAt)}</td>
                 {signedIn && <td className="py-3">{!me && <ReportButton playId={e.id} />}</td>}
               </tr>
             );

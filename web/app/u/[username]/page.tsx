@@ -67,16 +67,16 @@ async function Profile({ params }: Props) {
           <p className="eyebrow text-[11px] text-amber">
             Player{p.mainInstrument && visible ? ` · ${instrumentLabel(p.mainInstrument)}` : ""}
             {relation?.friends && <span className="ml-3 text-lane-green">Friends</span>}
-            {relation && !relation.friends && relation.followsYou && <span className="ml-3 text-white/50">Follows you</span>}
+            {relation && !relation.friends && relation.followsYou && <span className="ml-3 text-white/60">Follows you</span>}
           </p>
           <h1 className="mt-2 truncate font-display text-5xl leading-[0.95] sm:text-6xl">{p.displayName}</h1>
-          <p className="mt-2 font-mono text-[12px] tracking-[0.14em] text-white/55 uppercase">
+          <p className="mt-2 font-mono text-[12px] tracking-[0.14em] text-white/60 uppercase">
             @{p.username} · Joined {formatMonth(p.joinedAt)}
           </p>
           {visible && p.bio && <p className="mt-4 max-w-2xl text-white/75">{p.bio}</p>}
         </div>
         <div className="flex flex-col items-start gap-4 sm:items-end">
-          <dl className="flex gap-6 font-mono text-[12px] tracking-[0.14em] text-white/55 uppercase">
+          <dl className="flex gap-6 font-mono text-[12px] tracking-[0.14em] text-white/60 uppercase">
             <div>
               <dt className="sr-only">Followers</dt>
               <dd>
@@ -148,7 +148,7 @@ async function Stats({ userId, own, signedIn, privateNote }: { userId: string; o
       <dl className={tilesClass}>
         {tiles.map(([label, value]) => (
           <div key={label} className={tileClass}>
-            <dt className="eyebrow text-[10px] text-white/45">{label}</dt>
+            <dt className="eyebrow text-[10px] text-white/60">{label}</dt>
             <dd className="mt-2 font-display text-3xl leading-none tabular-nums sm:text-4xl">{value}</dd>
           </div>
         ))}
@@ -201,7 +201,7 @@ async function Stats({ userId, own, signedIn, privateNote }: { userId: string; o
   );
 }
 
-const th = "eyebrow py-3 pr-4 text-left text-[10px] font-semibold text-white/40";
+const th = "eyebrow py-3 pr-4 text-left text-[10px] font-semibold text-white/60";
 const tilesClass = "mt-8 grid grid-cols-2 border-t border-l border-white/10 sm:grid-cols-3 lg:grid-cols-6";
 const tileClass = "border-r border-b border-white/10 px-4 py-4";
 
@@ -216,7 +216,7 @@ function Block({ title, eyebrow, children }: { title: string; eyebrow: string; c
 }
 
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="border-b border-white/[0.08] py-5 text-white/55">{children}</p>;
+  return <p className="border-b border-white/[0.08] py-5 text-white/60">{children}</p>;
 }
 
 function Plays({ plays, own, signedIn, empty, showDate }: { plays: PlayView[]; own: boolean; signedIn: boolean; empty: string; showDate?: boolean }) {
@@ -236,9 +236,9 @@ function Plays({ plays, own, signedIn, empty, showDate }: { plays: PlayView[]; o
                 ) : (
                   v.title
                 )}
-                <span className="font-normal text-white/50"> · {v.artist}</span>
+                <span className="font-normal text-white/60"> · {v.artist}</span>
               </p>
-              <p className="mt-0.5 font-mono text-[11px] tracking-[0.12em] text-white/45 uppercase">
+              <p className="mt-0.5 font-mono text-[11px] tracking-[0.12em] text-white/60 uppercase">
                 {instrumentLabel(v.instrument)} {difficultyLabel(v.difficulty)} · {DEVICE_LABEL[v.device] ?? v.device}
                 {showDate && ` · ${formatDate(v.playedAt)}`}
                 {!v.completed && " · Not finished"}

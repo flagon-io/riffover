@@ -86,7 +86,7 @@ async function Queue() {
                     <Link href={`/u/${v.username}`} className="hover:text-amber">
                       {v.displayName}
                     </Link>{" "}
-                    <span className="text-white/50">on</span>{" "}
+                    <span className="text-white/60">on</span>{" "}
                     {to ? (
                       <Link href={to} className="hover:text-amber">
                         {v.title}
@@ -95,7 +95,7 @@ async function Queue() {
                       v.title
                     )}
                   </p>
-                  <p className="mt-1 font-mono text-[11px] tracking-[0.12em] text-white/50 uppercase">
+                  <p className="mt-1 font-mono text-[11px] tracking-[0.12em] text-white/60 uppercase">
                     {instrumentLabel(v.instrument)} {difficultyLabel(v.difficulty)} · {DEVICE_LABEL[v.device] ?? v.device} · {v.leniency} · {formatDate(v.playedAt)} · {v.status}
                   </p>
                   <p className="mt-2 text-sm text-white/75">
@@ -149,9 +149,9 @@ async function Queue() {
             <li key={c.fingerprint} className="grid gap-3 border-b border-white/[0.08] py-4 md:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0">
                 <p className="font-semibold">
-                  {c.title} <span className="font-normal text-white/50">· {c.artist}</span>
+                  {c.title} <span className="font-normal text-white/60">· {c.artist}</span>
                 </p>
-                <p className="mt-1 truncate font-mono text-[11px] tracking-[0.12em] text-white/50 uppercase">
+                <p className="mt-1 truncate font-mono text-[11px] tracking-[0.12em] text-white/60 uppercase">
                   {instrumentLabel(c.instrument)} {difficultyLabel(c.difficulty)} · {c.songSource} · {formatScore(c.plays)} runs · {c.fingerprint.slice(0, 16)}…
                 </p>
               </div>

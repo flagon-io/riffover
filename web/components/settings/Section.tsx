@@ -11,7 +11,7 @@ export function SettingsHeader({ group, title, intro }: { group: string; title: 
   return (
     <header className="border-b border-white/10 pb-6">
       <p className="eyebrow text-[11px] text-amber">
-        Settings <span className="text-white/35">·</span> {group}
+        Settings <span className="text-white/60">·</span> {group}
       </p>
       <h1 className="mt-2 font-display text-4xl uppercase leading-[0.95] sm:text-5xl">{title}</h1>
       {intro && <p className="mt-3 max-w-2xl text-white/65">{intro}</p>}

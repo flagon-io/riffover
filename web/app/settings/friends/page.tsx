@@ -9,7 +9,7 @@ import { settingsUser } from "../user";
 
 export const metadata: Metadata = { title: "Friends" };
 
-const count = (n: number) => <span className="eyebrow text-[11px] text-white/45">{n}</span>;
+const count = (n: number) => <span className="eyebrow text-[11px] text-white/60">{n}</span>;
 
 export default function FriendsSettingsPage() {
   return (

@@ -63,7 +63,7 @@ async function Summary() {
       <dl className={gridClass}>
         {STATS.map((label, i) => (
           <div key={label} className="bg-night p-4">
-            <dt className="eyebrow text-[10px] text-white/45">{label}</dt>
+            <dt className="eyebrow text-[10px] text-white/60">{label}</dt>
             <dd className={`mt-2 font-display text-3xl uppercase ${label === "Held for review" && s.flagged > 0 ? "text-amber" : "text-white"}`}>{values[i]}</dd>
           </div>
         ))}
