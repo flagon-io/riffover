@@ -17,6 +17,7 @@ import {
 } from "@/lib/server/scores";
 import { cn } from "@/lib/utils";
 import { DEVICE_LABEL, formatAccuracy, formatDate, formatScore } from "./format";
+import { type PartOption, partOptions } from "./parts";
 import ReportButton from "./ReportButton";
 
 /**
@@ -30,18 +31,6 @@ export type BoardParams = { part?: string; controller?: string; modifier?: strin
 const CONTROLLERS = ["guitar", "drums", "keyboard", "mixed"] as const;
 const MODIFIERS = { strict: "Strict timing", "no-fail-off": "Fail on" } as const;
 
-/**
- * A part's id in the URL: "guitar.expert", or with the fingerprint's start when a song has two ranked charts for the
- * same part (an admin ranked a regenerated chart beside the old one).
- */
-function partKeys(boards: RankedChartInfo[]) {
-  const count = new Map<string, number>();
-  for (const b of boards) count.set(`${b.instrument}.${b.difficulty}`, (count.get(`${b.instrument}.${b.difficulty}`) ?? 0) + 1);
-  return new Map(boards.map((b) => {
-    const k = `${b.instrument}.${b.difficulty}`;
-    return [b.fingerprint, count.get(k)! > 1 ? `${k}.${b.fingerprint.slice(0, 8)}` : k];
-  }));
-}
 
 function hrefWith(base: string, params: BoardParams, change: Partial<BoardParams>) {
   const next = { ...params, ...change };
@@ -88,7 +77,8 @@ export async function SongLeaderboard({ songRef, base, searchParams }: { songRef
         </p>
       </Section>
     );
-  const keys = partKeys(boards);
+  const options = partOptions(boards);
+  const keys = new Map(options.map((o) => [o.fingerprint, o.key]));
   const partKey = (b: RankedChartInfo) => keys.get(b.fingerprint)!;
   const board = boards.find((b) => partKey(b) === params.part) ?? boards.find((b) => b.instrument === "guitar" && b.difficulty === "expert") ?? boards[boards.length - 1];
   const viewer = await getCurrentUser(await headers());
@@ -111,7 +101,7 @@ export async function SongLeaderboard({ songRef, base, searchParams }: { songRef
         </p>
       }
     >
-      <FilterBar boards={boards} board={board} params={clean} base={base} signedIn={!!viewer} keys={keys} />
+      <FilterBar board={board} params={clean} base={base} signedIn={!!viewer} options={options} />
       <BoardTable entries={entries} viewerUsername={viewer?.username ?? null} friends={friendSet} signedIn={!!viewer} />
       {entries.length === 0 && (
         <p className="border-b border-white/[0.08] py-6 text-white/60">
@@ -122,11 +112,12 @@ export async function SongLeaderboard({ songRef, base, searchParams }: { songRef
   );
 }
 
-function FilterLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+function FilterLink({ href, active, children, title }: { href: string; active: boolean; children: React.ReactNode; title?: string }) {
   return (
     <Link
       href={href}
       scroll={false}
+      title={title}
       aria-current={active ? "true" : undefined}
       className={cn(
         "inline-flex h-8 items-center px-2.5 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition-colors",
@@ -147,15 +138,13 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function FilterBar({ boards, board, params, base, signedIn, keys }: { boards: RankedChartInfo[]; board: RankedChartInfo; params: BoardParams; base: string; signedIn: boolean; keys: Map<string, string> }) {
+function FilterBar({ board, params, base, signedIn, options }: { board: RankedChartInfo; params: BoardParams; base: string; signedIn: boolean; options: PartOption[] }) {
   return (
     <nav aria-label="Leaderboard filters" className="flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-white/10 bg-white/[0.02] px-3 py-2">
       <Group label="Part">
-        {boards.map((b) => (
-          <FilterLink key={b.fingerprint} href={hrefWith(base, params, { part: keys.get(b.fingerprint) })} active={b.fingerprint === board.fingerprint}>
-            {boards.some((o) => o.instrument !== b.instrument) ? `${instrumentLabel(b.instrument)} ` : ""}
-            {difficultyLabel(b.difficulty)}
-            {keys.get(b.fingerprint)!.split(".").length > 2 && <span className="ml-1 opacity-60">{b.fingerprint.slice(0, 4)}</span>}
+        {options.map((o) => (
+          <FilterLink key={o.key} href={hrefWith(base, params, { part: o.key })} active={o.fingerprint === board.fingerprint} title={o.title ?? undefined}>
+            {o.label}
           </FilterLink>
         ))}
       </Group>

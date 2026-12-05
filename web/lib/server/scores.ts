@@ -37,29 +37,48 @@ export const compareParts = (a: { instrument: string; difficulty: string }, b: {
   a.difficulty.localeCompare(b.difficulty);
 
 /** "expert_plus" → "Expert+", "guitar" → "Guitar". */
-export const difficultyLabel = (d: string) => (d === "expert_plus" ? "Expert+" : d.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()));
-export const instrumentLabel = (i: string) => i.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+export { difficultyLabel, instrumentLabel } from "@/lib/scores/labels";
 
-export type RankedChartInfo = { fingerprint: string; songRef: string; title: string; artist: string; instrument: string; difficulty: string };
+export type RankedChartInfo = {
+  fingerprint: string;
+  songRef: string;
+  title: string;
+  artist: string;
+  instrument: string;
+  difficulty: string;
+  /** Where the ranked chart came from, for people: "Catalog chart", or "Ranked by a reviewer on Dec 5, 2026". */
+  source: string;
+};
+
+const fileSource = (songRef: string) => (songRef.startsWith("community:") ? "The upload's chart" : "Catalog chart");
+const dbSource = (at: Date) => `Ranked by a reviewer on ${at.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })}`;
 
 export async function rankedInfo(fp: string): Promise<RankedChartInfo | null> {
   const e = registry.get(fp);
-  if (e) return { fingerprint: fp, songRef: e.song_ref, title: e.title, artist: e.artist, instrument: e.instrument, difficulty: e.difficulty };
+  if (e) return { fingerprint: fp, songRef: e.song_ref, title: e.title, artist: e.artist, instrument: e.instrument, difficulty: e.difficulty, source: fileSource(e.song_ref) };
   const db = await getDb();
   const [row] = await db.select().from(rankedChart).where(eq(rankedChart.fingerprint, fp)).limit(1);
-  return row ? { fingerprint: row.fingerprint, songRef: row.songRef, title: row.title, artist: row.artist, instrument: row.instrument, difficulty: row.difficulty } : null;
+  return row
+    ? { fingerprint: row.fingerprint, songRef: row.songRef, title: row.title, artist: row.artist, instrument: row.instrument, difficulty: row.difficulty, source: dbSource(row.createdAt) }
+    : null;
 }
 
-/** Every ranked part of a song ("official:<id>" or "community:<id>"), in part and difficulty order. */
+/**
+ * Every ranked part of a song ("official:<id>" or "community:<id>"), in part and difficulty order. A part can have
+ * more than one ranked chart (a reviewer ranked a regenerated chart beside the catalog's); those come oldest first.
+ */
 export async function songBoards(songRef: string): Promise<RankedChartInfo[]> {
   const fromFile = [...registry.values()]
     .filter((e) => e.song_ref === songRef)
-    .map((e) => ({ fingerprint: e.fingerprint, songRef: e.song_ref, title: e.title, artist: e.artist, instrument: e.instrument, difficulty: e.difficulty }));
+    .map((e): RankedChartInfo => ({ fingerprint: e.fingerprint, songRef: e.song_ref, title: e.title, artist: e.artist, instrument: e.instrument, difficulty: e.difficulty, source: fileSource(e.song_ref) }));
   const db = await getDb();
-  const fromDb = await db.select().from(rankedChart).where(eq(rankedChart.songRef, songRef));
+  const fromDb = await db.select().from(rankedChart).where(eq(rankedChart.songRef, songRef)).orderBy(asc(rankedChart.createdAt));
   const all = new Map<string, RankedChartInfo>();
-  for (const r of [...fromFile, ...fromDb.map((r) => ({ fingerprint: r.fingerprint, songRef: r.songRef, title: r.title, artist: r.artist, instrument: r.instrument, difficulty: r.difficulty }))])
-    all.set(r.fingerprint, r);
+  for (const r of fromFile) all.set(r.fingerprint, r);
+  for (const r of fromDb)
+    if (!all.has(r.fingerprint))
+      all.set(r.fingerprint, { fingerprint: r.fingerprint, songRef: r.songRef, title: r.title, artist: r.artist, instrument: r.instrument, difficulty: r.difficulty, source: dbSource(r.createdAt) });
+  // Array.prototype.sort is stable: within a part, the catalog's chart first, then reviewers' in the order ranked.
   return [...all.values()].sort(compareParts);
 }
 
@@ -517,10 +536,24 @@ export async function profileStats(userId: string, includeHeld = false): Promise
       timePlayedMs: life?.time ?? 0,
     },
     parts: parts.sort(compareParts),
-    top: views.filter((v) => rankedSet.has(v.fingerprint)).sort((a, b) => b.score - a.score).slice(0, 10),
+    top: bestPerPart(views.filter((v) => rankedSet.has(v.fingerprint))).slice(0, 10),
     recent: recent.map(toView),
     personal: views.filter((v) => !rankedSet.has(v.fingerprint)).sort((a, b) => b.playedAt.getTime() - a.playedAt.getTime()).slice(0, 10),
   };
+}
+
+/**
+ * One run per song, part and difficulty: the best. A part can have two ranked charts (a reviewer ranked a
+ * regenerated one), and the profile lists the song once. Highest score first; earlier wins a tie.
+ */
+export function bestPerPart(plays: PlayView[]): PlayView[] {
+  const best = new Map<string, PlayView>();
+  for (const v of plays) {
+    const key = `${v.songRef ?? v.fingerprint}|${v.instrument}|${v.difficulty}`;
+    const b = best.get(key);
+    if (!b || v.score > b.score || (v.score === b.score && v.playedAt < b.playedAt)) best.set(key, v);
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score || a.playedAt.getTime() - b.playedAt.getTime());
 }
 
 /** Everything about a player's plays, for "download my data". */
