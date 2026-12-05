@@ -2,15 +2,17 @@
 
 Play along to any song on your PC.
 
-Riffover is a rhythm game that plays along with whatever music is playing on your Windows PC. Whatever app you play it in is the song picker and the sound: start any track like you normally would, choose **Learn**, and Riffover listens to it once and charts it for guitar and drums at four difficulties. Choose **Play**, pick your part (instrument, then difficulty), and it pauses your app, counts you in, and resumes on the beat with the note highway rolling.
+Riffover is a rhythm game that plays along with whatever music is playing on your PC (Windows today; every system is the aim). Whatever app you play it in is the song picker and the sound: start any track like you normally would, choose **Learn**, and Riffover listens to it once and charts it for guitar and drums at four difficulties. Choose **Play**, pick your part (instrument, then difficulty), and it pauses your app, counts you in, and resumes on the beat with the note highway rolling.
 
 Already have community charts (song folders with `song.ini` and `notes.chart` or `notes.mid`, or `.sng` files)? Point **Settings → Songs folder** at them and they join your setlist; play the same song in your music app to play along. Only the charts are read, never the audio. See [importing charts](docs/importing-charts.md).
 
 No music app? **DISCOVER** has free, openly licensed songs with hand-made charts: download one and it plays inside Riffover.
 
-No music-service APIs, no logins. On Windows, Riffover reads the "now playing" state that apps publish to the system media controls (SMTC), the same thing the media flyout shows, and listens to that app's audio locally for analysis. The audio is deleted as soon as the chart is built.
+On stage, a low-poly crowd and a band (guitar, vocals, bass, drums) play along and react to your streaks, Surge and finish. Accounts are optional: sign the game in with a code and your runs upload as replays the server judges again, for verified scores on the leaderboards, with a profile and friends on riffover.com. Nothing about playing needs one.
 
-> **Status:** development builds only, earlier than early access. Windows only. Works with apps that report to Windows' media controls with a song position; desktop players work best, browser players are hit or miss. See [First-run checklist](#first-run-checklist).
+No music-service APIs and no music-service logins. On Windows, Riffover reads the "now playing" state that apps publish to the system media controls (SMTC), the same thing the media flyout shows, and listens to that app's audio locally for analysis. The audio is deleted as soon as the chart is built.
+
+> **Status:** development builds only, earlier than early access. Windows only for now. Works with apps that report to Windows' media controls with a song position; desktop players work best, browser players are hit or miss. See [First-run checklist](#first-run-checklist).
 
 Riffover is an independent game by Flagon, Inc. It isn't affiliated with or endorsed by any music service or app.
 
@@ -23,7 +25,7 @@ Riffover is an independent game by Flagon, Inc. It isn't affiliated with or endo
 
 ## Download
 
-Pre-alpha dev builds for Windows are cut by hand from `main` when there's something worth trying: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev).
+Pre-alpha dev builds for Windows are cut by hand from `main` when there's something worth trying: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev). The download page is pay what you want, $0 included; paying unlocks nothing, and it's the same MIT-licensed game at any price.
 
 - **RiffoverSetup.exe** installs for your user (no admin) to `%LOCALAPPDATA%\Programs\Riffover` and updates itself: when a newer build is out, the main menu shows **UPDATE**.
 - **Riffover-windows-portable.zip**: unzip and run. It tells you when there's a newer build but doesn't install it.
@@ -41,7 +43,8 @@ game/            Godot 4 (.NET / C#) game
   src/Audio/     Learn-pass audio capture (per-app WASAPI loopback), crowd audio, placeholder sounds
   src/Charts/    Chart model, track keys, song library, the learn pass (Charts/Learn: audio -> chart), community chart import (Charts/Import)
   src/Game/      Song clock, input (keyboard + guitar), judging/scoring, settings, scores
-  src/Stage/     The 3D stage (highway, gems, crowd, lights)
+  src/Stage/     The 3D stage (highway, gems, crowd, band, lights)
+  src/Online/    Accounts: sign-in with a code, replays and their background upload
   src/UI/        HUD and menus
   src/Update/    Build info and the dev-build updater
   src/Main*.cs   The show runner (state machine), menus, part select, Discover, downloaded songs, HUD model
@@ -51,7 +54,7 @@ tools/eval/      Scores the charter against hand-made charts (see tools/eval/REA
 tools/catalog/   The free song catalog on cdn.riffover.com and its publish script
 tools/chartexport/ Converts songs between notes.chart, notes.mid and .sng with the game's own readers and exporter
 web/             Marketing site (Next.js App Router), deploys to Vercel
-docs/            Chart format and architecture notes
+docs/            Guides and reference (also published at riffover.com/docs)
 ```
 
 ## Prerequisites
@@ -251,8 +254,9 @@ npm run build
 - [ ] Vocals (microphone, scored on pitch)
 - [x] Free songs: download freely licensed songs with hand-made charts in-game, and play them without a music app
 - [x] Discover across sources: Riffover's listings plus any source you add, searched together, with GET CHART for the song that's playing
-- [ ] Shared charts on Discover: share and download vetted charts for songs you play in your own app (charts only, never audio)
-- [ ] Online: accounts, leaderboards, multiplayer (the game is built around per-player slots for this)
+- [x] Shared charts on Discover: share and download reviewed charts for songs you play in your own app (chart-only uploads carry no audio)
+- [x] Online: optional accounts, game sign-in with a code, verified scores from re-judged replays, leaderboards, profiles and friends
+- [ ] Multiplayer (the game is built around per-player slots for this)
 - [ ] Results screen with per-section accuracy
 - [ ] macOS bridge (the system now-playing info, plus ScreenCaptureKit to capture the now-playing app's audio), Linux (MPRIS for any player, plus a PipeWire monitor)
 - [x] Packaged dev builds: an installer that updates itself from the main menu, plus a portable zip (no Python needed)
