@@ -257,7 +257,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
               </SelectTrigger>
               <SelectContent className="border-white/10 bg-popover text-white">
                 {SORTS.map((o) => (
-                  <SelectItem key={o.value} value={o.value} className="eyebrow text-[12px] focus:bg-amber focus:text-ink">
+                  <SelectItem key={o.value} value={o.value} className="eyebrow text-[12px] focus:bg-amber focus:text-ink focus:[&_svg]:text-ink">
                     {o.label}
                   </SelectItem>
                 ))}

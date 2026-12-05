@@ -71,7 +71,7 @@ export function CountrySelect({
                     setValue(c.code);
                     setOpen(false);
                   }}
-                  className="data-[selected=true]:bg-amber data-[selected=true]:text-ink"
+                  className="data-[selected=true]:bg-amber data-[selected=true]:text-ink data-[selected=true]:[&_svg]:text-ink"
                 >
                   <Check className={cn("size-4 text-current", c.code === value ? "opacity-100" : "opacity-0")} aria-hidden="true" />
                   {c.name}
