@@ -66,7 +66,9 @@ export function SectionHeading({
   tone = "dark",
   as: Heading = "h2",
   className = "",
+  id,
 }: {
+  id?: string;
   eyebrow: string;
   title: ReactNode;
   tone?: "dark" | "light";
@@ -77,6 +79,7 @@ export function SectionHeading({
     <div className={`reveal mx-auto max-w-3xl text-center ${className}`}>
       <Eyebrow className={tone === "dark" ? "text-amber" : "text-neutral-600"}>{eyebrow}</Eyebrow>
       <Heading
+        id={id}
         className={`mt-4 text-4xl font-bold uppercase leading-[1.02] tracking-tight text-balance sm:text-5xl md:text-6xl ${tone === "dark" ? "text-white" : "text-neutral-950"}`}
       >
         {title}

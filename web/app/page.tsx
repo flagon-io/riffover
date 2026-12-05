@@ -1,6 +1,7 @@
 import Closer from "@/components/sections/Closer";
 import Hero from "@/components/sections/Hero";
 import Setlist from "@/components/sections/Setlist";
+import Show from "@/components/sections/Show";
 import { Statement, WorksWith } from "@/components/sections/Statement";
 import Steps from "@/components/sections/Steps";
 import { JsonLd, videoGame } from "@/lib/jsonld";
@@ -18,6 +19,7 @@ export default function Home() {
       <WorksWith />
       <Setlist />
       <Steps />
+      <Show />
       <Closer />
       <JsonLd data={[videoGame()]} />
     </>
