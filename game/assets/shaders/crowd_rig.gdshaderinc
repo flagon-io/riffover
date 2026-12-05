@@ -1,5 +1,5 @@
 // The crowd's rig and behaviour, shared by crowd.gdshader (the people) and crowd_outline.gdshader
-// (their ink outline). Same maths as web/components/stage/shaders.ts (crowdRig): keep them matching.
+// (their ink outline). Same maths as web/components/stage/crowd-glsl.ts (generated from this file): keep them matching.
 //
 // Mesh (see CrowdModel.BuildFigure): COLOR = (slot, part, rig, forearm) as bytes; UV = (belly push,
 // shoulder factor). Body vertices are in figure space, head vertices relative to the neck, arm

@@ -1,6 +1,6 @@
 // The band and their gear (two MultiMeshes, one draw each): crowd figures with instruments, lit by
 // the same concert light as the crowd, plus a white top light that hits on big moments. Same as
-// the web stage's band shader (web/components/stage/shaders.ts).
+// the web stage's band shader (web/components/stage/crowd-shaders.ts).
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_back;
 

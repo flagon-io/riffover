@@ -3,7 +3,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { laneColors } from "@/lib/site";
 import { BEAT, LOOP, chart } from "./chart";
 import {
@@ -13,8 +12,6 @@ import {
   boardVertex,
   coneFragment,
   coneVertex,
-  crowdFragment,
-  crowdVertex,
   flameFragment,
   flameVertex,
   ledFragment,
@@ -25,6 +22,16 @@ import {
   railFragment,
   railVertex,
 } from "./shaders";
+import { BAND_COLORS, BAND_SCALE, type Mesh, PALETTE, Role, bandMembers, buildFigure, buildMember, buildProps, layout, pack, packMember, scaleOf } from "./crowd";
+import {
+  bandFragment,
+  bandOutlineVertex,
+  bandVertex,
+  crowdFragment,
+  crowdOutlineVertex,
+  crowdVertex,
+  outlineFragment,
+} from "./crowd-shaders";
 import { type Song, demoMeters } from "./song";
 
 /* World layout. The highway is a raised runway that leaves the stage and runs out over the crowd. */
@@ -131,6 +138,7 @@ export default function Scene({ song, variant, lite }: { song: Song; variant: Va
       <Flames song={song} />
       <Sparks song={song} />
       <Crowd song={song} lite={lite} />
+      <Band song={song} lite={lite} />
       <Dust count={lite ? 250 : 600} />
     </>
   );
@@ -244,7 +252,7 @@ function LedWall({ song }: { song: Song }) {
       if (!u) continue;
       u.uTime.value = song.time;
       u.uBeat.value = song.beatPhase;
-      u.uEnergy.value = song.energy;
+      u.uEnergy.value = Math.max(song.energy, song.crowdEnergy * 0.7);
     }
   });
 
@@ -435,8 +443,11 @@ function Spotlights({ song }: { song: Song }) {
     groups.current.forEach((g, i) => {
       if (!g) return;
       const dir = i < 3 ? 1 : -1;
-      g.rotation.x = -0.45 - Math.sin(t * 0.5 + i * 0.8) * 0.3;
-      g.rotation.z = dir * (0.25 + Math.sin(t * 0.35 + i * 1.7) * 0.4);
+      // They sweep harder (and quicker) the more the room is going.
+      const swing = 0.7 + song.crowdEnergy * 0.6;
+      const tt = t * (0.8 + song.crowdEnergy * 0.5);
+      g.rotation.x = -0.45 - Math.sin(tt * 0.5 + i * 0.8) * 0.3 * swing;
+      g.rotation.z = dir * (0.25 + Math.sin(tt * 0.35 + i * 1.7) * 0.4 * swing);
       const u = uniformsOf(cones.current[i]);
       if (u) u.uIntensity.value = 0.75 + song.energy * 0.4 + (1 - song.beatPhase) * 0.12;
     });
@@ -1049,70 +1060,24 @@ function Sparks({ song }: { song: Song }) {
   return <primitive object={pool.points} />;
 }
 
-/* ---------- Crowd ---------- */
+/* ---------- Crowd and band ---------- */
 
 /*
- * Low-poly audience figures, the same as the game's CrowdFigures: legs, hips, a tapered torso,
- * shoulders, neck, head and jointed arms, in four poses. The crowd faces the stage (-Z), so the
- * camera mostly sees backs, shoulders, heads and raised arms.
- *
- * The aPart attribute drives the shader's animation: r = how much a vertex follows a raised fist's
- * punch (0 at the shoulder, 1 at the fist), g = head nod, b = phone screen.
+ * The audience and the band: the game's (CrowdModel.cs, BandModel.cs; see crowd.ts), drawn the
+ * same way: one figure mesh per crowd, every person an instance whose look and behaviour live in
+ * aCustom, posed and animated in the vertex shader (crowd-shaders.ts). Ink outlines are the same
+ * instances again, inside out. lite (phones, the game card) is the game's LOW preset: about 60
+ * people, no outlines, the band holding its poses; otherwise HIGH.
  */
-type Pose = "armsDown" | "bothFists" | "oneFist" | "phone";
-const POSES: Pose[] = ["armsDown", "bothFists", "oneFist", "phone"];
-type V3 = [number, number, number];
-type PartFn = (v: THREE.Vector3, n: THREE.Vector3) => V3;
 
-const UP = new THREE.Vector3(0, 1, 0);
-
-class FigureBuilder {
-  parts: THREE.BufferGeometry[] = [];
-
-  add(geo: THREE.BufferGeometry, m: THREE.Matrix4, part?: PartFn) {
-    geo.deleteAttribute("uv");
-    geo.applyMatrix4(m);
-    const pos = geo.getAttribute("position");
-    const nor = geo.getAttribute("normal");
-    const out = new Float32Array(pos.count * 3);
-    const v = new THREE.Vector3();
-    const n = new THREE.Vector3();
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i);
-      n.fromBufferAttribute(nor, i);
-      const c = part ? part(v, n) : [0, 0, 0];
-      out.set(c, i * 3);
-    }
-    geo.setAttribute("aPart", new THREE.BufferAttribute(out, 3));
-    this.parts.push(geo);
-  }
-
-  /** A tapered open cylinder from a (radius ra) to b (radius rb). */
-  limb(a: V3, b: V3, ra: number, rb: number, segments: number, part?: PartFn) {
-    const va = new THREE.Vector3(...a);
-    const vb = new THREE.Vector3(...b);
-    const d = vb.clone().sub(va);
-    const q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize());
-    const m = new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
-    this.add(new THREE.CylinderGeometry(rb, ra, d.length(), segments, 1, true), m, part);
-  }
-
-  arm(shoulder: V3, elbow: V3, wrist: V3, pump: boolean) {
-    const s = new THREE.Vector3(...shoulder);
-    const e = new THREE.Vector3(...elbow);
-    const w = new THREE.Vector3(...wrist);
-    const reach = e.distanceTo(s) + w.distanceTo(e);
-    const weight: PartFn | undefined = pump ? (v) => [Math.min(Math.max(v.distanceTo(s) / reach, 0), 1), 0, 0] : undefined;
-    this.limb(shoulder, elbow, 0.066, 0.054, 6, weight);
-    this.add(new THREE.SphereGeometry(0.054, 6, 3), new THREE.Matrix4().makeTranslation(e.x, e.y, e.z), weight);
-    this.limb(elbow, wrist, 0.054, 0.044, 6, weight);
-    const fist = w.clone().add(w.clone().sub(e).normalize().multiplyScalar(0.035));
-    this.add(new THREE.SphereGeometry(0.058, 7, 4), new THREE.Matrix4().makeTranslation(fist.x, fist.y, fist.z), weight);
-  }
-
-  build() {
-    return mergeGeometries(this.parts)!;
-  }
+function toGeometry(mesh: Mesh) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(mesh.positions, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(mesh.normals, 3));
+  g.setAttribute("aAttr", new THREE.Uint8BufferAttribute(mesh.attrs, 4, true));
+  g.setAttribute("aDeform", new THREE.Float32BufferAttribute(mesh.deform, 2));
+  g.setIndex(mesh.indices);
+  return g;
 }
 
 const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rot?: THREE.Euler) =>
@@ -1122,134 +1087,203 @@ const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rot?: THREE
     new THREE.Vector3(sx, sy, sz),
   );
 
-function personGeometry(pose: Pose) {
-  const b = new FigureBuilder();
-  for (const s of [-1, 1]) b.limb([s * 0.085, 0, 0], [s * 0.095, 0.76, 0], 0.055, 0.08, 7);
-  b.add(new THREE.SphereGeometry(0.17, 10, 6), at(0, 0.8, 0, 1, 0.75, 0.7));
-  b.add(new THREE.CylinderGeometry(0.22, 0.165, 0.44, 10, 1), at(0, 1.0, 0, 1, 1, 0.66));
-  b.add(new THREE.CapsuleGeometry(0.088, 0.56 - 0.176, 2, 8), at(0, 1.19, 0, 1, 1, 0.8, new THREE.Euler(0, 0, Math.PI / 2)));
-  b.limb([0, 1.18, 0], [0, 1.33, 0], 0.05, 0.048, 6);
-  b.add(new THREE.SphereGeometry(0.115, 12, 8), at(0, 1.44, 0.005, 0.94, 1.1, 1.04), () => [0, 1, 0]);
+const linear = (hex: string) => {
+  const c = new THREE.Color(`#${hex}`);
+  return new THREE.Vector3(c.r, c.g, c.b);
+};
 
-  const armDown = (s: number) => b.arm([s * 0.27, 1.19, 0], [s * 0.31, 0.93, 0.02], [s * 0.29, 0.68, -0.04], false);
-  const fistUp = (s: number, top: number) => b.arm([s * 0.27, 1.21, 0], [s * 0.42, 1.5, -0.05], [s * 0.31, top, -0.1], true);
-  if (pose === "armsDown") {
-    armDown(-1);
-    armDown(1);
-  } else if (pose === "bothFists") {
-    fistUp(-1, 1.84);
-    fistUp(1, 1.88);
-  } else if (pose === "oneFist") {
-    armDown(-1);
-    fistUp(1, 1.9);
-  } else {
-    armDown(-1);
-    const wrist: V3 = [0.17, 1.64, -0.36];
-    b.arm([0.27, 1.21, 0], [0.33, 1.38, -0.2], wrist, false);
-    // Screen faces the holder (+Z, toward the camera), so it glows over the crowd.
-    b.add(
-      new THREE.BoxGeometry(0.075, 0.14, 0.012),
-      at(wrist[0] - 0.01, wrist[1] + 0.13, wrist[2] + 0.02, 1, 1, 1, new THREE.Euler(-0.25, 0, 0)),
-      (_, n) => [0, 0, n.z > 0.5 ? 1 : 0],
-    );
-  }
-  return b.build();
+function figureMaterial(vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, outline: boolean) {
+  return new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    side: outline ? THREE.BackSide : THREE.FrontSide,
+    uniforms: {
+      palette: { value: PALETTE.map(linear) },
+      fog_color: { value: new THREE.Color(FOG_COLOR) },
+      fog_density: { value: FOG_DENSITY },
+      fog_on: { value: true },
+      width: { value: 0.012 },
+      ...uniforms,
+    },
+  });
 }
 
-/** Integer hash to [0, 1). Bit-exact with Hash01 in the game's StageScene, so both crowds match. */
-function hash01(n: number) {
-  let x = n >>> 0;
-  x ^= x >>> 16;
-  x = Math.imul(x, 0x7feb352d) >>> 0;
-  x ^= x >>> 15;
-  x = Math.imul(x, 0x846ca68b) >>> 0;
-  x ^= x >>> 16;
-  return (x >>> 8) / 16777216;
-}
-
-type Person = { m: THREE.Matrix4; custom: [number, number, number, number] };
-
-/** Same seeded layout as the game. Per-person motion runs in the vertex shader from aCustom. */
-function makeCrowd(total: number): Person[][] {
-  const rand = seeded(42);
-  const groups: Person[][] = POSES.map(() => []);
-  for (let i = 0; i < total; i++) {
-    const side = i % 2 ? 1 : -1;
-    const x = side * (BOARD_W / 2 + 0.7 + rand() * 13.5);
-    const z = -13 + Math.pow(rand(), 1.15) * 18;
-    const scale = 0.9 + rand() * 0.25;
-    const phase = rand() * Math.PI * 2;
-    const rot = (rand() - 0.5) * 0.6;
-    const jump = rand();
-    const armsUp = rand() < 0.3;
-    // Extra variety from a hash, so the shared PRNG sequence (and layout) stays put.
-    const h1 = hash01(i * 2 + 1);
-    const h2 = hash01(i * 2 + 2);
-    const pose: Pose = !armsUp ? "armsDown" : h1 < 0.18 ? "phone" : h1 < 0.5 ? "oneFist" : "bothFists";
-    const width = 0.9 + h2 * 0.22;
-    const sway = armsUp ? (pose === "phone" ? 0.4 : 1) : 0;
-    const m = at(x, 0, z, scale * width, scale, scale * width, new THREE.Euler(0, rot, 0));
-    groups[POSES.indexOf(pose)].push({ m, custom: [phase / (Math.PI * 2), jump, sway, hash01(i + 7919)] });
-  }
-  return groups;
-}
-
-function CrowdGroup({ geo, people, mat }: { geo: THREE.BufferGeometry; people: Person[]; mat: THREE.ShaderMaterial }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
+/** An instanced mesh of `count` figures with per-instance data, drawn once, plus its outline pass. */
+function Figures({
+  geo,
+  mats,
+  matrices,
+  custom,
+}: {
+  geo: THREE.BufferGeometry;
+  mats: THREE.ShaderMaterial[];
+  matrices: THREE.Matrix4[];
+  custom: Float32Array;
+}) {
+  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
+  const g = useMemo(() => {
+    const c = geo.clone();
+    c.setAttribute("aCustom", new THREE.InstancedBufferAttribute(custom, 4));
+    return c;
+  }, [geo, custom]);
   useEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    people.forEach((p, i) => mesh.setMatrixAt(i, p.m));
-    mesh.instanceMatrix.needsUpdate = true;
-  }, [people]);
-  return <instancedMesh ref={ref} args={[geo, mat, people.length]} frustumCulled={false} />;
+    for (const mesh of refs.current) {
+      if (!mesh) continue;
+      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    return () => g.dispose();
+  }, [matrices, g]);
+  return (
+    <>
+      {mats.map((mat, i) => (
+        <instancedMesh
+          key={i}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
+          args={[g, mat, matrices.length]}
+          frustumCulled={false}
+        />
+      ))}
+    </>
+  );
 }
 
 function Crowd({ song, lite }: { song: Song; lite: boolean }) {
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: crowdVertex,
-        fragmentShader: crowdFragment,
-        uniforms: {
-          ...fogUniforms(),
-          uRimA: { value: new THREE.Color("#ff2e88") },
-          uRimB: { value: new THREE.Color("#8b5cf6") },
-          uMix: { value: 0 },
-          uEnergy: { value: 0 },
-          uBounce: { value: 0 },
-          uTime: { value: 0 },
-        },
-      }),
+  const uniforms = useMemo(
+    () => ({
+      beat: { value: 0 },
+      crowd_time: { value: 0 },
+      energy: { value: 0.5 },
+      perf: { value: 0.5 },
+      burst: { value: 0 },
+      mode: { value: 0 },
+      beat_len: { value: BEAT },
+      back_boost: { value: 0 },
+    }),
     [],
   );
-  const groups = useMemo(() => {
-    const people = makeCrowd(lite ? 260 : 560);
-    return POSES.map((pose, gi) => {
-      const geo = personGeometry(pose);
-      const custom = new Float32Array(people[gi].length * 4);
-      people[gi].forEach((p, i) => custom.set(p.custom, i * 4));
-      geo.setAttribute("aCustom", new THREE.InstancedBufferAttribute(custom, 4));
-      return { geo, people: people[gi] };
+  const mats = useMemo(() => {
+    const body = figureMaterial(crowdVertex, crowdFragment, uniforms, false);
+    const outline = figureMaterial(crowdOutlineVertex, outlineFragment, uniforms, true);
+    return lite ? [body] : [body, outline];
+  }, [uniforms, lite]);
+  const geo = useMemo(() => toGeometry(buildFigure()), []);
+  const { matrices, custom } = useMemo(() => {
+    const people = layout(lite ? "low" : "high");
+    const custom = new Float32Array(people.length * 4);
+    const matrices = people.map((p, i) => {
+      custom.set(pack(p), i * 4);
+      const [sx, sy, sz] = scaleOf(p);
+      return at(p.x, 0, p.z, sx, sy, sz, new THREE.Euler(0, p.yaw, 0));
     });
+    return { matrices, custom };
   }, [lite]);
 
-  // A few uniform writes a frame; hops, sway, fist pumps and head nods happen in the shader.
+  // A few uniform writes a frame (the body and outline share them); bounces, sways, fists and
+  // phones happen in the shader.
   const group = useRef<THREE.Group>(null);
   useFrame(() => {
     const u = uniformsOf(group.current?.children[0] as THREE.Mesh | undefined);
     if (!u) return;
-    u.uBounce.value = Math.pow(1 - song.beatPhase, 3);
-    u.uMix.value = 0.5 + 0.5 * Math.sin(song.time * 0.3);
-    u.uEnergy.value = song.energy;
-    u.uTime.value = song.time;
+    u.beat.value = song.time / BEAT;
+    u.crowd_time.value = song.time;
+    u.energy.value = song.crowdEnergy;
+    u.perf.value = song.crowdPerf;
+    u.burst.value = song.crowdBurst;
+    u.back_boost.value = Math.pow(1 - song.beatPhase, 3) * 0.3 * song.crowdEnergy;
   });
 
   return (
     <group ref={group}>
-      {groups.map((g, i) => (
-        <CrowdGroup key={i} geo={g.geo} people={g.people} mat={mat} />
-      ))}
+      <Figures geo={geo} mats={mats} matrices={matrices} custom={custom} />
+    </group>
+  );
+}
+
+function Band({ song, lite }: { song: Song; lite: boolean }) {
+  const uniforms = useMemo(
+    () => ({
+      band_palette: { value: BAND_COLORS.map(linear) },
+      beat: { value: 0 },
+      energy: { value: 0.5 },
+      anim: { value: 1 },
+      burst_age: { value: 100 },
+      back_boost: { value: 0 },
+      spot: { value: 0 },
+    }),
+    [],
+  );
+  const mats = useMemo(() => {
+    const body = figureMaterial(bandVertex, bandFragment, uniforms, false);
+    const outline = figureMaterial(bandOutlineVertex, outlineFragment, { ...uniforms, width: { value: 0.014 } }, true);
+    return lite ? [body] : [body, outline];
+  }, [uniforms, lite]);
+  const band = useMemo(() => {
+    const members = bandMembers(DECK_Y);
+    const custom = new Float32Array(members.length * 4);
+    const matrices = members.map((b, i) => {
+      custom.set(packMember(b, i), i * 4);
+      const [sx, sy, sz] = scaleOf(b.look).map((v) => v * BAND_SCALE);
+      return at(b.pos[0], b.pos[1], b.pos[2], sx, sy, sz, new THREE.Euler(0, b.yaw, 0));
+    });
+    return { members, matrices, custom, geo: toGeometry(buildMember()) };
+  }, []);
+  const props = useMemo(() => ({ geo: toGeometry(buildProps(DECK_Y)), matrices: [new THREE.Matrix4()], custom: new Float32Array([0, 0, Role.Props, 0]) }), []);
+
+  // Spot hits: a narrow white cone from the rig onto each member at big moments (not on lite).
+  const cones = useRef<(THREE.Mesh | null)[]>([]);
+  const coneMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: coneVertex,
+        fragmentShader: coneFragment,
+        uniforms: { uColor: { value: new THREE.Color(1, 0.93, 0.85) }, uIntensity: { value: 0 }, uLength: { value: 8 } },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
+
+  const group = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const u = uniformsOf(group.current?.children[0] as THREE.Mesh | undefined);
+    if (!u) return;
+    u.anim.value = lite ? 0 : 1;
+    u.beat.value = song.time / BEAT;
+    u.energy.value = song.crowdEnergy;
+    u.burst_age.value = song.burstAge;
+    const spot = song.burstAge < 3 ? Math.exp(-song.burstAge * 1.6) * 1.6 : 0;
+    u.spot.value = spot;
+    u.back_boost.value = Math.pow(1 - song.beatPhase, 3) * 0.3 * song.crowdEnergy;
+    const cu = uniformsOf(cones.current[0]);
+    if (cu) cu.uIntensity.value = spot * 0.8;
+    for (const c of cones.current) if (c) c.visible = !lite && spot > 0.02;
+  });
+
+  return (
+    <group ref={group}>
+      <Figures geo={band.geo} mats={mats} matrices={band.matrices} custom={band.custom} />
+      <Figures geo={props.geo} mats={mats} matrices={props.matrices} custom={props.custom} />
+      {band.members.map((b, i) => {
+        const h = 10.1 - b.pos[1];
+        return (
+          <mesh
+            key={i}
+            position={[b.pos[0], 10.1, b.pos[2]]}
+            material={coneMat}
+            visible={false}
+            ref={(el) => {
+              cones.current[i] = el;
+            }}
+          >
+            <coneGeometry args={[1.0, h, 24, 1, true]} onUpdate={(g) => g.translate(0, -h / 2, 0)} />
+          </mesh>
+        );
+      })}
     </group>
   );
 }

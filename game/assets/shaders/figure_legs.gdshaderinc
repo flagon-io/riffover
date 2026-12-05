@@ -1,5 +1,5 @@
 // Knees for the crowd and band figures (included by crowd_rig and band_rig, after rot_x).
-// Same as web/components/stage/shaders.ts (figureLegs): keep them matching.
+// Same as web/components/stage/crowd-glsl.ts (generated from this file): keep them matching.
 //
 // A bounce is the knees bending and the hips dropping, then the legs pushing back up: the feet stay
 // planted, the shins tip forward from the ankles, the thighs lean back from the knees, and the

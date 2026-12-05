@@ -1,6 +1,6 @@
 // The crowd (MultiMesh, one draw for everyone): faceted low-poly people, cel-shaded under concert
 // light. A dark room, a hot amber backlight from the stage, pink and cyan side rims, haze. Same as
-// the web stage's crowd shader (web/components/stage/shaders.ts).
+// the web stage's crowd shader (web/components/stage/crowd-shaders.ts).
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_back;
 

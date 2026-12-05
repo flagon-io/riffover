@@ -1,5 +1,5 @@
 // The band's rig and behaviour, shared by band.gdshader and band_outline.gdshader. Same maths as
-// web/components/stage/shaders.ts (bandRig): keep them matching.
+// web/components/stage/crowd-glsl.ts (generated from this file): keep them matching.
 //
 // The members are crowd figures (see crowd_rig.gdshaderinc for the mesh attributes) with a guitar
 // (part 13) and drumsticks (part 14); the static props (riser, kit, mic stand, amps) are rig 4, in

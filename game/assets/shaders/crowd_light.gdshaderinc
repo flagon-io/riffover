@@ -1,5 +1,5 @@
 // Concert light for the crowd and the band (unshaded spatial shaders that light themselves).
-// Same as web/components/stage/shaders.ts (concertLight): keep them matching.
+// Same as web/components/stage/crowd-glsl.ts (generated from this file): keep them matching.
 
 // Cel steps: three hard bands. Darker than a plain toon ramp, so backs go to silhouette and the
 // edges facing the lights carry the colour.

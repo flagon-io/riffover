@@ -41,6 +41,16 @@ export class Song {
   energy = 0;
   score = 0;
   streak = 0;
+  /**
+   * The crowd and band (the game's StageScene.UpdateCrowd and UpdateBand in its menu demo): how
+   * well the demo's "player" is doing, the room's energy easing after it, a big moment's burst
+   * easing back, and seconds since the last big moment (one every 40 s).
+   */
+  crowdPerf = 0.5;
+  crowdEnergy = 0.5;
+  crowdBurst = 0;
+  burstAge = 100;
+  private nextBurst = 24;
   /** The left rail's cap on screen: the HUD's multiplier sits beside it. */
   capLeft: ScreenPoint = { x: 0, y: 0, known: false };
 
@@ -95,6 +105,22 @@ export class Song {
       this.flash[l] = this.isHeld(l) ? Math.max(this.flash[l] * decay, 0.4) : this.flash[l] * decay;
     }
     this.energy *= Math.exp(-dt * 2.5);
+
+    const perf = 0.62 + 0.3 * Math.sin(now * 0.07);
+    this.crowdPerf += (perf - this.crowdPerf) * (1 - Math.exp(-dt * 1.5));
+    this.crowdEnergy += (this.crowdPerf - this.crowdEnergy) * (1 - Math.exp(-dt * 0.8));
+    this.crowdBurst *= Math.exp(-dt * 0.7);
+    this.burstAge += dt;
+    if (now >= this.nextBurst) {
+      this.nextBurst = now + 40;
+      this.burst(0.8);
+    }
+  }
+
+  /** A big moment: the room erupts and the band reacts (a jump, a guitar up, a spotlight hit). */
+  burst(amount: number) {
+    this.crowdBurst = Math.max(this.crowdBurst, Math.min(1, Math.max(0, amount)));
+    if (amount >= 0.5 && this.burstAge > 1.5) this.burstAge = 0;
   }
 
   /** An open note flashes every fret, a little softer, like the game. */
