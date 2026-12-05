@@ -179,6 +179,14 @@ public partial class Main
             case "settings-sources":
                 EnterSourcesPage();
                 break;
+            case "settings-graphics" or "settings-graphics-end":
+                EnterGraphicsPage();
+                if (_shot == "settings-graphics-end")
+                {
+                    _menuSel[Phase.Settings] = "back"; // the last row, so the list has scrolled
+                }
+
+                break;
             case "settings-account":
                 // A sample code (never a real one): the page, the code and its QR code.
                 EnterAccountPage();

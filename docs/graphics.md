@@ -56,10 +56,11 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 | Glow | Bloom around lights, notes and flames. |
 | Haze | The stage haze the lights shine through. |
 | Highway effects | Full, reduced or off: sparks when you hit notes, and dust drifting in the lights. |
-| Crowd reacts | From the front (the front rows go first and the energy spreads back), all together, or big moments only. Not part of the presets. |
 | Frame rate cap | 30, 60, 120, 144 or unlimited. |
 | VSync | Waits for your screen, so there's no tearing. |
 | Window | Windowed, borderless or fullscreen, and the window's size when windowed. |
+
+How the crowd reacts to your playing (**CROWD REACTS**: from the front, all together, or big moments only) is on the main Settings page, since it's taste rather than speed.
 
 ## Measuring
 
