@@ -140,6 +140,35 @@ public sealed class ImportTests : IDisposable
     }
 
     [Fact]
+    public void Scanning_never_changes_a_songs_folder_so_what_riffover_doesnt_play_is_kept()
+    {
+        // Vocals and lyrics, venue and lighting, 6-fret parts, pro guitar: Riffover doesn't play
+        // them, and doesn't need to keep a copy, because it never writes to a songs folder.
+        var mid = Fixtures.Midi(480, new[] { (0L, 500_000) },
+            ("PART GUITAR", new (long, long, int)[] { (0, 60, 96), (480, 540, 97) }),
+            ("PART VOCALS", new (long, long, int)[] { (0, 400, 60), (0, 400, 105) }),
+            ("PART GUITAR GHL", new (long, long, int)[] { (0, 60, 94) }),
+            ("PART REAL_GUITAR", new (long, long, int)[] { (0, 60, 96) }),
+            ("VENUE", new (long, long, int)[] { (0, 10, 40) }));
+        var dir = Folder("Band - Everything", ("notes.mid", mid), Ini("[song]\nname = Everything\nartist = Band\nlyrics = 1"),
+            ("notes.chart.bak", new byte[] { 7 }), ("song.ogg", new byte[] { 1, 2, 3 }));
+        var before = Directory.GetFiles(dir).ToDictionary(Path.GetFileName, f => (File.ReadAllBytes(f), File.GetLastWriteTimeUtc(f)));
+
+        ImportScanner.Scan(new[] { Songs }, Cache);
+        ImportScanner.Scan(new[] { Songs }, Cache);
+
+        var after = Directory.GetFiles(dir).ToDictionary(Path.GetFileName, f => (File.ReadAllBytes(f), File.GetLastWriteTimeUtc(f)));
+        Assert.Equal(before.Keys.OrderBy(k => k), after.Keys.OrderBy(k => k));
+        foreach (var (name, (bytes, time)) in before)
+        {
+            Assert.Equal(bytes, after[name!].Item1);
+            Assert.Equal(time, after[name!].Item2);
+        }
+
+        Assert.Contains(ImportScanner.LoadIndex(Cache).Sources.Values, r => r.Song?.Title == "Everything");
+    }
+
+    [Fact]
     public void A_rescan_only_converts_what_changed()
     {
         var dir = Folder("A - B", Ini("[song]\nname = B\nartist = A"), DotChartFile());

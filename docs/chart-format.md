@@ -1,98 +1,75 @@
 ---
 title: Chart format
-description: "Riffover's JSON chart format (v2): parts, difficulties, notes, the beat grid and provenance, field by field."
+description: "Riffover keeps every chart as a community song folder (song.ini + notes.mid). The song.ini keys it adds, and the rules its charter follows."
 section: Reference
 order: 1
 ---
 
-# Chart format (v2)
+# Chart format
 
-Charts are JSON, read by `game/src/Charts/Chart.cs`. The game writes version 2 when it learns a song: the C# charter in `game/src/Charts/Learn/` produces the notes, and `LearnRunner` adds where the chart came from. They're stored as `user://charts/<slug>.json`, where the slug comes from the track key: normalized artist + title + length in seconds (`"queen|bohemian rhapsody|355"`, see `TrackKeys`). A chart learned from one app plays from another. Files from before this scheme (slugged from `"Artist — Title"`) are renamed on the next library scan.
+Riffover has no chart format of its own. Every chart it keeps is a **community song folder**: a `song.ini` and a `notes.mid`, the same files other rhythm games and charting tools read and write. A song you learned can be copied into another game's songs folder as it is, and opened in a charting editor to fix by hand.
 
-All times are **song time in seconds**, meaning the music app's playback position, not time within the learn audio.
+The format is the community's, documented by the people who built and maintain it. Riffover follows their documentation, and credits it here:
 
-```jsonc
-{
-  "version": 2,
-  "title": "Song Title",
-  "artist": "Artist",
-  "durationSec": 215.4,          // from the music app
-  "bpm": 121.3,                  // global tempo estimate
-  "chartStartSec": 0.42,         // song position where the learn audio began
-  "beats": [0.91, 1.40, 1.90],   // beat grid; every 4th beat is drawn as a bar line
-  "parts": {                     // instrument → difficulty → notes
-    "guitar": {
-      "easy":   [{ "t": 1.40, "lane": 0, "len": 0 }],
-      "medium": [],
-      "hard":   [],
-      "expert": [{ "t": 1.40, "lane": 2, "len": 0.85 }]
-    },
-    "drums": {                   // same shape; lane 0 kick, 1 red, 2 yellow, 3 blue, 4 green
-      "expert": [{ "t": 1.40, "lane": 0, "len": 0 }, { "t": 1.40, "lane": 2, "len": 0 }]
-    }
-    // "vocals": not generated yet
-  },
-  "envelope": {                  // onset strength of the learn audio, 0-255
-    "rate": 86.1328,             // samples per second
-    "startSec": 0.42,            // song time of data[0]
-    "data": [0, 3, 18, 240]
-  },
-  "provenance": {
-    "origin": "generated",       // or "authored" (made by a person)
-    "generator": {               // set for generated charts
-      "id": "riffover-learn-cs", // which charter
-      "version": "1.3.0",        // the charter's own version; bumped whenever its output changes
-      "game": "0.1.0"            // the game build that ran it (application/config/version)
-    },
-    "source": {                  // the recording the chart follows
-      "title": "Song Title",
-      "artist": "Artist",
-      "album": "Album",
-      "durationSec": 215.4,
-      "app": "My Music Player",  // the app's name, as Windows gives it
-      "url": null                // a link to the exact recording, when known
-    },
-    "createdAt": "2026-12-04T18:20:00Z",
-    "author": null,              // display name of whoever made or shared it; null for your own
-    "listingId": null,           // Discover listing, once charts can be shared
-    "importedFrom": null         // imported charts: the song folder or .sng it came from
-  }
-}
+- **[GuitarGame_ChartFormats](https://github.com/TheNathannator/GuitarGame_ChartFormats)** (TheNathannator and contributors): the reference for `song.ini`, `notes.chart`, `notes.mid`, `.sng` and audio file names. Riffover's readers and writers follow it section by section.
+- **[Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor)** (FireFox2000000): the charting editor most `notes.chart` files come from, and the origin of many of the format's conventions.
+- **[YARG.Core](https://github.com/YARC-Official/YARG.Core)** (YARC Official): an open implementation of the formats, useful to see how a game reads the edge cases.
+- The [Clone Hero](https://clonehero.net) community's charting guides, which explain the conventions charters follow (star power, solos, drums).
+
+What Riffover reads from these files, and what it does with each feature, is in [importing community charts](importing-charts.md). This page is about the folders Riffover writes.
+
+## The library folder
+
+Learned songs and songs installed from Discover are kept in the user data folder (on Windows `%APPDATA%\Riffover\charts\`), one folder each, named from the song's track key:
+
+```text
+charts/
+  queen-bohemian-rhapsody-355/
+    song.ini       name, artist, song_length, charter… and the riffover_ keys below
+    notes.mid      the notes, written the community's way (game/src/Charts/Export/CommunityWriters.cs)
 ```
 
-### Version 1
+Only the chart is written. Riffover never copies audio from your music app; a song installed with its own audio keeps that audio in its own folder under `songs/`.
 
-Version 1 files (the C# charter's raw output, and charts from the retired Python prototype) have guitar only, under `"difficulties"`, a free-text `"generator"` string, and no `provenance`. They still load: `Chart.Parse` copies `difficulties` into `parts.guitar`. The setlist marks them as old charts and offers a re-learn.
+Songs in your songs folders are never copied into the library: they're read where they are (see [importing community charts](importing-charts.md)).
 
-### Generator versions
+`notes.mid` because it's the most expressive of the chart files: every part, every difficulty, star power, solos, lanes, drum dynamics and the tempo map in one file. The writer marks forced HOPOs and strums only where the format's natural rule would get a note wrong, so the file reads back exactly as Riffover plays it (there are round-trip tests in `game/tests/Riffover.Tests/Import/`).
 
-`ChartGenerator.GeneratorVersion` is the charter's version. Bump it whenever a change alters the notes it produces. A chart whose generator id differs, or whose version is lower than this build's, counts as old (`SongLibrary.IsOld`), and the game suggests re-learning it. Hand-made (`authored`) charts are never old.
+## song.ini keys Riffover adds
 
-### Downloaded songs
+Other games skip keys they don't know, so these never get in their way. They hold what a song folder has no key for. All are optional: a folder without them is just a community chart.
 
-Free songs from Riffover's catalog come with a `notes.mid`: hand-made (the Frets on Fire packs) or generated ahead of time by Riffover's charter ([`tools/chartgen`](../tools/chartgen/README.md)). `MidiChart` converts it into this format when the song is installed, with `origin: "authored"`, `author: "Frets on Fire pack"` (generated ones: `origin: "generated"`, `generator` the charter id and version from the catalog, `author: "Riffover charter"`), `source.app: "Riffover catalog"`, `source.url` the song's audio URL and `listingId` its catalog id. Only the difficulties the MIDI has are present; the game plays the nearest one for a missing difficulty. See [architecture](architecture.md#free-songs-gamesrccatalog-gamesrcmainlocalcs).
+| Key | Value | Why |
+| --- | --- | --- |
+| `riffover_track_key` | `artist\|title\|seconds`, normalized | The song's identity for matching what your music app plays ([track keys](../tools/fixtures/track-keys.json)). Stored, so a later change to how names are normalized never loses a song. |
+| `riffover_origin` | `generated` or `authored` | Whether Riffover's charter made the chart from the recording, or a person did. |
+| `riffover_charter` | e.g. `riffover-learn-cs` | Which charter generated it. |
+| `riffover_charter_version` | e.g. `1.4.0` | The charter's version. When a newer build's charter is better, the setlist offers a re-learn. |
+| `riffover_game_version` | e.g. `0.1.0` | The game build that ran the charter. |
+| `riffover_source_app` | the app's name, as Windows gives it | Which music app the recording played in. |
+| `riffover_source_url` | a link | The exact recording, when known. |
+| `riffover_created` | ISO 8601, UTC | When the chart was made. |
+| `riffover_listing` | a listing id | The Discover listing a downloaded song came from. |
+| `riffover_chart_start` | milliseconds | Where learning started: there are no notes before it, and the intro rewinds to it. |
 
-### Imported charts
+Everything else uses the standard keys: `name`, `artist`, `album`, `charter` (`Riffover` for generated charts), `song_length`, `delay`, `diff_guitar`, `diff_drums` and so on (`-1` for a part the song doesn't have), `pro_drums` when the drums are a pro kit, and `loading_phrase` ("Generated by Riffover…") for generated charts.
 
-Charts converted from the player's songs folder (community `song.ini` + `notes.chart` / `notes.mid` folders and `.sng` files) are stored in `user://imported/`, not `user://charts/`, with `origin: "authored"`, `author` from song.ini's `charter`, and `importedFrom` set to the source on this PC. Their `durationSec` is song.ini's `song_length`, or 0 when unknown. See [importing charts](importing-charts.md) for what's read, how notes map, and which chart wins when a song has both an imported and a learned chart.
+## How Riffover's ideas map onto the format
 
-`MidiChart` reads guitar from a MIDI file's `PART GUITAR` track (or `T1 GEMS`) and drums from `PART DRUMS` when the file has named parts; a file without any (like the catalog's) is read whole as guitar.
-
-### Sharing (planned)
-
-Charts players share aren't in the game yet. When they are, a listing is a chart plus its provenance, never the audio: players still play the song in their own music app, and `provenance.source` says which recording the chart follows. `author` and `listingId` are filled in for charts that came from a listing.
-
-## Notes
-
-![Five lanes numbered 0 to 4 scrolling down to the strike line. A note's t is when it crosses the strike line; len is the length of its sustain tail.](images/chart-notes.svg)
-
-| Field | Meaning |
+| In the game | In the song folder |
 | --- | --- |
-| `t` | Song time the note crosses the strike line |
-| `lane` | Guitar: 0 green, 1 red, 2 yellow, 3 blue, 4 orange. Drums: 0 kick, 1 red, 2 yellow, 3 blue, 4 green |
-| `len` | Sustain length in seconds; `0` for a tap/strum note |
+| Parts (guitar, bass, rhythm, keys, drums) | `PART GUITAR`, `PART BASS`, `PART RHYTHM`, `PART KEYS`, `PART DRUMS` tracks |
+| Difficulties | Easy, Medium, Hard, Expert note ranges; **Expert+** is Expert with the 2x kick notes (note 95). Saved everywhere (scores, settings, the search protocol) as open-ended ids: `easy`, `medium`, `hard`, `expert`, `expert_plus`. A part has exactly the difficulties the chart gives it. |
+| Surge phrases | Star power (note 116). A generated chart gets phrases placed at the song's turns (below), written as star power, so they're there in other games too. |
+| Solos, lanes, fills, big rock endings | Notes 103, 126 / 127, 120-124 and the `[coda]` event, as the format documents them |
+| Drum kit, cymbals, accents, ghosts, flams, disco flip | `pro_drums`, tom markers 110-112, velocities 127 / 1 with `[ENABLE_CHART_DYNAMICS]`, note 109, `[mix d drums0d]` |
+| Sections | `[section …]` text events on `EVENTS` |
+| Beat grid, time signatures | The tempo map and time signature events |
+| Per-song offset | `delay` in song.ini |
 
-## Difficulty rules (`game/src/Charts/Learn/ChartRules.cs`)
+Generated songs are written with all four difficulties. Charts from elsewhere keep the ones they came with.
+
+## The charter's difficulty rules (`game/src/Charts/Learn/ChartRules.cs`)
 
 The C# charter in `game/src/Charts/Learn/` is the only implementation. It started as a port of a Python prototype, which has been removed. Its rules are tuned against hand-made charts with [`tools/eval`](../tools/eval/README.md).
 
@@ -110,7 +87,9 @@ Each difficulty keeps every note of the one below it and adds more, the way hand
 
 Lanes follow melodic contour: up when pitch rises, down when it falls, the same lane for repeats, pulled toward a local-range target so long runs don't pin to one edge.
 
-## Drums (see `DrumCharter.cs`)
+`ChartGenerator.GeneratorVersion` is the charter's version, written as `riffover_charter_version`. Bump it whenever a change alters the notes it produces: a generated chart with a lower version counts as old, and the setlist suggests re-learning it. Hand-made charts are never old.
+
+## The charter's drums (`game/src/Charts/Learn/DrumCharter.cs`)
 
 | Lane | Pad | Heard as |
 | --- | --- | --- |
@@ -120,8 +99,15 @@ Lanes follow melodic contour: up when pitch rises, down when it falls, the same 
 | 3 | blue | tom: strong rises at 130-350 Hz without a kick |
 | 4 | green | cymbal: the loudest hi-hat hits, on the beat |
 
-Hits are snapped to the 16th grid. Easy keeps beats only (kick, snare, cymbals, one pad at a time); medium adds 8ths and on-beat hats; hard adds 16th snares, 8th kicks and hats, toms, and two pads at once; expert keeps everything. Drum notes never have a length.
+Hits are snapped to the 16th grid. Easy keeps beats only (kick, snare, cymbals, one pad at a time); medium adds 8ths and on-beat hats; hard adds 16th snares, 8th kicks and hats, toms, and two pads at once; expert keeps everything. The charter writes a four-lane kit (no cymbal markers, no 2x kick); charts made by people can be pro.
 
-## The envelope
+## Surge placement (`game/src/Charts/SurgePlanner.cs`)
 
-Not used by the game yet. It's stored so a later version can cross-correlate the live loopback audio against it to find the exact song position, instead of relying on SMTC timestamps.
+A part without star power of its own (every generated chart, and community charts that have none) gets phrases placed the way a charter would:
+
+- At the song's turns: the chart's sections; without sections, where the playing changes (how busy it is, or a gap), at 4-bar boundaries; where the song goes 12 bars without a turn, the start of an 8-bar group.
+- The phrase is the bars leading into the turn (or the turn's opening bars when the lead-in is too sparse): whole bars, about five seconds, stretched to take in a sustain that starts at its end.
+- Choruses, solos and riffs (by section name), and the busier stretches, are preferred.
+- About one every 25 seconds of playing, at least six bars apart, none in the first four bars, each with at least four chords. The same phrases for every difficulty of a part.
+
+A chart's own star power always wins, and is never mixed with planned phrases.

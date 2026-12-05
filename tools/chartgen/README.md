@@ -22,10 +22,10 @@ After writing, the file is read back with `MidiChart`, exactly as the game reads
 ## Export charts to the community format
 
 ```sh
-dotnet run --project tools/chartgen -c Release -- export <chart.json>... --out <folder> [--format chart|mid|sng]
+dotnet run --project tools/chartgen -c Release -- export <song folder or .sng>... --out <folder> [--format chart|mid|sng]
 ```
 
-Converts Riffover charts (the game keeps learned charts in `user://charts/*.json`) into song folders the community's games and charting tools read: `<folder>/<Artist> - <Title>/` with `song.ini` and `notes.chart` (`--format mid`: `notes.mid`), or `<folder>/<Artist> - <Title>.sng`. It's the same exporter as the game's EXPORT CHART (F6 on the setlist); see [exporting charts](../../docs/importing-charts.md#exporting-charts). Only charts are written, never audio.
+Rewrites a song folder (the game keeps learned songs as song folders in `%APPDATA%\Riffover\charts\`) or a `.sng` as `<folder>/<Artist> - <Title>/` with `song.ini` and `notes.chart` (`--format mid`: `notes.mid`), or as `<folder>/<Artist> - <Title>.sng`: the way to turn a `notes.mid` into a `notes.chart` or pack a folder as a `.sng`. Every part, difficulty and marker Riffover reads is written back (see [importing community charts](../../docs/importing-charts.md#exporting-charts)); song.ini keys other than the ones that would change how the notes read are kept. Only charts are written, never audio.
 
 ## Before publishing
 
