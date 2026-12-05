@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Loading, SkeletonBlock, SkeletonLine, SkeletonText } from "@/components/skeleton";
 import { kindCopy } from "@/lib/discover/listings";
+import { statCellClass } from "./Bits";
 import { priceClause } from "@/lib/server/price";
 
 /**
@@ -17,10 +18,16 @@ export default function ListingSkeleton() {
           <SkeletonLine className="eyebrow" width="14rem" />
           <SkeletonLine className="mt-3 font-display text-5xl leading-[0.92] sm:text-7xl" width="70%" />
           <SkeletonLine className="mt-3 text-xl font-semibold" width="40%" />
-          <div className="mt-8 flex flex-wrap gap-y-3 border-y border-white/10 py-4">
-            {["4ch", "5ch", "6ch", "9ch"].map((w, n) => (
-              <div key={w} className={n > 0 ? "border-l border-white/15 pr-5 pl-5" : "pr-5"}>
-                <SkeletonLine className="font-display text-2xl leading-none sm:text-3xl" width={w} />
+          <div className="mt-8 grid grid-cols-2 gap-y-4 border-y border-white/10 py-4 sm:flex sm:items-end">
+            {[
+              ["4ch", "3ch"],
+              ["5ch", "6ch"],
+              ["6ch", "8ch"],
+              ["9ch", "7ch"],
+            ].map(([value, label], n) => (
+              <div key={value + label} className={statCellClass(n)}>
+                <SkeletonLine className="eyebrow text-[10px]" width={label} />
+                <SkeletonLine className="font-display text-2xl leading-none sm:text-3xl" width={value} />
               </div>
             ))}
           </div>

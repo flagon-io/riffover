@@ -76,17 +76,25 @@ export function KeepBadge({ license, className }: { license: MarketItem["license
 }
 
 /**
- * A row of stats with thin dividers, like the game's song card: `140 BPM | 2:54 LENGTH | MIT LICENSE`.
- * Values in Anton, labels in tracked mono.
+ * Where each stat sits: two to a row on phones (a divider before the second of each pair), all on one row
+ * from sm up, with a divider before each but the first. Labels sit under the values, so even a long license
+ * (CC BY-SA 3.0) fits on the one row instead of wrapping to a line that starts with a stray divider.
+ */
+export const statCellClass = (n: number) =>
+  cn("flex flex-col-reverse gap-1.5 pr-5", n % 2 === 1 && "border-l border-white/15 pl-5", n > 0 && "sm:border-l sm:border-white/15 sm:pl-5");
+
+/**
+ * A row of stats with thin dividers, like the game's song card: 140 BPM | 2:54 LENGTH | MIT LICENSE.
+ * Values in Anton, labels in tracked mono under them.
  */
 export function StatRow({ stats, className }: { stats: { value: ReactNode; label: string }[]; className?: string }) {
   return (
-    <dl className={cn("flex flex-wrap items-stretch gap-y-3", className)}>
+    <dl className={cn("grid grid-cols-2 gap-y-4 sm:flex sm:items-end", className)}>
       {stats.map((s, n) => (
-        // dt comes first for screen readers; row-reverse puts the value first on screen, as in the game.
-        <div key={s.label} className={cn("flex flex-row-reverse items-baseline justify-end gap-2 pr-5", n > 0 && "border-l border-white/15 pl-5")}>
+        // dt comes first for screen readers; column-reverse puts the value on top on screen.
+        <div key={s.label} className={statCellClass(n)}>
           <dt className="eyebrow text-[10px] text-white/55">{s.label}</dt>
-          <dd className="font-display text-2xl leading-none text-white sm:text-3xl">{s.value}</dd>
+          <dd className="font-display text-2xl leading-none whitespace-nowrap text-white sm:text-3xl">{s.value}</dd>
         </div>
       ))}
     </dl>
