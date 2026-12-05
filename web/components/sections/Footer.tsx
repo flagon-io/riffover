@@ -37,6 +37,8 @@ const groups: { id: string; heading: string; links: FooterLink[] }[] = [
       { href: "/discover", label: "Browse songs" },
       { href: "/discover/upload", label: "Share a song or chart" },
       { href: "/content-policy", label: "Content policy" },
+      { href: "/leaderboards", label: "Leaderboards" },
+      { href: "/fair-play", label: "Fair play" },
     ],
   },
   {

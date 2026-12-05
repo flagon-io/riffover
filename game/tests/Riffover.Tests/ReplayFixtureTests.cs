@@ -141,6 +141,8 @@ public static class FixtureCases
         yield return Play("guitar-keyboard-tap", GuitarChart(seed: 7), Instrument.Guitar, Difficulty.Expert, new Player(seed: 17) { Jitter = 0.025, MissRate = 0.05, TapMode = true });
         yield return Play("drums-expert", DrumChart(seed: 8), Instrument.Drums, Difficulty.Expert, new Player(seed: 18) { Jitter = 0.02, MissRate = 0.05, OverstrumRate = 0.04, TapMode = true, Surge = true });
         yield return Play("guitar-skipped-intro", GuitarChart(seed: 9), Instrument.Guitar, Difficulty.Expert, new Player(seed: 19) { Jitter = 0.02, StartAt = 20 });
+        yield return Play("guitar-lanes-solos-ending", MarkedGuitarChart(seed: 10), Instrument.Guitar, Difficulty.Expert, new Player(seed: 20) { Jitter = 0.04, Late = 0.03, MissRate = 0.03 });
+        yield return Play("drums-expert-plus-fills", DrumChart(seed: 11, expertPlus: true), Instrument.Drums, Difficulty.ExpertPlus, new Player(seed: 21) { Jitter = 0.02, MissRate = 0.02, TapMode = true });
     }
 
     private static Case Play(string name, Chart chart, Instrument instrument, Difficulty difficulty, Player player, Leniency leniency = Leniency.Standard)
@@ -259,7 +261,24 @@ public static class FixtureCases
         return chart;
     }
 
-    private static Chart DrumChart(int seed)
+    /// <summary>A guitar chart with the markers that change scoring: a trill and a tremolo lane, two solos and a big rock ending.</summary>
+    private static Chart MarkedGuitarChart(int seed)
+    {
+        var chart = GuitarChart(seed);
+        chart.Lanes = new()
+        {
+            ["guitar"] = new()
+            {
+                ["expert"] = new List<LaneMarker> { new() { T = 12, Len = 4, Kind = LaneKind.Double }, new() { T = 40, Len = 4, Kind = LaneKind.Single } },
+            },
+        };
+        chart.Solos = new() { ["guitar"] = new() { ["expert"] = new List<Phrase> { new() { T = 20, Len = 10 }, new() { T = 60, Len = 8 } } } };
+        chart.BigRockEndings = new() { ["guitar"] = new List<Phrase> { new() { T = 84, Len = 5 } } };
+        return chart;
+    }
+
+    /// <summary>A drum chart; with <paramref name="expertPlus"/>, an Expert+ part (2x kicks added), fills and a roll lane too.</summary>
+    private static Chart DrumChart(int seed, bool expertPlus = false)
     {
         var rng = new Random(seed);
         var chart = new Chart { Bpm = 120, HopoThreshold = 170.0 / 480 };
@@ -284,6 +303,27 @@ public static class FixtureCases
         }
 
         chart.Parts["drums"] = new() { ["expert"] = notes };
+        if (expertPlus)
+        {
+            // 2x kick: an extra kick between the kicks, as Expert+ charts add.
+            var plus = notes.Select(n => n.Clone()).ToList();
+            for (var i = 0; i < 158; i++)
+            {
+                if (rng.NextDouble() < 0.4)
+                {
+                    plus.Add(new Note { T = 1.25 + i * 0.5, Lane = 0 });
+                }
+            }
+
+            chart.Parts["drums"]["expert_plus"] = plus;
+            var fills = Enumerable.Range(1, 8).Select(k => new Phrase { T = k * 9.0, Len = 2 }).ToList();
+            chart.Fills = new() { ["drums"] = new() { ["expert"] = fills, ["expert_plus"] = fills } };
+            var roll = new List<LaneMarker> { new() { T = 50, Len = 3, Kind = LaneKind.Single } };
+            chart.Lanes = new() { ["drums"] = new() { ["expert"] = roll, ["expert_plus"] = roll } };
+            var solo = new List<Phrase> { new() { T = 60, Len = 6 } };
+            chart.Solos = new() { ["drums"] = new() { ["expert"] = solo, ["expert_plus"] = solo } };
+        }
+
         return chart;
     }
 

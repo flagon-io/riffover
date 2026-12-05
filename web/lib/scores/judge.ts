@@ -11,6 +11,8 @@ const f = Math.fround;
 
 export type Note = { t: number; lane: number; len: number; open: boolean; hopo: boolean; strum: boolean; tap: boolean };
 export type Phrase = { t: number; len: number };
+/** LaneKind: "single" (roll, tremolo) or "double" (swell, trill). */
+export type LaneMarker = { t: number; len: number; kind: "single" | "double" };
 export type Leniency = "relaxed" | "standard" | "strict";
 export type JudgementKind = "perfect" | "good" | "miss" | "overstrum";
 export type Judgement = { kind: JudgementKind; offsetSec: number; lane: number; hopo: boolean };
@@ -27,6 +29,11 @@ const SURGE_PHRASE_FILL = f(0.25);
 const SURGE_WHAMMY_PER_SEC = f(0.06);
 const SURGE_FULL_BEATS = 32;
 const SUSTAIN_POINTS_PER_SEC = 25;
+/** How late a note in a lane may be hit. */
+export const LANE_LATE_WINDOW = 0.25;
+const SOLO_NOTE_POINTS = 50;
+const ENDING_HIT_POINTS = 25;
+const ENDING_HIT_SPACING = 0.05;
 /** Riffover's natural HOPO threshold: 170/480 of a beat (Chart.DefaultHopoThreshold). */
 export const DEFAULT_HOPO_THRESHOLD = 170.0 / 480;
 
@@ -44,6 +51,9 @@ class NoteState {
   surgeLost = false;
   releasedAt = NaN;
   tap = false;
+  inLane = false;
+  activation = false;
+  solo = -1;
   constructor(readonly note: Note) {}
   get resolved() {
     return this.hit || this.missed || this.skipped;
@@ -72,6 +82,8 @@ class Chord {
   lowest = 99;
   hopo = false;
   tap = false;
+  /** How late (seconds) the chord may still be hit, when that's more than the hit window (lanes). */
+  late = 0;
   readonly notes: NoteState[] = [];
   get open() {
     return (this.mask & OPEN_BIT) !== 0;
@@ -96,6 +108,11 @@ export class Judge {
   private lastHitAt = -Infinity;
   private beatLengthAt: ((t: number) => number) | null = null;
   private surgeLeft: number[] = [];
+  private solos: { total: number; left: number; hit: number }[] = [];
+  private ending: Phrase | null = null;
+  private endingPoints = 0;
+  private lastEndingHit = -Infinity;
+  private endingNote: Chord | null = null;
 
   hitWindow = 0.1;
   perfectWindow = 0.045;
@@ -113,6 +130,7 @@ export class Judge {
 
   onJudged: ((j: Judgement) => void) | null = null;
   onSurgePhraseCompleted: (() => void) | null = null;
+  onSurgeChanged: ((active: boolean) => void) | null = null;
 
   get noteStates(): readonly { resolved: boolean; skipped: boolean }[] {
     return this.notes;
@@ -137,6 +155,7 @@ export class Judge {
   activateSurge() {
     if (!this.surgeReady) return false;
     this.surgeActive = true;
+    this.onSurgeChanged?.(true);
     return true;
   }
 
@@ -193,6 +212,11 @@ export class Judge {
 
     this.beatLengthAt = beatLengthAt;
     this.useSurgePhrases(surge);
+    this.solos = [];
+    this.ending = null;
+    this.endingNote = null;
+    this.endingPoints = 0;
+    this.lastEndingHit = -Infinity;
 
     this.cursor = 0;
     this.sustainAccum = 0;
@@ -215,20 +239,101 @@ export class Judge {
     for (let i = this.cursor; i < this.chords.length; i++) {
       const c = this.chords[i];
       if (c.t > songTime - this.hitWindow) break;
-      if (c.resolved) continue;
+      if (c.resolved || c.t > songTime - this.lateOf(c)) continue;
+      // A fill's last note missed with Surge ready costs nothing (the fill was a way in, not a test).
+      const free = this.surgeReady && c.notes.some((n) => n.activation);
       for (const n of c.notes) {
         if (!n.resolved) {
+          if (free) {
+            n.skipped = true;
+            continue;
+          }
           n.missed = true;
           this.misses++;
           this.loseSurgePhrase(n.surgePhrase);
+          this.soloNoteDone(n, false);
         }
       }
+      if (c === this.endingNote) this.settleEnding(false);
+      if (free) continue;
       this.onJudged?.({ kind: "miss", offsetSec: 0, lane: c.lowest, hopo: c.hopo });
       this.breakStreak();
     }
 
     this.updateSustains(songTime, dt, held);
     this.updateSurge(songTime, dt);
+  }
+
+  /** Judge.UseLanes: lane notes may be hit up to LANE_LATE_WINDOW late; with trillsAsTaps, a double lane's notes are taps. */
+  useLanes(lanes: LaneMarker[], trillsAsTaps: boolean) {
+    for (const lane of lanes) {
+      for (const c of this.chords.filter((c) => phraseContains(lane, c.t))) {
+        c.late = LANE_LATE_WINDOW;
+        if (trillsAsTaps && lane.kind === "double") c.tap = c.hopo = true;
+        for (const n of c.notes) {
+          n.inLane = true;
+          n.tap ||= c.tap;
+          n.hopo ||= c.hopo;
+        }
+      }
+    }
+  }
+
+  /** Judge.UseFills: each fill's last note is an activation note. */
+  useFills(fills: Phrase[]) {
+    for (const fill of fills) {
+      let last: Chord | null = null;
+      for (const c of this.chords) if (c.t >= fill.t - 0.0005 && c.t <= fill.t + fill.len + 0.0005) last = c;
+      for (const n of last?.notes ?? []) n.activation = !n.skipped;
+    }
+  }
+
+  /** Judge.UseSolos: a bonus when each solo ends. */
+  useSolos(solos: Phrase[]) {
+    this.solos = [];
+    for (const solo of [...solos].sort((a, b) => a.t - b.t)) {
+      const members = this.notes.filter((n) => !n.skipped && n.solo < 0 && phraseContains(solo, n.t));
+      if (members.length === 0) continue;
+      for (const n of members) n.solo = this.solos.length;
+      this.solos.push({ total: members.length, left: members.length, hit: 0 });
+    }
+  }
+
+  /** Judge.UseBigRockEnding: the notes inside don't count; hits in it build a bonus paid by hitting the note after it. */
+  useBigRockEnding(ending: Phrase | null) {
+    this.ending = null;
+    this.endingNote = null;
+    this.endingPoints = 0;
+    if (ending === null) return;
+    for (const n of this.notes) if (phraseContains(ending, n.t)) n.skipped = true;
+    this.endingNote = this.chords.find((c) => c.t >= ending.t + ending.len - 0.0005 && !c.skipped) ?? null;
+    if (this.endingNote !== null) this.ending = ending;
+    this.playable = this.notes.filter((n) => !n.skipped).length;
+  }
+
+  private endingHit(t: number) {
+    if (this.ending === null || this.endingNote === null || !phraseContains(this.ending, t)) return false;
+    if (t - this.lastEndingHit >= ENDING_HIT_SPACING) {
+      this.endingPoints += ENDING_HIT_POINTS;
+      this.lastEndingHit = t;
+    }
+    return true;
+  }
+
+  private settleEnding(paid: boolean) {
+    if (this.endingNote === null) return;
+    const points = this.endingPoints;
+    this.endingNote = null;
+    this.ending = null;
+    if (paid) this.score += points;
+  }
+
+  private soloNoteDone(n: NoteState, hit: boolean) {
+    if (n.solo < 0 || n.solo >= this.solos.length) return;
+    const s = this.solos[n.solo];
+    s.left--;
+    s.hit += hit ? 1 : 0;
+    if (s.left === 0) this.score += s.hit * SOLO_NOTE_POINTS * (s.hit === s.total ? 2 : 1);
   }
 
   private updateSurge(songTime: number, dt: number) {
@@ -296,6 +401,7 @@ export class Judge {
   }
 
   strum(t: number, held: boolean[]) {
+    if (this.endingHit(t)) return;
     if (!Number.isNaN(this.pendingStrum)) {
       if (t - this.pendingStrum < BOUNCE_GUARD) return;
       this.pendingStrum = NaN;
@@ -331,15 +437,17 @@ export class Judge {
   }
 
   tapOpen(t: number) {
+    if (this.endingHit(t)) return;
     const c = this.openChordNear(t);
     if (c !== null && c.open && (c.mask & FRET_BITS) === 0) this.hitChord(c, t, true);
   }
 
   tap(t: number, lane: number) {
+    if (this.endingHit(t)) return;
     for (let i = this.cursor; i < this.chords.length; i++) {
       const c = this.chords[i];
       if (c.t > t + this.hitWindow) return;
-      if (c.t < t - this.hitWindow) continue;
+      if (c.t < t - this.lateOf(c)) continue;
       for (const n of c.notes) {
         if (!n.resolved && !n.open && n.lane === lane) {
           this.registerHit(n, t);
@@ -354,7 +462,7 @@ export class Judge {
     for (let i = this.cursor; i < this.chords.length; i++) {
       const c = this.chords[i];
       if (c.t > t + this.hitWindow) return null;
-      if (!c.resolved && c.t >= t - this.hitWindow) return c;
+      if (!c.resolved && c.t >= t - this.lateOf(c)) return c;
     }
     return null;
   }
@@ -363,9 +471,13 @@ export class Judge {
     for (let i = this.cursor; i < this.chords.length; i++) {
       const c = this.chords[i];
       if (c.t > t + this.hitWindow) return null;
-      if (!c.resolved && c.t >= t - this.hitWindow && fretsMatch(c, held)) return c;
+      if (!c.resolved && c.t >= t - this.lateOf(c) && fretsMatch(c, held)) return c;
     }
     return null;
+  }
+
+  private lateOf(c: Chord) {
+    return Math.max(this.hitWindow, c.late);
   }
 
   private grade(offset: number): JudgementKind {
@@ -390,6 +502,9 @@ export class Judge {
     this.maxStreak = Math.max(this.maxStreak, this.streak);
     this.score += NOTE_POINTS * this.multiplier;
     this.surgeNoteHit(n);
+    this.soloNoteDone(n, true);
+    if (n.activation && this.surgeReady) this.activateSurge();
+    if (this.endingNote !== null && this.endingNote.notes.includes(n)) this.settleEnding(true);
   }
 
   private overstrum() {

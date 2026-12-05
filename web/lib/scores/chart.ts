@@ -4,8 +4,9 @@ import { createHash } from "node:crypto";
  * The canonical judge chart and its fingerprint: the TypeScript twin of game/src/Online/JudgeChart.cs.
  *
  * A judge chart is exactly what the judge reads for one part: the notes of one instrument at one difficulty
- * (with their flags), the beat grid and tempo, the natural HOPO threshold and the part's Surge phrases
- * (the chart's own, or the ones the game planned with SurgePlanner). Every number is an integer (times in tenths of a millisecond, tempo
+ * (with their flags), the beat grid and tempo, the natural HOPO threshold, the part's Surge phrases
+ * (the chart's own, or the ones the game planned with SurgePlanner), and the markers that change scoring:
+ * lanes (rolls, tremolos, trills), solos, drum fills and the big rock ending. Every number is an integer (times in tenths of a millisecond, tempo
  * in thousandths of a BPM, HOPO threshold in millionths of a beat), so the serialization below is byte for
  * byte the game's. The fingerprint is the SHA-256 of that serialization: it identifies the notes, not the
  * file they came from. Shared fixtures: tools/fixtures/judge-replays.json.
@@ -30,6 +31,14 @@ export type JudgeChart = {
   notes: [number, number, number, number][];
   /** [time, length]: the chart's own phrases, or the ones the game planned for it. */
   surge: [number, number][];
+  /** [time, length, kind]: kind 0 = single (roll, tremolo), 1 = double (swell, trill). */
+  lanes: [number, number, number][];
+  /** [time, length] */
+  solos: [number, number][];
+  /** [time, length]: drum fills (empty on other parts). */
+  fills: [number, number][];
+  /** [time, length] of the big rock ending, or null. */
+  ending: [number, number] | null;
 };
 
 /** Limits on an uploaded chart: generous for any real song, small enough to keep uploads cheap. */
@@ -58,11 +67,52 @@ export function parseJudgeChart(v: unknown): { ok: true; chart: JudgeChart } | {
   if (!Array.isArray(c.surge) || c.surge.length > maxSurge) return { ok: false, reason: "chart.surge is invalid" };
   for (const p of c.surge) if (!Array.isArray(p) || p.length !== 2 || !int(p[0], -maxTime, maxTime) || !int(p[1], 0, maxTime)) return { ok: false, reason: "chart.surge is invalid" };
   const surge = c.surge as [number, number][];
-  for (let i = 1; i < surge.length; i++) if (surge[i][0] < surge[i - 1][0] || (surge[i][0] === surge[i - 1][0] && surge[i][1] < surge[i - 1][1])) return { ok: false, reason: "chart.surge must be in order" };
+  if (!inOrder(surge)) return { ok: false, reason: "chart.surge must be in order" };
+  const spans = (key: "solos" | "fills") => {
+    const v = c[key];
+    if (!Array.isArray(v) || v.length > maxSurge) return null;
+    for (const p of v) if (!Array.isArray(p) || p.length !== 2 || !int(p[0], -maxTime, maxTime) || !int(p[1], 0, maxTime)) return null;
+    return inOrder(v as [number, number][]) ? (v as [number, number][]) : null;
+  };
+  const solos = spans("solos");
+  if (!solos) return { ok: false, reason: "chart.solos is invalid" };
+  const fills = spans("fills");
+  if (!fills) return { ok: false, reason: "chart.fills is invalid" };
+  if (!Array.isArray(c.lanes) || c.lanes.length > maxSurge) return { ok: false, reason: "chart.lanes is invalid" };
+  for (const l of c.lanes) if (!Array.isArray(l) || l.length !== 3 || !int(l[0], -maxTime, maxTime) || !int(l[1], 0, maxTime) || !int(l[2], 0, 1)) return { ok: false, reason: "chart.lanes is invalid" };
+  const lanes = c.lanes as [number, number, number][];
+  if (!inOrder(lanes)) return { ok: false, reason: "chart.lanes must be in order" };
+  const e = c.ending;
+  if (e !== null && (!Array.isArray(e) || e.length !== 2 || !int(e[0], -maxTime, maxTime) || !int(e[1], 0, maxTime))) return { ok: false, reason: "chart.ending is invalid" };
   return {
     ok: true,
-    chart: { instrument: c.instrument, difficulty: c.difficulty, bpm: c.bpm, hopoThreshold: c.hopo_threshold as number | null, beats: c.beats as number[], notes, surge },
+    chart: {
+      instrument: c.instrument,
+      difficulty: c.difficulty,
+      bpm: c.bpm,
+      hopoThreshold: c.hopo_threshold as number | null,
+      beats: c.beats as number[],
+      notes,
+      surge,
+      lanes,
+      solos,
+      fills,
+      ending: e as [number, number] | null,
+    },
   };
+}
+
+/** Rows sorted by each column in turn, as JudgeChart orders them. */
+function inOrder(rows: number[][]) {
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1];
+    const b = rows[i];
+    for (let k = 0; k < a.length; k++) {
+      if (a[k] < b[k]) break;
+      if (a[k] > b[k]) return false;
+    }
+  }
+  return true;
 }
 
 /** The canonical order (time, lane, open, longest first); notes equal on (time, lane, open) are duplicates. */
@@ -77,7 +127,8 @@ export function canonicalJson(c: JudgeChart): string {
   const list = (rows: number[][]) => rows.map((r) => `[${r.join(",")}]`).join(",");
   return (
     `{"instrument":${JSON.stringify(c.instrument)},"difficulty":${JSON.stringify(c.difficulty)},"bpm":${c.bpm},"hopo_threshold":${c.hopoThreshold === null ? "null" : c.hopoThreshold}` +
-    `,"beats":[${c.beats.join(",")}],"notes":[${list(c.notes)}],"surge":[${list(c.surge)}]}`
+    `,"beats":[${c.beats.join(",")}],"notes":[${list(c.notes)}],"surge":[${list(c.surge)}]` +
+    `,"lanes":[${list(c.lanes)}],"solos":[${list(c.solos)}],"fills":[${list(c.fills)}],"ending":${c.ending === null ? "null" : `[${c.ending.join(",")}]`}}`
   );
 }
 

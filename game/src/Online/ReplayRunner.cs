@@ -63,6 +63,15 @@ public static class ReplayRunner
         var surge = chart.Surge![replay.Chart.Instrument][replay.Chart.Difficulty];
         var playableFrom = replay.PlayableFrom / 1e6;
         judge.Load(notes, playableFrom, chart.BeatLengthAt, hopos: !replay.Chart.IsDrums, chart.HopoThreshold, surge);
+        // In the order Main.LoadJudge calls them.
+        judge.UseLanes(replay.Chart.LaneMarkers(), trillsAsTaps: !replay.Chart.IsDrums);
+        judge.UseSolos(replay.Chart.SoloPhrases());
+        if (replay.Chart.IsDrums)
+        {
+            judge.UseFills(replay.Chart.FillPhrases());
+        }
+
+        judge.UseBigRockEnding(replay.Chart.EndingPhrase());
 
         var offsets = new List<double>();
         var surgePhrases = 0;
@@ -74,9 +83,10 @@ public static class ReplayRunner
             }
         };
         judge.SurgePhraseCompleted += () => surgePhrases++;
+        var activations = 0;
+        judge.SurgeChanged += on => activations += on ? 1 : 0; // the player's, and a drum fill's
 
         var held = new bool[5];
-        var activations = 0;
         var ghosts = 0;
         var start = replay.Events.Count > 0 ? Math.Min(playableFrom, replay.Events[0].T / 1e6) : playableFrom;
         var end = replay.EndedAt / 1e6;
@@ -150,11 +160,7 @@ public static class ReplayRunner
                     judge.Whammy = e.A != 0;
                     break;
                 case ReplayEvent.Surge:
-                    if (judge.ActivateSurge())
-                    {
-                        activations++;
-                    }
-
+                    judge.ActivateSurge();
                     break;
             }
         }

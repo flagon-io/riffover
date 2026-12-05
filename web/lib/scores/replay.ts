@@ -1,5 +1,5 @@
 import { beatLengthAt, FLAG_HOPO, FLAG_OPEN, FLAG_STRUM, FLAG_TAP, fingerprint, type JudgeChart, parseJudgeChart, TIME_SCALE } from "./chart";
-import { Judge, type Leniency, type Note, type Phrase } from "./judge";
+import { Judge, type LaneMarker, type Leniency, type Note, type Phrase } from "./judge";
 
 /**
  * Replays: the format the game uploads (game/src/Online/Replay.cs) and the re-judge (ReplayRunner.cs).
@@ -144,8 +144,18 @@ export function judgeInput(c: JudgeChart) {
   }));
   const beats = c.beats.map((b) => b / TIME_SCALE);
   const bpm = c.bpm / 1000.0;
-  const surge: Phrase[] = c.surge.map(([t, len]) => ({ t: t / TIME_SCALE, len: len / TIME_SCALE }));
-  return { notes, beats, bpm, hopoThreshold: c.hopoThreshold === null ? null : c.hopoThreshold / 1_000_000.0, surge };
+  const span = ([t, len]: [number, number]): Phrase => ({ t: t / TIME_SCALE, len: len / TIME_SCALE });
+  return {
+    notes,
+    beats,
+    bpm,
+    hopoThreshold: c.hopoThreshold === null ? null : c.hopoThreshold / 1_000_000.0,
+    surge: c.surge.map(span),
+    lanes: c.lanes.map(([t, len, kind]): LaneMarker => ({ t: t / TIME_SCALE, len: len / TIME_SCALE, kind: kind === 1 ? "double" : "single" })),
+    solos: c.solos.map(span),
+    fills: c.fills.map(span),
+    ending: c.ending === null ? null : span(c.ending),
+  };
 }
 
 export const TICK_HZ = 120;
@@ -156,7 +166,13 @@ export function runReplay(replay: Replay): ReplayResult {
   const judge = new Judge();
   judge.setLeniency(replay.settings.leniency);
   const playableFrom = replay.playableFrom / 1e6;
-  judge.load(input.notes, playableFrom, (t) => beatLengthAt(input.beats, input.bpm, t), replay.chart.instrument !== "drums", input.hopoThreshold, input.surge);
+  const drums = replay.chart.instrument === "drums";
+  judge.load(input.notes, playableFrom, (t) => beatLengthAt(input.beats, input.bpm, t), !drums, input.hopoThreshold, input.surge);
+  // In the order Main.LoadJudge calls them.
+  judge.useLanes(input.lanes, !drums);
+  judge.useSolos(input.solos);
+  if (drums) judge.useFills(input.fills);
+  judge.useBigRockEnding(input.ending);
 
   const offsets: number[] = [];
   let surgePhrases = 0;
@@ -167,6 +183,9 @@ export function runReplay(replay: Replay): ReplayResult {
 
   const held = [false, false, false, false, false];
   let activations = 0;
+  judge.onSurgeChanged = (on) => {
+    if (on) activations++; // the player's, and a drum fill's
+  };
   let ghosts = 0;
   const start = replay.events.length > 0 ? Math.min(playableFrom, replay.events[0][0] / 1e6) : playableFrom;
   const end = replay.endedAt / 1e6;
@@ -221,7 +240,7 @@ export function runReplay(replay: Replay): ReplayResult {
         judge.whammy = e[2] !== 0;
         break;
       case "A":
-        if (judge.activateSurge()) activations++;
+        judge.activateSurge();
         break;
     }
   }

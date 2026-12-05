@@ -12,8 +12,8 @@ namespace Riffover.Online;
 /// <summary>
 /// Exactly what the judge reads for one part of a chart, in a canonical form: the notes of one
 /// instrument at one difficulty (with their flags), the beat grid and tempo (for HOPO spacing and
-/// Surge timing), the natural HOPO threshold and the chart's own Surge phrases (or none, so the judge
-/// generates them). Its SHA-256 is the chart's <b>fingerprint</b>: what scores and leaderboards are
+/// Surge timing), the natural HOPO threshold, the Surge phrases, and the markers that change how notes
+/// score: lanes (rolls, tremolos, trills), solos, drum fills and the big rock ending. Its SHA-256 is the chart's <b>fingerprint</b>: what scores and leaderboards are
 /// keyed by. It's taken over these parsed notes, never the file's bytes, so the same chart has the
 /// same fingerprint whether it's stored as Riffover JSON, notes.mid or notes.chart.
 ///
@@ -50,7 +50,22 @@ public sealed class JudgeChart
     /// <summary>[time, length] Surge phrases: the chart's own, or the ones Riffover planned for it (SurgePlanner).</summary>
     public long[][] Surge { get; init; } = Array.Empty<long[]>();
 
+    /// <summary>[time, length, kind] lane markers; kind 0 = single (roll, tremolo), 1 = double (swell, trill).</summary>
+    public long[][] Lanes { get; init; } = Array.Empty<long[]>();
+
+    /// <summary>[time, length] solos.</summary>
+    public long[][] Solos { get; init; } = Array.Empty<long[]>();
+
+    /// <summary>[time, length] drum fills (Surge activation); empty on other parts.</summary>
+    public long[][] Fills { get; init; } = Array.Empty<long[]>();
+
+    /// <summary>[time, length] of the big rock ending, or null.</summary>
+    public long[]? Ending { get; init; }
+
     public bool IsDrums => Instrument == "drums";
+
+    private static long[][] Spans(IEnumerable<Phrase>? phrases) =>
+        (phrases ?? Enumerable.Empty<Phrase>()).Select(p => new[] { Ticks(p.T), Math.Max(0, Ticks(p.Len)) }).OrderBy(p => p[0]).ThenBy(p => p[1]).ToArray();
 
     private static long Ticks(double seconds) => (long)Math.Round(seconds * TimeScale, MidpointRounding.AwayFromZero);
 
@@ -70,7 +85,14 @@ public sealed class JudgeChart
             HopoThreshold = chart.HopoThreshold is { } h ? (long)Math.Round(h * 1_000_000, MidpointRounding.AwayFromZero) : null,
             Beats = chart.Beats.Select(Ticks).ToArray(),
             Notes = Canonical(notes),
-            Surge = surge.Select(p => new[] { Ticks(p.T), Math.Max(0, Ticks(p.Len)) }).OrderBy(p => p[0]).ThenBy(p => p[1]).ToArray(),
+            Surge = Spans(surge),
+            // The rest is what Main.LoadJudge hands the judge after Load: lanes, solos, fills (drums only) and the first big rock ending.
+            Lanes = (chart.LanesFor(instrument, difficulty) ?? new List<LaneMarker>())
+                .Select(l => new[] { Ticks(l.T), Math.Max(0, Ticks(l.Len)), l.Kind == LaneKind.Double ? 1L : 0L })
+                .OrderBy(l => l[0]).ThenBy(l => l[1]).ThenBy(l => l[2]).ToArray(),
+            Solos = Spans(chart.SolosFor(instrument, difficulty)),
+            Fills = instrument == Charts.Instrument.Drums ? Spans(chart.FillsFor(instrument, difficulty)) : Array.Empty<long[]>(),
+            Ending = chart.BigRockEndingsFor(instrument)?.FirstOrDefault() is { } e ? new[] { Ticks(e.T), Math.Max(0, Ticks(e.Len)) } : null,
         };
     }
 
@@ -119,8 +141,23 @@ public sealed class JudgeChart
         }
 
         sb.Append(']');
+        Rows(sb, "lanes", Lanes);
+        Rows(sb, "solos", Solos);
+        Rows(sb, "fills", Fills);
+        sb.Append(",\"ending\":").Append(Ending is { } e ? $"[{Join(e)}]" : "null");
 
         return sb.Append('}').ToString();
+    }
+
+    private static void Rows(StringBuilder sb, string key, long[][] rows)
+    {
+        sb.Append(",\"").Append(key).Append("\":[");
+        for (var i = 0; i < rows.Length; i++)
+        {
+            sb.Append(i > 0 ? ",[" : "[").Append(Join(rows[i])).Append(']');
+        }
+
+        sb.Append(']');
     }
 
     /// <summary>Lowercase hex SHA-256 of the canonical serialization.</summary>
@@ -132,6 +169,7 @@ public sealed class JudgeChart
         static long[] Ints(JsonElement a) => a.EnumerateArray().Select(x => x.GetInt64()).ToArray();
         var hopo = e.GetProperty("hopo_threshold");
         var surge = e.GetProperty("surge");
+        var ending = e.GetProperty("ending");
         return new JudgeChart
         {
             Instrument = e.GetProperty("instrument").GetString()!,
@@ -141,8 +179,23 @@ public sealed class JudgeChart
             Beats = Ints(e.GetProperty("beats")),
             Notes = e.GetProperty("notes").EnumerateArray().Select(Ints).ToArray(),
             Surge = surge.EnumerateArray().Select(Ints).ToArray(),
+            Lanes = e.GetProperty("lanes").EnumerateArray().Select(Ints).ToArray(),
+            Solos = e.GetProperty("solos").EnumerateArray().Select(Ints).ToArray(),
+            Fills = e.GetProperty("fills").EnumerateArray().Select(Ints).ToArray(),
+            Ending = ending.ValueKind == JsonValueKind.Null ? null : Ints(ending),
         };
     }
+
+    private static Phrase ToPhrase(long[] p) => new() { T = p[0] / TimeScale, Len = p[1] / TimeScale };
+
+    /// <summary>The lane markers, for <see cref="Riffover.Game.Judge.UseLanes"/>.</summary>
+    public List<LaneMarker> LaneMarkers() => Lanes.Select(l => new LaneMarker { T = l[0] / TimeScale, Len = l[1] / TimeScale, Kind = l[2] == 1 ? LaneKind.Double : LaneKind.Single }).ToList();
+
+    public List<Phrase> SoloPhrases() => Solos.Select(ToPhrase).ToList();
+
+    public List<Phrase> FillPhrases() => Fills.Select(ToPhrase).ToList();
+
+    public Phrase? EndingPhrase() => Ending is { } e ? ToPhrase(e) : null;
 
     /// <summary>The judge's view: a chart holding just this part, so the judge's HOPO and Surge rules see exactly these values.</summary>
     public Chart ToChart()

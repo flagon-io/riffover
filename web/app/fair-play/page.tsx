@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { pageMetadata } from "@/lib/meta";
+import { site } from "@/lib/site";
 
 export const ensureStatic = "navigation";
 
@@ -74,8 +75,8 @@ export default function FairPlay() {
             <h2 className="mt-2 font-display text-3xl uppercase">Appeals</h2>
             <p className="mt-4 leading-relaxed text-white/80">
               Checks are automatic and reviewers are human, so mistakes happen. If a run of yours was held or removed and you played it fairly, email{" "}
-              <a href="mailto:hey@flagon.io" className="font-bold text-amber underline-offset-4 hover:underline">
-                hey@flagon.io
+              <a href={`mailto:${site.company.email}`} className="font-bold text-amber underline-offset-4 hover:underline">
+                {site.company.email}
               </a>{" "}
               with your username and the song. A different reviewer looks at the run&apos;s inputs again. A video of you playing it helps, and is never required.
             </p>

@@ -10,7 +10,7 @@ using Riffover.Online;
 // title, artist and length), takes each part's canonical judge chart (JudgeChart.From) and writes its
 // fingerprint, so the website knows which charts have leaderboards. Re-run it whenever the catalog or the
 // game's chart readers change, and commit the result.
-var catalogUrl = "https://content.riffover.com/catalog/v1/catalog.json";
+var catalogUrl = "https://cdn.riffover.com/catalog.json";
 var output = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "web", "lib", "scores", "ranked-charts.json"));
 for (var i = 0; i < args.Length; i++)
 {
@@ -62,7 +62,7 @@ foreach (var song in root.GetProperty("songs").EnumerateArray())
 
         foreach (var (difficultyKey, notes) in byDifficulty.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
-            if (notes.Count == 0 || !Enum.TryParse<Difficulty>(difficultyKey, ignoreCase: true, out var difficulty))
+            if (notes.Count == 0 || !Chart.TryParseDifficulty(difficultyKey, out var difficulty))
             {
                 continue;
             }
