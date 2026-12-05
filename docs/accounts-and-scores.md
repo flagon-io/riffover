@@ -115,6 +115,8 @@ The rules are on the [fair play](https://www.riffover.com/fair-play) page: play 
 ## Profiles and friends
 
 - Profiles are public by default and show your name, picture, bio, main instrument, follower counts, lifetime stats, bests for each instrument and difficulty you've played, top and recent plays, and personal bests. A private profile shows only your name, and your runs stay off public boards. Change it in [Settings → Profile](https://www.riffover.com/settings/profile).
+- **Avatars.** Upload a PNG, JPEG or WebP (up to 5 MB) in Settings → Public profile and crop it square; the crop works with a mouse, a keyboard or anything that moves focus. The server decodes it, refuses anything that isn't really one of those images, and re-encodes it as WebP at 512, 128 and 48 px with no metadata (EXIF, GPS and color-profile details are dropped). Files are served from `/avatars/<id>/<size>`, where the id is a hash of the image itself, so they're cached for a year and a new picture is a new address. Uploads are limited to 10 an hour. Other players can report a picture; admins review reports at `/admin/scores` and can remove one.
+- **Gravatar.** Without an upload, Riffover shows your email's [Gravatar](https://gravatar.com) if you have one. Our server asks for it (`https://gravatar.com/avatar/<SHA-256 of your email>?d=404`; a 404 means there's none), re-encodes it like an upload and keeps its own copy, asking again about once a week. Your browser never talks to Gravatar, and the email's hash never appears in a page, a link or an API response: a public email hash can be matched back to the address. Turn it off with **Use my Gravatar** in Settings → Public profile. With neither, your first letter shows on a square in one of the fret colors, the same one every time.
 - Following is one-way; two people who follow each other are friends. Boards can show just you and your friends.
 - Renaming keeps your old `/u/` address pointing at you for 90 days, and nobody else can take it meanwhile.
 - Settings → Scores downloads every run as JSON. Deleting your account deletes your profile, follows, device sessions, runs and stored replays.
@@ -144,6 +146,7 @@ Steam isn't wired up yet: no Steam accounts or keys exist. This is the design, s
 | Ranked charts | `tools/fingerprints` → `web/lib/scores/ranked-charts.json`, plus the `ranked_chart` table |
 | Device sign-in | `web/lib/server/devices.ts`, `web/app/link`, `game/src/Online/AccountClient.cs`, `game/src/Main.Account.cs` |
 | Uploads | `game/src/Online/ReplayUploader.cs`, `web/app/api/replays`, `web/lib/server/scores.ts` |
+| Avatars | `web/lib/server/avatars.ts` (pipeline, Gravatar, reports), `web/app/avatars/[id]/[size]`, `web/app/settings/profile/avatar`, `web/components/settings/AvatarEditor.tsx` |
 | Pages | `web/app/u/[username]`, `web/app/leaderboards`, `web/components/scores`, `web/app/settings`, `web/app/admin/scores` |
 | API | [REST API](api.md#players-and-scores) |
 

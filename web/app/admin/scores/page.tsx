@@ -11,7 +11,9 @@ import { Loading, SkeletonBlock } from "@/components/skeleton";
 import { Eyebrow } from "@/components/ui";
 import { difficultyLabel, instrumentLabel, reviewQueue, songHref, unrankedSongCharts } from "@/lib/server/scores";
 import { getCurrentUser, isActiveAdmin } from "@/lib/server/session";
-import { rankSongChart, reviewScore } from "./actions";
+import { rankSongChart, reviewAvatar, reviewScore } from "./actions";
+import Avatar from "@/components/settings/Avatar";
+import { avatarReportQueue } from "@/lib/server/avatars";
 
 export const metadata: Metadata = { title: "Score review", robots: { index: false } };
 
@@ -69,7 +71,7 @@ async function Queue() {
         .
       </Notice>
     );
-  const [items, unranked] = await Promise.all([reviewQueue(), unrankedSongCharts()]);
+  const [items, unranked, avatars] = await Promise.all([reviewQueue(), unrankedSongCharts(), avatarReportQueue()]);
   return (
     <>
       <h2 className="border-b border-white/10 pb-3 font-display text-3xl uppercase">Held and reported runs</h2>
@@ -134,6 +136,35 @@ async function Queue() {
               </li>
             );
           })}
+        </ul>
+      )}
+
+      <h2 className="mt-16 border-b border-white/10 pb-3 font-display text-3xl uppercase">Reported pictures</h2>
+      {avatars.length === 0 ? (
+        <p className="py-5 text-white/60">None.</p>
+      ) : (
+        <ul>
+          {avatars.map((a) => (
+            <li key={a.userId} className="grid gap-4 border-b border-white/[0.08] py-5 md:grid-cols-[auto_minmax(0,1fr)_auto]">
+              <Avatar url={a.image} name={a.username} size={96} />
+              <div className="min-w-0">
+                <Link href={`/u/${a.username}`} className="font-semibold hover:text-amber">
+                  {a.username}
+                </Link>
+                <ul className="mt-2 space-y-1 text-sm text-white/70">
+                  {a.reasons.map((r, i) => (
+                    <li key={i}>
+                      {formatDate(r.createdAt)}: {r.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex gap-3 md:flex-col">
+                <ActionButton action={reviewAvatar.bind(null, a.userId, false)}>Keep</ActionButton>
+                <ActionButton action={reviewAvatar.bind(null, a.userId, true)}>Remove</ActionButton>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
 

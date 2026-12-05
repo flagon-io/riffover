@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { getAuth } from "@/lib/server/auth";
+import { setUseGravatar } from "@/lib/server/avatars";
 import { revokeBrowserSession } from "@/lib/server/browser-sessions";
 import { revokeAllDeviceSessions, revokeDeviceSession } from "@/lib/server/devices";
 import { changeUsername, unfollowUser, updateProfile } from "@/lib/server/profiles";
@@ -21,18 +22,27 @@ async function me() {
 
 const signedOut: ActionResult = { ok: false, message: "Your session ended. Sign in again." };
 
-export async function saveProfile(input: { bio: string; mainInstrument: string; avatarUrl: string; profilePublic: boolean }): Promise<ActionResult> {
+export async function saveProfile(input: { bio: string; mainInstrument: string; profilePublic: boolean }): Promise<ActionResult> {
   const user = await me();
   if (!user) return signedOut;
   const errors = await updateProfile(user.id, {
     bio: String(input.bio ?? ""),
     mainInstrument: String(input.mainInstrument ?? ""),
-    avatarUrl: String(input.avatarUrl ?? "").trim(),
     profilePublic: input.profilePublic === true,
   });
   if (errors) return { ok: false, message: "Some fields need fixing.", errors };
   revalidatePath("/settings", "layout");
   return { ok: true, message: input.profilePublic ? "Profile saved." : "Profile saved. It's private, so only your name shows." };
+}
+
+/** "Use my Gravatar": on looks it up now (from our server), off stops showing it. */
+export async function saveUseGravatar(on: boolean): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const image = await setUseGravatar(user.id, on === true);
+  revalidatePath("/settings", "layout");
+  if (!on) return { ok: true, message: "Your Gravatar won't be used." };
+  return { ok: true, message: image ? "Saved." : "Saved. No Gravatar was found for your email, so your letter shows." };
 }
 
 export async function saveUsername(username: string): Promise<ActionResult> {

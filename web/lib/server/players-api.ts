@@ -51,10 +51,21 @@ export function allowOnly(methods: string[]) {
 
 export const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
+/**
+ * A player's avatar as an absolute URL (512 px), or null. Avatars are website files (/avatars/<id>/<size>), not
+ * API resources: the API's own origin is api.riffover.com (or …/api locally), so the website's is derived from it.
+ */
+export function avatarJson(path: string | null, url: (path?: string) => string) {
+  if (!path || !/^\/avatars\/[0-9a-f]{32}$/.test(path)) return null;
+  const api = new URL(url("/"));
+  const site = api.pathname.startsWith("/api") ? api.origin : `${api.protocol}//${api.host.replace(/^api\.localhost/, "localhost").replace(/^api\./, "www.")}`;
+  return `${site}${path}/512`;
+}
+
 export function playJson(p: PlayView, url: (path?: string) => string) {
   return {
     id: p.id,
-    player: { username: p.username, display_name: p.displayName, avatar_url: p.avatarUrl, url: url(`/players/${p.username}`) },
+    player: { username: p.username, display_name: p.displayName, avatar_url: avatarJson(p.avatarUrl, url), url: url(`/players/${p.username}`) },
     song: { title: p.title, artist: p.artist, ref: p.songRef },
     chart: { fingerprint: p.fingerprint, instrument: p.instrument, difficulty: p.difficulty },
     score: p.score,
@@ -84,7 +95,7 @@ export function profileJson(p: Profile, stats: ProfileStats | null, url: (path?:
   const base = {
     username: p.username,
     display_name: p.displayName,
-    avatar_url: p.avatarUrl,
+    avatar_url: avatarJson(p.avatarUrl, url),
     profile_url: `${site}/u/${p.username}`,
     private: !p.isPublic,
   };
@@ -113,7 +124,7 @@ export function profileJson(p: Profile, stats: ProfileStats | null, url: (path?:
 export const personJson = (p: Person, url: (path?: string) => string) => ({
   username: p.username,
   display_name: p.displayName,
-  avatar_url: p.avatarUrl,
+  avatar_url: avatarJson(p.avatarUrl, url),
   friend: p.mutual,
   since: iso(p.since),
   url: url(`/players/${p.username}`),

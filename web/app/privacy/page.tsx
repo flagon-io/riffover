@@ -18,6 +18,10 @@ export default function Privacy() {
           note: "To be written: every account has a profile at riffover.com/u/<username>, public by default, showing the username, picture, bio, main instrument, follower counts and verified scores. A private profile shows only the name, and its scores stay off public leaderboards. Who you follow is visible to you; a follow is public on both profiles' counts. When the game is signed in it uploads a replay of each run (the chart's fingerprint, settings, the controller type and the timed inputs, no audio or recordings of you) and the server scores it. Replays are kept for personal bests and runs held for review; others are discarded after scoring. Reports you make about a run are seen only by reviewers.",
         },
         {
+          heading: "Avatars and Gravatar",
+          note: "To be written: a picture you upload is cropped and re-encoded by us, which removes everything hidden in the file (camera details, GPS location), and only the re-encoded copy is kept and shown. Without an upload, and unless you turn off \"Use my Gravatar\", our server asks Gravatar (run by Automattic) whether your email has a picture, by sending a SHA-256 hash of your email address from our server only. Your browser never contacts Gravatar, and the hash never appears in our pages or links. If there's a picture, we keep our own copy and check again about once a week. Other players can report a picture; reviewers can remove it.",
+        },
+        {
           heading: "Signed-in devices",
           note: "To be written: signing the game in creates a device session named after the device (for example \"Riffover on Windows\"), with when it was last used and an approximate city and country taken from our host's request headers (no precise location and no IP address is stored with it). You can sign out any device, or all others, from Settings. The game stores its sign-in in the operating system's protected storage.",
         },

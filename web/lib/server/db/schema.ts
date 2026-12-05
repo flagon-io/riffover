@@ -34,6 +34,15 @@ export const user = pgTable("user", {
   mainInstrument: text("main_instrument"),
   /** Public by default. Private hides everything on the profile but the name, and keeps scores off public leaderboards. */
   profilePublic: boolean("profile_public").notNull().default(true),
+  // Avatars (lib/server/avatars.ts). `image` above holds the one to show: "/avatars/<id>", from these, or null.
+  /** The uploaded avatar's content id, or null. */
+  avatarId: text("avatar_id"),
+  /** Show the email's Gravatar when there's no upload. On by default. */
+  useGravatar: boolean("use_gravatar").notNull().default(true),
+  /** Our cached copy of the Gravatar (content id), or null when there's none. */
+  gravatarId: text("gravatar_id"),
+  /** When we last asked Gravatar. */
+  gravatarCheckedAt: timestamp("gravatar_checked_at", { withTimezone: true }),
 });
 
 /** Old usernames, so /u/<old name> keeps pointing at the player for a while after a rename. */
@@ -437,6 +446,26 @@ export const follow = pgTable(
   (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index("follow_followee_idx").on(t.followeeId)],
 );
 
+/** A player reported someone's avatar; an admin keeps or removes it (/admin/scores). */
+export const avatarReport = pgTable(
+  "avatar_report",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    reporterId: text("reporter_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The avatar reported (it may have changed since). */
+    avatarId: text("avatar_id"),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("avatar_report_once").on(t.userId, t.reporterId, t.avatarId)],
+);
+
 export const schema = {
   user,
   session,
@@ -456,4 +485,5 @@ export const schema = {
   play,
   scoreReport,
   follow,
+  avatarReport,
 };

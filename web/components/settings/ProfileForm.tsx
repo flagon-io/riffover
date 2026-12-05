@@ -3,11 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveProfile } from "@/app/settings/actions";
-import { Field, Input, inputClass, Notice, SubmitButton } from "@/components/forms";
+import { Field, inputClass, Notice, SubmitButton } from "@/components/forms";
 
 const INSTRUMENT_LABELS: Record<string, string> = { guitar: "Guitar", bass: "Bass", rhythm: "Rhythm guitar", keys: "Keys", drums: "Drums" };
 
-export type ProfileValues = { bio: string; mainInstrument: string; avatarUrl: string; profilePublic: boolean };
+export type ProfileValues = { bio: string; mainInstrument: string; profilePublic: boolean };
 
 /** Settings → Public profile: what riffover.com/u/<you> shows. */
 export default function ProfileForm({ initial, instruments, bioMax }: { initial: ProfileValues; instruments: readonly string[]; bioMax: number }) {
@@ -30,7 +30,6 @@ export default function ProfileForm({ initial, instruments, bioMax }: { initial:
           const result = await saveProfile({
             bio,
             mainInstrument: String(data.get("mainInstrument") ?? ""),
-            avatarUrl: String(data.get("avatarUrl") ?? ""),
             profilePublic: isPublic,
           });
           setStatus(result);
@@ -83,10 +82,6 @@ export default function ProfileForm({ initial, instruments, bioMax }: { initial:
             </option>
           ))}
         </select>
-      </Field>
-
-      <Field label="Picture address" htmlFor="avatarUrl" error={errors.avatarUrl} hint="An https:// link to a square image. Leave it empty to show your first letter.">
-        <Input id="avatarUrl" name="avatarUrl" type="url" inputMode="url" defaultValue={initial.avatarUrl} placeholder="https://example.com/me.png" maxLength={500} spellCheck={false} aria-invalid={!!errors.avatarUrl} />
       </Field>
 
       <SubmitButton pending={pending}>Save profile</SubmitButton>

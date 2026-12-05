@@ -9,6 +9,7 @@ import { compact, DEVICE_LABEL, formatAccuracy, formatDate, formatMonth, formatP
 import ReportButton from "@/components/scores/ReportButton";
 import Avatar from "@/components/settings/Avatar";
 import { Loading, SkeletonBlock, SkeletonLine, SkeletonText } from "@/components/skeleton";
+import { refreshGravatarLater } from "@/lib/server/avatars";
 import { findProfile, followState } from "@/lib/server/profiles";
 import { difficultyLabel, instrumentLabel, type PlayView, profileStats, songHref } from "@/lib/server/scores";
 import { getCurrentUser } from "@/lib/server/session";
@@ -54,6 +55,8 @@ async function Profile({ params }: Props) {
   const p = found.profile;
   if (decodeURIComponent(username) !== p.username) permanentRedirect(`/u/${p.username}`);
 
+  // Keep their cached Gravatar fresh (at most weekly), after the page is sent.
+  refreshGravatarLater(p.id);
   const viewer = await getCurrentUser(await headers());
   const own = viewer?.id === p.id;
   const relation = viewer && !own ? await followState(viewer.id, p.id) : null;
@@ -62,7 +65,10 @@ async function Profile({ params }: Props) {
   return (
     <>
       <header className={headerClass}>
-        <Avatar url={p.avatarUrl} name={p.displayName} size={112} />
+        <div className="flex flex-col items-start gap-2">
+          <Avatar url={visible ? p.avatarUrl : null} name={p.displayName} size={112} />
+          {viewer && !own && visible && p.avatarUrl && <ReportButton avatarOf={p.username} label="Report picture" />}
+        </div>
         <div className="min-w-0 flex-1">
           <p className="eyebrow text-[11px] text-amber">
             Player{p.mainInstrument && visible ? ` · ${instrumentLabel(p.mainInstrument)}` : ""}

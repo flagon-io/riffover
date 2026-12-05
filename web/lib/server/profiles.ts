@@ -67,16 +67,26 @@ export async function findProfile(name: string): Promise<ProfileLookup> {
 export async function getOwnProfile(userId: string) {
   const db = await getDb();
   const [u] = await db
-    .select({ bio: user.bio, mainInstrument: user.mainInstrument, profilePublic: user.profilePublic, image: user.image, displayUsername: user.displayUsername, username: user.username })
+    .select({
+      bio: user.bio,
+      mainInstrument: user.mainInstrument,
+      profilePublic: user.profilePublic,
+      image: user.image,
+      avatarId: user.avatarId,
+      useGravatar: user.useGravatar,
+      gravatarId: user.gravatarId,
+      displayUsername: user.displayUsername,
+      username: user.username,
+    })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
   return u ?? null;
 }
 
-export type ProfileUpdate = { bio?: unknown; mainInstrument?: unknown; profilePublic?: unknown; avatarUrl?: unknown };
+export type ProfileUpdate = { bio?: unknown; mainInstrument?: unknown; profilePublic?: unknown };
 
-/** Bio, main instrument, privacy and avatar. Returns field errors, or null when saved. */
+/** Bio, main instrument and privacy (avatars: lib/server/avatars.ts). Returns field errors, or null when saved. */
 export async function updateProfile(userId: string, input: ProfileUpdate): Promise<Record<string, string> | null> {
   const errors: Record<string, string> = {};
   const set: Partial<typeof user.$inferInsert> = {};
@@ -94,12 +104,6 @@ export async function updateProfile(userId: string, input: ProfileUpdate): Promi
   if (input.profilePublic !== undefined) {
     if (typeof input.profilePublic !== "boolean") errors.profilePublic = "Choose public or private.";
     else set.profilePublic = input.profilePublic;
-  }
-  if (input.avatarUrl !== undefined) {
-    const a = input.avatarUrl;
-    if (a === "" || a === null) set.image = null;
-    else if (typeof a === "string" && /^https:\/\/[^\s"'<>]{1,500}$/.test(a)) set.image = a;
-    else errors.avatarUrl = "Use an https:// image address, or leave it empty.";
   }
   if (Object.keys(errors).length) return errors;
   if (Object.keys(set).length === 0) return null;

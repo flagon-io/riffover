@@ -1,10 +1,10 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { report } from "@/app/u/actions";
+import { report, reportAvatarOf } from "@/app/u/actions";
 
-/** "Report" on a score: a short reason, then a reviewer looks at the replay. */
-export default function ReportButton({ playId }: { playId: string }) {
+/** "Report" on a score (a reviewer looks at the replay) or on a player's avatar (`avatarOf`): a short reason, then review. */
+export default function ReportButton({ playId, avatarOf, label = "Report" }: { playId?: string; avatarOf?: string; label?: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -14,7 +14,7 @@ export default function ReportButton({ playId }: { playId: string }) {
   if (!open)
     return (
       <button type="button" onClick={() => setOpen(true)} className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60 hover:text-lane-red">
-        Report
+        {label}
       </button>
     );
   return (
@@ -22,7 +22,7 @@ export default function ReportButton({ playId }: { playId: string }) {
       className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
-        start(async () => setResult(await report(playId, reason)));
+        start(async () => setResult(avatarOf ? await reportAvatarOf(avatarOf, reason) : await report(playId ?? "", reason)));
       }}
     >
       <label htmlFor={id} className="sr-only">

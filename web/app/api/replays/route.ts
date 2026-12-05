@@ -1,3 +1,4 @@
+import { refreshGravatarLater } from "@/lib/server/avatars";
 import { ingestReplay, readReplayBody } from "@/lib/server/scores";
 import { allowOnly, error, json, playJson, throttle, withDevice } from "@/lib/server/players-api";
 
@@ -12,6 +13,8 @@ export const POST = withDevice("scores:write", async ({ request, url }, caller) 
   const body = await readReplayBody(request);
   if (!body.ok) return error(body.status, body.message);
   const r = await ingestReplay(caller.userId, body.body);
+  // Players who only ever play from the game still get their Gravatar on the boards (checked at most weekly).
+  refreshGravatarLater(caller.userId);
   if (!r.ok) return error(r.status, r.message, { errors: r.errors });
   return json({ ...playJson(r.value, url), rank: r.value.rank, personal_best: r.value.personalBest }, { status: r.created ? 201 : 200 });
 });

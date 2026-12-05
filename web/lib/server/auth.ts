@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { removeAvatarByAdmin } from "./avatars";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor, username } from "better-auth/plugins";
@@ -65,6 +66,7 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
         enabled: true,
         beforeDelete: async (user) => {
           await deleteStoredReplays(db, user.id);
+          await removeAvatarByAdmin(user.id).catch(() => null); // the files go with the account
         },
       },
       additionalFields: {
@@ -100,6 +102,8 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
         if ((ctx.path === "/change-password" || ctx.path === "/reset-password") && (typeof body.newPassword !== "string" || !passwordOk(body.newPassword)))
           throw new APIError("BAD_REQUEST", { message: PASSWORD_HINT, code: "WEAK_PASSWORD" });
         if (ctx.path === "/update-user" && "country" in body && !isCountryCode(body.country)) throw new APIError("BAD_REQUEST", { message: "Pick your country or region." });
+        // `image` is the avatar we re-encoded and serve (lib/server/avatars.ts), never an address from a client.
+        if ((ctx.path === "/update-user" || ctx.path === "/sign-up/email") && "image" in body) throw new APIError("BAD_REQUEST", { message: "Change your avatar in Settings → Public profile." });
       }),
     },
     session: {

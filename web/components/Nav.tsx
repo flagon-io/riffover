@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { navPages, pages, site } from "@/lib/site";
+import NavAvatar from "./NavAvatar";
 import { Button } from "./ui";
 import Wordmark from "./Wordmark";
 
@@ -86,10 +87,7 @@ export default function Nav() {
             aria-current={pathname.startsWith("/settings") ? "page" : undefined}
             className="hidden size-9 place-items-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white aria-[current=page]:text-amber sm:grid"
           >
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
-            </svg>
+            <NavAvatar />
           </Link>
           <Button href="/download" size="sm" aria-current={pathname === "/download" ? "page" : undefined}>
             Download

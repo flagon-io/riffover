@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { DEVICE_LABEL, formatAccuracy, formatDate, formatScore } from "./format";
 import { type PartOption, partOptions } from "./parts";
 import ReportButton from "./ReportButton";
+import Avatar from "@/components/settings/Avatar";
 
 /**
  * A song's leaderboards on its Discover page: one board per ranked part (instrument and difficulty), each
@@ -246,7 +247,8 @@ export function BoardTable({
               <tr key={e.id} className={cn("border-b border-white/[0.08]", me && "bg-amber/[0.08] shadow-[inset_3px_0_0_var(--color-amber)]", friend && "bg-white/[0.03]")}>
                 <td className="py-3 pr-4 font-display text-xl leading-none text-white/80">{e.rank}</td>
                 <td className="py-3 pr-4">
-                  <Link href={`/u/${e.username}`} className="font-semibold text-white hover:text-amber">
+                  <Link href={`/u/${e.username}`} className="inline-flex items-center gap-2.5 align-middle font-semibold text-white hover:text-amber">
+                    <Avatar url={e.avatarUrl} name={e.displayName} size={24} />
                     {e.displayName}
                   </Link>
                   {me && <span className="eyebrow ml-2 text-[9px] text-amber">You</span>}
