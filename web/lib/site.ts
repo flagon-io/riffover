@@ -7,6 +7,8 @@ export const site = {
    */
   api: process.env.VERCEL_ENV === "production" ? "https://api.riffover.com" : "/api",
   repo: "https://github.com/flagon-io/riffover",
+  /** Where takedown requests and content reports go (linked from the content policy). */
+  contentEmail: "copyright@riffover.com",
   title: "Riffover: play along to any song on your PC",
   tagline: "Play along to any song on your PC.",
   /**
@@ -28,6 +30,7 @@ export const site = {
 export const pages = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/features", label: "Features" },
+  { href: "/marketplace", label: "Marketplace" },
   { href: "/shop", label: "Shop" },
   { href: "/faq", label: "FAQ" },
   { href: "/download", label: "Download" },

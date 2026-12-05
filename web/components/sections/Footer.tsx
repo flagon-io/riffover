@@ -28,6 +28,7 @@ export default async function Footer() {
             </Link>
           ))}
           <a href={site.repo} rel="noopener" className="py-2.5 hover:text-white md:py-0">GitHub</a>
+          <Link href="/content-policy" className="py-2.5 hover:text-white md:py-0">Content policy</Link>
           <a href={`${site.repo}/issues`} rel="noopener" className="py-2.5 hover:text-white md:py-0">Report a bug</a>
           <a href={site.api} className="py-2.5 hover:text-white md:py-0">API</a>
         </nav>
