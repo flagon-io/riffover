@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Charts catalog songs that have no hand-made chart: runs the game's charter on a song's audio
+    and writes notes.mid. See tools/chartgen/README.md. The charter and the MIDI writer are
+    compiled in by link, like tools/eval and the tests, so the chart is exactly what the game's
+    own charter would make.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Riffover.ChartGen</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../game/src/Charts/Learn/*.cs" Link="Linked/Learn/%(Filename)%(Extension)" />
+    <Compile Include="../../game/src/Charts/MidiChartWriter.cs" Link="Linked/MidiChartWriter.cs" />
+    <Compile Include="../../game/src/Charts/MidiChart.cs" Link="Linked/MidiChart.cs" />
+    <Compile Include="../../game/src/Charts/Chart.cs" Link="Linked/Chart.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Ogg Vorbis decoding (MIT). -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+</Project>

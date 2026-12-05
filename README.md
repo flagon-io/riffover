@@ -47,6 +47,7 @@ game/            Godot 4 (.NET / C#) game
 tools/installer/ Inno Setup script for RiffoverSetup.exe
 tools/eval/      Scores the charter against hand-made charts (see tools/eval/README.md)
 tools/catalog/   The free song catalog on content.riffover.com and its publish script
+tools/chartgen/  Charts catalog songs that have no hand-made chart, with the game's charter (see tools/chartgen/README.md)
 web/             Marketing site (Next.js App Router), deploys to Vercel
 docs/            Chart format and architecture notes
 ```
