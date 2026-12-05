@@ -1,0 +1,354 @@
+/* The body of a doc page: HTML rendered from docs/*.md (lib/docs.ts). Plain CSS on the site's theme variables,
+   since the Markdown can't carry utility classes. */
+
+.doc-body {
+  --doc-text: rgb(255 255 255 / 0.8);
+  --doc-strong: #fff;
+  --doc-muted: rgb(255 255 255 / 0.62);
+  --doc-rule: rgb(255 255 255 / 0.1);
+  --doc-amber: var(--color-amber, #ffb22e);
+  --doc-panel: var(--color-panel, #15111d);
+  color: var(--doc-text);
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  overflow-wrap: break-word;
+}
+
+.doc-body > :first-child {
+  margin-top: 0;
+}
+
+.doc-body :where(p, ul, ol, blockquote, .table-wrap, .code-block, pre.mermaid, img) {
+  margin-block: 1.25em;
+}
+
+.doc-body :where(h2, h3, h4) {
+  position: relative;
+  color: var(--doc-strong);
+  scroll-margin-top: 6rem;
+}
+
+.doc-body h2 {
+  margin-top: 2em;
+  margin-bottom: 0.6em;
+  padding-top: 1.1em;
+  border-top: 1px solid var(--doc-rule);
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.doc-body h3 {
+  margin-top: 2em;
+  margin-bottom: 0.5em;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.doc-body h4 {
+  margin-top: 1.8em;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* Inline code inside a heading keeps the heading's case. */
+.doc-body h2 code {
+  font-size: 0.6em;
+  text-transform: none;
+  vertical-align: 0.2em;
+  letter-spacing: 0;
+}
+
+.doc-body .heading-anchor {
+  margin-left: 0.4em;
+  color: var(--doc-amber);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  text-decoration: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.doc-body :where(h2, h3):hover .heading-anchor,
+.doc-body .heading-anchor:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .doc-body .heading-anchor {
+    opacity: 0.5;
+  }
+}
+
+.doc-body a:not(.heading-anchor) {
+  color: var(--doc-strong);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--doc-amber), transparent 40%);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  transition: color 0.15s, text-decoration-color 0.15s;
+}
+.doc-body a:not(.heading-anchor):hover {
+  color: var(--doc-amber);
+  text-decoration-color: var(--doc-amber);
+}
+
+.doc-body strong {
+  color: var(--doc-strong);
+  font-weight: 700;
+}
+
+.doc-body :where(ul, ol) {
+  padding-left: 1.4em;
+}
+.doc-body ul {
+  list-style: none;
+}
+.doc-body ul > li {
+  position: relative;
+}
+.doc-body ul > li::before {
+  content: "";
+  position: absolute;
+  left: -1em;
+  top: 0.72em;
+  width: 0.36em;
+  height: 0.36em;
+  border-radius: 0;
+  background: var(--doc-amber);
+}
+.doc-body ol {
+  list-style: decimal;
+}
+.doc-body ol > li::marker {
+  color: var(--doc-amber);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.doc-body li + li {
+  margin-top: 0.4em;
+}
+.doc-body li > :where(ul, ol) {
+  margin-block: 0.4em;
+}
+/* Task lists (- [ ] item) */
+.doc-body ul > li.task-list-item::before {
+  display: none;
+}
+.doc-body li.task-list-item {
+  list-style: none;
+}
+.doc-body .contains-task-list {
+  padding-left: 0.2em;
+}
+.doc-body li.task-list-item {
+  position: relative;
+  padding-left: 1.7em;
+}
+.doc-body li.task-list-item input {
+  position: absolute;
+  top: 0.45em;
+  left: 0;
+  margin: 0;
+  accent-color: var(--doc-amber);
+}
+
+.doc-body blockquote {
+  border-left: 3px solid var(--doc-amber);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--doc-amber), transparent 93%);
+  padding: 0.9em 1.2em;
+  color: var(--doc-text);
+}
+.doc-body blockquote > :first-child {
+  margin-top: 0;
+}
+.doc-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.doc-body hr {
+  margin-block: 2.5em;
+  border: 0;
+  border-top: 1px solid var(--doc-rule);
+}
+
+.doc-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+
+/* Inline code */
+.doc-body :not(pre) > code {
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 0;
+  background: rgb(255 255 255 / 0.06);
+  padding: 0.1em 0.35em;
+  color: #fff3dc;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+/* Code blocks (Shiki, highlighted at build time) */
+.doc-body .code-block {
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0;
+  background: #0a0710;
+  box-shadow: 0 20px 50px -30px rgb(0 0 0 / 0.9);
+}
+.doc-body .code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  background: rgb(255 255 255 / 0.03);
+  padding: 0.35rem 0.5rem 0.35rem 1rem;
+}
+.doc-body .code-lang {
+  color: var(--doc-muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.doc-body .code-copy {
+  border-radius: 0;
+  padding: 0.2rem 0.6rem;
+  color: var(--doc-muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+.doc-body .code-copy:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+.doc-body pre.shiki {
+  margin: 0;
+  overflow-x: auto;
+  background-color: transparent !important;
+  padding: 1rem 1.15rem 1.1rem;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  line-height: 1.7;
+  tab-size: 2;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+.doc-body pre.shiki code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+}
+
+/* Diagrams: the source shows until the client draws it. */
+.doc-body pre.mermaid {
+  overflow-x: auto;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0;
+  background: #0a0710;
+  padding: 1.25rem;
+  color: var(--doc-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+.doc-body pre.mermaid[data-processed] {
+  display: flex;
+  justify-content: center;
+  white-space: normal;
+}
+.doc-body pre.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Tables scroll inside their own box on narrow screens. */
+.doc-body .table-wrap {
+  overflow-x: auto;
+  scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0;
+}
+.doc-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.doc-body th {
+  background: rgb(255 255 255 / 0.04);
+  color: var(--doc-strong);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.doc-body :where(th, td) {
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  padding: 0.65rem 0.9rem;
+  vertical-align: top;
+}
+.doc-body tr:last-child td {
+  border-bottom: 0;
+}
+.doc-body td code {
+  white-space: nowrap;
+}
+
+/* ---------- The game's console language: focus band, keycaps, labels ---------- */
+
+/* The focus highlight from the game's menus (game/src/UI/Console.cs): a solid amber band with a slanted right
+   edge and a thin light catch along the top. */
+.docs-band {
+  position: relative;
+}
+.docs-band[aria-current="page"],
+.docs-band.is-current {
+  background: var(--color-amber, #ffb22e);
+  color: var(--color-ink, #06040a);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.85rem) 100%, 0 100%);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.35);
+}
+
+/* Keycaps, like the button prompts along the bottom of the game's menus. */
+.docs-keycap,
+.doc-body kbd {
+  display: inline-flex;
+  min-width: 1.9em;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 2px solid #8c8799;
+  border-radius: 4px;
+  background: rgb(242 240 236 / 0.92);
+  padding: 0.1em 0.5em 0.05em;
+  color: var(--color-ink, #06040a);
+  font-family: var(--font-sans);
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+}
+
+/* The page header already ends in a rule, so a doc that opens with an h2 doesn't draw a second one. */
+.doc-body > h2:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
