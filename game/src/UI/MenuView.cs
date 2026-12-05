@@ -27,6 +27,13 @@ public partial class MenuView : Control
     private readonly FocusBand _band;
     private int _index = -1;
     private int _count;
+    private int _first;
+
+    /// <summary>
+    /// The most rows shown at once (0: all of them). A longer list shows a window of rows that follows the
+    /// focused one, with a row of context past it, so nothing runs under the footer.
+    /// </summary>
+    public int MaxRows { get; set; }
 
     private sealed class Row
     {
@@ -79,12 +86,28 @@ public partial class MenuView : Control
         }
 
         _index = index;
+        var shown = MaxRows > 0 && items.Count > MaxRows ? MaxRows : items.Count;
+        if (shown < items.Count)
+        {
+            if (index >= 0)
+            {
+                _first = Math.Min(_first, index - 1);
+                _first = Math.Max(_first, index - shown + 2);
+            }
+
+            _first = Math.Clamp(_first, 0, items.Count - shown);
+        }
+        else
+        {
+            _first = 0;
+        }
+
         var h = RowHeight(items.Count);
         var ink = new Color(0.04f, 0.03f, 0.06f);
         for (var i = 0; i < _rows.Count; i++)
         {
             var row = _rows[i];
-            row.Panel.Visible = i < items.Count;
+            row.Panel.Visible = i < items.Count && i >= _first && i < _first + shown;
             if (!row.Panel.Visible)
             {
                 continue;
@@ -104,7 +127,7 @@ public partial class MenuView : Control
             row.Value.Visible = item.Value.Length > 0;
             row.Left.Visible = row.Right.Visible = on && item.Adjustable;
             row.Panel.Modulate = new Color(1, 1, 1, item.Enabled ? 1f : 0.35f);
-            row.Rule.Visible = _look == Look.Compact && i < items.Count - 1;
+            row.Rule.Visible = _look == Look.Compact && i < _first + shown - 1;
             row.Label.AddThemeColorOverride("font_color", on ? ink : _look == Look.Big ? Colors.White : Brand.Dim);
             row.Value.AddThemeColorOverride("font_color", on ? new Color(ink, 0.75f) : _look == Look.Big ? Brand.Faint : Colors.White);
             row.Left.AddThemeColorOverride("font_color", ink);

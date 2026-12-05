@@ -1185,6 +1185,8 @@ public partial class Hud : CanvasLayer
         Backdrop(_settings, 0.86f, 0.8f, 0.55f);
         Header(_settings, "Tune it up", "SETTINGS", out _);
         _settingsList = new MenuView(MenuView.Look.Compact, 600, Margin);
+        // 42px rows from ContentTop to the footer bar (at 672): twelve fit; a longer list scrolls.
+        _settingsList.MaxRows = 12;
         WireMenu(_settingsList);
         Place(_settings, _settingsList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop));
 
