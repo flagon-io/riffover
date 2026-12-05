@@ -21,7 +21,7 @@ export default function DocsSidebar({ groups }: { groups: Group[] }) {
   }, [open]);
 
   const item =
-    "docs-band flex min-h-11 items-center pr-6 pl-4 text-[13px] font-semibold uppercase tracking-[0.16em] text-white/70 transition-colors hover:text-white";
+    "docs-band flex min-h-10 items-center py-2 pr-4 pl-4 text-[14px] leading-snug font-medium text-white/70 transition-colors hover:text-white";
   const list = (
     <div className="space-y-7">
       <ul className="border-y border-white/10">

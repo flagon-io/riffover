@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 import { COUNTRY_HINT, isCountryCode, PASSWORD_HINT, PASSWORD_MAX, passwordChecks, passwordOk, USERNAME_HINT, USERNAME_MAX, usernameProblem } from "@/lib/account-rules";
 import { authClient, authError, safeNext } from "@/lib/auth-client";
-import { Field, Input, inputClass, Notice, SubmitButton } from "../forms";
+import { Field, Input, Notice, SubmitButton } from "../forms";
+import { CountrySelect } from "./CountrySelect";
 import ChallengeSlot from "./ChallengeSlot";
 
 const linkClass = "font-bold text-amber underline-offset-4 hover:underline";
@@ -151,17 +152,8 @@ export function SignUpForm({ countries, defaultCountry }: { countries: { code: s
           aria-invalid={!!(errors.username || usernameIssue || shown === "taken")}
         />
       </Field>
-      <Field label="Your Country/Region" htmlFor="country" hint={COUNTRY_HINT} error={errors.country}>
-        <select id="country" name="country" required defaultValue={defaultCountry ?? ""} className={`${inputClass} appearance-none`} aria-invalid={!!errors.country}>
-          <option value="" disabled>
-            Select your country or region
-          </option>
-          {countries.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+      <Field label="Country or region" htmlFor="country" hint={COUNTRY_HINT} error={errors.country}>
+        <CountrySelect id="country" name="country" countries={countries} defaultValue={defaultCountry} invalid={!!errors.country} />
       </Field>
       <fieldset className="space-y-2">
         <legend className="text-xs font-bold uppercase tracking-[0.14em] text-white/70">Email preferences</legend>
