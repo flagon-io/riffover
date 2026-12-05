@@ -21,6 +21,8 @@ export interface Storage {
   presignGet(key: string, filename: string, expiresInSec?: number): Promise<string>;
   head(key: string): Promise<{ size: number } | null>;
   get(key: string): Promise<Uint8Array | null>;
+  /** Stores bytes the server made itself (replays). Uploads from browsers go through presignPut instead. */
+  put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
 }
 
@@ -83,6 +85,10 @@ export function s3Storage(cfg: { endpoint: string; region: string; bucket: strin
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`Storage GET ${key}: ${res.status}`);
       return new Uint8Array(await res.arrayBuffer());
+    },
+    async put(key, bytes, contentType) {
+      const res = await client.fetch(objectUrl(key), { method: "PUT", body: bytes as BodyInit, headers: { "content-type": contentType } });
+      if (!res.ok) throw new Error(`Storage PUT ${key}: ${res.status}`);
     },
     async delete(key) {
       const res = await client.fetch(objectUrl(key), { method: "DELETE" });
@@ -149,6 +155,9 @@ export function fileStorage(dir: string, secret: string): Storage {
       } catch {
         return null;
       }
+    },
+    async put(key, bytes) {
+      await writeLocalFile(dir, key, bytes);
     },
     async delete(key) {
       await rm(file(key), { force: true });

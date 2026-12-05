@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, customType, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /*
  * Tables for accounts (Better Auth core + username, two-factor and database rate limiting) and the
@@ -27,7 +27,27 @@ export const user = pgTable("user", {
   /** Opted in to occasional product updates by email, and when (null when opted out). */
   marketingOptIn: boolean("marketing_opt_in").notNull().default(false),
   marketingOptInAt: timestamp("marketing_opt_in_at", { withTimezone: true }),
+  // Player profile (riffover.com/u/<username>). Managed by lib/server/profiles.ts, not Better Auth.
+  /** A line or two about the player, shown on their profile. */
+  bio: text("bio"),
+  /** "guitar", "drums", … (an open-ended part id), or null. */
+  mainInstrument: text("main_instrument"),
+  /** Public by default. Private hides everything on the profile but the name, and keeps scores off public leaderboards. */
+  profilePublic: boolean("profile_public").notNull().default(true),
 });
+
+/** Old usernames, so /u/<old name> keeps pointing at the player for a while after a rename. */
+export const usernameRedirect = pgTable(
+  "username_redirect",
+  {
+    oldUsername: text("old_username").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("username_redirect_user_id_idx").on(t.userId)],
+);
 
 export const session = pgTable(
   "session",
@@ -222,4 +242,215 @@ export const discoverIndexState = pgTable("discover_index_state", {
   syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const schema = { user, session, account, verification, twoFactor, rateLimit, submission, submissionFile, discoverSong, discoverIndexState };
+/*
+ * Signing in from the game: the OAuth 2.0 device authorization flow (RFC 8628). See lib/server/devices.ts and
+ * docs/accounts-and-scores.md. Linked identities (email today, Steam later) are Better Auth's `account` rows:
+ * one user, many (provider_id, account_id) pairs, so adding Steam is a new provider, not a migration.
+ */
+
+/** A pending sign-in from a device: the code the player types (or scans) at riffover.com/link. Ten minutes, one use. */
+export const deviceAuthorization = pgTable(
+  "device_authorization",
+  {
+    id: text("id").primaryKey(),
+    /** SHA-256 of the device_code the game polls with (the code itself is never stored). */
+    deviceCodeHash: text("device_code_hash").notNull().unique(),
+    /** What the player types: 8 letters from an unambiguous alphabet, stored without the dash. */
+    userCode: text("user_code").notNull().unique(),
+    /** "Riffover on DESKTOP-1234", as the game describes itself; shown on the approve page. */
+    deviceName: text("device_name").notNull(),
+    /** "windows", "macos", "linux" or "steam". */
+    platform: text("platform").notNull(),
+    status: text("status", { enum: ["pending", "approved", "denied", "consumed"] }).notNull().default("pending"),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    intervalSec: integer("interval_sec").notNull().default(5),
+    lastPolledAt: timestamp("last_polled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("device_authorization_expires_idx").on(t.expiresAt)],
+);
+
+/**
+ * A signed-in device (the game on one computer, later a Steam install): its own short-lived access token and
+ * a refresh token that rotates on every use. Presenting an old refresh token again revokes the session (it was
+ * copied). Listed at /settings/devices, where any one can be signed out.
+ */
+export const deviceSession = pgTable(
+  "device_session",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    platform: text("platform").notNull(),
+    /** "device" (signed in with a code) or "steam" (a Steam session ticket, later). */
+    kind: text("kind").notNull().default("device"),
+    /** What the tokens may do. Fixed for device sessions: upload scores, read the profile and friends. */
+    scope: text("scope").notNull(),
+    refreshHash: text("refresh_hash").notNull(),
+    accessHash: text("access_hash").notNull(),
+    accessExpiresAt: timestamp("access_expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+    /** "Berlin, DE": from the hosting platform's request headers when it sends them; never looked up. */
+    lastLocation: text("last_location"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    /** "signed-out", "signed-out-remotely", "refresh-reuse" or "password-changed". */
+    revokedReason: text("revoked_reason"),
+  },
+  (t) => [index("device_session_user_id_idx").on(t.userId)],
+);
+
+/*
+ * Verified scores. The server re-judges every uploaded replay (lib/scores) and stores only what it computed.
+ * Difficulty and instrument are open-ended text ids ("expert_plus" included), never enums.
+ */
+
+/** A chart part the server has seen, by fingerprint: the canonical judge chart (lib/scores/chart.ts), stored once. */
+export const chart = pgTable("chart", {
+  fingerprint: text("fingerprint").primaryKey(),
+  instrument: text("instrument").notNull(),
+  difficulty: text("difficulty").notNull(),
+  canonical: text("canonical").notNull(),
+  noteCount: integer("note_count").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Chart parts with leaderboards: catalog songs and approved Discover uploads, by fingerprint. Rows come from
+ * lib/scores/ranked-charts.json (made from the published charts by tools/fingerprints) or an admin.
+ */
+export const rankedChart = pgTable(
+  "ranked_chart",
+  {
+    fingerprint: text("fingerprint").primaryKey(),
+    /** "official:<catalog id>" or "community:<listing id>", as Discover ids songs. */
+    songRef: text("song_ref").notNull(),
+    title: text("title").notNull(),
+    artist: text("artist").notNull(),
+    instrument: text("instrument").notNull(),
+    difficulty: text("difficulty").notNull(),
+    addedBy: text("added_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ranked_chart_song_idx").on(t.songRef)],
+);
+
+/** One verified play. */
+export const play = pgTable(
+  "play",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The replay's own id (made by the game), so uploading it twice keeps one play. */
+    replayId: text("replay_id").notNull(),
+    fingerprint: text("fingerprint")
+      .notNull()
+      .references(() => chart.fingerprint),
+    instrument: text("instrument").notNull(),
+    difficulty: text("difficulty").notNull(),
+    /** As the game named it (ranked charts show the catalog's or listing's name instead). */
+    songTitle: text("song_title").notNull(),
+    songArtist: text("song_artist").notNull(),
+    /** "official:<id>", "community:<id>", "imported" or "learned", as the game said. */
+    songSource: text("song_source").notNull(),
+    score: integer("score").notNull(),
+    accuracy: real("accuracy").notNull(),
+    hits: integer("hits").notNull(),
+    misses: integer("misses").notNull(),
+    perfects: integer("perfects").notNull(),
+    overstrums: integer("overstrums").notNull(),
+    maxStreak: integer("max_streak").notNull(),
+    playable: integer("playable").notNull(),
+    notes: integer("notes").notNull(),
+    fullCombo: boolean("full_combo").notNull(),
+    surgeActivations: integer("surge_activations").notNull(),
+    /** Played to the end of the chart (not failed or quit). */
+    completed: boolean("completed").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    leniency: text("leniency").notNull(),
+    device: text("device").notNull(),
+    tapMode: boolean("tap_mode").notNull(),
+    noFail: boolean("no_fail").notNull(),
+    game: text("game").notNull(),
+    /** Eligible for its chart's leaderboard: a ranked chart, completed from the first note, standard or strict timing, strummed. */
+    ranked: boolean("ranked").notNull(),
+    /** "ok", "flagged" (held for review: off public boards), "approved" (reviewed, fine) or "removed" (reviewed, not fine). */
+    status: text("status", { enum: ["ok", "flagged", "approved", "removed"] }).notNull().default("ok"),
+    flags: text("flags").array().notNull(),
+    /** Timing statistics from the plausibility checks. */
+    stats: jsonb("stats").notNull(),
+    /** What the game itself showed: diagnostics only, never used. */
+    claimed: jsonb("claimed"),
+    /** Storage key of the replay, kept for personal bests and flagged or reported plays. */
+    replayKey: text("replay_key"),
+    playedAt: timestamp("played_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("play_user_replay_idx").on(t.userId, t.replayId),
+    index("play_board_idx").on(t.fingerprint, t.score),
+    index("play_user_played_idx").on(t.userId, t.playedAt),
+    index("play_status_idx").on(t.status),
+  ],
+);
+
+/** Someone thinks a score isn't real. Reported plays keep their replay and show up for review. */
+export const scoreReport = pgTable(
+  "score_report",
+  {
+    id: text("id").primaryKey(),
+    playId: text("play_id")
+      .notNull()
+      .references(() => play.id, { onDelete: "cascade" }),
+    reporterId: text("reporter_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("score_report_once_idx").on(t.playId, t.reporterId)],
+);
+
+/** Following is one way; two people who follow each other are friends. */
+export const follow = pgTable(
+  "follow",
+  {
+    followerId: text("follower_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    followeeId: text("followee_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followeeId] }), index("follow_followee_idx").on(t.followeeId)],
+);
+
+export const schema = {
+  user,
+  session,
+  account,
+  verification,
+  twoFactor,
+  rateLimit,
+  submission,
+  submissionFile,
+  discoverSong,
+  discoverIndexState,
+  usernameRedirect,
+  deviceAuthorization,
+  deviceSession,
+  chart,
+  rankedChart,
+  play,
+  scoreReport,
+  follow,
+};

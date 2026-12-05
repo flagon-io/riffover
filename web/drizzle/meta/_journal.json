@@ -22,6 +22,13 @@
       "when": 1796464317339,
       "tag": "0002_discover_search",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796467782609,
+      "tag": "0003_profiles_scores_friends",
+      "breakpoints": true
     }
   ]
 }
