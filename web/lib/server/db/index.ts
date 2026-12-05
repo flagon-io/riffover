@@ -34,11 +34,13 @@ async function open(): Promise<Db> {
   if (env.isProd()) throw new Error("DATABASE_URL is not set. See web/.env.example.");
 
   const { PGlite } = await import("@electric-sql/pglite");
+  // pg_trgm backs Discover search's typo tolerance (drizzle/0002_discover_search.sql creates it).
+  const { pg_trgm } = await import("@electric-sql/pglite/contrib/pg_trgm");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   const dir = env.pgliteDir();
   if (dir !== "memory://") await mkdir(path.dirname(path.resolve(dir)), { recursive: true });
-  const client = dir === "memory://" ? new PGlite() : new PGlite(path.resolve(dir));
+  const client = new PGlite({ dataDir: dir === "memory://" ? undefined : path.resolve(dir), extensions: { pg_trgm } });
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder });
   return db as unknown as Db;

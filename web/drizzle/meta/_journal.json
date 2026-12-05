@@ -15,6 +15,13 @@
       "when": 1796462766141,
       "tag": "0001_upload_confirmations",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796464317339,
+      "tag": "0002_discover_search",
+      "breakpoints": true
     }
   ]
 }

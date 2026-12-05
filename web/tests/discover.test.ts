@@ -178,6 +178,18 @@ describe("discover listings", () => {
     expect(optionCount(all, s, "source", "official")).toBe(2);
   });
 
+  it("uses the server's ranked search when it has answered for the words, keeping the filters", () => {
+    const all = mergeListings(official, community);
+    const [a, b] = [all.find((i) => i.source === "official")!, all.find((i) => i.source === "community")!];
+    const ranked = [`community:${b.id}`, `official:${a.id}`];
+    // A typo the local word match can't find, but the server did.
+    expect(applyState(all, { q: "feelnigs", values: {} })).toHaveLength(0);
+    expect(applyState(all, { q: "feelnigs", values: {}, ranked }).map((i) => i.id)).toEqual([b.id, a.id]);
+    expect(applyState(all, { q: "feelnigs", values: { source: ["official"] }, ranked }).map((i) => i.id)).toEqual([a.id]);
+    expect(applyState(all, { q: "feelnigs", values: {}, ranked, sort: "title" })).toHaveLength(2);
+    expect(optionCount(all, { q: "feelnigs", values: {}, ranked }, "source", "community")).toBe(1);
+  });
+
   it("chart-only uploads get no deep link", () => {
     const chartOnly = fromCommunity(listing("33333333-3333-4333-8333-333333333333", { files: [listing("x").files[0]] }));
     expect(chartOnly.deepLink).toBeNull();

@@ -3,7 +3,8 @@
 import { LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { searchDiscover } from "@/app/discover/actions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shadcn/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/shadcn/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/shadcn/toggle-group";
@@ -17,6 +18,7 @@ import {
   type FilterDef,
   type MarketState,
   optionCount,
+  type Query,
   parseState,
   SORTS,
   toggle,
@@ -58,6 +60,9 @@ function useWide() {
  * (search, Filters, sort, view), removable chips, and the filter panel, all driven by the filter config
  * (lib/discover/filters.ts). Every choice lives in the address via history.replaceState, so any view
  * can be shared and the back button isn't flooded.
+ *
+ * The search box asks the server (the same full-text, typo-tolerant search as the official source's API)
+ * a moment after typing stops; until it answers, words are matched locally so results never lag a keystroke.
  */
 export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
   const params = useSearchParams();
@@ -72,7 +77,27 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
   };
 
-  const results = applyState(items, s);
+  // Server-side search for the current words; matched locally until it answers (or if it can't).
+  const q = s.q.trim();
+  const [ranked, setRanked] = useState<{ q: string; keys: string[] } | null>(null);
+  useEffect(() => {
+    if (!q) return;
+    let live = true;
+    const t = setTimeout(() => {
+      searchDiscover(q)
+        .then((keys) => {
+          if (live && keys) setRanked({ q, keys });
+        })
+        .catch(() => {});
+    }, 180);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [q]);
+  const query: Query & { sort: MarketSort } = { q: s.q, values: s.values, sort: s.sort, ranked: ranked?.q === q ? ranked.keys : null };
+
+  const results = applyState(items, query);
   const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const page = Math.min(s.page, pages);
   const shown = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -195,7 +220,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
             </SheetHeader>
             <div className="flex-1 overflow-y-auto px-6">
               {FILTERS.map((f) => (
-                <FilterRow key={f.key} f={f} s={s} items={items} onToggle={(v) => update(toggle(s, f.key, v))} />
+                <FilterRow key={f.key} f={f} s={s} query={query} items={items} onToggle={(v) => update(toggle(s, f.key, v))} />
               ))}
             </div>
             <SheetFooter className="flex-row items-center justify-between gap-3 border-t border-white/10 px-6 py-4">
@@ -309,10 +334,10 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
 }
 
 /** One filter group in the panel, like a settings row: label on the left, its options as text toggles; the picked ones sit on the amber band. */
-function FilterRow({ f, s, items, onToggle }: { f: FilterDef; s: MarketState; items: MarketItem[]; onToggle: (value: string) => void }) {
+function FilterRow({ f, s, query, items, onToggle }: { f: FilterDef; s: MarketState; query: Query; items: MarketItem[]; onToggle: (value: string) => void }) {
   const picked = s.values[f.key] ?? [];
   const id = useId();
-  const options = f.options.map((o) => ({ ...o, count: optionCount(items, s, f.key, o.value) }));
+  const options = f.options.map((o) => ({ ...o, count: optionCount(items, query, f.key, o.value) }));
   const item = (o: (typeof options)[number]) => (
     <ToggleGroupItem
       key={o.value}

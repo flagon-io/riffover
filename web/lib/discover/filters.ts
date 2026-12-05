@@ -183,33 +183,59 @@ function optionMatches(f: FilterDef, item: MarketItem, value: string) {
   return n !== null && (min === null || n >= min) && (max === null || n < max);
 }
 
-/** Every word of the search in the title, artist or charter. */
+/** Every word of the search in the title, artist or charter: the instant, local match while the server's search is on its way. */
 export function matchesQuery(item: MarketItem, q: string) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const hay = `${item.title} ${item.artist} ${item.charter ?? ""}`.toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 
-function passes(item: MarketItem, s: Pick<MarketState, "q" | "values">, skip?: string) {
-  if (!matchesQuery(item, s.q)) return false;
+/** A listing's key in the search index (lib/server/discover-search.ts): "official:<id>" or "community:<id>". */
+export const searchKey = (item: Pick<MarketItem, "source" | "id">) => `${item.source}:${item.id}`;
+
+/**
+ * What the filtering needs: the search, the picked options and, once the server has answered for this
+ * search, `ranked`: the matching keys, best first, from the same full-text and typo-tolerant search the API
+ * uses. Without it the search falls back to matchesQuery.
+ */
+export type Query = Pick<MarketState, "q" | "values"> & { ranked?: string[] | null };
+
+function searchMatcher(s: Query) {
+  if (!s.q.trim()) return () => true;
+  if (s.ranked) {
+    const set = new Set(s.ranked);
+    return (item: MarketItem) => set.has(searchKey(item));
+  }
+  return (item: MarketItem) => matchesQuery(item, s.q);
+}
+
+function passes(item: MarketItem, s: Query, skip?: string, matches = searchMatcher(s)) {
+  if (!matches(item)) return false;
   return FILTERS.every((f) => {
     const picked = s.values[f.key];
     return f.key === skip || !picked?.length || picked.some((v) => optionMatches(f, item, v));
   });
 }
 
-/** The listings that match the search and every filter, sorted. */
-export function applyState(items: MarketItem[], s: Pick<MarketState, "q" | "values"> & { sort?: MarketSort }): MarketItem[] {
-  return sortListings(
-    items.filter((i) => passes(i, s)),
-    s.sort ?? "new",
-  );
+/**
+ * The listings that match the search and every filter, sorted. With a ranked search and the default sort,
+ * the best matches come first; Title and Artist still sort alphabetically.
+ */
+export function applyState(items: MarketItem[], s: Query & { sort?: MarketSort }): MarketItem[] {
+  const matches = searchMatcher(s);
+  const kept = items.filter((i) => passes(i, s, undefined, matches));
+  if (s.q.trim() && s.ranked && (s.sort ?? "new") === "new") {
+    const rank = new Map(s.ranked.map((k, i) => [k, i]));
+    return kept.sort((a, b) => (rank.get(searchKey(a)) ?? 0) - (rank.get(searchKey(b)) ?? 0));
+  }
+  return sortListings(kept, s.sort ?? "new");
 }
 
 /** How many listings an option would show, given everything else that's picked (for the panel's counts). */
-export function optionCount(items: MarketItem[], s: Pick<MarketState, "q" | "values">, key: string, value: string) {
+export function optionCount(items: MarketItem[], s: Query, key: string, value: string) {
   const f = filterByKey[key];
-  return items.filter((i) => passes(i, s, key) && optionMatches(f, i, value)).length;
+  const matches = searchMatcher(s);
+  return items.filter((i) => passes(i, s, key, matches) && optionMatches(f, i, value)).length;
 }
 
 /** The picked options as removable chips, in config order. Type is left out: it has its own switch. */
