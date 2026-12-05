@@ -15,15 +15,15 @@ namespace Riffover;
 /// Downloaded songs: the free song catalog (<see cref="SongCatalog"/>), their charts in the
 /// library, and playing them in the game's own player (<see cref="LocalAudioBridge"/>).
 ///
-/// A downloaded song is a normal library song: on install its hand-made chart (chart.mid) is
-/// converted and saved like a learned chart, keyed by its title, artist and length, so the setlist,
+/// A downloaded song is a normal library song: on install its chart (chart.mid: hand-made, or
+/// made ahead of time by Riffover's charter, as the catalog says) is converted and saved like a learned chart, keyed by its title, artist and length, so the setlist,
 /// part select and scores all work unchanged. Starting one switches <see cref="SwitchableBridge"/>
 /// to the in-game player with that song loaded, paused at 0:00; the usual intro (pause, rewind,
 /// count in, play) then drives it like a music app. Back at the main menu, setlist or
 /// marketplace, the bridge goes back to the music app.
 ///
 /// "Learning" a downloaded song needs no playback either: its files are decoded and charted
-/// directly, replacing the hand-made chart. The marketplace can put the hand-made one back.
+/// directly, replacing the song's own chart. The marketplace can put that one back.
 /// </summary>
 public partial class Main
 {
@@ -53,6 +53,13 @@ public partial class Main
 
     /// <summary>The library entry for an installed song (null until its chart is registered).</summary>
     private SongEntry? LibraryEntryFor(CatalogSong s) => _library.FirstOrDefault(e => e.TrackKey == KeyOfCatalog(s) && !e.Imported);
+
+    /// <summary>
+    /// The library chart is the one the song was downloaded with (it carries the listing id),
+    /// not one charted on this PC. Charts from before listing ids were kept count by origin.
+    /// </summary>
+    private static bool IsCatalogChart(SongEntry? entry, CatalogSong s) =>
+        entry?.Provenance is { } p && (p.ListingId == s.Id || (p.ListingId == null && p.Origin == ChartOrigin.Authored));
 
     /// <summary>
     /// Hand the stage to the in-game player with this song loaded, paused at the top. Pauses the
@@ -126,7 +133,7 @@ public partial class Main
     // --- Charts ----------------------------------------------------------------
 
     /// <summary>
-    /// Write an installed song's hand-made chart into the library (overwriting any chart there when
+    /// Write an installed song's own chart into the library (overwriting any chart there when
     /// <paramref name="replace"/>). False with a reason if chart.mid can't be read.
     /// </summary>
     private bool RegisterAuthoredChart(CatalogSong song, bool replace, out string error)
@@ -144,7 +151,10 @@ public partial class Main
             var chart = MidiChart.Read(File.ReadAllBytes(_catalog.FileOf(song, CatalogSong.ChartFile)), song.Title, song.Artist, song.DurationSec);
             chart.Provenance = new Provenance
             {
-                Origin = ChartOrigin.Authored,
+                Origin = song.ChartIsGenerated ? ChartOrigin.Generated : ChartOrigin.Authored,
+                Generator = song.ChartIsGenerated
+                    ? new GeneratorInfo { Id = song.Chart!.Generator, Version = song.Chart.Version, Game = "catalog" }
+                    : null,
                 Author = song.ChartAuthor,
                 Source = CatalogSource(song),
                 CreatedAt = DateTime.UtcNow,
@@ -174,7 +184,7 @@ public partial class Main
         Url = _catalog.Index is { } index && song.Files.TryGetValue(CatalogSong.SongFile, out var f) ? index.UrlOf(f) : null,
     };
 
-    /// <summary>Installed songs whose chart is missing (first launch after install, or forgotten) get their hand-made chart.</summary>
+    /// <summary>Installed songs whose chart is missing (first launch after install, or forgotten) get their own chart back.</summary>
     private void EnsureCatalogCharts()
     {
         foreach (var song in _catalog.Installed.Values)
@@ -205,7 +215,7 @@ public partial class Main
 
             _catalog.MarkInstalled(done.Song);
             _libraryDirty = true;
-            Toast($"Downloaded “{Short(done.Song.Title)}”", "It's in your setlist with its hand-made chart. Pick it to play, no music app needed.");
+            Toast($"Downloaded “{Short(done.Song.Title)}”", $"It's in your setlist with its {(done.Song.ChartIsGenerated ? "Riffover" : "hand-made")} chart. Pick it to play, no music app needed.");
         }
     }
 

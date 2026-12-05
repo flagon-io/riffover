@@ -902,7 +902,7 @@ public partial class Main : Node
         if (result.Ok && request.Source.App == CatalogAppName)
         {
             _libraryDirty = true;
-            EnterMenu($"Charted “{Short(request.Title)}”!", "Riffover's own chart replaced the hand-made one (scores stay). The marketplace can put the hand-made chart back.");
+            EnterMenu($"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter replaced the one it came with (scores stay). The marketplace can put that chart back.");
         }
         else if (result.Ok)
         {

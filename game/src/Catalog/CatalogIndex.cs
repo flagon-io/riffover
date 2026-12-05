@@ -26,6 +26,63 @@ public sealed record CatalogFile
 }
 
 /// <summary>
+/// Where a catalog song's chart came from: "authored" (hand-made, the default when absent) or
+/// "generated" by Riffover's charter, with the charter's id and version.
+/// Read leniently: a bare string is taken as the origin, and anything else unexpected as absent,
+/// so a catalog from a newer publisher never fails to parse over it.
+/// </summary>
+[JsonConverter(typeof(CatalogChartInfoConverter))]
+public sealed record CatalogChartInfo
+{
+    public const string Generated = "generated";
+
+    [JsonPropertyName("origin")] public string Origin { get; init; } = "authored";
+    [JsonPropertyName("generator")] public string Generator { get; init; } = "";
+    [JsonPropertyName("version")] public string Version { get; init; } = "";
+}
+
+/// <summary>Reads <see cref="CatalogChartInfo"/> from an object or a string; other shapes read as null.</summary>
+public sealed class CatalogChartInfoConverter : JsonConverter<CatalogChartInfo>
+{
+    public override CatalogChartInfo? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        switch (reader.TokenType)
+        {
+            case JsonTokenType.String:
+                return new CatalogChartInfo { Origin = reader.GetString() ?? "authored" };
+            case JsonTokenType.StartObject:
+                using (var doc = JsonDocument.ParseValue(ref reader))
+                {
+                    string Text(string name) => doc.RootElement.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+                    var origin = Text("origin");
+                    return new CatalogChartInfo { Origin = origin.Length > 0 ? origin : "authored", Generator = Text("generator"), Version = Text("version") };
+                }
+
+            default:
+                reader.Skip();
+                return null;
+        }
+    }
+
+    public override void Write(Utf8JsonWriter writer, CatalogChartInfo value, JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("origin", value.Origin);
+        if (value.Generator.Length > 0)
+        {
+            writer.WriteString("generator", value.Generator);
+        }
+
+        if (value.Version.Length > 0)
+        {
+            writer.WriteString("version", value.Version);
+        }
+
+        writer.WriteEndObject();
+    }
+}
+
+/// <summary>
 /// A freely licensed song in the catalog: what it is, its license and credit line, and its files
 /// ("song" backing track, "guitar" stem, "chart" notes.mid, and license/readme/cover extras).
 /// </summary>
@@ -44,15 +101,22 @@ public sealed record CatalogSong
     [JsonPropertyName("source")] public string Source { get; init; } = "";
     [JsonPropertyName("files")] public Dictionary<string, CatalogFile> Files { get; init; } = new();
 
+    /// <summary>Where the chart came from; absent in older catalogs, meaning hand-made.</summary>
+    [JsonPropertyName("chart")] public CatalogChartInfo? Chart { get; init; }
+
+    /// <summary>The chart was made by Riffover's charter, not by hand.</summary>
+    [JsonIgnore] public bool ChartIsGenerated => string.Equals(Chart?.Origin, CatalogChartInfo.Generated, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Total download size of every file.</summary>
     [JsonIgnore] public long TotalSize => Files.Values.Sum(f => f.Size);
 
     /// <summary>Name of a file on disk once installed: the last part of its path ("song.ogg").</summary>
     public static string LocalName(CatalogFile file) => file.Path[(file.Path.LastIndexOf('/') + 1)..];
 
-    /// <summary>Who made the chart, for its provenance: the pack it came from.</summary>
+    /// <summary>Who made the chart, for its provenance: Riffover's charter, or the pack it came from.</summary>
     [JsonIgnore]
-    public string ChartAuthor => Source.Contains("Frets on Fire", StringComparison.OrdinalIgnoreCase) ? "Frets on Fire pack" : Artist;
+    public string ChartAuthor => ChartIsGenerated ? "Riffover charter"
+        : Source.Contains("Frets on Fire", StringComparison.OrdinalIgnoreCase) ? "Frets on Fire pack" : Artist;
 }
 
 /// <summary>

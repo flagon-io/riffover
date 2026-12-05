@@ -123,7 +123,7 @@ public partial class Main
         }
 
         list.Add(new MenuEntry("market", new MenuItem("MARKETPLACE", "FREE SONGS",
-            "Free, openly licensed songs with hand-made charts: download one and play it right here, no music app needed. Charts shared by players are coming soon."),
+            "Free, openly licensed songs with ready-made charts: download one and play it right here, no music app needed. Charts shared by players are coming soon."),
             EnterMarket));
         if (UpdateEntry() is { } update)
         {
@@ -951,7 +951,7 @@ public partial class Main
         if (CatalogSongFor(KeyOf(snap)) != null)
         {
             return new MenuEntry("relearn", new MenuItem("GENERATE CHART", "",
-                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the hand-made chart. Your scores stay; the marketplace can put the hand-made chart back."),
+                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the chart it came with. Your scores stay; the marketplace can put that chart back."),
                 () => LearnCurrent(snap));
         }
 

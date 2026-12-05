@@ -9,10 +9,11 @@ namespace Riffover;
 
 /// <summary>
 /// The marketplace. Live today: FREE SONGS, the catalog of free, openly licensed songs (only ever
-/// songs whose license allows sharing them) with hand-made charts, downloaded from
+/// songs whose license allows sharing them) with ready-made charts (hand-made, or made ahead of time
+/// by Riffover's charter), downloaded from
 /// content.riffover.com and played in the game's own player, no music app needed (see
 /// Main.Local.cs). Enter downloads a song, then plays it; F5 (Start) switches its chart between the
-/// hand-made one and Riffover's own; Delete (Select) removes it.
+/// song's own and one charted on this PC; Delete (Select) removes it.
 ///
 /// Still a preview, and marked as coming soon: charts players share for songs they play in their
 /// own app. The shape of that part:
@@ -204,16 +205,16 @@ public partial class Main
                 break;
             case MarketActionChart when installed:
                 _crowd.MenuConfirm();
-                if (LibraryEntryFor(song)?.Provenance?.Origin == ChartOrigin.Generated)
+                if (!IsCatalogChart(LibraryEntryFor(song), song))
                 {
                     if (RegisterAuthoredChart(song, replace: true, out var error))
                     {
-                        Toast($"Hand-made chart is back for “{Short(song.Title)}”", "Your scores stay.");
+                        Toast($"{(song.ChartIsGenerated ? "Its own" : "Hand-made")} chart is back for “{Short(song.Title)}”", "Your scores stay.");
                         RefreshLibrary();
                     }
                     else
                     {
-                        Toast("Couldn't restore the hand-made chart", error);
+                        Toast($"Couldn't restore the {(song.ChartIsGenerated ? "song's own" : "hand-made")} chart", error);
                     }
                 }
                 else
@@ -317,7 +318,8 @@ public partial class Main
     {
         var installed = _catalog.Installed.ContainsKey(s.Id);
         var entry = installed ? LibraryEntryFor(s) : null;
-        var chips = new List<string> { "GUITAR", entry?.Provenance?.Origin == ChartOrigin.Generated ? "RIFFOVER CHART" : "HAND-MADE CHART" };
+        var generated = entry != null ? entry.Provenance?.Origin == ChartOrigin.Generated : s.ChartIsGenerated;
+        var chips = new List<string> { "GUITAR", generated ? "RIFFOVER CHART" : "HAND-MADE CHART" };
         return new MarketRow(s.Title, s.Artist, $"{FormatTime(s.DurationSec)}  ·  {s.License.Name}", chips.ToArray(), FreeState(s),
             installed ? "IN SETLIST" : SongInstall.FormatSize(s.TotalSize));
     }
@@ -350,7 +352,11 @@ public partial class Main
         }
         else
         {
-            parts = new[] { "GUITAR  hand-made chart from the song's pack", "AUDIO   backing track + guitar stem" };
+            parts = new[]
+            {
+                s.ChartIsGenerated ? $"GUITAR  chart by Riffover's charter{(s.Chart!.Version.Length > 0 ? $" {s.Chart.Version}" : "")}" : "GUITAR  hand-made chart from the song's pack",
+                s.Files.ContainsKey(CatalogSong.GuitarFile) ? "AUDIO   backing track + guitar stem" : "AUDIO   full song",
+            };
         }
 
         var status = busy ? $"{FreeState(s)[0]}{FreeState(s)[1..].ToLowerInvariant()}… Press Delete to cancel."
@@ -360,7 +366,7 @@ public partial class Main
         var actions = new (string, bool)[]
         {
             (busy ? "CANCEL" : installed ? "PLAY" : $"DOWNLOAD · {SongInstall.FormatSize(s.TotalSize)}", true),
-            (generated ? "HAND-MADE CHART" : "GENERATE CHART", installed),
+            (IsCatalogChart(entry, s) || entry == null ? "GENERATE CHART" : s.ChartIsGenerated ? "SONG'S OWN CHART" : "HAND-MADE CHART", installed),
             (armed ? "PRESS AGAIN TO DELETE" : "DELETE", installed),
         };
         return new MarketDetail(s.Title, s.Artist, s.Credit, facts.ToArray(), parts, status)

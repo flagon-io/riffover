@@ -8,8 +8,8 @@ public class CatalogIndexTests
 {
     private const string Sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    private static string Song(string id, string files = "") => $$"""
-        {
+    private static string Song(string id, string files = "", string extra = "") => $$"""
+        {{{extra}}
           "id": "{{id}}", "title": "Feelings", "artist": "Sectoid", "durationSec": 288.003,
           "license": { "id": "mit", "name": "MIT", "url": "https://opensource.org/license/mit" },
           "credit": "\"Feelings\" by Sectoid, MIT License.",
@@ -69,6 +69,43 @@ public class CatalogIndexTests
     [InlineData("""null""")]
     public void Rejects_catalogs_it_cannot_read(string json) =>
         Assert.Throws<InvalidDataException>(() => CatalogIndex.Parse(json));
+
+    [Fact]
+    public void Reads_where_a_generated_chart_came_from()
+    {
+        var index = CatalogIndex.Parse(Catalog(
+            Song("gen", extra: """ "chart": { "origin": "generated", "generator": "riffover-learn-cs", "version": "1.4.0", "future": [1, 2] }, """),
+            Song("plain")));
+        var gen = index.Songs[0];
+        Assert.True(gen.ChartIsGenerated);
+        Assert.Equal("riffover-learn-cs", gen.Chart!.Generator);
+        Assert.Equal("1.4.0", gen.Chart.Version);
+        Assert.Equal("Riffover charter", gen.ChartAuthor);
+        Assert.False(index.Songs[1].ChartIsGenerated);
+        Assert.Null(index.Songs[1].Chart);
+        Assert.Equal("Frets on Fire pack", index.Songs[1].ChartAuthor);
+    }
+
+    [Theory]
+    [InlineData(""" "chart": "generated", """, true)]
+    [InlineData(""" "chart": 3, """, false)]
+    [InlineData(""" "chart": ["generated"], """, false)]
+    [InlineData(""" "chart": null, """, false)]
+    [InlineData(""" "chart": {}, """, false)]
+    public void An_unexpected_chart_field_never_drops_the_song(string extra, bool generated)
+    {
+        var song = Assert.Single(CatalogIndex.Parse(Catalog(Song("a", extra: extra))).Songs);
+        Assert.Equal(generated, song.ChartIsGenerated);
+    }
+
+    [Fact]
+    public void The_chart_origin_survives_the_install_manifest()
+    {
+        var song = CatalogIndex.Parse(Catalog(Song("gen", extra: """ "chart": { "origin": "generated", "generator": "riffover-learn-cs", "version": "1.4.0" }, """))).Songs[0];
+        var back = System.Text.Json.JsonSerializer.Deserialize<CatalogSong>(System.Text.Json.JsonSerializer.Serialize(song))!;
+        Assert.True(back.ChartIsGenerated);
+        Assert.Equal("1.4.0", back.Chart!.Version);
+    }
 
     [Fact]
     public void FileCheck_matches_size_and_hash_only()
