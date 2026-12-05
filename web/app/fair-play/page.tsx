@@ -70,7 +70,7 @@ export default function FairPlay() {
               </ul>
             </article>
           ))}
-          <article id="appeals" className="border-l-2 border-amber bg-amber/5 py-6 pr-6 pl-6">
+          <article id="appeals" className="cut-lg cut-flush-tl border-l-2 border-amber bg-amber/5 py-6 pr-6 pl-6">
             <p className="eyebrow text-amber">Think we got it wrong?</p>
             <h2 className="mt-2 font-display text-3xl uppercase">Appeals</h2>
             <p className="mt-4 leading-relaxed text-white/80">

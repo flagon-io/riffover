@@ -23,8 +23,8 @@ export default function FollowButton({ username, following: initial, followsYou 
         }
         className={
           following
-            ? "inline-flex h-10 min-w-32 items-center justify-center border border-white/25 px-5 font-mono text-[12px] font-semibold uppercase tracking-[0.2em] text-white hover:border-lane-red/70 hover:text-lane-red disabled:opacity-50"
-            : "inline-flex h-10 min-w-32 items-center justify-center bg-amber px-5 font-mono text-[12px] font-semibold uppercase tracking-[0.2em] text-ink hover:bg-amber-hot disabled:opacity-50"
+            ? "cut inline-flex h-10 min-w-32 items-center justify-center border border-white/25 px-5 font-mono text-[12px] font-semibold uppercase tracking-[0.2em] text-white hover:border-lane-red/70 hover:text-lane-red disabled:opacity-50"
+            : "cut cut-chip inline-flex h-10 min-w-32 items-center justify-center bg-amber px-5 font-mono text-[12px] font-semibold uppercase tracking-[0.2em] text-ink hover:bg-amber-hot disabled:opacity-50"
         }
       >
         {pending ? "…" : following ? "Following" : followsYou ? "Follow back" : "Follow"}

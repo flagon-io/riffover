@@ -119,7 +119,7 @@ function FilterLink({ href, active, children, title }: { href: string; active: b
       title={title}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "inline-flex h-8 items-center px-2.5 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition-colors",
+        "cut-xs inline-flex h-8 items-center px-2.5 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition-colors",
         active ? "bg-amber text-ink" : "text-white/60 hover:bg-white/[0.06] hover:text-white",
       )}
     >

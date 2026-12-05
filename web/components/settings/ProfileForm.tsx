@@ -44,7 +44,7 @@ export default function ProfileForm({ initial, instruments, bioMax }: { initial:
 
       <fieldset className="space-y-3">
         <legend className="block text-xs font-bold uppercase tracking-[0.14em] text-white/70">Who can see it</legend>
-        <div className="grid gap-px border border-white/10 bg-white/10 sm:grid-cols-2">
+        <div className="cut grid gap-px overflow-hidden border border-white/10 bg-white/10 sm:grid-cols-2">
           {[
             { value: true, title: "Public", text: "Anyone can see your bio, main instrument, follows and scores on your profile." },
             { value: false, title: "Private", text: "Your profile shows only your name. Your scores stay off leaderboards for everyone but you." },

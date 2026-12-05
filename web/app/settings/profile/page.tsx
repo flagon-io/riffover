@@ -69,8 +69,8 @@ function ProfileSkeleton() {
             <SectionSkeleton title="Avatar">
                 <div className="space-y-5">
                     <div className="flex flex-wrap items-center gap-5">
-                        <SkeletonBlock className="size-24" />
-                        <SkeletonBlock className="h-10 w-48" />
+                        <SkeletonBlock className="cut-lg size-24" />
+                        <SkeletonBlock className="cut h-10 w-48" />
                     </div>
                     <SkeletonBlock className="h-5 w-full max-w-xl" />
                     <SkeletonBlock className="h-16 w-full" />
@@ -90,7 +90,7 @@ function ProfileSkeleton() {
                         label="Main instrument"
                         hint="Shown next to your name on your profile."
                     />
-                    <SkeletonBlock className="h-12 w-40" />
+                    <SkeletonBlock className="cut h-12 w-40" />
                 </div>
             </SectionSkeleton>
         </Loading>

@@ -99,7 +99,7 @@ async function Profile({ params }: Props) {
           {own ? (
             <Link
               href="/settings/profile"
-              className="inline-flex h-10 items-center border border-white/25 px-5 font-mono text-[12px] font-semibold tracking-[0.2em] text-white uppercase hover:border-amber hover:text-amber"
+              className="cut inline-flex h-10 items-center border border-white/25 px-5 font-mono text-[12px] font-semibold tracking-[0.2em] text-white uppercase hover:border-amber hover:text-amber"
             >
               Edit profile
             </Link>
@@ -108,7 +108,7 @@ async function Profile({ params }: Props) {
           ) : (
             <Link
               href={`/sign-in?next=${encodeURIComponent(`/u/${p.username}`)}`}
-              className="inline-flex h-10 items-center bg-amber px-5 font-mono text-[12px] font-semibold tracking-[0.2em] text-ink uppercase hover:bg-amber-hot"
+              className="cut cut-chip inline-flex h-10 items-center bg-amber px-5 font-mono text-[12px] font-semibold tracking-[0.2em] text-ink uppercase hover:bg-amber-hot"
             >
               Sign in to follow
             </Link>
@@ -282,7 +282,7 @@ function ProfileSkeleton() {
         </div>
         <div className="flex flex-col items-start gap-4 sm:items-end">
           <SkeletonLine className="font-display text-2xl" width="14rem" />
-          <SkeletonBlock className="h-10 w-32" />
+          <SkeletonBlock className="cut h-10 w-32" />
         </div>
       </div>
       <StatsBlocks />

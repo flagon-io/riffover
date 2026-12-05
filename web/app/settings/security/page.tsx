@@ -30,7 +30,7 @@ function TwoFactorSkeleton() {
       <SectionSkeleton title="Two-factor authentication">
         <SkeletonLine className="text-sm leading-relaxed" width="80%" />
         <SkeletonField label="Your password" />
-        <SkeletonBlock className="h-12 w-48" />
+        <SkeletonBlock className="cut h-12 w-48" />
       </SectionSkeleton>
     </Loading>
   );

@@ -20,12 +20,12 @@ export function avatarTint(name: string) {
 export default function Avatar({ url, name, size = 40 }: { url: string | null; name: string; size?: number }) {
   if (url && OURS.test(url))
     // eslint-disable-next-line @next/next/no-img-element -- already sized and cached by /avatars
-    return <img src={`${url}/${sizeFor(size)}`} alt="" width={size} height={size} className="shrink-0 bg-white/10 object-cover" style={{ width: size, height: size }} />;
+    return <img src={`${url}/${sizeFor(size)}`} alt="" width={size} height={size} className="cut-sm shrink-0 bg-white/10 object-cover" style={{ width: size, height: size }} />;
   const color = avatarTint(name);
   return (
     <span
       aria-hidden="true"
-      className="flex shrink-0 items-center justify-center font-display uppercase"
+      className="cut-sm flex shrink-0 items-center justify-center font-display uppercase"
       style={{ width: size, height: size, fontSize: size * 0.5, color, backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)` }}
     >
       {name.slice(0, 1)}

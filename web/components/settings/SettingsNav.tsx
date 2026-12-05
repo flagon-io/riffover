@@ -22,7 +22,7 @@ export default function SettingsNav() {
           id="settings-section"
           value={active?.href ?? ""}
           onChange={(e) => router.push(e.target.value)}
-          className="mt-2 block h-12 w-full border border-white/15 bg-black/40 px-3 text-base text-white focus:border-amber focus:outline-none"
+          className="cut-sm mt-2 block h-12 w-full border border-white/15 bg-black/40 px-3 text-base text-white focus:border-amber focus:outline-none"
         >
           {!active && <option value="">Choose a section</option>}
           {SETTINGS_GROUPS.map((g) => (
@@ -46,7 +46,7 @@ export default function SettingsNav() {
                   <Link
                     href={i.href}
                     aria-current={active?.href === i.href ? "page" : undefined}
-                    className="block px-3 py-2 text-sm font-semibold text-white/70 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber aria-[current=page]:bg-amber aria-[current=page]:text-ink"
+                    className="cut block px-3 py-2 text-sm font-semibold text-white/70 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-amber aria-[current=page]:cut-chip aria-[current=page]:bg-amber aria-[current=page]:text-ink"
                   >
                     {i.label}
                   </Link>

@@ -49,23 +49,23 @@ function AccountSkeleton() {
     <Loading label="Loading your account…">
       <SectionSkeleton title="Username">
         <SkeletonField label="Username" hint="Shown on everything you share, and your profile address. Letters, numbers, dots, dashes and underscores. After a change, your old address points to the new one for 90 days." />
-        <SkeletonBlock className="h-12 w-44" />
+        <SkeletonBlock className="cut h-12 w-44" />
       </SectionSkeleton>
       <SectionSkeleton title="Email">
         <SkeletonLine className="text-sm" width="16rem" />
         <SkeletonField label="New email" />
-        <SkeletonBlock className="h-12 w-40" />
+        <SkeletonBlock className="cut h-12 w-40" />
       </SectionSkeleton>
       <SectionSkeleton title="Email preferences">
         <SkeletonLine className="text-sm leading-relaxed" width="22rem" />
       </SectionSkeleton>
       <SectionSkeleton title="Sign out">
-        <SkeletonBlock className="h-12 w-32" />
+        <SkeletonBlock className="cut h-12 w-32" />
       </SectionSkeleton>
       <SectionSkeleton title="Delete account">
         <SkeletonLine className="text-sm leading-relaxed" width="90%" />
         <SkeletonLine className="text-sm leading-relaxed" width="70%" />
-        <SkeletonBlock className="h-12 w-48" />
+        <SkeletonBlock className="cut h-12 w-48" />
       </SectionSkeleton>
     </Loading>
   );

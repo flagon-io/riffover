@@ -55,7 +55,7 @@ export function RowSkeleton({ action = true }: { action?: boolean }) {
         <SkeletonLine className="font-semibold" width="12rem" />
         <SkeletonLine className="mt-1 text-sm" width="18rem" />
       </div>
-      {action && <span className="skeleton block h-9 w-28" />}
+      {action && <span className="skeleton cut-sm block h-9 w-28" />}
     </div>
   );
 }
@@ -67,9 +67,9 @@ export function SettingsLoading({ label, children }: { label: string; children: 
 /** A small square-cornered state label: "This device", "Friend", "Confirmed". */
 export function Tag({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "amber" | "green" | "red" }) {
   const tones = { muted: "bg-white/10 text-white/60", amber: "bg-amber/15 text-amber", green: "bg-lane-green/15 text-lane-green", red: "bg-lane-red/15 text-lane-red" };
-  return <span className={`eyebrow inline-flex h-6 items-center px-2 text-[10px] font-semibold whitespace-nowrap ${tones[tone]}`}>{children}</span>;
+  return <span className={`cut-xs eyebrow inline-flex h-6 items-center px-2 text-[10px] font-semibold whitespace-nowrap ${tones[tone]}`}>{children}</span>;
 }
 
-/** Square ghost button for small row actions (sign out a device, unfollow). */
+/** Ghost button in the small cut, for small row actions (sign out a device, unfollow). */
 export const rowButtonClass =
-  "inline-flex h-9 items-center justify-center border border-white/20 px-4 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-white/85 transition-colors hover:border-white/50 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50";
+  "cut-sm inline-flex h-9 items-center justify-center border border-white/20 px-4 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-white/85 transition-colors hover:border-white/50 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50";
