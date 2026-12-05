@@ -13,9 +13,9 @@ export default function ShopView({ category }: { category?: Category }) {
 
   return (
     <>
-      <section className="relative overflow-hidden bg-night px-5 pt-20 pb-10 sm:pt-28">
+      <section className="relative overflow-hidden bg-night pt-20 pb-10 sm:pt-28">
         <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-hot/15 blur-3xl" />
-        <div className="relative mx-auto max-w-7xl">
+        <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
           <Eyebrow className="text-amber">{current ? "Shop" : "Gear & merch"}</Eyebrow>
           <h1 className="mt-4 font-display text-6xl uppercase leading-[0.95] sm:text-8xl">{current?.title ?? "Shop"}</h1>
           <p className="mt-5 max-w-2xl text-lg text-white/70">
