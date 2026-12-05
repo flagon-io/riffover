@@ -27,7 +27,7 @@ const modes = [
       "Scores are kept per version, and the song's best says which one it was set on",
       "The audio stays on your PC and is gone once the chart is built",
     ],
-    soon: "Coming next: RECORD, where you play over any song and it writes your own chart, PUBLISH, to share a version on Explore, and a chart editor for your mouse or guitar.",
+    soon: "Coming next: PUBLISH, to share a version on Explore, and a chart editor for your mouse or guitar.",
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {

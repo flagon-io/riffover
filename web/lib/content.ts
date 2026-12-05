@@ -9,7 +9,7 @@ export const features = [
   {
     color: lanes.red,
     title: "Studio learns in one listen",
-    body: "Open STUDIO with a song playing, open CREATE and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. Coming next: RECORD, which turns what you play over a song into your own chart, and a chart editor.",
+    body: "Open STUDIO with a song playing, open CREATE and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. Or choose RECORD, riff over the song, and what you played becomes your own chart.",
   },
   {
     color: lanes.yellow,
@@ -117,9 +117,10 @@ export const howChapters = [
     points: [
       "Scores are kept per version, and the song's best says which version it was set on",
       "Deleting asks first; deleting a song's last version removes the song",
+      "RECORD a take over the song and save it as a version too",
       "GET CHART instead, when a source already has a chart for that recording",
     ],
-    soon: "Coming next: RECORD (play over a song and every take becomes a version), PUBLISH (share a version on Explore, signed in) and a chart editor.",
+    soon: "Coming next: PUBLISH (share a version on Explore, signed in) and a chart editor.",
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {
@@ -206,7 +207,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "What are PLAY, STUDIO and EXPLORE?",
-    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open CREATE and choose AUTO CHART, or GET CHART when a source already has one for that recording. Every chart you make is kept as a version, so charting again never loses the one you had: YOUR CHARTS lets you pick the version you play and delete the rest. STUDIO is also the only screen that shows what your music app is playing. Coming to STUDIO next: RECORD, where you play over any song and Riffover writes down what you play as your own chart, PUBLISH, to share a version on Explore, and a chart editor for your mouse or guitar. EXPLORE is for finding and managing songs: free songs that play right in Riffover, charts from every source you've added (rated by the players who finished them), and ON THIS PC, everything Riffover keeps, biggest first, to clear space.",
+    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open CREATE and choose AUTO CHART, or GET CHART when a source already has one for that recording. Every chart you make is kept as a version, so charting again never loses the one you had: YOUR CHARTS lets you pick the version you play and delete the rest. STUDIO is also the only screen that shows what your music app is playing. RECORD lets you riff over any song: Riffover writes down everything you play, and the take you save becomes your own chart, with Hard, Medium and Easy made from it. Coming to STUDIO next: PUBLISH, to share a version on Explore, and a chart editor for your mouse or guitar. EXPLORE is for finding and managing songs: free songs that play right in Riffover, charts from every source you've added (rated by the players who finished them), and ON THIS PC, everything Riffover keeps, biggest first, to clear space.",
   },
   {
     q: "Will it run on my PC?",

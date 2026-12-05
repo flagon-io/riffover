@@ -41,6 +41,7 @@ export const releases: Release[] = [
           "Drum parts from the mix: kick, snare, hi-hat, toms and cymbals.",
           "Every chart records which charter version and game build made it, so older charts are offered a re-learn.",
           "Re-learn or forget any song from the setlist; your scores stay.",
+          "RECORD in STUDIO: riff over any song and everything you play is written down. Save the take you like as a version, with Hard, Medium and Easy made from it and, if you ask, notes lined up to the beat.",
         ],
       },
       {
@@ -124,8 +125,7 @@ export const releases: Release[] = [
       {
         area: "Coming",
         items: [
-          "RECORD in STUDIO: play over any song and get your own chart from what you played, with every take kept as a version and, if you ask, notes lined up to the beat.",
-          "Recorded takes and edits kept as versions too, and, signed in, PUBLISH: put the version you choose on Explore, and publish a newer one whenever you like.",
+          "Edits kept as versions too, and, signed in, PUBLISH: put the version you choose on Explore, and publish a newer one whenever you like.",
           "A chart editor in STUDIO: fix notes with your mouse or guitar, test from any spot, share on Explore.",
           "Drum kit controllers and vocals.",
         ],
