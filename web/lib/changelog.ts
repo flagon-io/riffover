@@ -60,6 +60,7 @@ export const releases: Release[] = [
           "STUDIO is where new charts start: CREATE has AUTO CHART and GET CHART for what's playing, and only STUDIO shows what your music app is playing.",
           "Charting a song again makes a new version and keeps the one you had. YOUR CHARTS in STUDIO lists every version: pick the one PLAY uses, delete the ones you don't need, and see the space each takes.",
           "Scores are kept per version, and a song's best says which version it was set on, so a higher score on an older version stays visible.",
+          "EXPLORE's ON THIS PC tab lists everything Riffover keeps on your PC, biggest first, with its size and the total: play it, open its versions, or delete it (press twice) with a mouse, keyboard, guitar or controller.",
           "A new look: buttons, cards and the HUD share Riffover's cut corners.",
           "Long menus scroll, following your focus, so Settings never runs under the footer.",
         ],

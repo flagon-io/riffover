@@ -47,6 +47,8 @@ If a source on EXPLORE already has a chart for that exact recording, CREATE also
 
 **YOUR CHARTS** lists every song you've charted. Charting one again makes a new version and keeps the old one: open a song to see its versions, choose **USE THIS ONE** on the one PLAY should use, or **DELETE** the ones you don't need (press it twice; never the one in use). Each version keeps its own scores, and the song's best says which version it was set on.
 
+To clear space, open EXPLORE's **ON THIS PC** tab: everything Riffover keeps, biggest first, with its size. Select a song and press **Delete** (`Del`, or Select on a guitar or controller) twice. Your scores stay.
+
 The rows marked COMING SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart) and **EDIT A CHART**. Select one to read what it will do.
 
 ### From EXPLORE
