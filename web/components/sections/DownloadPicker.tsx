@@ -36,7 +36,7 @@ const noop = () => () => {};
 
 // Phones: full-width buttons with slightly tighter type, so "Pre-alpha installer · 61 MB" stays on one line at 360px.
 const button =
-  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-md px-4 text-[13px] font-bold uppercase tracking-[0.05em] sm:w-auto sm:min-w-52 sm:px-6 sm:text-sm sm:tracking-[0.08em]";
+  "inline-flex h-12 w-full items-center justify-center gap-2 cut px-4 text-[13px] font-bold uppercase tracking-[0.05em] sm:w-auto sm:min-w-52 sm:px-6 sm:text-sm sm:tracking-[0.08em]";
 
 /** An OS toggle that starts on yours, and what you can get for the one selected. */
 export default function DownloadPicker({
@@ -57,9 +57,9 @@ export default function DownloadPicker({
   const current = systems.find((s) => s.id === os) ?? systems[0];
 
   return (
-    <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-white/12 bg-panel/70 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)]">
+    <div className="mx-auto max-w-3xl overflow-hidden cut-xl border border-white/12 bg-panel/70 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
-        <div role="tablist" aria-label="Operating system" className="flex w-full rounded-full bg-black/40 p-1 sm:w-auto">
+        <div role="tablist" aria-label="Operating system" className="cut flex w-full bg-black/40 p-1 sm:w-auto">
           {systems.map((s) => {
             const on = s.id === os;
             return (
@@ -69,7 +69,7 @@ export default function DownloadPicker({
                 role="tab"
                 aria-selected={on}
                 onClick={() => setChosen(s.id)}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-[13px] font-semibold transition-colors sm:flex-none sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-sm ${
+                className={`flex flex-1 items-center justify-center gap-1.5 cut-sm px-2 py-2 text-[13px] font-semibold transition-colors sm:flex-none sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-sm ${
                   on ? "bg-white text-black" : s.supported ? "text-white/75 hover:text-white" : "text-white/60 hover:text-white/80"
                 }`}
               >
@@ -95,7 +95,7 @@ export default function DownloadPicker({
                   href={o.href}
                   rel="noopener"
                   className={`${button} transition-all hover:-translate-y-0.5 ${
-                    o.primary ? "bg-amber text-black hover:bg-amber-hot" : "border border-white/25 hover:border-white/60 hover:bg-white/5"
+                    o.primary ? "cut-chip bg-amber text-black hover:bg-amber-hot" : "border border-white/25 hover:border-white/60 hover:bg-white/5"
                   }`}
                 >
                   {o.label}

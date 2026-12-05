@@ -33,13 +33,13 @@ export default function Changelog() {
             <div className="sm:pt-1">
               <p className="font-display text-4xl text-white">v{r.version}</p>
               <p
-                className={`mt-2 inline-flex items-center gap-2 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${r.status === "released" ? "bg-lane-green/15 text-lane-green" : "bg-amber/10 text-amber"}`}
+                className={`mt-2 inline-flex items-center gap-2 whitespace-nowrap cut-xs px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${r.status === "released" ? "bg-lane-green/15 text-lane-green" : "bg-amber/10 text-amber"}`}
               >
                 <span className={`size-1.5 rounded-full ${r.status === "released" ? "bg-lane-green" : "animate-pulse bg-amber"}`} />
                 {r.status === "released" && r.date ? new Date(r.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "In development"}
               </p>
             </div>
-            <article className="rounded-2xl border border-white/10 bg-panel/60 p-7 sm:p-8">
+            <article className="panel p-7 sm:p-8">
               <h2 className="text-2xl font-bold uppercase tracking-tight">{r.title}</h2>
               <p className="mt-2 leading-relaxed text-white/65">{r.summary}</p>
               <div className="mt-6 space-y-6">

@@ -58,7 +58,7 @@ export default function Setlist() {
           <div key={ci} className={`w-36 shrink-0 sm:w-44 ${ci < 2 || ci >= COLUMNS - 2 ? "max-sm:hidden" : ""}`}>
             <div className={`flex flex-col gap-4 ${ci % 2 ? "animate-marquee-down" : "animate-marquee-up"}`}>
               {[...col, ...col].map((s, i) => (
-                <div key={i} className="aspect-square rounded-md shadow-2xl ring-1 ring-white/10" style={s} />
+                <div key={i} className="aspect-square cut-sm shadow-2xl ring-1 ring-white/10" style={s} />
               ))}
             </div>
           </div>

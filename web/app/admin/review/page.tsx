@@ -59,7 +59,7 @@ async function Queue() {
       </p>
       <ul className="space-y-6">
         {pending.map((l) => (
-          <li key={l.id} className="rounded-2xl border border-white/10 bg-panel/70 p-5 sm:p-8">
+          <li key={l.id} className="panel p-5 sm:p-8">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="text-2xl font-bold uppercase tracking-tight">
                 <Link href={`/discover/${l.id}`} className="hover:text-amber">

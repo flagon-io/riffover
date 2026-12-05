@@ -10,7 +10,7 @@ export default function Features({ as = "h2" }: { as?: HeadingLevel }) {
       {/* Dividers are real borders on each cell (left + top), so each one is painted by the cell after it and
           a neighbor's pixel-snapped background can't cover it. The grid overhangs left/top by 1px so the outer
           edge's copies are clipped. A gap-px over a colored background drops lines at fractional widths. */}
-      <div className="mx-auto mt-16 max-w-6xl overflow-hidden rounded-2xl border border-neutral-300">
+      <div className="mx-auto mt-16 max-w-6xl overflow-hidden cut-xl border border-neutral-300">
         <div className="-ml-px -mt-px grid sm:grid-cols-2 lg:grid-cols-3">
         {features.map((f, i) => (
           <article

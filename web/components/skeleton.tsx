@@ -62,7 +62,7 @@ export function SkeletonField({ label, hint, className }: { label: string; hint?
       <span className="block text-xs font-bold uppercase tracking-[0.14em]">
         <SkeletonText>{label}</SkeletonText>
       </span>
-      <SkeletonBlock className="h-12 w-full" />
+      <SkeletonBlock className="cut-sm h-12 w-full" />
       {hint && (
         <p className="text-sm leading-relaxed">
           <SkeletonText>{hint}</SkeletonText>

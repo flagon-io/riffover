@@ -88,7 +88,7 @@ function Filters({ active }: { active?: Category }) {
               <Link
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${
+                className={`inline-flex h-9 items-center gap-2 cut-sm px-4 text-xs font-bold uppercase tracking-[0.12em] transition-colors ${
                   on ? "bg-amber text-black" : "border border-white/20 text-white/75 hover:border-white/50 hover:text-white"
                 }`}
               >
@@ -117,7 +117,7 @@ function Guide() {
       </h2>
       <ul className="mt-4 grid gap-4 md:grid-cols-3">
         {points.map(([setup, title, body]) => (
-          <li key={title} className="flex flex-col rounded-2xl bg-white p-6 ring-1 ring-neutral-200">
+          <li key={title} className="flex flex-col cut-xl bg-white p-6 ring-1 ring-neutral-200">
             <p className="font-bold uppercase tracking-tight">{title}</p>
             <p className="mt-2 text-sm leading-relaxed text-neutral-600">{body}</p>
             {setup && (
@@ -136,10 +136,10 @@ function ProductCard({ p }: { p: Product }) {
   const main = p.variants[0];
   return (
     <article className="group flex h-full flex-col">
-      <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-2xl bg-[#ececef] ring-1 ring-neutral-200 transition-transform duration-300 group-hover:-translate-y-1">
+      <div className="relative grid aspect-[4/3] place-items-center overflow-hidden cut-xl bg-[#ececef] ring-1 ring-neutral-200 transition-transform duration-300 group-hover:-translate-y-1">
         <Art p={p} />
         {p.soon && (
-          <span className="absolute top-4 left-4 rounded-full bg-amber px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black">
+          <span className="absolute top-4 left-4 cut-xs bg-amber px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black">
             Coming soon
           </span>
         )}
@@ -167,7 +167,7 @@ function ProductCard({ p }: { p: Product }) {
                 href={v.href}
                 target="_blank"
                 rel="sponsored noopener"
-                className="inline-flex h-8 items-center gap-2 rounded-full border border-neutral-300 px-3 text-xs font-bold text-neutral-700 hover:border-neutral-950"
+                className="inline-flex h-8 items-center gap-2 cut-xs border border-neutral-300 px-3 text-xs font-bold text-neutral-700 hover:border-neutral-950"
               >
                 <span className="size-3 rounded-full ring-1 ring-black/20" style={{ background: v.body }} />
                 {v.label}
@@ -182,12 +182,12 @@ function ProductCard({ p }: { p: Product }) {
               href={main.href}
               target="_blank"
               rel="sponsored noopener"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-neutral-950 px-5 text-xs font-bold uppercase tracking-[0.08em] text-white transition-all hover:-translate-y-0.5 hover:bg-black"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 cut bg-neutral-950 px-5 text-xs font-bold uppercase tracking-[0.08em] text-white transition-all hover:-translate-y-0.5 hover:bg-black"
             >
               Check price on Amazon <span aria-hidden="true">↗</span>
             </a>
           ) : (
-            <span className="inline-flex h-11 w-full items-center justify-center rounded-md border border-neutral-300 text-xs font-bold uppercase tracking-[0.08em] text-neutral-600">
+            <span className="inline-flex h-11 w-full items-center justify-center cut border border-neutral-300 text-xs font-bold uppercase tracking-[0.08em] text-neutral-600">
               Not for sale yet
             </span>
           )}
@@ -203,7 +203,7 @@ function SetupChip({ setup }: { setup: Setup }) {
       ? { c: "#157a41", bg: "#e3f6ea", label: "Default layout · no setup expected" }
       : { c: "#7a5300", bg: "#fdf1d3", label: "Bind once in Riffover" };
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold" style={{ color: s.c, background: s.bg }}>
+    <span className="inline-flex items-center gap-1.5 cut-xs px-2.5 py-1 text-xs font-bold" style={{ color: s.c, background: s.bg }}>
       <span className="size-1.5 rounded-full" style={{ background: s.c }} />
       {s.label}
     </span>
@@ -256,7 +256,7 @@ function Spec({ p, large = false }: { p: Product; large?: boolean }) {
 
 function Badge({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <span className={`rounded-full bg-amber px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black ${className}`}>
+    <span className={`cut-xs bg-amber px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] text-black ${className}`}>
       {children}
     </span>
   );
@@ -266,7 +266,7 @@ function Badge({ children, className = "" }: { children: ReactNode; className?: 
 function Featured({ p }: { p: Product }) {
   return (
     <section className="mx-auto max-w-7xl px-5 pt-14 sm:px-8 sm:pt-16" aria-labelledby="featured-title">
-      <div className="grid overflow-hidden rounded-3xl bg-white ring-1 ring-neutral-200 lg:grid-cols-[1.15fr_1fr]">
+      <div className="grid overflow-hidden cut-xl bg-white ring-1 ring-neutral-200 lg:grid-cols-[1.15fr_1fr]">
         <div className="relative aspect-[4/3] lg:aspect-auto lg:min-h-[30rem]">
           {p.photo ? (
             <>
@@ -286,7 +286,7 @@ function Featured({ p }: { p: Product }) {
           <p className="mt-4 leading-relaxed text-neutral-600">{p.blurb}</p>
           <ul className="mt-7 space-y-3">
             {p.variants.map((v) => (
-              <li key={v.href} className="flex flex-col gap-3 rounded-xl border border-neutral-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <li key={v.href} className="flex flex-col gap-3 cut-lg border border-neutral-200 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-bold uppercase tracking-tight">{v.label} edition</p>
                   {(v.setup ?? p.setup) && <SetupPill setup={(v.setup ?? p.setup)!} tested={v.tested} />}
@@ -295,7 +295,7 @@ function Featured({ p }: { p: Product }) {
                   href={v.href}
                   target="_blank"
                   rel="sponsored noopener"
-                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-neutral-950 px-5 text-xs font-bold uppercase tracking-[0.08em] text-white transition-all hover:-translate-y-0.5 hover:bg-black"
+                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 cut bg-neutral-950 px-5 text-xs font-bold uppercase tracking-[0.08em] text-white transition-all hover:-translate-y-0.5 hover:bg-black"
                 >
                   Check price <span aria-hidden="true">↗</span>
                 </a>
@@ -327,7 +327,7 @@ function Tee() {
 function Stickers() {
   return (
     <div className="relative grid h-[70%] w-[78%] place-items-center">
-      <div className="absolute top-[12%] left-[6%] -rotate-6 rounded-2xl bg-neutral-950 px-6 py-5 shadow-xl ring-4 ring-white">
+      <div className="absolute top-[12%] left-[6%] -rotate-6 cut-lg bg-neutral-950 px-6 py-5 shadow-xl ring-4 ring-white">
         <Wordmark detail="flat" className="h-10 w-auto" />
       </div>
       <div className="absolute right-[6%] bottom-[10%] grid size-28 rotate-6 place-items-center rounded-full bg-neutral-950 shadow-xl ring-4 ring-white">

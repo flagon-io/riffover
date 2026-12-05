@@ -15,7 +15,7 @@ export default function ReviewQueueSkeleton() {
       </div>
       <div className="space-y-6">
         {[0, 1].map((n) => (
-          <div key={n} className="rounded-2xl border border-white/10 bg-panel/70 p-5 sm:p-8">
+          <div key={n} className="panel p-5 sm:p-8">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <SkeletonLine className="text-2xl font-bold" width="16rem" />
               <SkeletonLine className="text-sm" width="10rem" />
@@ -29,7 +29,7 @@ export default function ReviewQueueSkeleton() {
               ))}
             </div>
             <SkeletonLine className="mt-4 text-sm" width="80%" />
-            <div className="mt-4 divide-y divide-white/10 rounded-xl border border-white/10">
+            <div className="mt-4 divide-y divide-white/10 cut-lg border border-white/10">
               {[0, 1].map((f) => (
                 <div key={f} className="px-4 py-3">
                   <SkeletonLine width="12rem" />

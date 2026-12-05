@@ -162,7 +162,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
             Search
           </label>
           <div className="group/search relative mt-1">
-            <Search className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-white/60 group-focus-within/search:text-amber" aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/60 group-focus-within/search:text-amber" aria-hidden="true" />
             <input
               id={searchId}
               type="search"
@@ -171,13 +171,13 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
               placeholder="Title, artist or charter"
               autoComplete="off"
               spellCheck={false}
-              className="h-11 w-full appearance-none border-0 border-b-2 border-white/20 bg-transparent pr-8 pl-7 font-mono text-[15px] tracking-[0.02em] text-white shadow-none ring-0 outline-none placeholder:text-white/40 focus:border-amber focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
+              className="cut-sm h-11 w-full appearance-none border border-white/15 bg-black/30 pr-9 pl-10 font-mono text-[15px] tracking-[0.02em] text-white shadow-none ring-0 transition-colors placeholder:text-white/45 hover:border-white/30 focus:border-amber focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber [&::-webkit-search-cancel-button]:hidden"
             />
             {s.q && (
               <button
                 type="button"
                 onClick={() => update({ ...s, q: "", page: 1 })}
-                className="absolute top-1/2 right-0 -translate-y-1/2 p-1 text-white/55 hover:text-white"
+                className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-white/60 hover:text-white"
                 aria-label="Clear the search"
               >
                 <X className="size-4" />
@@ -201,7 +201,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
               </span>
               Filters
               {panelCount > 0 && (
-                <span className="bg-amber px-1.5 py-0.5 font-mono text-[11px] text-ink" aria-hidden="true">
+                <span className="cut-xs bg-amber px-1.5 py-0.5 font-mono text-[11px] text-ink" aria-hidden="true">
                   {panelCount}
                 </span>
               )}
@@ -236,7 +236,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
               >
                 Clear all
               </button>
-              <button type="button" onClick={() => setPanelOpen(false)} className="eyebrow inline-flex h-10 items-center gap-2 bg-amber px-4 text-[12px] font-semibold text-ink hover:bg-amber-hot">
+              <button type="button" onClick={() => setPanelOpen(false)} className="cut cut-chip eyebrow inline-flex h-10 items-center gap-2 bg-amber px-4 text-[12px] font-semibold text-ink hover:bg-amber-hot">
                 Show {results.length} {results.length === 1 ? "listing" : "listings"}
               </button>
             </SheetFooter>
@@ -251,13 +251,13 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
             <Select value={s.sort} onValueChange={(v) => update({ ...s, sort: v as MarketSort, page: 1 })}>
               <SelectTrigger
                 aria-labelledby={`${searchId}-sort`}
-                className="eyebrow mt-1 h-11 min-w-32 rounded-none border-0 border-b-2 border-white/20 bg-transparent px-0 text-[12px] text-white shadow-none hover:border-white/40 focus-visible:border-amber focus-visible:ring-0 dark:bg-transparent dark:hover:bg-transparent [&_svg]:text-white/60"
+                className="eyebrow mt-1 h-11 min-w-36 border-white/15 bg-black/30 px-3 text-[12px] text-white shadow-none hover:border-white/30 focus-visible:border-amber focus-visible:ring-0 data-[size=default]:h-11 dark:bg-black/30 dark:hover:bg-black/30 [&_svg]:text-white/60"
               >
                 <SelectValue>{SORTS.find((o) => o.value === s.sort)?.label}</SelectValue>
               </SelectTrigger>
-              <SelectContent className="rounded-none border-white/10 bg-popover text-white">
+              <SelectContent className="border-white/10 bg-popover text-white">
                 {SORTS.map((o) => (
-                  <SelectItem key={o.value} value={o.value} className="eyebrow rounded-none text-[12px] focus:bg-amber focus:text-ink">
+                  <SelectItem key={o.value} value={o.value} className="eyebrow text-[12px] focus:bg-amber focus:text-ink">
                     {o.label}
                   </SelectItem>
                 ))}
@@ -276,7 +276,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
                 key={v}
                 value={v}
                 aria-label={v === "grid" ? "Grid view" : "List view"}
-                className="size-10 rounded-none text-white/55 hover:bg-white/5 hover:text-white focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-amber data-[state=on]:bg-white/10 data-[state=on]:text-amber"
+                className="size-11 text-white/55 hover:bg-white/5 hover:text-white focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-amber data-[state=on]:bg-white/10 data-[state=on]:text-amber"
               >
                 {v === "grid" ? <LayoutGrid /> : <List />}
               </ToggleGroupItem>
@@ -422,7 +422,7 @@ function MetaLine({ item, className }: { item: MarketItem; className?: string })
 function GridItem({ item, norms, priority }: { item: MarketItem; norms: Norms; priority: boolean }) {
   return (
     <Link href={item.href} className="group block outline-none focus-visible:outline-none">
-      <div className="relative transition-[outline-color] group-hover:outline-2 group-hover:outline-amber group-focus-visible:outline-2 group-focus-visible:outline-amber">
+      <div className="cut-lg relative overflow-hidden outline-offset-3 transition-[outline-color] group-hover:outline-2 group-hover:outline-amber group-focus-visible:outline-2 group-focus-visible:outline-amber">
         <Cover item={item} size="sm" priority={priority} />
         {item.kind !== norms.kind && <KindTag kind={item.kind} className="absolute top-0 left-0" />}
       </div>
@@ -439,7 +439,7 @@ function GridItem({ item, norms, priority }: { item: MarketItem; norms: Norms; p
 function ListItem({ item, norms }: { item: MarketItem; norms: Norms }) {
   return (
     <Link href={item.href} className="band-row flex items-center gap-4 py-3 pr-6 outline-none focus-visible:outline-none sm:gap-6">
-      <span className="w-14 shrink-0 sm:w-16">
+      <span className="cut-sm w-14 shrink-0 overflow-hidden sm:w-16">
         <Cover item={item} size="sm" />
       </span>
       <span className="min-w-0 flex-1">
@@ -474,7 +474,7 @@ function EmptyState({ anything, onClear }: { anything: boolean; onClear: () => v
         {anything ? "No listings match all of that. Take a filter off, or start over." : "No listings yet. Check back soon, or share a song of your own."}
       </p>
       {anything && (
-        <button type="button" onClick={onClear} className="eyebrow mt-6 inline-flex h-10 items-center gap-2 bg-amber px-4 text-[12px] font-semibold text-ink hover:bg-amber-hot">
+        <button type="button" onClick={onClear} className="cut cut-chip eyebrow mt-6 inline-flex h-10 items-center gap-2 bg-amber px-4 text-[12px] font-semibold text-ink hover:bg-amber-hot">
           Clear all
         </button>
       )}

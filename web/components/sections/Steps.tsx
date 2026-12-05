@@ -12,7 +12,7 @@ export default function Steps({ as = "h2" }: { as?: HeadingLevel }) {
       <p className="reveal mx-auto mt-6 max-w-2xl text-center text-base leading-relaxed text-neutral-700 sm:text-lg">{stepsIntro}</p>
       <ol className="mx-auto mt-12 grid max-w-6xl gap-6 sm:mt-16 md:grid-cols-3">
         {steps.map((s, i) => (
-          <li key={s.title} className="reveal group flex flex-col overflow-hidden rounded-2xl bg-neutral-950 text-white">
+          <li key={s.title} className="reveal group flex flex-col overflow-hidden cut-xl bg-neutral-950 text-white">
             <div className="relative aspect-[4/3] overflow-hidden border-b border-white/10 bg-[radial-gradient(80%_70%_at_50%_100%,#22163a,#0b0812)]">
               {visuals[i]}
             </div>
@@ -91,8 +91,8 @@ function CountIn() {
 
       <div className="absolute inset-x-7 top-6 flex flex-col gap-6">
         {/* The music app's now-playing card */}
-        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/70 p-3 sm:bg-black/55 sm:backdrop-blur-sm">
-          <div className="size-11 shrink-0 rounded-md bg-[linear-gradient(135deg,#ff2e88,#8b5cf6_55%,#ffb020)]" />
+        <div className="flex items-center gap-3 cut-lg border border-white/10 bg-black/70 p-3 sm:bg-black/55 sm:backdrop-blur-sm">
+          <div className="size-11 shrink-0 cut-sm bg-[linear-gradient(135deg,#ff2e88,#8b5cf6_55%,#ffb020)]" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-sm font-bold">Your song</span>

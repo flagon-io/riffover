@@ -58,7 +58,7 @@ export function ListingHero({ item }: { item: MarketItem }) {
   ];
   return (
     <header className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12 lg:gap-16">
-      <div className="relative self-start">
+      <div className="cut-xl relative self-start overflow-hidden">
         <Cover item={item} priority />
         <KindTag kind={item.kind} className="absolute top-0 left-0 h-7 px-3 text-[11px]" />
       </div>

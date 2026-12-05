@@ -20,12 +20,12 @@ export const difficultyColor: Record<Difficulty, string> = {
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-/** "SONG" on amber or "CHART" on blue, square: sits on a cover's corner or in a row. */
+/** "SONG" on amber or "CHART" on blue, in the small cut: sits on a cover's corner (where the cover's own cut trims it) or in a row. */
 export function KindTag({ kind, className }: { kind: MarketItem["kind"]; className?: string }) {
   return (
     <span
       className={cn(
-        "eyebrow inline-flex h-6 items-center px-2 text-[10px] font-semibold tracking-[0.2em]",
+        "cut-xs eyebrow inline-flex h-6 items-center px-2 text-[10px] font-semibold tracking-[0.2em]",
         kind === "song" ? "bg-amber text-ink" : "bg-lane-blue text-ink",
         className,
       )}
@@ -59,7 +59,7 @@ export function chartLine(i: Pick<MarketItem, "chartOrigin" | "charter">) {
 export function KeepBadge({ license, className }: { license: MarketItem["license"]; className?: string }) {
   const kind = freeToKeep(license.id);
   if (!kind) return null;
-  const classes = cn("eyebrow inline-flex items-center gap-2 border-l-2 border-lane-green bg-lane-green/10 py-1.5 pr-3 pl-2.5 text-[10px] font-semibold text-lane-green", className);
+  const classes = cn("cut-xs cut-flush-tl eyebrow inline-flex items-center gap-2 border-l-2 border-lane-green bg-lane-green/10 py-1.5 pr-3 pl-2.5 text-[10px] font-semibold text-lane-green", className);
   const body = (
     <>
       <span className="size-1.5 shrink-0 bg-lane-green" aria-hidden="true" />

@@ -62,7 +62,7 @@ function GameHud({ song }: { song: Song }) {
         <span className="block text-[9px] uppercase tracking-[0.2em] text-white/50">Demo song</span>
       </div>
       <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
-        <div className="flex items-center gap-2 rounded-md border border-white/15 bg-black/55 px-2 py-1">
+        <div className="flex items-center gap-2 cut-sm border border-white/15 bg-black/55 px-2 py-1">
           <span className="text-[8px] uppercase tracking-[0.2em] text-white/50">Score</span>
           <span ref={score} className="text-sm tabular-nums tracking-wider text-amber" />
         </div>
@@ -71,7 +71,7 @@ function GameHud({ song }: { song: Song }) {
             ref={mult}
             className="grid size-9 place-items-center rounded-full border-2 border-amber bg-black/60 font-display text-base text-amber"
           />
-          <div className="rounded-md border border-white/15 bg-black/55 px-2 py-0.5">
+          <div className="cut-sm border border-white/15 bg-black/55 px-2 py-0.5">
             <span className="block text-[8px] uppercase tracking-[0.2em] text-white/50">Streak</span>
             <span ref={streak} className="block text-sm tabular-nums" />
           </div>

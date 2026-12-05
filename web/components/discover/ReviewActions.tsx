@@ -47,7 +47,7 @@ export default function ReviewActions({ id }: { id: string }) {
             key={label}
             type="button"
             onClick={() => setReason(text)}
-            className={`px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] ${label === "Copyright" ? "bg-lane-red/15 text-lane-red hover:bg-lane-red/25" : "bg-white/10 text-white/80 hover:bg-white/20"}`}
+            className={`cut-sm px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] ${label === "Copyright" ? "bg-lane-red/15 text-lane-red hover:bg-lane-red/25" : "bg-white/10 text-white/80 hover:bg-white/20"}`}
           >
             {label}
           </button>

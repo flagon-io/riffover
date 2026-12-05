@@ -88,7 +88,7 @@ async function Listings() {
   return (
     <>
       {(!catalogOk || !communityOk) && (
-        <p role="status" className="mb-8 border-l-2 border-amber bg-amber/5 py-3 pr-4 pl-4 text-sm text-white/80">
+        <p role="status" className="cut cut-flush-tl mb-8 border-l-2 border-amber bg-amber/5 py-3 pr-4 pl-4 text-sm text-white/80">
           {!catalogOk && !communityOk
             ? "Discover can't be reached right now. Try again in a minute."
             : !catalogOk

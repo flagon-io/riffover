@@ -407,9 +407,138 @@ details[open] .faq-icon {
   }
 }
 
+/* ---------- The cut: Riffover's signature shape (shared with the game: game/src/UI/Cut.cs) ----------
+   A near-rectangle with its top-left and bottom-right corners cut off at 45°. Buttons, cards, panels,
+   inputs, chips, keycaps and the focus band all use it, so the whole site reads as one console front end.
+
+   - Size: --cut is the length of the cut along each edge. Small and proportional, never chunky:
+       cut-xs 4px (chips, keycaps, tags) · cut-sm 6px (small buttons, inputs) · cut 9px (buttons)
+       cut-lg 12px (cards, panels) · cut-xl 16px (big feature panels).
+   - Flush: a corner that sits against something (an edge it bleeds off, the column it lines up with, the
+     next item in a joined group) stays square: cut-flush-tl, cut-flush-br.
+   - The accent: cut-chip echoes the cut-off piece as a small detached triangle tucked into the bottom-right
+     corner, about half the cut's size, so a clear gap runs between it and the cut. It marks what's live: primary actions, the focused card, the focus band.
+
+   corner-shape: bevel draws it for real, so borders run crisp along the cut, and focus outlines, rings and
+   shadows follow the shape. Browsers without it get the same silhouette from a clip-path (the 1px border
+   and the outline lose the short diagonal, nothing else). --cut and the flush factors don't inherit, so a
+   card's cut never leaks into the buttons inside it. */
+
+@property --cut {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 9px;
+}
+@property --cut-tl {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --cut-br {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@utility cut {
+  border-radius: calc(var(--cut) * var(--cut-tl)) 0 calc(var(--cut) * var(--cut-br)) 0;
+  corner-shape: bevel;
+}
+@utility cut-xs {
+  --cut: 4px;
+  border-radius: calc(var(--cut) * var(--cut-tl)) 0 calc(var(--cut) * var(--cut-br)) 0;
+  corner-shape: bevel;
+}
+@utility cut-sm {
+  --cut: 6px;
+  border-radius: calc(var(--cut) * var(--cut-tl)) 0 calc(var(--cut) * var(--cut-br)) 0;
+  corner-shape: bevel;
+}
+@utility cut-lg {
+  --cut: 12px;
+  border-radius: calc(var(--cut) * var(--cut-tl)) 0 calc(var(--cut) * var(--cut-br)) 0;
+  corner-shape: bevel;
+}
+@utility cut-xl {
+  --cut: 16px;
+  border-radius: calc(var(--cut) * var(--cut-tl)) 0 calc(var(--cut) * var(--cut-br)) 0;
+  corner-shape: bevel;
+}
+@utility cut-flush-tl {
+  --cut-tl: 0;
+}
+@utility cut-flush-br {
+  --cut-br: 0;
+}
+
+/* The accent chip: the cut-off piece at about half size, tucked into the corner past the cut. Its color is --chip (amber by default). */
+@utility cut-chip {
+  position: relative;
+  &::after {
+    --cut: inherit;
+    content: "";
+    position: absolute;
+    right: calc(-1 * var(--chip-border, 0px));
+    bottom: calc(-1 * var(--chip-border, 0px));
+    width: calc(var(--cut) * 0.55);
+    aspect-ratio: 1;
+    background: var(--chip, var(--color-amber));
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    pointer-events: none;
+    transition: translate 160ms ease-out;
+  }
+}
+
+/* A panel: the dark card that holds a form, a settings section or a block of copy. Cut large, a hairline
+   border along every edge and both cuts, and a quiet chip at its bottom-right corner (white, not amber:
+   amber chips are kept for what's live, the main action and the focused row). */
+@utility panel {
+  --cut: 12px;
+  --chip-border: 1px;
+  position: relative;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: var(--cut) 0 var(--cut) 0;
+  corner-shape: bevel;
+  background: color-mix(in srgb, var(--color-panel), transparent 30%);
+  &::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: calc(var(--cut) * 0.55);
+    aspect-ratio: 1;
+    background: var(--chip, rgb(255 255 255 / 0.28));
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    pointer-events: none;
+  }
+}
+
+@supports not (corner-shape: bevel) {
+  .cut,
+  .cut-xs,
+  .cut-sm,
+  .cut-lg,
+  .cut-xl,
+  .panel,
+  .keycap,
+  .band-row::before,
+  .band-target::before,
+  .band {
+    border-radius: 0;
+    clip-path: polygon(
+      calc(var(--cut) * var(--cut-tl)) 0,
+      100% 0,
+      100% calc(100% - var(--cut) * var(--cut-br)),
+      calc(100% - var(--cut) * var(--cut-br)) 100%,
+      0 100%,
+      0 calc(var(--cut) * var(--cut-tl))
+    );
+  }
+}
+
 /* ---------- Console language: the game's menus (game/src/UI/Console.cs), on the web ----------
-   Flat type on the dark stage: tracked mono eyebrows, Anton headings, thin full-width rules, and a
-   solid amber band with a slanted right edge for the selected row. Corners stay square. */
+   Flat type on the dark stage: tracked mono eyebrows, Anton headings, thin full-width rules, and a solid
+   amber band in the cut shape for the selected row. */
 
 @utility eyebrow {
   font-family: var(--font-mono);
@@ -424,16 +553,21 @@ details[open] .faq-icon {
   border-color: rgb(255 255 255 / 0.1);
 }
 
-/* The amber selection band: slanted right edge, with a soft glow. */
+/* The amber selection band, in the cut shape with a light catch along its top. */
 @utility band {
+  --cut: 8px;
   background: var(--color-amber);
   color: #0b0710;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.9rem) 100%, 0 100%);
+  border-radius: calc(var(--cut) * var(--cut-tl)) 0 calc(var(--cut) * var(--cut-br)) 0;
+  corner-shape: bevel;
+  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.4);
 }
 
 /* A row that lights the band on hover, keyboard focus or selection, like a menu row in the game: put
-   .band-row on the row itself, or .band-target inside a .group (a card whose text area lights up). Text in
-   the band turns ink; [data-tone] bits (colored labels, density bars) go ink with it. */
+   .band-row on the row itself, or .band-target inside a .group (a card whose text area lights up). The band
+   grows in from its left edge, and its chip (the cut-off piece) settles in past the bottom-right corner.
+   Text in the band turns ink; [data-tone] bits (colored labels, density bars) go ink with it. --band-cut
+   sets the size; --band-flush: 0 squares the top-left corner where the band meets an edge. */
 .band-row,
 .band-target {
   position: relative;
@@ -441,19 +575,45 @@ details[open] .faq-icon {
   transition: color 120ms ease-out;
 }
 .band-row::before,
-.band-target::before {
+.band-target::before,
+.band-row::after,
+.band-target::after {
   content: "";
   position: absolute;
-  inset: 0 0 0 var(--band-bleed, -0.75rem);
   z-index: -1;
-  background: var(--color-amber);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 0.9rem) 100%, 0 100%);
+  pointer-events: none;
   opacity: 0;
+}
+.band-row::before,
+.band-target::before {
+  --cut: var(--band-cut, 10px);
+  --cut-tl: var(--band-flush, 1);
+  inset: 0 0 0 var(--band-bleed, -0.75rem);
+  background: var(--color-amber);
+  border-radius: calc(var(--cut) * var(--cut-tl)) 0 var(--cut) 0;
+  corner-shape: bevel;
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.4),
+    0 10px 28px -14px rgb(255 178 46 / 0.7);
   transform: scaleX(0.97);
   transform-origin: left;
   transition:
     opacity 120ms ease-out,
     transform 160ms ease-out;
+}
+/* The chip: the cut-off piece at about half size, past the band's bottom-right cut. */
+.band-row::after,
+.band-target::after {
+  right: 0;
+  bottom: 0;
+  width: calc(var(--band-cut, 10px) * 0.55);
+  aspect-ratio: 1;
+  background: var(--color-amber);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  translate: -3px -3px;
+  transition:
+    opacity 120ms ease-out,
+    translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .band-row:is(:hover, :focus-visible, [data-selected="true"]),
 .group:is(:hover, :focus-visible) .band-target {
@@ -463,6 +623,11 @@ details[open] .faq-icon {
 .group:is(:hover, :focus-visible) .band-target::before {
   opacity: 1;
   transform: none;
+}
+.band-row:is(:hover, :focus-visible, [data-selected="true"])::after,
+.group:is(:hover, :focus-visible) .band-target::after {
+  opacity: 1;
+  translate: 0 0;
 }
 .band-row:is(:hover, :focus-visible, [data-selected="true"]) [data-tone],
 .group:is(:hover, :focus-visible) .band-target [data-tone] {
@@ -479,8 +644,10 @@ details[open] .faq-icon {
   background: #0b0710 !important;
 }
 
-/* A keycap glyph, like the game's button hints: ENTER, ESC, the arrows. */
+/* A keycap glyph, like the game's button hints: ENTER, ESC, the arrows. A small cut, and a darker lip
+   along the bottom like a key's side. */
 @utility keycap {
+  --cut: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -488,7 +655,8 @@ details[open] .faq-icon {
   min-width: 1.9rem;
   height: 1.55rem;
   padding: 0 0.5rem;
-  border-radius: 3px;
+  border-radius: var(--cut) 0 var(--cut) 0;
+  corner-shape: bevel;
   background: #e6e3ea;
   color: #0b0710;
   box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.28);
@@ -500,18 +668,28 @@ details[open] .faq-icon {
   text-transform: uppercase;
 }
 
+/* Primary buttons and cards nudge their chip out a pixel on hover: the only motion the shape makes. */
+@media (hover: hover) {
+  .cut-chip:hover::after {
+    translate: 1px 1px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .band-row,
   .band-target,
   .band-row::before,
-  .band-target::before {
+  .band-target::before,
+  .band-row::after,
+  .band-target::after,
+  .cut-chip::after {
     transition: none;
   }
 }
 
 /* ---------- Skeletons (components/skeleton.tsx) ----------
-   Square blocks on the dark stage with a calm opacity pulse; no shimmer, no rounding. Each one has the
-   size of what replaces it, so nothing moves when the data arrives. Still under reduced motion. */
+   Flat blocks on the dark stage with a calm opacity pulse; no shimmer. Each one has the size and the shape
+   of what replaces it (a cover or a button carries the same cut), so nothing moves when the data arrives. Still under reduced motion. */
 
 @keyframes skeleton-pulse {
   0%,

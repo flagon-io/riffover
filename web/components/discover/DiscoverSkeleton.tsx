@@ -38,8 +38,8 @@ export default function DiscoverSkeleton() {
           <div className="min-w-[14rem] flex-1">
             <span className="eyebrow block text-[10px] text-white/50">Search</span>
             <div className="relative mt-1">
-              <Search className="pointer-events-none absolute top-1/2 left-0 size-4 -translate-y-1/2 text-white/60" />
-              <div className="flex h-11 w-full items-center border-b-2 border-white/20 pr-8 pl-7 font-mono text-[15px] tracking-[0.02em] text-white/60">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/60" />
+              <div className="cut-sm flex h-11 w-full items-center border border-white/15 bg-black/30 pr-9 pl-10 font-mono text-[15px] tracking-[0.02em] text-white/45">
                 Title, artist or charter
               </div>
             </div>
@@ -53,15 +53,15 @@ export default function DiscoverSkeleton() {
           <div className="flex items-end gap-5">
             <div>
               <span className="eyebrow block text-[10px] text-white/50">Sort</span>
-              <div className="eyebrow mt-1 flex h-11 min-w-32 items-center border-b-2 border-white/20 text-[12px] text-white">
+              <div className="cut-sm eyebrow mt-1 flex h-11 min-w-36 items-center border border-white/15 bg-black/30 px-3 text-[12px] text-white">
                 <SkeletonBlock className="h-3 w-20" />
               </div>
             </div>
             <div className="flex h-11 items-center gap-1">
-              <span className="grid size-10 place-items-center bg-white/10 text-amber">
+              <span className="cut-sm grid size-11 place-items-center bg-white/10 text-amber">
                 <LayoutGrid className="size-4" />
               </span>
-              <span className="grid size-10 place-items-center text-white/55">
+              <span className="cut-sm grid size-11 place-items-center text-white/55">
                 <List className="size-4" />
               </span>
             </div>
@@ -91,7 +91,7 @@ export default function DiscoverSkeleton() {
 export function CardSkeleton() {
   return (
     <div>
-      <SkeletonBlock className="aspect-square w-full" />
+      <SkeletonBlock className="cut-lg aspect-square w-full" />
       <div className="px-3 pt-3 pb-3">
         <SkeletonLine className="font-display text-xl leading-tight sm:text-2xl" width="80%" />
         <SkeletonLine className="mt-1 text-sm" width="65%" />

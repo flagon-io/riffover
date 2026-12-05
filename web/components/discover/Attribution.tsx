@@ -39,7 +39,7 @@ export function Attribution({ l }: { l: Listing }) {
 
 export function FileList({ l }: { l: Listing }) {
   return (
-    <ul className="divide-y divide-white/10 rounded-xl border border-white/10">
+    <ul className="divide-y divide-white/10 cut-lg border border-white/10">
       {l.files.map((f) => (
         <li key={f.role} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">

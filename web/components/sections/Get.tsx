@@ -80,7 +80,7 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
         Start a song in your music app and play along. No account needed to play, and no song packs to buy.
       </p>
 
-      <div className="reveal mx-auto mt-10 max-w-3xl rounded-2xl border-2 border-hot/70 bg-[repeating-linear-gradient(135deg,rgb(255_46_136/0.14)_0_14px,rgb(255_46_136/0.06)_14px_28px)] p-6 text-center sm:p-8">
+      <div className="reveal mx-auto mt-10 max-w-3xl cut-xl border-2 border-hot/70 bg-[repeating-linear-gradient(135deg,rgb(255_46_136/0.14)_0_14px,rgb(255_46_136/0.06)_14px_28px)] p-6 text-center sm:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.24em] text-[#ff8ac0]">Pre-alpha · unstable</p>
         <p className="mt-3 text-2xl font-bold uppercase tracking-tight sm:text-3xl">This isn&apos;t early access. It&apos;s before that.</p>
         <p className="mx-auto mt-3 max-w-xl leading-relaxed text-white/75">

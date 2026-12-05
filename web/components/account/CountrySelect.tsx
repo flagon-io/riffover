@@ -57,7 +57,7 @@ export function CountrySelect({
           <ChevronsUpDown className="size-4 shrink-0 text-white/50" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) rounded-none border-white/15 bg-popover p-0 text-white">
+      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) border-white/15 bg-popover p-0 text-white">
         <Command filter={matchCountry}>
           <CommandInput placeholder="Search countries and regions" className="text-base" />
           <CommandList id={`${id}-list`} className="max-h-72">
@@ -71,7 +71,7 @@ export function CountrySelect({
                     setValue(c.code);
                     setOpen(false);
                   }}
-                  className="rounded-none data-[selected=true]:bg-amber data-[selected=true]:text-ink"
+                  className="data-[selected=true]:bg-amber data-[selected=true]:text-ink"
                 >
                   <Check className={cn("size-4 text-current", c.code === value ? "opacity-100" : "opacity-0")} aria-hidden="true" />
                   {c.name}

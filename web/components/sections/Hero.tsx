@@ -43,7 +43,7 @@ export default function Hero() {
       <a
         href="#statement"
         aria-label="Scroll to learn more"
-        className="absolute bottom-6 left-1/2 z-10 grid size-11 -translate-x-1/2 place-items-center rounded-full bg-white text-black shadow-lg transition-transform hover:translate-y-0.5"
+        className="absolute bottom-6 left-1/2 z-10 grid size-11 -translate-x-1/2 place-items-center cut-sm bg-white text-black shadow-lg transition-transform hover:translate-y-0.5"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />

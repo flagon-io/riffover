@@ -11,7 +11,7 @@ export default function ListingSkeleton() {
   return (
     <Loading as="article" label="Loading the listing…">
       <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12 lg:gap-16">
-        <SkeletonBlock className="aspect-square w-full self-start" />
+        <SkeletonBlock className="cut-xl aspect-square w-full self-start" />
         <div className="min-w-0 md:pt-2">
           <SkeletonLine className="eyebrow" width="14rem" />
           <SkeletonLine className="mt-3 font-display text-5xl leading-[0.92] sm:text-7xl" width="70%" />
@@ -32,8 +32,8 @@ export default function ListingSkeleton() {
           <SkeletonBlock className="mt-5 h-[27px] w-72 max-w-full" />
           <div className="mt-8">
             <div className="flex flex-wrap items-center gap-3">
-              <SkeletonBlock className="h-14 w-60" />
-              <SkeletonBlock className="h-14 w-52" />
+              <SkeletonBlock className="cut h-14 w-60" />
+              <SkeletonBlock className="cut h-14 w-52" />
             </div>
             <p className="mt-4 max-w-xl text-sm">
               <SkeletonText>

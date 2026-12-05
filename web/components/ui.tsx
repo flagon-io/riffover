@@ -41,12 +41,13 @@ export function Button({ variant = "gold", size = "md", className = "", children
     lg: "h-14 px-8 text-sm",
   };
   const variants = {
-    gold: "bg-amber text-ink shadow-[0_10px_30px_-14px_rgb(255_178_46/0.8)] hover:bg-amber-hot",
-    ghost: "bg-white/[0.08] text-white ring-1 ring-white/15 ring-inset hover:bg-white/15 hover:ring-white/30",
+    gold: "cut-chip bg-amber text-ink shadow-[0_10px_30px_-14px_rgb(255_178_46/0.8)] hover:bg-amber-hot",
+    ghost: "border border-white/20 bg-white/[0.06] text-white hover:border-white/45 hover:bg-white/12",
     dark: "bg-black text-white hover:bg-neutral-800",
   };
-  // Flat, square-cornered and tracked, like the game's console buttons (PLAY, GENERATE CHART).
-  const classes = `inline-flex items-center justify-center gap-2 rounded-[3px] font-mono font-semibold uppercase tracking-[0.2em] transition-colors duration-150 ${sizes[size]} ${variants[variant]} ${className}`;
+  // Flat, tracked, in the cut shape, like the game's console buttons (PLAY, GENERATE CHART). The gold one
+  // carries the chip: the main action on any page.
+  const classes = `${size === "sm" ? "cut-sm" : "cut"} inline-flex items-center justify-center gap-2 font-mono font-semibold uppercase tracking-[0.2em] transition-colors duration-150 ${sizes[size]} ${variants[variant]} ${className}`;
   // Pages of this site go through <Link> for client-side navigation; anchors and other sites stay plain links.
   if (props.href?.startsWith("/")) {
     const { href, ...rest } = props;

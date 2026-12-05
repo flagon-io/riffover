@@ -11,8 +11,8 @@ export default function Faq({ as = "h2" }: { as?: HeadingLevel }) {
           <details key={f.q} className="group">
             <summary className="flex cursor-pointer items-center justify-between gap-6 py-6 text-left text-lg font-bold tracking-tight transition-colors hover:text-neutral-600">
               {f.q}
-              <span className="faq-icon grid size-8 shrink-0 place-items-center rounded-full border border-neutral-300 text-xl leading-none transition-transform duration-300 group-hover:border-neutral-950">
-                +
+              <span className="cut-sm grid size-8 shrink-0 place-items-center border border-neutral-300 text-xl leading-none transition-colors group-hover:border-neutral-950 group-open:border-neutral-950 group-open:bg-neutral-950 group-open:text-paper">
+                <span className="faq-icon block transition-transform duration-300">+</span>
               </span>
             </summary>
             <p className="max-w-2xl pb-6 leading-relaxed text-neutral-600">{f.a}</p>

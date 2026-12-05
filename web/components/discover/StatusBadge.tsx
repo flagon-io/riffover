@@ -8,5 +8,5 @@ const styles = {
 const labels = { uploading: "Uploading", pending: "Waiting for review", approved: "Listed", rejected: "Not accepted" } as const;
 
 export default function StatusBadge({ status }: { status: keyof typeof styles }) {
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] ${styles[status]}`}>{labels[status]}</span>;
+  return <span className={`inline-flex whitespace-nowrap cut-xs px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.12em] ${styles[status]}`}>{labels[status]}</span>;
 }

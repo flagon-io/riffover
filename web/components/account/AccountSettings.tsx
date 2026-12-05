@@ -203,7 +203,7 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
       <Notice tone="success">
         Save these backup codes somewhere safe, like a password manager. Each one signs you in once if you lose your authenticator app. You won&apos;t see them again.
       </Notice>
-      <ul className="grid grid-cols-2 gap-2 border border-white/10 bg-black/40 p-4 font-mono text-sm sm:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-2 cut border border-white/10 bg-black/40 p-4 font-mono text-sm sm:grid-cols-3">
         {codes.map((c) => (
           <li key={c}>{c}</li>
         ))}
@@ -260,7 +260,7 @@ export function TwoFactor({ enabled, isAdmin }: { enabled: boolean; isAdmin: boo
         </ol>
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL made in the browser */}
-          {qr ? <img src={qr} alt="QR code for your authenticator app" width={220} height={220} className="bg-white" /> : <SkeletonBlock className="size-[220px] shrink-0" />}
+          {qr ? <img src={qr} alt="QR code for your authenticator app" width={220} height={220} className="cut bg-white" /> : <SkeletonBlock className="size-[220px] shrink-0" />}
           <div className="min-w-0 text-sm text-white/60">
             <p>Can&apos;t scan? Enter this key instead:</p>
             <p className="mt-2 break-all font-mono text-white">{secret}</p>

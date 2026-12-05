@@ -14,7 +14,7 @@ export default async function DocsLayout({ children }: { children: React.ReactNo
     <div className="relative bg-ink">
       <a
         href="#doc"
-        className="sr-only z-[70] bg-amber px-4 py-2 text-sm font-bold text-black focus:not-sr-only focus:fixed focus:top-20 focus:left-4"
+        className="cut-sm sr-only z-[70] bg-amber px-4 py-2 text-sm font-bold text-black focus:not-sr-only focus:fixed focus:top-20 focus:left-4"
       >
         Skip to article
       </a>

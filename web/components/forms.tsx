@@ -4,7 +4,7 @@ import { Eyebrow } from "./ui";
 /** Form pieces for the account and Discover pages, in the site's dark style. Inputs are 16px so phones don't zoom. */
 
 export const inputClass =
-  "block h-12 w-full rounded-md border border-white/15 bg-black/40 px-4 text-base text-white placeholder:text-white/35 transition-colors focus:border-amber focus:outline-none aria-[invalid=true]:border-lane-red";
+  "cut-sm block h-12 w-full border border-white/15 bg-black/40 px-4 text-base text-white placeholder:text-white/35 transition-colors hover:border-white/30 focus:border-amber focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber aria-[invalid=true]:border-lane-red";
 
 /** A labelled field. `reminder` is a short standing note (shown even with errors), like the copyright reminders on the upload form. */
 export function Field({
@@ -45,11 +45,11 @@ export function Input(props: ComponentProps<"input">) {
 }
 
 const buttonBase =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-md px-6 text-sm font-bold uppercase tracking-[0.06em] transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50";
+  "cut inline-flex h-12 items-center justify-center gap-2 px-6 text-sm font-bold uppercase tracking-[0.06em] transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function SubmitButton({ children, pending, variant = "gold", className = "", ...props }: ComponentProps<"button"> & { pending?: boolean; variant?: "gold" | "ghost" | "danger" }) {
   const variants = {
-    gold: "bg-amber text-black hover:bg-amber-hot",
+    gold: "cut-chip bg-amber text-black hover:bg-amber-hot",
     ghost: "border border-white/25 text-white hover:border-white/60 hover:bg-white/5",
     danger: "border border-lane-red/60 text-lane-red hover:bg-lane-red/10",
   };
@@ -67,7 +67,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
     success: "border-lane-green/40 bg-lane-green/10 text-white",
   };
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={`rounded-lg border px-4 py-3 text-sm leading-relaxed ${tones[tone]}`}>
+    <div role={tone === "error" ? "alert" : "status"} className={`cut border px-4 py-3 text-sm leading-relaxed ${tones[tone]}`}>
       {children}
     </div>
   );
@@ -82,7 +82,7 @@ export function CardPage({ eyebrow, title, intro, children, wide = false }: { ey
         <Eyebrow className="text-amber">{eyebrow}</Eyebrow>
         <h1 className="mt-4 font-display text-5xl uppercase leading-[0.95] sm:text-6xl">{title}</h1>
         {intro && <div className="mt-4 text-white/70">{intro}</div>}
-        <div className="mt-8 rounded-2xl border border-white/10 bg-panel/70 p-5 sm:p-8">{children}</div>
+        <div className="panel mt-8 p-5 sm:p-8">{children}</div>
       </div>
     </section>
   );
