@@ -48,6 +48,31 @@ public class AccountClientTests
     private static JsonElement Body(FakeHttp.Seen s) => JsonDocument.Parse(Encoding.UTF8.GetString(s.Body)).RootElement;
 
     [Fact]
+    public async Task Device_flow_signs_in_even_when_reading_the_profile_times_out_or_is_odd()
+    {
+        foreach (var me in new Func<HttpResponseMessage>[]
+        {
+            () => throw new TaskCanceledException("timed out"),
+            () => FakeHttp.Json(HttpStatusCode.OK, """{"username":null}"""),
+        })
+        {
+            var store = new MemoryTokenStore();
+            var (client, _, _, _) = Make(req => req.Path switch
+            {
+                "/devices/tokens" => FakeHttp.Tokens("rva_new", "rvr_new"),
+                "/me" => me(),
+                _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+            }, store);
+            var auth = new DeviceAuthorization("dc_1", "WDJB-MJHT", "https://example.com/link", "https://example.com/link?code=WDJB-MJHT",
+                new DateTime(2026, 12, 5, 12, 10, 0, DateTimeKind.Utc), 5);
+
+            Assert.Equal(SignInOutcome.SignedIn, await client.PollAsync(auth, CancellationToken.None));
+            Assert.True(client.SignedIn);
+            Assert.Equal("rva_new", store.Load()?.AccessToken);
+        }
+    }
+
+    [Fact]
     public async Task Device_flow_waits_through_pending_and_slow_down_then_signs_in()
     {
         var polls = 0;

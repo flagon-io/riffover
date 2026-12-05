@@ -265,14 +265,16 @@ public sealed class AccountClient
             var r = (await ReadJson(res, ct)).RootElement;
             if (_tokens is { } t)
             {
-                _tokens = t with { Username = r.GetProperty("username").GetString() ?? t.Username, DisplayName = r.GetProperty("display_name").GetString() ?? t.DisplayName };
+                _tokens = t with { Username = Text(r, "username") ?? t.Username, DisplayName = Text(r, "display_name") ?? t.DisplayName };
                 _store.Save(_tokens);
             }
 
             return true;
         }
-        catch (HttpRequestException)
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
+            // Offline or timed out: the sign-in stands, the name is read next time. (A timeout must not
+            // escape as a cancellation: PollAsync would report a sign-in that worked as cancelled.)
             return false;
         }
     }
@@ -348,6 +350,9 @@ public sealed class AccountClient
             return JsonDocument.Parse("{}");
         }
     }
+
+    private static string? Text(JsonElement r, string name) =>
+        r.ValueKind == JsonValueKind.Object && r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     private static string ErrorCode(JsonDocument doc) =>
         doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString()! : "";
