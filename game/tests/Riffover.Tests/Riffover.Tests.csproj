@@ -24,6 +24,8 @@
     <Compile Include="../../src/Charts/MidiChartWriter.cs" Link="Linked/MidiChartWriter.cs" />
     <Compile Include="../../src/Catalog/CatalogIndex.cs" Link="Linked/CatalogIndex.cs" />
     <Compile Include="../../src/Catalog/SourceSong.cs" Link="Linked/SourceSong.cs" />
+    <!-- Discover's sources: URL checks, the protocol parser, merging, packages, the client and the hub. -->
+    <Compile Include="../../src/Discover/*.cs" Link="Linked/Discover/%(Filename)%(Extension)" />
     <Compile Include="../../src/Charts/AuthoredChart.cs" Link="Linked/AuthoredChart.cs" />
     <!-- riffover:// links: parsing, the single-instance pipe and the protocol registration. -->
     <Compile Include="../../src/Platform/DeepLink.cs" Link="Linked/DeepLink.cs" />
@@ -33,6 +35,11 @@
     <Compile Include="../../src/Game/Health.cs" Link="Linked/Health.cs" />
     <!-- The C# learn pass (port of tools/learn), engine-free by design. -->
     <Compile Include="../../src/Charts/Learn/*.cs" Link="Linked/Learn/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Song identity cases shared with the website's search API (web/tests/track-keys.test.ts). -->
+    <None Include="../../../tools/fixtures/track-keys.json" Link="fixtures/track-keys.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

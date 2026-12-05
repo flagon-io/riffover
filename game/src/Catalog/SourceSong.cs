@@ -55,6 +55,13 @@ public sealed record SourceSong
     [JsonPropertyName("chartOrigin")] public string? ChartOrigin { get; init; }
     [JsonPropertyName("license")] public SourceLicense License { get; init; } = new();
     [JsonPropertyName("files")] public List<SourceFile> Files { get; init; } = new();
+    [JsonPropertyName("album")] public string? Album { get; init; }
+
+    /// <summary>Charted parts → difficulties → note counts (0 when the source doesn't know the count).</summary>
+    [JsonPropertyName("parts")] public Dictionary<string, Dictionary<string, int>>? Parts { get; init; }
+
+    [JsonPropertyName("cover")] public string? Cover { get; init; }
+    [JsonPropertyName("updatedAt")] public string? UpdatedAt { get; init; }
 
     private static readonly Regex SafeId = new("^[A-Za-z0-9_-]{1,64}$", RegexOptions.CultureInvariant);
 
