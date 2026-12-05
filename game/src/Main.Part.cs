@@ -8,7 +8,8 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// Part select, between picking a song and playing it: an instrument, then a difficulty. Each
+/// Part select, between picking a song and playing it: an instrument, then a difficulty inside
+/// that instrument's column (the other columns stay, dimmed: they're other players' seats later). Each
 /// song can be played on any part; the last pick is offered first next time. It's per player
 /// (<see cref="PlayerSlot"/>), so more seats can each pick their own later.
 /// </summary>
@@ -107,10 +108,11 @@ public partial class Main
         var row = e.Index >= 100;
         if (row != (_partStep == 1))
         {
-            // The one instrument card shown beside the difficulties: clicking it goes back to change it.
+            // Choosing a difficulty, clicking an instrument column switches to that instrument.
             if (e.Kind == UiKind.PartActivate && !row)
             {
                 PartBack();
+                _partInstrument = Math.Clamp(e.Index, 0, Instruments.All.Count - 1);
             }
 
             return;

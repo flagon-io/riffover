@@ -7,16 +7,17 @@ namespace Riffover.UI;
 /// <summary>
 /// Part select: after picking a song, a player picks an instrument, then a difficulty. The
 /// instruments are three columns across the screen with the focus band sliding between them;
-/// ones the game can't play yet carry a tag instead. Laid out for one player today; the eyebrow
-/// names the seat so more players can get their own columns later.
+/// ones the game can't play yet carry a tag instead. Picking one opens its difficulties inside
+/// its own column, and every column stays where it is: with more players, each seat picks in
+/// its own column at the same time. With one player the other columns just dim.
 /// </summary>
 public partial class Hud
 {
     private const float PartColumnWidth = 352;
     private const float PartColumnGap = 24;
     private const float PartHeight = 440;
-    private const float PartDiffLeft = 448;
-    private const float PartDiffRowHeight = 72;
+    private const float PartDiffTop = 122;
+    private const float PartDiffRowHeight = 60;
 
     private Control _part = null!;
     private Label _partEyebrow = null!;
@@ -102,27 +103,28 @@ public partial class Hud
 
     private Control PartDifficultyView()
     {
+        // Sits inside the picked instrument's column (ApplyPart moves it there), under its name.
+        var width = PartColumnWidth - 24;
         var view = new Control
         {
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            Position = new Vector2(PartDiffLeft - Margin, 0),
-            Size = new Vector2(1216 - PartDiffLeft, PartHeight),
+            Position = new Vector2(0, PartDiffTop),
+            Size = new Vector2(width, PartHeight - PartDiffTop),
         };
-        _partDiffBand = new FocusBand { Slant = 20 };
+        _partDiffBand = new FocusBand { Slant = 16 };
         _partDiffBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         view.AddChild(_partDiffBand);
         _partDiffEyebrow = Brand.Eyebrow("Difficulty");
-        _partDiffEyebrow.Position = new Vector2(24, 0);
+        _partDiffEyebrow.Position = new Vector2(28, 0);
         view.AddChild(_partDiffEyebrow);
-        var width = 1216 - PartDiffLeft;
         for (var i = 0; i < 4; i++)
         {
-            var row = new Control { Position = new Vector2(0, 30 + i * PartDiffRowHeight), Size = new Vector2(width - 24, PartDiffRowHeight) };
-            var name = Brand.Text(Difficulties[i], Brand.Display, 44);
-            name.Position = new Vector2(24, 4);
+            var row = new Control { Position = new Vector2(0, 26 + i * PartDiffRowHeight), Size = new Vector2(width, PartDiffRowHeight) };
+            var name = Brand.Text(Difficulties[i], Brand.Display, 32);
+            name.Position = new Vector2(28, 4);
             row.AddChild(name);
             var diff = i;
-            var meter = Paint(new Vector2(150, 6), d =>
+            var meter = Paint(new Vector2(110, 5), d =>
             {
                 var max = 1;
                 foreach (var r in _m.PartRows)
@@ -133,15 +135,15 @@ public partial class Hud
                 var notes = diff < _m.PartRows.Count ? _m.PartRows[diff].Notes : 0;
                 DrawMeter(d, notes / (float)max, diff == _m.PartDifficulty ? Brand.Ink : DifficultyColors[diff]);
             });
-            meter.Position = new Vector2(250, 26);
-            meter.Size = new Vector2(150, 6);
+            meter.Position = new Vector2(30, 46);
+            meter.Size = new Vector2(110, 5);
             row.AddChild(meter);
-            var notes = Brand.Text("", Brand.Mono, 13, Brand.Faint);
-            notes.Position = new Vector2(250, 36);
+            var notes = Brand.Text("", Brand.Mono, 12, Brand.Faint);
+            notes.Position = new Vector2(150, 38);
             row.AddChild(notes);
-            var best = Brand.Text("", Brand.SansBold, 16, Colors.White, HorizontalAlignment.Right);
-            best.Position = new Vector2(width - 300, 22);
-            best.Size = new Vector2(240, 24);
+            var best = Brand.Text("", Brand.SansBold, 14, Colors.White, HorizontalAlignment.Right);
+            best.Position = new Vector2(width - 200, 14);
+            best.Size = new Vector2(176, 20);
             row.AddChild(best);
             view.AddChild(row);
             Clickable(row, () => Emit(UiKind.PartActivate, 100 + diff), () => Emit(UiKind.PartHover, 100 + diff));
@@ -149,9 +151,9 @@ public partial class Hud
         }
 
         var cta = Row(12);
-        cta.AddChild(Glyphs.Make("Enter", 30));
-        cta.AddChild(Brand.Text("START", Brand.Display, 34, Brand.Amber));
-        cta.Position = new Vector2(24, 30 + 4 * PartDiffRowHeight + 22);
+        cta.AddChild(Glyphs.Make("Enter", 26));
+        cta.AddChild(Brand.Text("START", Brand.Display, 30, Brand.Amber));
+        cta.Position = new Vector2(28, 26 + 4 * PartDiffRowHeight + 14);
         Clickable(cta, () => Emit(UiKind.Play));
         view.AddChild(cta);
         return view;
@@ -171,14 +173,19 @@ public partial class Hud
         {
             var (column, icon, tag, name, blurb, best) = _partCards[i];
             var c = i < m.PartCards.Count ? m.PartCards[i] : null;
-            column.Visible = c != null && (choosing || i == m.PartIndex);
+            column.Visible = c != null;
             if (c == null)
             {
                 continue;
             }
 
-            // Once picked, the instrument moves to the first column and the difficulties take the rest.
-            column.Position = new Vector2((choosing ? i : 0) * (PartColumnWidth + PartColumnGap), 0);
+            // Every column keeps its place. The picked one trades its art and blurb for the
+            // difficulty list; the others dim (later: other players pick in them).
+            var picked = !choosing && i == m.PartIndex;
+            column.Modulate = new Color(1, 1, 1, choosing || picked ? 1f : 0.28f);
+            icon.Visible = !picked;
+            blurb.Visible = !picked;
+            best.Visible = !picked;
             var lit = choosing && i == m.PartIndex && c.Playable;
             name.Text = c.Name.ToUpperInvariant();
             name.AddThemeColorOverride("font_color", lit ? ink : !c.Playable ? Brand.Faint : !choosing ? Brand.AmberHot : Colors.White);
@@ -192,19 +199,21 @@ public partial class Hud
         }
 
         var focused = m.PartIndex < m.PartCards.Count ? m.PartCards[m.PartIndex] : null;
-        _partBand.Fill = focused is { Playable: true } ? Brand.Amber : new Color(1, 1, 1, 0.14f);
-        _partBand.Show(choosing && focused != null
+        // Choosing: the amber band is the focus. Picked: a faint panel marks this player's column.
+        _partBand.Fill = !choosing ? new Color(1, 1, 1, 0.06f) : focused is { Playable: true } ? Brand.Amber : new Color(1, 1, 1, 0.14f);
+        _partBand.Show(focused != null
             ? new Rect2(m.PartIndex * (PartColumnWidth + PartColumnGap), 0, PartColumnWidth - 24, PartHeight)
             : null);
 
         _partDiff.Visible = !choosing;
+        _partDiff.Position = new Vector2(m.PartIndex * (PartColumnWidth + PartColumnGap), PartDiffTop);
         if (choosing)
         {
             _partDiffBand.Show(null);
             return;
         }
 
-        _partDiffEyebrow.Text = focused != null ? $"{focused.Name} difficulty".ToUpperInvariant() : "DIFFICULTY";
+        _partDiffEyebrow.Text = $"{m.PartPlayer}  ·  DIFFICULTY".ToUpperInvariant();
         for (var i = 0; i < _partRows.Count; i++)
         {
             var (_, name, notes, best, meter) = _partRows[i];
@@ -218,7 +227,7 @@ public partial class Hud
             meter.QueueRedraw();
         }
 
-        _partDiffBand.Show(new Rect2(0, 30 + m.PartDifficulty * PartDiffRowHeight + 4, 1216 - PartDiffLeft - 44, PartDiffRowHeight - 8));
+        _partDiffBand.Show(new Rect2(0, 26 + m.PartDifficulty * PartDiffRowHeight + 3, PartColumnWidth - 24, PartDiffRowHeight - 6));
     }
 
     /// <summary>Simple line-art instrument icons, drawn so they scale and tint with state.</summary>
