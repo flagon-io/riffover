@@ -218,9 +218,12 @@ function ProductCard({ p }: { p: Product }) {
     const main = p.variants[0];
     return (
         <article className="group flex h-full flex-col">
-            <div className="relative aspect-4/3 overflow-hidden cut-xl bg-night transition-transform duration-300 group-hover:-translate-y-1">
+            <ArtLink
+                href={main?.href}
+                className="relative block aspect-4/3 overflow-hidden cut-xl bg-night transition-transform duration-300 group-hover:-translate-y-1"
+            >
                 <Spec p={p} />
-            </div>
+            </ArtLink>
 
             <div className="mt-5 flex flex-1 flex-col">
                 <p className="text-xs font-bold uppercase tracking-[0.16em] text-neutral-600">
@@ -291,6 +294,37 @@ function ProductCard({ p }: { p: Product }) {
                 </div>
             </div>
         </article>
+    );
+}
+
+/**
+ * The drawing opens the listing, as in any store. It's a second way to the same link as the name and the
+ * button, so it's kept out of the tab order and away from screen readers. Merch that isn't for sale has none.
+ */
+function ArtLink({
+    href,
+    className,
+    children,
+}: {
+    href?: string;
+    className: string;
+    children: ReactNode;
+}) {
+    if (!href) {
+        return <div className={className}>{children}</div>;
+    }
+
+    return (
+        <a
+            href={href}
+            target="_blank"
+            rel="sponsored noopener"
+            tabIndex={-1}
+            aria-hidden="true"
+            className={className}
+        >
+            {children}
+        </a>
     );
 }
 
@@ -426,7 +460,9 @@ function Featured({ p }: { p: Product }) {
                             )}
                         </>
                     ) : (
-                        <Spec p={p} large />
+                        <ArtLink href={p.variants[0]?.href} className="absolute inset-0 block">
+                            <Spec p={p} large />
+                        </ArtLink>
                     )}
                 </div>
                 <div className="flex flex-col p-7 sm:p-10">
