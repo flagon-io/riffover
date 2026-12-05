@@ -12,6 +12,7 @@ const pages = [
   "/features",
   "/faq",
   "/download",
+  "/download/thanks",
   "/changelog",
   "/discover",
   "/discover/upload",
