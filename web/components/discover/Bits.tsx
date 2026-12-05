@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { DIFFICULTIES, type Difficulty, INSTRUMENTS } from "@/lib/discover/chart-stats";
+import { type Difficulty, difficultyLabel, INSTRUMENTS, STANDARD_DIFFICULTIES } from "@/lib/discover/chart-stats";
 import { freeToKeep, keepBadgeText, kindCopy, type MarketItem } from "@/lib/discover/listings";
 import { laneColors, lanes } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -9,8 +9,14 @@ import { cn } from "@/lib/utils";
  * mono labels, no pills, square corners.
  */
 
-/** Easy to expert, the way the game colors its difficulty bars. */
-export const difficultyColor: Record<Difficulty, string> = { easy: lanes.green, medium: lanes.yellow, hard: lanes.orange, expert: "#ff2e88" };
+/** Easy to expert, the way the game colors its difficulty bars; Expert+ in the game's violet, set apart. */
+export const difficultyColor: Record<Difficulty, string> = {
+  easy: lanes.green,
+  medium: lanes.yellow,
+  hard: lanes.orange,
+  expert: "#ff2e88",
+  expert_plus: "#b36bff",
+};
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -96,7 +102,7 @@ export function DifficultyTable({ item }: { item: MarketItem }) {
       <ul className="border-t border-white/10">
         {item.difficulties.map((d) => (
           <li key={d} className="flex items-center gap-6 border-b border-white/10 py-3">
-            <span className="w-36 font-display text-3xl leading-none uppercase">{d}</span>
+            <span className="w-36 font-display text-3xl leading-none uppercase">{difficultyLabel(d)}</span>
             <span className="block h-1.5 w-40" style={{ background: difficultyColor[d] }} aria-hidden="true" />
           </li>
         ))}
@@ -107,17 +113,19 @@ export function DifficultyTable({ item }: { item: MarketItem }) {
     <div className="space-y-10">
       {parts.map((inst) => {
         const p = item.parts![inst]!;
-        const max = Math.max(1, ...DIFFICULTIES.map((d) => p[d] ?? 0));
+        // The four standard rows always (uncharted ones dimmed), and Expert+ when the part has it.
+        const rows: Difficulty[] = [...STANDARD_DIFFICULTIES, ...(p.expert_plus ? (["expert_plus"] as const) : [])];
+        const max = Math.max(1, ...rows.map((d) => p[d] ?? 0));
         return (
           <div key={inst}>
             <h3 className="eyebrow text-amber">{inst} difficulty</h3>
             <table className="mt-3 w-full border-collapse">
               <caption className="sr-only">{cap(inst)}: notes per difficulty</caption>
               <tbody>
-                {DIFFICULTIES.map((d) => (
+                {rows.map((d) => (
                   <tr key={d} className={cn("border-b border-white/10", !p[d] && "text-white/30")}>
                     <th scope="row" className="w-36 py-3 pr-4 text-left font-display text-3xl leading-none font-normal uppercase sm:w-48 sm:text-4xl">
-                      {d}
+                      {difficultyLabel(d)}
                     </th>
                     <td className="py-3">
                       <span className="block h-1.5 max-w-56 bg-white/10">

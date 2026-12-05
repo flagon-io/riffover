@@ -1,4 +1,4 @@
-import { DIFFICULTIES, type Difficulty, INSTRUMENTS } from "./chart-stats";
+import { DIFFICULTIES, type Difficulty, difficultyLabel, INSTRUMENTS } from "./chart-stats";
 import type { MarketItem } from "./listings";
 
 /**
@@ -45,9 +45,10 @@ export function difficultyRange(ds: readonly Difficulty[]) {
   if (!idx.length) return "";
   const first = idx[0];
   const last = idx[idx.length - 1];
-  if (first === last) return `${cap(DIFFICULTIES[first])} only`;
-  if (last - first + 1 === idx.length) return `${cap(DIFFICULTIES[first])}–${cap(DIFFICULTIES[last])}`;
-  return idx.map((n) => cap(DIFFICULTIES[n])).join(", ");
+  const label = (n: number) => difficultyLabel(DIFFICULTIES[n]);
+  if (first === last) return `${label(first)} only`;
+  if (last - first + 1 === idx.length) return `${label(first)}–${label(last)}`;
+  return idx.map(label).join(", ");
 }
 
 const instrumentsLine = (list: readonly string[]) => INSTRUMENTS.filter((i) => list.includes(i)).map(cap).join(" · ");

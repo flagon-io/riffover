@@ -1,6 +1,15 @@
-/** Difficulties in order, and the parts a chart can have. */
-export const DIFFICULTIES = ["easy", "medium", "hard", "expert"] as const;
+/**
+ * Difficulties in order, and the parts a chart can have. Expert+ (`expert_plus`) is drums with the
+ * 2x kick notes; a part lists only the difficulties it has.
+ */
+export const DIFFICULTIES = ["easy", "medium", "hard", "expert", "expert_plus"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
+
+/** The four every chart can have; Expert+ only shows up when a part has it. */
+export const STANDARD_DIFFICULTIES = ["easy", "medium", "hard", "expert"] as const satisfies readonly Difficulty[];
+
+/** A difficulty as players see it: "Easy" … "Expert", "Expert+". */
+export const difficultyLabel = (d: Difficulty) => (d === "expert_plus" ? "Expert+" : d[0].toUpperCase() + d.slice(1));
 export const INSTRUMENTS = ["guitar", "drums"] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 
@@ -8,10 +17,13 @@ export type Instrument = (typeof INSTRUMENTS)[number];
 export type ChartParts = Partial<Record<Instrument, Partial<Record<Difficulty, number>>>>;
 
 /** Frets on Fire's note numbers for each difficulty's five lanes (guitar and drums use the same bases). */
-const FOF_LOW: Record<Difficulty, number> = { easy: 60, medium: 72, hard: 84, expert: 96 };
+const FOF_LOW: Record<(typeof STANDARD_DIFFICULTIES)[number], number> = { easy: 60, medium: 72, hard: 84, expert: 96 };
+
+/** The 2x kick note in PART DRUMS: Expert+ is Expert with these. */
+const DOUBLE_KICK = 95;
 
 const GUITAR_TRACKS = ["PART GUITAR", "T1 GEMS"];
-const DRUM_TRACK = "PART DRUMS";
+const DRUM_TRACKS = ["PART DRUMS", "PART DRUM"];
 
 export type ChartSummary = { parts: ChartParts; bpm: number | null };
 
@@ -80,13 +92,15 @@ function readTrack(bytes: Uint8Array, start: number, end: number): MidiTrack {
   return t;
 }
 
-function countsOf(notes: number[]): Partial<Record<Difficulty, number>> {
+function countsOf(notes: number[], drums = false): Partial<Record<Difficulty, number>> {
   const out: Partial<Record<Difficulty, number>> = {};
-  for (const d of DIFFICULTIES) {
+  for (const d of STANDARD_DIFFICULTIES) {
     let n = 0;
-    for (let k = FOF_LOW[d]; k < FOF_LOW[d] + 5; k++) n += notes[k] ?? 0;
+    // Drums have a fifth pad (5-lane kits) at base + 5.
+    for (let k = FOF_LOW[d]; k < FOF_LOW[d] + (drums ? 6 : 5); k++) n += notes[k] ?? 0;
     if (n > 0) out[d] = n;
   }
+  if (drums && out.expert && notes[DOUBLE_KICK] > 0) out.expert_plus = out.expert + notes[DOUBLE_KICK];
   return out;
 }
 
@@ -95,7 +109,7 @@ const sum = (tracks: MidiTrack[]) => tracks.reduce((acc, t) => acc.map((n, k) =>
 /**
  * What a chart file holds, for the listing: parts, difficulties, note counts and tempo. Reads a notes.mid
  * the way the game does (game/src/Charts/MidiChart.cs): guitar from PART GUITAR (or T1 GEMS), drums from
- * PART DRUMS, and a file without PART tracks whole, as guitar. A Riffover chart JSON lists its parts and
+ * PART DRUMS (Expert+ when it has 2x kicks, note 95), and a file without PART tracks whole, as guitar. A Riffover chart JSON lists its parts and
  * bpm. Null when the file can't be read.
  */
 export function chartSummary(bytes: Uint8Array, kind: "mid" | "json"): ChartSummary | null {
@@ -106,7 +120,7 @@ export function chartSummary(bytes: Uint8Array, kind: "mid" | "json"): ChartSumm
       const parts: ChartParts = {};
       const guitar = countsOf(sum(hasParts ? tracks.filter((t) => GUITAR_TRACKS.includes(t.name)) : tracks));
       if (Object.keys(guitar).length) parts.guitar = guitar;
-      const drums = countsOf(sum(tracks.filter((t) => t.name === DRUM_TRACK)));
+      const drums = countsOf(sum(tracks.filter((t) => DRUM_TRACKS.includes(t.name))), true);
       if (Object.keys(drums).length) parts.drums = drums;
       const tempo = tracks.find((t) => t.tempo)?.tempo ?? null;
       if (!Object.keys(parts).length) return null;
