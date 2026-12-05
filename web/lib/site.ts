@@ -7,6 +7,14 @@ export const site = {
    */
   api: process.env.VERCEL_ENV === "production" ? "https://api.riffover.com" : "/api",
   repo: "https://github.com/flagon-io/riffover",
+  /** The company behind Riffover: the footer links back to it, and it's the publisher in the structured data. */
+  company: {
+    name: "Flagon, Inc.",
+    url: "https://www.flagon.io",
+    blog: "https://www.flagon.io/blog",
+    handbook: "https://www.flagon.io/handbook",
+    github: "https://github.com/flagon-io",
+  },
   /** Where takedown requests and content reports go (linked from the content policy). */
   contentEmail: "copyright@riffover.com",
   title: "Riffover: play along to any song on your PC",
@@ -26,7 +34,7 @@ export const site = {
     "Riffover turns whatever's playing in your music app into a rhythm game. It learns a song in one listen, then puts you on stage with a crowd, a count-in and a note highway. Play on your keyboard or a controller.",
 };
 
-/** Every page, for the footer and the sitemap. */
+/** The main pages, for the top bar, the 404 page and the sitemap. (The footer groups its own links.) */
 export const pages = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/features", label: "Features" },

@@ -2,7 +2,7 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { GemRow } from "@/components/ui";
 import Wordmark from "@/components/Wordmark";
-import { pages, site } from "@/lib/site";
+import { site } from "@/lib/site";
 
 /** Cached into the static shell; the year refreshes on the next deploy. */
 async function year() {
@@ -11,34 +11,138 @@ async function year() {
   return new Date().getFullYear();
 }
 
+type FooterLink = { href: string; label: string };
+
+/**
+ * The footer's columns, grouped the way a visitor looks for things: the game, its songs, the docs, an account,
+ * and the company behind it. Every link is a real page. Privacy and Terms sit in the bottom row.
+ */
+const groups: { id: string; heading: string; links: FooterLink[] }[] = [
+  {
+    id: "game",
+    heading: "Game",
+    links: [
+      { href: "/download", label: "Download" },
+      { href: "/how-it-works", label: "How it works" },
+      { href: "/features", label: "Features" },
+      { href: "/faq", label: "FAQ" },
+      { href: "/changelog", label: "Changelog" },
+      { href: "/shop", label: "Shop" },
+    ],
+  },
+  {
+    id: "discover",
+    heading: "Discover",
+    links: [
+      { href: "/discover", label: "Browse songs" },
+      { href: "/discover/upload", label: "Share a song or chart" },
+      { href: "/content-policy", label: "Content policy" },
+    ],
+  },
+  {
+    id: "developers",
+    heading: "Developers",
+    links: [
+      { href: "/docs", label: "Docs" },
+      { href: "/docs/search-protocol", label: "Source protocol" },
+      { href: "/docs/api", label: "REST API" },
+      { href: site.repo, label: "GitHub" },
+      { href: `${site.repo}/issues`, label: "Report a bug" },
+    ],
+  },
+  {
+    id: "account",
+    heading: "Account",
+    links: [
+      { href: "/sign-in", label: "Sign in" },
+      { href: "/sign-up", label: "Create account" },
+    ],
+  },
+  {
+    id: "flagon",
+    heading: "Flagon",
+    links: [
+      { href: site.company.url, label: "Flagon, Inc." },
+      { href: site.company.blog, label: "Blog" },
+      { href: site.company.handbook, label: "Handbook" },
+    ],
+  },
+];
+
+function FooterAnchor({ href, label }: FooterLink) {
+  const className = "inline-block py-1.5 text-white/70 transition-colors hover:text-white md:py-1";
+  return href.startsWith("/") ? (
+    <Link href={href} className={className}>
+      {label}
+    </Link>
+  ) : (
+    <a href={href} rel="noopener" className={className}>
+      {label}
+    </a>
+  );
+}
+
 export default async function Footer() {
   return (
-    <footer className="border-t border-white/10 bg-black px-5 py-14">
-      <div className="mx-auto flex max-w-7xl flex-col gap-10 md:flex-row md:items-start md:justify-between">
+    <footer className="border-t border-white/10 bg-black px-5 pt-14 pb-10">
+      <div className="mx-auto grid max-w-7xl gap-12 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-16">
         <div>
           <Link href="/" className="block w-fit" aria-label="Riffover home">
             <Wordmark detail="flat" className="h-10 w-auto" />
           </Link>
           <GemRow size={10} className="mt-5 flex w-fit" />
+          <p className="mt-6 max-w-xs text-sm leading-relaxed text-white/70">
+            A free, open-source rhythm game for Windows. A game by{" "}
+            <a href={site.company.url} rel="noopener" className="font-semibold text-white underline decoration-amber/60 underline-offset-4 hover:decoration-amber">
+              Flagon, Inc.
+            </a>
+          </p>
         </div>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-0 text-sm text-white/70 md:gap-y-3">
-          {pages.map((p) => (
-            <Link key={p.href} href={p.href} className="py-2.5 hover:text-white md:py-0">
-              {p.label}
-            </Link>
+
+        {/* Headed lists, all in the HTML at every width: two columns on phones, three on tablets, five on desktop. */}
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 text-sm sm:grid-cols-3 lg:grid-cols-5">
+          {groups.map((g) => (
+            <div key={g.id}>
+              <h2 id={`footer-${g.id}`} className="eyebrow text-[11px] text-amber">
+                {g.heading}
+              </h2>
+              <ul aria-labelledby={`footer-${g.id}`} className="mt-3">
+                {g.links.map((l) => (
+                  <li key={l.href}>
+                    <FooterAnchor {...l} />
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-          <a href={site.repo} rel="noopener" className="py-2.5 hover:text-white md:py-0">GitHub</a>
-          <Link href="/content-policy" className="py-2.5 hover:text-white md:py-0">Content policy</Link>
-          <a href={`${site.repo}/issues`} rel="noopener" className="py-2.5 hover:text-white md:py-0">Report a bug</a>
-          <a href={site.api} className="py-2.5 hover:text-white md:py-0">API</a>
         </nav>
       </div>
-      <div className="mx-auto mt-12 flex max-w-7xl flex-col gap-3 border-t border-white/10 pt-8 text-xs leading-relaxed text-white/45 md:flex-row md:justify-between">
-        <p className="max-w-3xl">
-          Riffover is an independent project and is not affiliated with, endorsed by, or sponsored by any music service or
-          game publisher. All trademarks belong to their respective owners.
+
+      <div className="mx-auto mt-14 max-w-7xl border-t border-white/10 pt-6 text-xs text-white/60">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="whitespace-nowrap">
+            © {await year()}{" "}
+            <a href={site.company.url} rel="noopener" className="transition-colors hover:text-white">
+              Flagon, Inc.
+            </a>
+          </p>
+          <ul aria-label="Legal" className="flex gap-6">
+            <li>
+              <Link href="/privacy" className="transition-colors hover:text-white">
+                Privacy
+              </Link>
+            </li>
+            <li>
+              <Link href="/terms" className="transition-colors hover:text-white">
+                Terms
+              </Link>
+            </li>
+          </ul>
+        </div>
+        <p className="mt-4 max-w-2xl leading-relaxed">
+          Riffover is an independent game by Flagon, Inc., not affiliated with, endorsed or sponsored by any music service or game publisher.
+          Trademarks belong to their owners.
         </p>
-        <p>© {await year()} Flagon, Inc.</p>
       </div>
     </footer>
   );
