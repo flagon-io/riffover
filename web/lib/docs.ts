@@ -234,8 +234,8 @@ function rehypeDocs(published: ReadonlySet<string>, out: { toc: TocEntry[]; head
         visit(node, "element", (cell: Element) => {
           if (cell.tagName === "th" && !hastToString(cell).trim()) cell.tagName = "td";
         });
+        // No "skip": the walk goes on into the table, so links in its cells are rewritten like any other.
         parent.children[index] = el("div", { className: ["table-wrap"], tabIndex: 0 }, [node]);
-        return "skip";
       } else if (node.tagName === "h1" && parent && index !== undefined && !out.heading) {
         out.heading = hastToString(node).trim();
         parent.children.splice(index, 1);

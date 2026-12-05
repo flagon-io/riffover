@@ -123,6 +123,13 @@ describe("renderMarkdown", () => {
     const r = await renderMarkdown("| a | b |\n| --- | --- |\n| 1 | 2 |\n", published);
     expect(r.html).toMatch(/<div class="table-wrap" tabindex="0"><table>/);
   });
+
+  it("rewrites links inside tables too", async () => {
+    const r = await renderMarkdown("| a | b |\n| --- | --- |\n| [Chart format](chart-format.md#notes) | [keys](../tools/fixtures/track-keys.json) |\n", published);
+    expect(r.html).toContain('href="/docs/chart-format#notes"');
+    expect(r.html).toContain(`href="${repo}/blob/main/tools/fixtures/track-keys.json"`);
+    expect(r.html).toMatch(/<div class="table-wrap" tabindex="0"><table>/);
+  });
 });
 
 describe("listDocs and loadDoc", () => {
