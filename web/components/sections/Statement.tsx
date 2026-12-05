@@ -3,6 +3,7 @@ import { worksWith } from "@/lib/content";
 import { payWhatYouWant } from "@/lib/server/price";
 
 export function Statement() {
+  const facts = ["Open source", payWhatYouWant() ? "Pay what you want" : "Free", "On Windows now, more to come", "Pre-alpha"];
   return (
     <section id="statement" className="bg-ink px-5 pt-20 pb-24 text-center sm:pt-24">
       <div className="reveal mx-auto max-w-3xl">
@@ -11,7 +12,7 @@ export function Statement() {
           <br />
           Learn it in one listen.
           <br />
-          <span className="gold">Play it like a headliner.</span>
+          <span className="gold inline-block text-balance">Play it like a headliner.</span>
         </h2>
         <p className="mx-auto mt-8 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">
           Riffover is a rhythm game that rides on top of{" "}
@@ -20,8 +21,16 @@ export function Statement() {
           <strong className="text-white">guitar or drums</strong>, on your keyboard or a guitar controller, across{" "}
           <strong className="text-white">four difficulties</strong>.
         </p>
-        <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em] text-white">
-          Open source · {payWhatYouWant() ? "Pay what you want" : "Free"} · On Windows now, more to come · Pre-alpha
+        {/* Each fact stays whole and keeps its dot, so a narrow screen breaks between facts, never mid-fact or before a dot. */}
+        <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em] text-balance text-white">
+          {facts.map((f, i) => (
+            <span key={f}>
+              <span className="whitespace-nowrap">
+                {f}
+                {i < facts.length - 1 && " ·"}
+              </span>{" "}
+            </span>
+          ))}
         </p>
         <Button href="/download" className="mt-6">
           Get Riffover
@@ -86,7 +95,7 @@ export function WorksWith() {
               {icons[w.icon]}
             </svg>
             <div>
-              <p className="text-xs leading-tight font-bold uppercase tracking-wide sm:text-base">{w.label}</p>
+              <p className="text-xs leading-tight font-bold uppercase tracking-wide text-balance sm:text-base">{w.label}</p>
               <p className="mt-1 text-[11px] leading-snug text-white/55 sm:text-xs">{w.sub}</p>
             </div>
           </li>

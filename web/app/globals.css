@@ -88,6 +88,12 @@
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
+  /* Headings balance their lines, so a big display heading never leaves one word alone on its last line. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
   html {
     scroll-padding-top: 5rem;
     /* Room for the scrollbar from the first paint, so the page doesn't jump sideways when it grows past a screen. */
