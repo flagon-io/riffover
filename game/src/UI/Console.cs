@@ -23,6 +23,9 @@ public partial class FocusBand : Control
     private bool _has;
     private bool _snap = true;
 
+    // Frames left to jump straight to the target: rows are still being laid out after a screen opens.
+    private int _settle = 3;
+
     /// <summary>How far past the target's left edge the band reaches.</summary>
     public float Bleed;
 
@@ -51,7 +54,7 @@ public partial class FocusBand : Control
         }
 
         _target = r;
-        if (!_has || _snap || !IsVisibleInTree())
+        if (!_has || _snap || _settle > 0)
         {
             _cur = r;
             _snap = false;
@@ -61,26 +64,30 @@ public partial class FocusBand : Control
     }
 
     /// <summary>The next Show jumps instead of sliding (a screen just opened).</summary>
-    public void Snap() => _snap = true;
+    public void Snap()
+    {
+        _snap = true;
+        _settle = 3;
+    }
 
     public override void _Process(double delta)
     {
+        // A screen that was hidden opens with the band already in place, not sliding in from where it was.
+        if (!IsVisibleInTree())
+        {
+            _settle = 3;
+            return;
+        }
+
         if (!_has)
         {
             return;
         }
 
-        var k = 1f - MathF.Exp(-(float)delta * Speed);
+        var k = _settle > 0 ? 1f : 1f - MathF.Exp(-(float)delta * Speed);
+        _settle = Math.Max(0, _settle - 1);
         _cur = new Rect2(_cur.Position.Lerp(_target.Position, k), _cur.Size.Lerp(_target.Size, k));
         QueueRedraw();
-    }
-
-    public override void _Notification(int what)
-    {
-        if (what == NotificationVisibilityChanged && !IsVisibleInTree())
-        {
-            _snap = true;
-        }
     }
 
     public override void _Draw()
