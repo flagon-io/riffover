@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react";
-import { type HeadingLevel, SectionHeading } from "@/components/ui";
+import { type HeadingLevel, SectionHeading, subheading } from "@/components/ui";
 import { features } from "@/lib/content";
 
 export default function Features({ as = "h2" }: { as?: HeadingLevel }) {
+  const Title = subheading(as);
   return (
     <section id="features" className="bg-paper px-5 py-24 text-neutral-950 sm:py-32">
       <SectionHeading as={as} tone="light" eyebrow="Backstage pass" title="Built for the living-room headliner" />
@@ -24,9 +25,9 @@ export default function Features({ as = "h2" }: { as?: HeadingLevel }) {
                 style={{ background: "var(--c)" }}
                 aria-hidden="true"
               />
-              <span className="font-mono text-xs text-neutral-400">{String(i + 1).padStart(2, "0")}</span>
+              <span className="font-mono text-xs text-neutral-600" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
             </div>
-            <h3 className="mt-6 text-xl font-bold uppercase tracking-tight">{f.title}</h3>
+            <Title className="mt-6 text-xl font-bold uppercase tracking-tight">{f.title}</Title>
             <p className="mt-3 leading-relaxed text-neutral-600">{f.body}</p>
           </article>
         ))}

@@ -39,7 +39,17 @@ const button =
   "inline-flex h-12 w-full items-center justify-center gap-2 rounded-md px-4 text-[13px] font-bold uppercase tracking-[0.05em] sm:w-auto sm:min-w-52 sm:px-6 sm:text-sm sm:tracking-[0.08em]";
 
 /** An OS toggle that starts on yours, and what you can get for the one selected. */
-export default function DownloadPicker({ systems, icons, aside }: { systems: OsInfo[]; icons: Record<Os, ReactNode>; aside?: ReactNode }) {
+export default function DownloadPicker({
+  systems,
+  icons,
+  aside,
+  headingLevel: Title = "h3",
+}: {
+  systems: OsInfo[];
+  icons: Record<Os, ReactNode>;
+  aside?: ReactNode;
+  headingLevel?: "h2" | "h3";
+}) {
   // The server can't know your OS: it renders Windows, and the client swaps in its guess on hydration.
   const detected = useSyncExternalStore(noop, detect, () => null);
   const [chosen, setChosen] = useState<Os | null>(null);
@@ -74,7 +84,7 @@ export default function DownloadPicker({ systems, icons, aside }: { systems: OsI
       </div>
 
       <div role="tabpanel" className="px-5 py-10 text-center sm:px-10">
-        <h3 className="text-3xl font-bold tracking-tight">Riffover for {current.name}</h3>
+        <Title className="text-3xl font-bold tracking-tight">Riffover for {current.name}</Title>
         <p className="mx-auto mt-2 max-w-md text-sm text-white/55">{current.note}</p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           {current.supported ? (

@@ -1,4 +1,4 @@
-import { type HeadingLevel, SectionHeading } from "@/components/ui";
+import { type HeadingLevel, SectionHeading, subheading } from "@/components/ui";
 import Link from "next/link";
 import DownloadPicker, { type OsInfo } from "@/components/sections/DownloadPicker";
 import { formatBuildDate, formatSize, getDevBuild } from "@/lib/builds";
@@ -78,7 +78,7 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
       <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-hot/15 blur-3xl" />
       <SectionHeading as={as} eyebrow="Pre-alpha dev builds" title="Get Riffover" />
       <p className="reveal mx-auto mt-5 max-w-2xl text-center text-lg text-white/65">
-        Start a song in your music app and play along. No account, no song packs.
+        Start a song in your music app and play along. No account needed to play, and no song packs to buy.
       </p>
 
       <div className="reveal mx-auto mt-10 max-w-3xl rounded-2xl border-2 border-hot/70 bg-[repeating-linear-gradient(135deg,rgb(255_46_136/0.14)_0_14px,rgb(255_46_136/0.06)_14px_28px)] p-6 text-center sm:p-8">
@@ -93,6 +93,7 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
       <div className="reveal mt-12">
         <DownloadPicker
           systems={systems}
+          headingLevel={subheading(as)}
           icons={{ windows: <WindowsIcon />, macos: <LaptopIcon />, linux: <TerminalIcon /> }}
           aside={
             <Link href="/changelog" className="flex items-center gap-2 px-2 text-xs font-bold uppercase tracking-[0.12em] text-white/55 transition-colors hover:text-white">

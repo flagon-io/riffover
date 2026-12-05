@@ -1,9 +1,10 @@
 import Stage from "@/components/stage/Stage";
-import { type HeadingLevel, SectionHeading } from "@/components/ui";
+import { type HeadingLevel, SectionHeading, subheading } from "@/components/ui";
 import { steps, stepsIntro, stepsNote } from "@/lib/content";
 import { laneColors } from "@/lib/site";
 
 export default function Steps({ as = "h2" }: { as?: HeadingLevel }) {
+  const Title = subheading(as);
   const visuals = [<Learn key="learn" />, <CountIn key="count" />, <Stage key="hw" variant="game" />];
   return (
     <section id="how" className="bg-paper px-5 py-24 text-neutral-950 sm:py-32">
@@ -22,7 +23,7 @@ export default function Steps({ as = "h2" }: { as?: HeadingLevel }) {
                 </span>
                 <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/50">{s.kicker}</span>
               </div>
-              <h3 className="mt-4 text-2xl font-bold uppercase tracking-tight">{s.title}</h3>
+              <Title className="mt-4 text-2xl font-bold uppercase tracking-tight">{s.title}</Title>
               <p className="mt-3 leading-relaxed text-white/75">{s.body}</p>
               <ul className="mt-5 space-y-2 border-t border-white/10 pt-5 text-sm leading-snug text-white/60">
                 {s.points.map((pt) => (

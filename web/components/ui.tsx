@@ -5,6 +5,9 @@ import { laneColors } from "@/lib/site";
 /** h1 when a section opens its own page, h2 when it's one section of the home page. */
 export type HeadingLevel = "h1" | "h2";
 
+/** The level for headings inside such a section, so a page never skips a level (h1 → h2, h2 → h3). */
+export const subheading = (as: HeadingLevel) => (as === "h1" ? "h2" : "h3");
+
 /**
  * Five lane-colored rings in a row: the brand's signature mark, like the fret rings at the bottom of
  * the highway (and the game's title screen). `size` is the outer diameter in px.
@@ -79,7 +82,7 @@ export function SectionHeading({
 }) {
   return (
     <div className={`reveal mx-auto max-w-3xl text-center ${className}`}>
-      <Eyebrow className={tone === "dark" ? "text-amber" : "text-neutral-500"}>{eyebrow}</Eyebrow>
+      <Eyebrow className={tone === "dark" ? "text-amber" : "text-neutral-600"}>{eyebrow}</Eyebrow>
       <Heading
         className={`mt-4 text-4xl font-bold uppercase leading-[1.02] tracking-tight text-balance sm:text-5xl md:text-6xl ${tone === "dark" ? "text-white" : "text-neutral-950"}`}
       >
