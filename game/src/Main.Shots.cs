@@ -28,6 +28,7 @@ public partial class Main
     private string _shotOut = "";
     private int _shotFrames;
     private string _shotHide = "";
+    private bool _shotNoHud;
     private int _shotWaited;
     private int _shotSettled;
     private float? _shotCrowd, _shotSurge;
@@ -59,6 +60,10 @@ public partial class Main
                 && int.TryParse(w, out var width) && int.TryParse(h, out var height))
             {
                 DisplayServer.WindowSetSize(new Vector2I(width, height));
+            }
+            else if (arg == "--nohud")
+            {
+                _shotNoHud = true; // the stage alone, to compare with the website's
             }
             else if (arg.StartsWith("--hide=", StringComparison.Ordinal))
             {
@@ -437,6 +442,11 @@ public partial class Main
         }
 
         _shotFrames++;
+        if (_shotNoHud)
+        {
+            _hud.Visible = false;
+        }
+
         if (_shotFrames == 2 && _shotHide.Length > 0)
         {
             // Debug: --hide=a-b hides stage children a..b (by index) to bisect rendering issues.

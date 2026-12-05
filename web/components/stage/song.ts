@@ -109,6 +109,8 @@ export class Song {
     const perf = 0.62 + 0.3 * Math.sin(now * 0.07);
     this.crowdPerf += (perf - this.crowdPerf) * (1 - Math.exp(-dt * 1.5));
     this.crowdEnergy += (this.crowdPerf - this.crowdEnergy) * (1 - Math.exp(-dt * 0.8));
+    // Development only: ?perf=0..1 holds the crowd's energy, like the game's --perf, to compare the two.
+    if (process.env.NODE_ENV !== "production" && devPerf !== undefined) this.crowdPerf = this.crowdEnergy = devPerf;
     this.crowdBurst *= Math.exp(-dt * 0.7);
     this.burstAge += dt;
     if (now >= this.nextBurst) {
@@ -135,3 +137,7 @@ export class Song {
     }
   }
 }
+
+const devPerfParam =
+  process.env.NODE_ENV !== "production" && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("perf") : null;
+const devPerf = devPerfParam ? Number(devPerfParam) : undefined;

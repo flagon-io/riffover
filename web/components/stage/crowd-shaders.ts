@@ -5,7 +5,7 @@
  */
 import { bandRig, concertLight, crowdRig } from "./crowd-glsl";
 
-const fog = /* glsl */ `
+export const fog = /* glsl */ `
   uniform vec3 fog_color;
   uniform float fog_density;
   uniform bool fog_on;

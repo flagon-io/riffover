@@ -32,6 +32,7 @@ import {
   crowdVertex,
   outlineFragment,
 } from "./crowd-shaders";
+import { FRET, GEM, GEM_COLORS, OPEN_BAR, TAP_BASE_GLOW, TAP_CAP_SCALE, instancedPlastic, mattePlastic } from "./playfield";
 import { type Song, demoMeters } from "./song";
 
 /* World layout. The highway is a raised runway that leaves the stage and runs out over the crowd. */
@@ -51,45 +52,11 @@ const _o = new THREE.Object3D();
 const _col = new THREE.Color();
 const _look = new THREE.Vector3();
 const WARM = new THREE.Color(3.2, 2.1, 1.1);
-const CAP = new THREE.Color(0.92, 0.92, 0.95);
-const SKIRT = new THREE.Color(0.012, 0.01, 0.016);
-const DARK = new THREE.Color("#0b0a10");
+const CAP = new THREE.Color(...GEM_COLORS.cap);
+const TAP_CAP = new THREE.Color(...GEM_COLORS.tapCap);
+const SKIRT = new THREE.Color(...GEM_COLORS.skirt);
+const DARK = new THREE.Color(FRET.inner.color);
 const OPEN = new THREE.Color("#8b5cf6");
-
-/**
- * Lit plastic for gems and frets (frets matte: gloss 0, so the middle one doesn't mirror the key
- * light into the camera): clearcoat highlights and shaded sides give them form,
- * with a little self-illumination and a fresnel rim instead of flat unlit glow. With instance
- * colors, emission follows each instance's color. Matches the game's gem.gdshader.
- */
-function plastic({ emissive = 0.3, rim = 0.55, roughness = 0.22, gloss = 1 } = {}) {
-  const m = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(0.75, 0.75, 0.75),
-    roughness,
-    metalness: 0,
-    clearcoat: gloss,
-    clearcoatRoughness: 0.16,
-    emissive: new THREE.Color(emissive, emissive, emissive),
-  });
-  m.userData.rim = { value: rim };
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uRim = m.userData.rim;
-    s.fragmentShader = s.fragmentShader
-      .replace("void main() {", "uniform float uRim;\nvoid main() {")
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-        vec3 tint = vec3(1.0);
-        #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
-          tint = vColor.rgb;
-        #endif
-        totalEmissiveRadiance *= tint;
-        float fres = pow(clamp(1.0 - dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-        totalEmissiveRadiance += min(tint * diffuse, vec3(1.0)) * uRim * fres;`,
-      );
-  };
-  return m;
-}
 
 /** Seeded PRNG so every render and every visit lays the scene out the same way. */
 function seeded(seed: number) {
@@ -123,9 +90,7 @@ export default function Scene({ song, variant, lite }: { song: Song; variant: Va
       <pointLight position={[-6, 7, -12]} intensity={120} distance={30} color="#ff2e88" />
       <pointLight position={[6, 7, -12]} intensity={120} distance={30} color="#ffb22e" />
       <pointLight position={[0, 4, 2]} intensity={25} distance={14} color="#b9a8ff" />
-      {/* Key light from above and behind the camera: top highlights and shaded sides on gems and frets. */}
-      <directionalLight position={[2, 9, 10]} intensity={1.6} color="#fff1e0" />
-      <directionalLight position={[0, 3, -10]} intensity={0.5} color="#8a6cff" />
+      {/* The playfield's key and fill lights are in its own material (playfield.ts), like the game's, which light only the gems and frets. */}
 
       <Venue />
       <LedWall song={song} />
@@ -179,12 +144,23 @@ function CameraRig({ variant }: { variant: Variant }) {
       cam.position.z = 9.5;
       _look.set(0, 0.2, -6);
     }
+    // Development only: ?cam=x,y,z,lookx,looky,lookz fixes the camera, like the game's --cam, to compare the two.
+    if (process.env.NODE_ENV !== "production" && devCam) {
+      cam.fov = 48;
+      cam.position.set(devCam[0], devCam[1], devCam[2]);
+      _look.set(devCam[3], devCam[4], devCam[5]);
+    }
     cam.lookAt(_look);
     cam.updateProjectionMatrix();
   });
 
   return null;
 }
+
+const devCam =
+  process.env.NODE_ENV !== "production" && typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search).get("cam")?.split(",").map(Number)
+    : undefined;
 
 /* ---------- Floor, stage platform, runway body ---------- */
 
@@ -703,63 +679,62 @@ function Rails({ song }: { song: Song }) {
 function Frets({ song }: { song: Song }) {
   const inner = useRef<(THREE.Mesh | null)[]>([]);
   const rings = useRef<(THREE.Mesh | null)[]>([]);
-  const innerMats = useMemo(() => LANE_COLORS.map(() => plastic({ emissive: 0, rim: 0.2, roughness: 0.6, gloss: 0 })), []);
-  const ringMats = useMemo(
+  const mats = useMemo(
     () =>
-      LANE_COLORS.map((c) => {
-        const m = plastic({ emissive: 0.25, rim: 0.5, roughness: 0.6, gloss: 0 });
-        m.color.copy(c).multiplyScalar(0.75);
-        m.emissive.copy(c).multiplyScalar(0.25);
-        return m;
-      }),
+      LANE_COLORS.map((c) => ({
+        inner: mattePlastic(DARK.clone(), FRET.inner.emission, FRET.inner.rim),
+        ring: mattePlastic(c.clone(), FRET.ring.emission, FRET.ring.rim),
+      })),
     [],
   );
+  const ringGeo = useMemo(() => {
+    const [r0, r1] = FRET.ring.torus;
+    return new THREE.TorusGeometry((r0 + r1) / 2, (r1 - r0) / 2, 16, 48).rotateX(-Math.PI / 2);
+  }, []);
 
   useFrame(() => {
     for (let l = 0; l < 5; l++) {
+      // The game's UpdateFrets: the disc takes the lane's color and glows on a hit, and sinks a little.
       const f = song.flash[l];
       const m = inner.current[l];
-      if (m) {
-        const mat = m.material as THREE.MeshPhysicalMaterial;
-        mat.color.copy(DARK).lerp(LANE_COLORS[l], Math.min(1, f * 1.2));
-        mat.emissive.copy(LANE_COLORS[l]).multiplyScalar(f * 2.2);
-        m.position.y = DECK_Y + 0.05 - f * 0.02;
+      const u = uniformsOf(m);
+      if (m && u) {
+        (u.tint.value as THREE.Color).copy(DARK).lerp(LANE_COLORS[l], Math.min(1, f * 1.2));
+        u.emission.value = f * 2.2;
+        m.position.y = DECK_Y + FRET.inner.y - f * 0.02;
       }
-      const r = rings.current[l];
-      if (r) {
-        const mat = r.material as THREE.MeshPhysicalMaterial;
-        mat.emissive.copy(LANE_COLORS[l]).multiplyScalar(0.25 + f * 1.6);
-      }
+      const ru = uniformsOf(rings.current[l]);
+      if (ru) ru.emission.value = FRET.ring.emission + f * 1.6;
     }
   });
 
+  const [br0, br1, bh, bs] = FRET.base.mesh;
+  const [ir0, ir1, ih, is] = FRET.inner.mesh;
   return (
     <group>
       {LANE_COLORS.map((_c, l) => (
         <group key={l} position={[laneX(l), 0, STRIKE_Z]}>
-          <mesh position-y={DECK_Y + 0.03}>
-            <cylinderGeometry args={[0.27, 0.29, 0.05, 40]} />
-            <meshStandardMaterial color="#2a2833" metalness={0.9} roughness={0.25} />
+          <mesh position-y={DECK_Y + FRET.base.y}>
+            <cylinderGeometry args={[br0, br1, bh, bs]} />
+            <meshStandardMaterial color={FRET.base.color} metalness={FRET.base.metallic} roughness={FRET.base.roughness} />
           </mesh>
           <mesh
-            position-y={DECK_Y + 0.05}
+            position-y={DECK_Y + FRET.inner.y}
+            material={mats[l].inner}
             ref={(el) => {
               inner.current[l] = el;
             }}
           >
-            <cylinderGeometry args={[0.2, 0.2, 0.03, 40]} />
-            <primitive object={innerMats[l]} attach="material" />
+            <cylinderGeometry args={[ir0, ir1, ih, is]} />
           </mesh>
           <mesh
-            rotation-x={-Math.PI / 2}
-            position-y={DECK_Y + 0.065}
+            position-y={DECK_Y + FRET.ring.y}
+            geometry={ringGeo}
+            material={mats[l].ring}
             ref={(el) => {
               rings.current[l] = el;
             }}
-          >
-            <torusGeometry args={[0.24, 0.04, 16, 48]} />
-            <primitive object={ringMats[l]} attach="material" />
-          </mesh>
+          />
         </group>
       ))}
     </group>
@@ -778,14 +753,12 @@ function Gems({ song }: { song: Song }) {
   const cap = useRef<THREE.InstancedMesh>(null);
   const tails = useRef<THREE.InstancedMesh>(null);
   const opens = useRef<THREE.InstancedMesh>(null);
-  const tapCaps = useRef<THREE.InstancedMesh>(null);
   const mats = useMemo(
     () => ({
-      skirt: plastic({ emissive: 0, rim: 0.15, roughness: 0.4 }),
-      base: plastic({ emissive: 0.28, rim: 0.55, roughness: 0.2 }),
-      cap: plastic({ emissive: 0.35, rim: 0.3, roughness: 0.12 }),
-      // The cap material glows on its own, so a tap's dark cap needs one that doesn't.
-      tapCap: plastic({ emissive: 0, rim: 0.4, roughness: 0.18 }),
+      skirt: instancedPlastic(GEM.skirt.plastic),
+      base: instancedPlastic(GEM.base.plastic),
+      cap: instancedPlastic(GEM.cap.plastic),
+      open: instancedPlastic(OPEN_BAR.plastic),
     }),
     [],
   );
@@ -796,15 +769,12 @@ function Gems({ song }: { song: Song }) {
     const c = cap.current;
     const tl = tails.current;
     const op = opens.current;
-    const tc = tapCaps.current;
-    if (!s || !b || !c || !tl || !op || !tc) return;
+    if (!s || !b || !c || !tl || !op) return;
     const now = song.time;
     const k = Math.floor(now / LOOP);
     let gi = 0;
     let ti = 0;
     let oi = 0;
-    let ci = 0;
-    let tci = 0;
 
     for (let loop = k - 1; loop <= k + 1; loop++) {
       for (const n of chart) {
@@ -836,9 +806,9 @@ function Gems({ song }: { song: Song }) {
           // An open note (strum with no frets held) is one violet bar across every lane.
           if (t > now && oi < MAX_OPENS) {
             const f = Math.max(0.001, fadeIn);
-            _o.position.set(0, DECK_Y + 0.07, headZ);
+            _o.position.set(0, DECK_Y + OPEN_BAR.y, headZ);
             _o.quaternion.identity();
-            _o.scale.set(f, f, f);
+            _o.scale.set(f, 1, 1);
             _o.updateMatrix();
             op.setMatrixAt(oi, _o.matrix);
             op.setColorAt(oi, OPEN);
@@ -848,31 +818,26 @@ function Gems({ song }: { song: Song }) {
         }
 
         if (t > now && gi < MAX_GEMS) {
-          // A near-black skirt under each gem separates it from the board like a drop shadow.
-          _o.position.set(x, DECK_Y + 0.035, headZ);
+          // The game's UpdateGems: a near-black skirt under each gem (like a drop shadow), the body in
+          // the lane's color, and a white cap. A tap (played by fretting alone) has a wide dark cap over
+          // a glowing body instead, so it reads as a hollow ring of its color.
+          const f = Math.max(0.001, fadeIn);
+          _o.position.set(x, DECK_Y + GEM.skirt.y, headZ);
           _o.quaternion.identity();
-          _o.scale.setScalar(Math.max(0.001, fadeIn));
+          _o.scale.setScalar(f);
           _o.updateMatrix();
           s.setMatrixAt(gi, _o.matrix);
           s.setColorAt(gi, SKIRT);
-          _o.position.y = DECK_Y + 0.085;
+          _o.position.y = DECK_Y + GEM.base.y;
           _o.updateMatrix();
           b.setMatrixAt(gi, _o.matrix);
-          // A tap (played by fretting alone) swaps the white cap for a wide dark one over a brighter base.
-          b.setColorAt(gi, n.tap ? _col.copy(LANE_COLORS[n.lane]).multiplyScalar(1.6) : LANE_COLORS[n.lane]);
-          _o.position.y = DECK_Y + 0.155;
-          if (n.tap) {
-            _o.scale.set(_o.scale.x * 1.45, _o.scale.y, _o.scale.z * 1.45);
-            _o.updateMatrix();
-            tc.setMatrixAt(tci, _o.matrix);
-            tc.setColorAt(tci, DARK);
-            tci++;
-          } else {
-            _o.updateMatrix();
-            c.setMatrixAt(ci, _o.matrix);
-            c.setColorAt(ci, CAP);
-            ci++;
-          }
+          b.setColorAt(gi, n.tap ? _col.copy(LANE_COLORS[n.lane]).multiplyScalar(TAP_BASE_GLOW) : LANE_COLORS[n.lane]);
+          const capScale = n.tap ? TAP_CAP_SCALE : 1;
+          _o.position.y = DECK_Y + GEM.cap.y;
+          _o.scale.set(f * capScale, f, f * capScale);
+          _o.updateMatrix();
+          c.setMatrixAt(gi, _o.matrix);
+          c.setColorAt(gi, n.tap ? TAP_CAP : CAP);
           gi++;
         }
       }
@@ -880,11 +845,10 @@ function Gems({ song }: { song: Song }) {
 
     s.count = gi;
     b.count = gi;
-    c.count = ci;
-    tc.count = tci;
+    c.count = gi;
     tl.count = ti;
     op.count = oi;
-    for (const m of [s, b, c, tc, tl, op]) {
+    for (const m of [s, b, c, tl, op]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
@@ -893,19 +857,16 @@ function Gems({ song }: { song: Song }) {
   return (
     <group>
       <instancedMesh ref={skirt} args={[undefined, mats.skirt, MAX_GEMS]} frustumCulled={false}>
-        <cylinderGeometry args={[0.265, 0.275, 0.05, 36]} />
+        <cylinderGeometry args={[...GEM.skirt.mesh]} />
       </instancedMesh>
       <instancedMesh ref={base} args={[undefined, mats.base, MAX_GEMS]} frustumCulled={false}>
-        <cylinderGeometry args={[0.215, 0.25, 0.1, 36, 2]} />
+        <cylinderGeometry args={[...GEM.base.mesh, 2]} />
       </instancedMesh>
       <instancedMesh ref={cap} args={[undefined, mats.cap, MAX_GEMS]} frustumCulled={false}>
-        <cylinderGeometry args={[0.11, 0.15, 0.05, 28]} />
+        <cylinderGeometry args={[...GEM.cap.mesh]} />
       </instancedMesh>
-      <instancedMesh ref={tapCaps} args={[undefined, mats.tapCap, MAX_GEMS]} frustumCulled={false}>
-        <cylinderGeometry args={[0.11, 0.15, 0.05, 28]} />
-      </instancedMesh>
-      <instancedMesh ref={opens} args={[undefined, mats.base, MAX_OPENS]} frustumCulled={false}>
-        <boxGeometry args={[LANE_W * 5 - 0.12, 0.1, 0.26]} />
+      <instancedMesh ref={opens} args={[undefined, mats.open, MAX_OPENS]} frustumCulled={false}>
+        <boxGeometry args={[...OPEN_BAR.size]} />
       </instancedMesh>
       <instancedMesh ref={tails} args={[undefined, undefined, MAX_TAILS]} frustumCulled={false}>
         <boxGeometry args={[0.09, 0.02, 1]} />
