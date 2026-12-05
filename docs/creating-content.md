@@ -1,13 +1,13 @@
 ---
 title: Make songs and charts
-description: "Make a chart, package a song with its audio, license and credit it properly, then share it on the Riffover marketplace or from a source of your own."
+description: "Make a chart, package a song with its audio, license and credit it properly, then share it on Discover: through Riffover's listings or from a source of your own."
 section: Guides
 order: 1
 ---
 
 # Make your own songs and charts for Riffover
 
-This guide is for charters, musicians, and anyone running a store or a community who wants their songs in Riffover. It covers making a chart, packaging a song, licensing and credit, and the two ways to publish: uploading to the Riffover marketplace, or running a source of your own.
+This guide is for charters, musicians, and anyone running a store or a community who wants their songs in Riffover. It covers making a chart, packaging a song, licensing and credit, and the two ways to get it in front of players on **Discover**, the part of Riffover that browses songs from every source a player has added: uploading to Riffover's listings (the official source), or running a source of your own.
 
 ## Two kinds of listing
 
@@ -93,8 +93,8 @@ A song package lets anyone download the audio and keep it, so the audio needs a 
 | **CC BY** | Credit the creator, link the license, and say if you changed anything. | Yes |
 | **CC BY-SA** | Everything CC BY asks, and anything you adapt from it must be shared under the same license. | Yes. Riffover treats a chart as an adaptation of the song, so share the chart under the same license and say so in the credit. |
 | **MIT** | Keep the copyright notice and license text with the files. | Yes |
-| **Public domain** | Nothing, once it really is public domain. | Yes, once verified for the recording as well as the composition: an old composition can be public domain while a recording of it is not. The marketplace's upload form doesn't offer it yet. |
-| **NC** (NonCommercial) | No commercial use. | No. Riffover is a commercial game, and a marketplace download inside it may well count. |
+| **Public domain** | Nothing, once it really is public domain. | Yes, once verified for the recording as well as the composition: an old composition can be public domain while a recording of it is not. The upload form for Riffover's listings doesn't offer it yet. |
+| **NC** (NonCommercial) | No commercial use. | No. Riffover is a commercial game, and a download inside it may well count. |
 | **ND** (NoDerivatives) | No adaptations. | No. Splitting stems, trimming, or remixing is an adaptation, and a chart synced to a track arguably is too. |
 
 Your chart is your own work, and in a package it's shared under the license you pick for the package. A **chart-only** listing has no audio, so the music's license doesn't limit it: it just names the recording it follows.
@@ -111,13 +111,24 @@ Your chart is your own work, and in a package it's shared under the license you 
 
 Put the full license text (or the creator's own notice) in `license.txt`, and in `readme.txt` the credit, the page the song came from, what you changed (converted to Ogg Vorbis, level lowered, trimmed), who made the chart, and anything else the creator asks you to keep. Riffover's own catalog works the same way: its [sourcing policy](catalog-sources.md#sourcing-policy) is a good model.
 
-## Publishing on the Riffover marketplace
+## Sharing through Riffover's listings
 
-The marketplace at [riffover.com/marketplace](https://www.riffover.com/marketplace) takes uploads from anyone with an account. Every upload is checked automatically, then reviewed by a person before it's listed.
+Riffover's listings at [riffover.com/discover](https://www.riffover.com/discover) are the official source, and they take uploads from anyone with an account. Every upload is checked automatically, then reviewed by a person before it's listed.
+
+### Copyright comes first
+
+Only upload what you have the right to share. In practice:
+
+- **Audio only when it's openly licensed** for anyone to redistribute (see [Licensing and credit](#licensing-and-credit)), and you can point to where that license is stated. Never audio ripped from a music app, a video site, a game or a CD; never a commercial release; never stems you found somewhere. "Free to download" or "no copyright" claims aren't a license.
+- **A chart of a copyrighted song is chart-only.** Upload the notes with **Chart only, no audio** and players bring their own copy in their music app. That's how commercial songs get on Discover.
+- **The chart has to be yours,** or you need the charter's permission. Converting someone else's chart to another format doesn't make it yours.
+- **Cover art** has to be yours, or covered by the song's license. When in doubt, leave it out.
+
+Uploads that break these rules are rejected, and listings found to break them later are taken down. Rights holders can ask for a takedown under the [content policy](https://www.riffover.com/content-policy).
 
 ### Uploading
 
-1. [Create an account](https://www.riffover.com/sign-up) or sign in, then open **[Upload a song](https://www.riffover.com/marketplace/upload)**.
+1. [Create an account](https://www.riffover.com/sign-up) or sign in, then open **[Upload a song](https://www.riffover.com/discover/upload)**.
 2. **The song:** the title, the artist, the chart author (your username, unless someone else made the chart) and, optionally, a source link: the artist's page or wherever the track came from.
 3. **License and credit:** pick the license from the list (CC0 1.0, CC BY 3.0 or 4.0, CC BY-SA 3.0 or 4.0, MIT, or **Chart only, no audio**) and write the credit line. A chart-only upload can't include audio.
 4. **Files:** the chart, and whichever of the backing track, guitar stem, cover, license and readme you have, one of each. With audio, `license.txt` is required.
@@ -127,13 +138,13 @@ Your files go straight to storage, and then each one is read back and checked: t
 
 ### Review
 
-A checked upload is **pending** until a reviewer approves or rejects it. Your [account page](https://www.riffover.com/account) lists your uploads and their status, with the reviewer's note if one was rejected. You can have up to five packages waiting at a time. Approved packages are listed on the marketplace with their full credits and downloads. The [content policy](https://www.riffover.com/content-policy) says what's accepted and how takedowns work.
+A checked upload is **pending** until a reviewer approves or rejects it. Your [account page](https://www.riffover.com/account) lists your uploads and their status, with the reviewer's note if one was rejected. You can have up to five packages waiting at a time. Approved packages are listed on Riffover's listings with their full credits and downloads. The [content policy](https://www.riffover.com/content-policy) says what's accepted and how takedowns work.
 
-The in-game marketplace doesn't show website uploads yet: for now they're downloaded from the website. Its free songs tab lists the songs in Riffover's own catalog ([catalog sources](catalog-sources.md)).
+At the time of writing, Discover in the game doesn't show uploaded listings yet: for now they're downloaded from the website. Its free songs come from Riffover's own catalog ([catalog sources](catalog-sources.md)).
 
 ## Running your own source
 
-If you run a store, a charting community, or just want to host your own songs, you can serve them yourself. A **source** is a small web service that answers a few JSON requests. Players add it by its address, and its songs show up in Riffover's marketplace next to everything else, marked with your name and your license.
+If you run a store, a charting community, or just want to host your own songs, you can serve them yourself. A **source** is a small web service that answers a few JSON requests. Players add it by its address, and its songs show up in Discover next to everything else, marked with your name and your license.
 
 > **The source protocol is a draft.** The game doesn't connect to other sources yet, and field names may change before version 1 is final. [Source protocol](search-protocol.md) is the specification; build against it, and expect to adjust.
 
@@ -330,6 +341,7 @@ Once the game supports other sources, players will add yours by pasting its base
 - [ ] Hand-made or edited charts say so: `provenance.origin` is `"authored"`, with your name as the author.
 - [ ] Audio is Ogg Vorbis, one stream per file, under 20 minutes and 40 MB, and the stems line up.
 - [ ] The audio's license allows anyone to redistribute it (CC0, CC BY, CC BY-SA, MIT), and nothing is NC or ND.
+- [ ] No ripped or commercial audio anywhere in the package. A chart of a copyrighted song goes up chart-only.
 - [ ] `license.txt` holds the license text or notice, and the credit line names the title, creator, source and license.
 - [ ] You made the chart, or have the charter's permission to share it.
 - [ ] Cover art is yours to use, or covered by the same license.

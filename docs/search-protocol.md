@@ -7,9 +7,9 @@ order: 2
 
 # Riffover source protocol (draft, v1)
 
-> **Status: draft.** Nothing implements this yet. Riffover's own marketplace will be the first source, built against this document. Field names may change before v1 is final.
+> **Status: draft.** Nothing implements this yet. Riffover's official source (its listings) will be the first, built against this document. Field names may change before v1 is final.
 
-A **source** is a web service that Riffover can search for songs. Riffover's official marketplace is one source; anyone else (a charting community, a label, a store, a friend with a folder of charts) can run another. Players add a source by its URL, and its results appear in the in-game marketplace next to everything else, marked with the source's name.
+A **source** is a web service that Riffover can search for songs. Riffover's official source is one; anyone else (a charting community, a label, a store, a friend with a folder of charts) can run another. Players add a source by its URL, and its results appear in Discover next to everything else, marked with the source's name.
 
 A source can return either of these:
 
@@ -75,7 +75,7 @@ Autocomplete for the on-screen keyboard: `{ "suggestions": ["Artist — Title", 
 
 ## Browse: `GET {base}/browse`
 
-Rows for the marketplace front page, so players with a guitar controller can find songs without typing:
+Rows for Discover's front page, so players with a guitar controller can find songs without typing:
 
 ```jsonc
 { "rows": [ { "id": "new", "title": "New this week", "items": [ /* Song */ ] } ] }
@@ -126,7 +126,7 @@ A source is untrusted input, and the client treats it that way:
 
 - **Nothing downloads without the player confirming.** The confirm shows the song, the source, the size and the license.
 - **Every file is checked.** Its size and sha256 must match what the result declared. A chart must parse with Riffover's own readers. Audio must be a valid Ogg stream. Images must be real PNG or JPEG. Anything else is rejected and deleted.
-- **Limits:** 1 MB per chart, 50 MB per audio file, 5 MB per image, 25 results per page. A source that times out (5 s) or errors is skipped. One broken source never breaks the marketplace.
+- **Limits:** 1 MB per chart, 50 MB per audio file, 5 MB per image, 25 results per page. A source that times out (5 s) or errors is skipped. One broken source never breaks Discover.
 - **HTTPS only.** No redirects to `http:`, and no private or local addresses (localhost, 10.x, 192.168.x and so on), except a source the player explicitly added as local.
 - **Every result shows where it came from and its license.** The same song from several sources appears once, with a choice of source. Openly licensed results (Creative Commons, CC0, public domain) get a clear badge saying the files are free to download and keep. Any other license is shown as the source states it, with a link to the source's terms.
 - **Sources are the player's choice.** Riffover ships with its own source and doesn't vet, approve or restrict which others a player adds; it publishes none of them. The player adds others by pasting a URL in settings, by a `riffover://add-source?url=…` link (which asks for confirmation), or from their account on the website. The account option works for players who only have a guitar controller in hand.

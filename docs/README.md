@@ -4,7 +4,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 
 ## Guides
 
-- [Make songs and charts](creating-marketplace-content.md): make a chart, package a song, license and credit it, and publish it on the marketplace or from a source of your own.
+- [Make songs and charts](creating-content.md): make a chart, package a song, license and credit it, and share it on Discover through Riffover's listings or a source of your own.
 - [Importing community charts](importing-charts.md): play `song.ini` + `notes.chart` / `notes.mid` folders and `.sng` files from a songs folder.
 
 ## Reference

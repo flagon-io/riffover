@@ -70,7 +70,7 @@ Version 1 files (the C# charter's raw output, and charts from the retired Python
 
 ### Downloaded songs
 
-Free songs from the marketplace come with a `notes.mid`: hand-made (the Frets on Fire packs) or generated ahead of time by Riffover's charter ([`tools/chartgen`](../tools/chartgen/README.md)). `MidiChart` converts it into this format when the song is installed, with `origin: "authored"`, `author: "Frets on Fire pack"` (generated ones: `origin: "generated"`, `generator` the charter id and version from the catalog, `author: "Riffover charter"`), `source.app: "Riffover catalog"`, `source.url` the song's audio URL and `listingId` its catalog id. Only the difficulties the MIDI has are present; the game plays the nearest one for a missing difficulty. See [architecture](architecture.md#free-songs-gamesrccatalog-gamesrcmainlocalcs).
+Free songs from Riffover's catalog come with a `notes.mid`: hand-made (the Frets on Fire packs) or generated ahead of time by Riffover's charter ([`tools/chartgen`](../tools/chartgen/README.md)). `MidiChart` converts it into this format when the song is installed, with `origin: "authored"`, `author: "Frets on Fire pack"` (generated ones: `origin: "generated"`, `generator` the charter id and version from the catalog, `author: "Riffover charter"`), `source.app: "Riffover catalog"`, `source.url` the song's audio URL and `listingId` its catalog id. Only the difficulties the MIDI has are present; the game plays the nearest one for a missing difficulty. See [architecture](architecture.md#free-songs-gamesrccatalog-gamesrcmainlocalcs).
 
 ### Imported charts
 
@@ -80,7 +80,7 @@ Charts converted from the player's songs folder (community `song.ini` + `notes.c
 
 ### Sharing (planned)
 
-The marketplace isn't built. When it is, a listing is a chart plus its provenance, never the audio: players still play the song in their own music app, and `provenance.source` says which recording the chart follows. `author` and `listingId` are filled in for charts that came from a listing.
+Charts players share aren't in the game yet. When they are, a listing is a chart plus its provenance, never the audio: players still play the song in their own music app, and `provenance.source` says which recording the chart follows. `author` and `listingId` are filled in for charts that came from a listing.
 
 ## Notes
 

@@ -171,7 +171,7 @@ describe("listDocs and loadDoc", () => {
 describe("the repo's docs", () => {
   it("all parse, and the internal ones stay off the site", () => {
     const slugs = listDocs(DOCS_DIR).map((d) => d.slug);
-    expect(slugs).toContain("creating-marketplace-content");
+    expect(slugs).toContain("creating-content");
     expect(slugs).toContain("chart-format");
     expect(slugs).not.toContain("marketplace-uploads");
   });
