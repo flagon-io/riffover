@@ -124,6 +124,9 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
         "/change-password": { window: 60, max: 5 },
         "/change-email": { window: 60 * 10, max: 5 },
         "/is-username-available": { window: 60, max: 30 },
+        // Every page load reads the session (the nav avatar, the footer). Better Auth only resets a count after a
+        // quiet window, so on 60s a reader who never paused a minute was refused after 60 pages and shown signed out.
+        "/get-session": { window: 10, max: 60 },
       },
     },
     advanced: {
