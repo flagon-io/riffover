@@ -540,6 +540,20 @@ public partial class Hud : CanvasLayer
 
     private static Drawn Paint(Vector2 size, Action<Drawn> paint) => new() { CustomMinimumSize = size, Paint = paint, MouseFilter = Control.MouseFilterEnum.Ignore };
 
+    /// <summary>A search field in the small cut: a dark box with a hairline border, like the site's Discover search.</summary>
+    private static PanelContainer SearchField(Control text)
+    {
+        var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var s = Cut.Box(new Color(0, 0, 0, 0.3f), Cut.Sm, new Color(1, 1, 1, 0.15f));
+        s.ContentMarginLeft = 12;
+        s.ContentMarginRight = 12;
+        s.ContentMarginTop = 7;
+        s.ContentMarginBottom = 7;
+        box.AddThemeStyleboxOverride("panel", s);
+        box.AddChild(text);
+        return box;
+    }
+
     /// <summary>A one-pixel separator.</summary>
     private static ColorRect Hairline(float width, float alpha = 0.1f) =>
         new() { Color = new Color(1, 1, 1, alpha), CustomMinimumSize = new Vector2(width, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -848,10 +862,7 @@ public partial class Hud : CanvasLayer
 
         // Search and sort, top right: plain type on an underline, fixed widths.
         var tools = Row(28);
-        var search = Col(4);
-        _searchText = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Dim), 260);
-        search.AddChild(_searchText);
-        search.AddChild(Hairline(260, 0.25f));
+        var search = SearchField(_searchText = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Dim), 260));
         tools.AddChild(search);
         var sort = Row(10);
         sort.AddChild(Glyphs.Make("Tab", 22));
@@ -872,7 +883,7 @@ public partial class Hud : CanvasLayer
                 _setClip.AcceptEvent();
             }
         };
-        _setBand = new FocusBand { Slant = 20 };
+        _setBand = new FocusBand { CutSize = Cut.Lg, FlushLeft = true };
         _setBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _setClip.AddChild(_setBand);
         _setRowsHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -1318,21 +1329,19 @@ public partial class Hud : CanvasLayer
 
     private void BuildToast(Control root)
     {
-        // A console-style notification: a dark slab with an amber edge, top right, over everything.
+        // A console-style notification: a dark slab with an amber edge, top right, over everything. It's square
+        // where it meets its amber edge, cut at the bottom right, with the amber chip past the cut.
         _toast = new PanelContainer { CustomMinimumSize = new Vector2(420, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
-        var s = new StyleBoxFlat
-        {
-            BgColor = new Color(Brand.Ink, 0.94f),
-            BorderColor = Brand.Amber,
-            BorderWidthLeft = 4,
-            ContentMarginLeft = 18,
-            ContentMarginRight = 18,
-            ContentMarginTop = 12,
-            ContentMarginBottom = 12,
-            ShadowColor = new Color(0, 0, 0, 0.5f),
-            ShadowSize = 18,
-        };
+        var s = Cut.Box(new Color(Brand.Ink, 0.94f), Cut.Md, Brand.Amber, 0, flushTl: true);
+        s.BorderWidthLeft = 4;
+        s.ContentMarginLeft = 18;
+        s.ContentMarginRight = 18;
+        s.ContentMarginTop = 12;
+        s.ContentMarginBottom = 12;
+        s.ShadowColor = new Color(0, 0, 0, 0.5f);
+        s.ShadowSize = 18;
         _toast.AddThemeStyleboxOverride("panel", s);
+        Cut.AddChip(_toast, Cut.Md, () => Brand.Amber);
         var toastCol = Col(2);
         _toastText = Wrap(Brand.Text("", Brand.SansBold, 17, Brand.AmberHot), 380);
         _toastSub = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Dim), 380);

@@ -70,7 +70,7 @@ public partial class Hud
         _part.AddChild(rule);
 
         var stage = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(PartStageWidth, PartHeight) };
-        _partBand = new FocusBand { Slant = 24, Speed = 22 };
+        _partBand = new FocusBand { CutSize = Cut.Xl, Speed = 22 };
         _partBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         stage.AddChild(_partBand);
         for (var i = 0; i < PartMaxColumns; i++)
@@ -125,7 +125,7 @@ public partial class Hud
             Position = new Vector2(0, PartDiffTop),
             Size = new Vector2(width, PartHeight - PartDiffTop),
         };
-        _partDiffBand = new FocusBand { Slant = 16 };
+        _partDiffBand = new FocusBand { CutSize = Cut.Md };
         _partDiffBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         view.AddChild(_partDiffBand);
         _partDiffEyebrow = Brand.Eyebrow("Difficulty");

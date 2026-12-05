@@ -53,7 +53,7 @@ public partial class MenuView : Control
         _look = look;
         _width = width;
         MouseFilter = MouseFilterEnum.Ignore;
-        _band = new FocusBand { Bleed = bleed, Slant = look == Look.Big ? 22 : 14 };
+        _band = new FocusBand { Bleed = bleed, CutSize = look == Look.Big ? Cut.Lg : Cut.Md };
         AddChild(_band);
         _box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _box.AddThemeConstantOverride("separation", 0);

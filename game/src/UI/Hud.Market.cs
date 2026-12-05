@@ -64,10 +64,7 @@ public partial class Hud
         eyebrowRow.AddChild(_marketBadge);
 
         // Search, top right: just start typing.
-        var search = Col(4);
-        _marketSearch = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Faint), 260);
-        search.AddChild(_marketSearch);
-        search.AddChild(Hairline(260, 0.25f));
+        var search = SearchField(_marketSearch = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Faint), 260));
         Place(_market, search, Control.LayoutPreset.TopRight, new Vector2(-Margin, 66), growLeft: true);
 
         // Tabs: plain type on the header line, the current one lit with an amber underline.
@@ -91,7 +88,7 @@ public partial class Hud
                 _marketClip.AcceptEvent();
             }
         };
-        _marketBand = new FocusBand { Slant = 20 };
+        _marketBand = new FocusBand { CutSize = Cut.Lg, FlushLeft = true };
         _marketBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _marketClip.AddChild(_marketBand);
         _marketRowsHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -212,6 +209,8 @@ public partial class Hud
             var pill = new PanelContainer();
             var text = Brand.Text("", Brand.Tracked, 12);
             pill.AddChild(text);
+            // The primary (amber) button carries the chip, like the site's main buttons.
+            Cut.AddChip(pill, Cut.Sm, () => pill.GetThemeStylebox("panel") is StyleBoxFlat { BgColor: var c } && c == Brand.Amber ? Brand.Amber : null);
             var index = _mdActionPool.Count;
             Clickable(pill, () =>
             {
@@ -237,15 +236,11 @@ public partial class Hud
             var (label, enabled) = actions[i];
             var primary = live && enabled && i == 0;
             text.Text = label;
-            var s = new StyleBoxFlat
-            {
-                BgColor = primary ? Brand.Amber : enabled && live ? new Color(1, 1, 1, 0.12f) : new Color(1, 1, 1, 0.04f),
-                ContentMarginLeft = 14,
-                ContentMarginRight = 14,
-                ContentMarginTop = 8,
-                ContentMarginBottom = 8,
-            };
-            s.SetCornerRadiusAll(3);
+            var s = Cut.Box(primary ? Brand.Amber : enabled && live ? new Color(1, 1, 1, 0.12f) : new Color(1, 1, 1, 0.04f), Cut.Sm);
+            s.ContentMarginLeft = 14;
+            s.ContentMarginRight = 14;
+            s.ContentMarginTop = 8;
+            s.ContentMarginBottom = 8;
             pill.AddThemeStyleboxOverride("panel", s);
             text.AddThemeColorOverride("font_color", primary ? Brand.Ink : enabled && live ? Colors.White : new Color(1, 1, 1, 0.3f));
             pill.MouseDefaultCursorShape = enabled && live ? Control.CursorShape.PointingHand : Control.CursorShape.Arrow;

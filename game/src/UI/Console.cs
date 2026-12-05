@@ -12,9 +12,10 @@ namespace Riffover.UI;
 public sealed record Prompt(string Key, string Label);
 
 /// <summary>
-/// The focus highlight shared by every list: a solid amber band with a slanted right edge that
-/// slides to the focused row. It can bleed past its left edge so a list's band runs off the side
-/// of the screen, like a console front end.
+/// The focus highlight shared by every list: a solid amber band in the cut shape (<see cref="Cut"/>) that
+/// slides to the focused row, with a soft glow, a light catch along its top and the chip, the cut-off piece,
+/// just past its bottom-right corner. It can bleed past its left edge so a list's band runs off the side of
+/// the screen, like a console front end; a band that touches the screen's edge keeps that corner square.
 /// </summary>
 public partial class FocusBand : Control
 {
@@ -22,6 +23,7 @@ public partial class FocusBand : Control
     private Rect2 _cur;
     private bool _has;
     private bool _snap = true;
+    private float _chip;
 
     // Frames left to jump straight to the target: rows are still being laid out after a screen opens.
     private int _settle = 3;
@@ -29,8 +31,11 @@ public partial class FocusBand : Control
     /// <summary>How far past the target's left edge the band reaches.</summary>
     public float Bleed;
 
-    /// <summary>Horizontal lean of the right edge, in pixels.</summary>
-    public float Slant = 16f;
+    /// <summary>The length of the cut along each edge, in pixels.</summary>
+    public float CutSize = Cut.Md;
+
+    /// <summary>The top-left corner sits against the screen's edge, so it stays square (set by Bleed too).</summary>
+    public bool FlushLeft;
 
     public Color Fill = Brand.Amber;
 
@@ -53,11 +58,18 @@ public partial class FocusBand : Control
             return;
         }
 
+        if (_has && !r.Position.IsEqualApprox(_target.Position))
+        {
+            // The chip tucks in while the band moves and settles back out once it lands.
+            _chip = 0;
+        }
+
         _target = r;
         if (!_has || _snap || _settle > 0)
         {
             _cur = r;
             _snap = false;
+            _chip = 1;
         }
 
         _has = true;
@@ -87,6 +99,7 @@ public partial class FocusBand : Control
         var k = _settle > 0 ? 1f : 1f - MathF.Exp(-(float)delta * Speed);
         _settle = Math.Max(0, _settle - 1);
         _cur = new Rect2(_cur.Position.Lerp(_target.Position, k), _cur.Size.Lerp(_target.Size, k));
+        _chip += (1 - _chip) * (1f - MathF.Exp(-(float)delta * Speed * 0.45f));
         QueueRedraw();
     }
 
@@ -97,23 +110,31 @@ public partial class FocusBand : Control
             return;
         }
 
-        var x0 = _cur.Position.X - Bleed;
-        var x1 = _cur.End.X;
-        var y0 = _cur.Position.Y;
-        var y1 = _cur.End.Y;
-        var s = Slant;
+        var r = new Rect2(_cur.Position.X - Bleed, _cur.Position.Y, _cur.Size.X + Bleed, _cur.Size.Y);
+        var flush = FlushLeft || Bleed > 0;
+        var tl = flush ? 0 : CutSize;
+        var br = CutSize;
 
-        // A soft glow, then the band, then a bright sheen along its top edge.
+        // A soft glow in the band's own shape, then the band, then a bright catch along its top edge.
         for (var i = 3; i >= 1; i--)
         {
-            var g = i * 4f;
-            DrawColoredPolygon(new[] { new Vector2(x0, y0 - g), new Vector2(x1 + s + g, y0 - g), new Vector2(x1 + g, y1 + g), new Vector2(x0, y1 + g) },
-                new Color(Fill, 0.05f * Fill.A));
+            float gt = tl, gb = br;
+            var g = Cut.Grow(r, i * 4f, ref gt, ref gb);
+            if (flush)
+            {
+                g = new Rect2(r.Position.X, g.Position.Y, g.End.X - r.Position.X, g.Size.Y);
+            }
+
+            DrawColoredPolygon(Cut.Points(g, gt, gb), new Color(Fill, 0.05f * Fill.A));
         }
 
-        DrawColoredPolygon(new[] { new Vector2(x0, y0), new Vector2(x1 + s, y0), new Vector2(x1, y1), new Vector2(x0, y1) }, Fill);
-        DrawColoredPolygon(new[] { new Vector2(x0, y0), new Vector2(x1 + s, y0), new Vector2(x1 + s - 2 * s / Math.Max(1, y1 - y0), y0 + 2), new Vector2(x0, y0 + 2) },
+        DrawColoredPolygon(Cut.Points(r, tl, br), Fill);
+        DrawColoredPolygon(new[] { new Vector2(r.Position.X + tl, r.Position.Y), new Vector2(r.End.X, r.Position.Y), new Vector2(r.End.X, r.Position.Y + 2), new Vector2(r.Position.X + Math.Max(0, tl - 2), r.Position.Y + 2) },
             new Color(1, 1, 1, 0.35f * Fill.A));
+
+        // The chip slides in from inside the cut as the band settles.
+        var off = (1 - _chip) * -4f;
+        Cut.Chip(this, r, br, new Color(Fill, Fill.A * _chip), new Vector2(off, off));
     }
 }
 
@@ -217,7 +238,7 @@ public partial class Marquee : Control
 }
 
 /// <summary>
-/// Console-style button glyphs: keycaps for keys, colored gems for frets and pad buttons (the
+/// Console-style button glyphs: keycaps (in the small cut) for keys, round colored gems for frets and pad buttons (the
 /// five fret colors match an Xbox pad's A B Y X and LB, so one glyph reads for both).
 /// </summary>
 public static class Glyphs
@@ -289,10 +310,9 @@ public static class Glyphs
     private static void Cap(Drawn d, string text, int fontSize)
     {
         var rect = new Rect2(Vector2.Zero, d.Size);
-        var box = new StyleBoxFlat { BgColor = new Color(Brand.Paper, 0.92f) };
-        box.SetCornerRadiusAll(4);
+        // A keycap in the small cut, with a darker lip along the bottom like a key's side.
+        var box = Cut.Box(new Color(Brand.Paper, 0.92f), Cut.Xs, new Color(0.55f, 0.53f, 0.6f), 0);
         box.BorderWidthBottom = 2;
-        box.BorderColor = new Color(0.55f, 0.53f, 0.6f);
         d.DrawStyleBox(box, rect);
         var font = Brand.Tracked;
         var asc = font.GetAscent(fontSize) - font.GetDescent(fontSize);

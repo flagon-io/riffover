@@ -43,20 +43,14 @@ public static class Brand
     /// <summary>Mono with wide tracking, for the site's tiny "SCORE"/"STREAK" labels.</summary>
     public static Font MonoTracked => _monoTracked ??= new FontVariation { BaseFont = Mono, SpacingGlyph = 2 };
 
-    /// <summary>The site's HUD box: border-white/15, bg-black/55, rounded-md.</summary>
+    /// <summary>The site's HUD box (web/components/stage): border-white/15, bg-black/55, in the small cut.</summary>
     public static StyleBoxFlat HudBox()
     {
-        var s = new StyleBoxFlat
-        {
-            BgColor = new Color(0, 0, 0, 0.55f),
-            BorderColor = new Color(1, 1, 1, 0.15f),
-            ContentMarginLeft = 14,
-            ContentMarginRight = 14,
-            ContentMarginTop = 7,
-            ContentMarginBottom = 7,
-        };
-        s.SetBorderWidthAll(1);
-        s.SetCornerRadiusAll(6);
+        var s = Cut.Box(new Color(0, 0, 0, 0.55f), Cut.Sm, new Color(1, 1, 1, 0.15f));
+        s.ContentMarginLeft = 14;
+        s.ContentMarginRight = 14;
+        s.ContentMarginTop = 7;
+        s.ContentMarginBottom = 7;
         return s;
     }
 
@@ -84,37 +78,27 @@ public static class Brand
         return ImageTexture.CreateFromImage(img);
     }
 
-    public static StyleBoxFlat PanelStyle(float alpha = 0.82f, Color? border = null, int radius = 14)
+    /// <summary>A dark panel in the large cut, with a hairline border along every edge and both cuts.</summary>
+    public static StyleBoxFlat PanelStyle(float alpha = 0.82f, Color? border = null, float cut = Cut.Lg)
     {
-        var s = new StyleBoxFlat
-        {
-            BgColor = new Color(Night, alpha),
-            BorderColor = border ?? new Color(1, 1, 1, 0.09f),
-            ShadowColor = new Color(0, 0, 0, 0.55f),
-            ShadowSize = 24,
-            ContentMarginLeft = 22,
-            ContentMarginRight = 22,
-            ContentMarginTop = 18,
-            ContentMarginBottom = 18,
-        };
-        s.SetBorderWidthAll(1);
-        s.SetCornerRadiusAll(radius);
+        var s = Cut.Box(new Color(Night, alpha), cut, border ?? new Color(1, 1, 1, 0.09f));
+        s.ShadowColor = new Color(0, 0, 0, 0.55f);
+        s.ShadowSize = 24;
+        s.ContentMarginLeft = 22;
+        s.ContentMarginRight = 22;
+        s.ContentMarginTop = 18;
+        s.ContentMarginBottom = 18;
         return s;
     }
 
+    /// <summary>A button or tag in the small cut (the site's buttons and chips).</summary>
     public static StyleBoxFlat Pill(Color bg, Color? border = null)
     {
-        var s = new StyleBoxFlat
-        {
-            BgColor = bg,
-            BorderColor = border ?? bg,
-            ContentMarginLeft = 12,
-            ContentMarginRight = 12,
-            ContentMarginTop = 4,
-            ContentMarginBottom = 4,
-        };
-        s.SetBorderWidthAll(1);
-        s.SetCornerRadiusAll(999);
+        var s = Cut.Box(bg, Cut.Sm, border ?? bg);
+        s.ContentMarginLeft = 12;
+        s.ContentMarginRight = 12;
+        s.ContentMarginTop = 4;
+        s.ContentMarginBottom = 4;
         return s;
     }
 
