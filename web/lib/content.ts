@@ -9,7 +9,7 @@ export const features = [
   {
     color: lanes.red,
     title: "Studio learns in one listen",
-    body: "Open STUDIO with a song playing, open LEARN and choose START. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. Coming next: RECORD, which turns what you play over a song into your own chart, and a chart editor.",
+    body: "Open STUDIO with a song playing, open NEW CHART and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. Coming next: RECORD, which turns what you play over a song into your own chart, and a chart editor.",
   },
   {
     color: lanes.yellow,
@@ -71,7 +71,7 @@ export const steps = [
   {
     kicker: "Studio",
     title: "Play a song. Riffover listens.",
-    body: "Play any song on your PC, in whatever app you use, then open LEARN in STUDIO and choose START. Riffover listens to it once, finds the beat, every hit and the shape of the melody, and writes a chart: the notes for guitar and for drums, at four difficulties.",
+    body: "Play any song on your PC, in whatever app you use, then open NEW CHART in STUDIO and choose AUTO CHART. Riffover listens to it once, finds the beat, every hit and the shape of the melody, and writes a chart: the notes for guitar and for drums, at four difficulties.",
     points: [
       "Takes one play-through: let the song run to the end",
       "The audio stays on your PC and is thrown away once the chart is built",
@@ -143,7 +143,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "What are PLAY, STUDIO and DISCOVER?",
-    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open LEARN and choose START; or GET CHART when a source already has one for that recording. It's also the only screen that shows what your music app is playing. Coming to STUDIO next: RECORD, where you play over any song and Riffover writes down what you play as your own chart, keeping every take as a version (and lining up notes you played a little off, if you ask), plus a chart editor for your mouse or guitar. DISCOVER is charts other people made: free songs that play right in Riffover, and community charts from every source you've added.",
+    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open NEW CHART and choose AUTO CHART; or GET CHART when a source already has one for that recording. It's also the only screen that shows what your music app is playing. Coming to STUDIO next: RECORD, where you play over any song and Riffover writes down what you play as your own chart, keeping every take as a version (and lining up notes you played a little off, if you ask), plus a chart editor for your mouse or guitar. DISCOVER is charts other people made: free songs that play right in Riffover, and community charts from every source you've added.",
   },
   {
     q: "Will it run on my PC?",
@@ -151,7 +151,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Which music apps work?",
-    a: "Riffover plays along with whatever's playing on Windows. It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, open LEARN and choose START.",
+    a: "Riffover plays along with whatever's playing on Windows. It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, open NEW CHART and choose AUTO CHART.",
   },
   {
     q: "Is Riffover affiliated with any music service?",

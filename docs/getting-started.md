@@ -37,15 +37,15 @@ Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or 
 ### From your music app
 
 1. Play a song in any app that shows up in Windows' media controls (the panel that appears when you press a media or volume key). Desktop players work best; browser players are hit or miss.
-2. Open Riffover and choose **STUDIO**. It shows the song under **Now playing**, with the app's name.
-3. Choose **LEARN** and let the song play to the end without pausing. Riffover rewinds it, listens once, and a few seconds later the song is in your setlist and you're back on the main menu. If learning is cancelled or fails, you're back in STUDIO with the reason.
-4. Choose **PLAY**. Your setlist opens on the song that's playing; pick it, then your part. Riffover pauses your app, rewinds the song, counts you in, and the notes start.
+2. Open Riffover, choose **STUDIO**, then **NEW CHART**. It shows the song under **Now playing**, with the app's name. Nothing listens until you choose.
+3. Choose **AUTO CHART** and let the song play to the end without pausing. Riffover rewinds it, listens once, and a few seconds later the song is in your setlist. If it's cancelled or fails, you're back on NEW CHART with the reason.
+4. Choose **PLAY IT**, then your part (or run **AUTO CHART AGAIN** for another take on the chart). Riffover pauses your app, rewinds the song, counts you in, and the notes start.
 
 If STUDIO says the app doesn't report a song position, Riffover can't follow it. Try a different player.
 
-If a source on DISCOVER already has a chart for that exact recording, STUDIO also shows **GET CHART**: download a hand-made chart instead of learning the song.
+If a source on DISCOVER already has a chart for that exact recording, NEW CHART also shows **GET CHART**: download a hand-made chart instead of auto charting the song.
 
-The rows marked SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart, keeping every take), **EDIT A CHART**, **TAKES & VERSIONS** and **SHARE**. Select one to read what it will do.
+The rows marked COMING SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart), **EDIT A CHART**, and **YOUR CHARTS**, where every auto chart, take and edit is kept as a version: pick the one you play, delete the ones you don't need, and, signed in, publish the one you choose to DISCOVER. Select one to read what it will do.
 
 ### From DISCOVER
 

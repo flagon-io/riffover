@@ -21,9 +21,9 @@ const modes = [
     color: lanes.red,
     name: "Studio",
     title: "Songs it doesn't know yet",
-    body: "Play any song in your music app, then open LEARN in STUDIO and choose START: Riffover listens once and charts it for guitar and drums. Or GET CHART when a source already has one for that recording.",
+    body: "Play any song in your music app, then open NEW CHART in STUDIO and choose AUTO CHART: Riffover listens once and charts it for guitar and drums. Or GET CHART when a source already has one for that recording.",
     points: ["The only screen that shows what your music app is playing", "The audio stays on your PC and is gone once the chart is built"],
-    soon: "Coming next: RECORD, where you play over any song and it writes your own chart, keeping every take. Then a chart editor for your mouse or guitar.",
+    soon: "Coming next: RECORD, where you play over any song and it writes your own chart. Every auto chart and take is kept as a version: pick the one you play, delete the rest, and publish the one you like to Discover. Then a chart editor for your mouse or guitar.",
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {

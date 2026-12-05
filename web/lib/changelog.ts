@@ -119,6 +119,7 @@ export const releases: Release[] = [
         area: "Coming",
         items: [
           "RECORD in STUDIO: play over any song and get your own chart from what you played, with every take kept as a version and, if you ask, notes lined up to the beat.",
+          "YOUR CHARTS in STUDIO: every auto chart, take and edit kept as a version of the song's chart. Pick the one you play, delete the ones you don't need (with the space they take shown), and, signed in, publish the one you choose to Discover.",
           "A chart editor in STUDIO: fix notes with your mouse or guitar, test from any spot, share on Discover.",
           "Drum kit controllers and vocals.",
         ],
