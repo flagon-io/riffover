@@ -30,8 +30,8 @@ What's inside:
 
 | Folder or file | What's in it |
 |---|---|
-| `charts/` | Charts you learned, as JSON ([chart format](chart-format.md)) |
-| `imported/` | Charts converted from your songs folder (the originals stay where they are) |
+| `charts/` | Songs you learned, as community song folders: `song.ini` + `notes.mid` ([chart format](chart-format.md)) |
+| `imported/` | `index.json`: a listing of the songs in your songs folders, which are read where they are and never copied |
 | `songs/` | Songs you downloaded, each with its audio, chart, license and credits |
 | `catalog/` | The last copy of Riffover's song list, so it shows even offline |
 | `discover/` | What you got from other sources (songs, charts, unpacked packages), and the last copy of each source's rows |

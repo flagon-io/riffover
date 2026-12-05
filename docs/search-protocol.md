@@ -52,7 +52,7 @@ A parameter the source can't accept (an unknown `part`, a negative `limit`, a cu
 | `q`          | Free text: matched against title, artist, album and charter. |
 | `artist`, `title` | Exact-ish fields, when Riffover knows them. |
 | `part`       | `guitar`, `bass`, `drums` or `vocals`: only songs with a chart for this part. |
-| `difficulty` | `easy` / `medium` / `hard` / `expert`: only songs charted at this level. |
+| `difficulty` | A difficulty id (`easy`, `medium`, `hard`, `expert`, `expert_plus`): only songs charted at this level. |
 | `min_sec`, `max_sec` | Song length range. |
 | `delivers`   | `chart` or `package`: only results of that kind. |
 | `sort`       | `relevance` (default), `new`, `popular`, `title`, `artist`. A source may ignore sorts it doesn't support. |
@@ -102,7 +102,8 @@ Row ids are the source's own, but these are recommended so rows mean the same th
   "charter": "Name",                    // who made the chart
   "chartOrigin": "authored",            // "authored" (made by a person) or "generated"
   "parts": {                            // charted parts → difficulties → note counts
-    "guitar": { "easy": 212, "medium": 340, "hard": 512, "expert": 701 }
+    "guitar": { "easy": 212, "medium": 340, "hard": 512, "expert": 701 },
+    "drums": { "expert": 980, "expert_plus": 1112 }
   },
   "license": {                          // license of what's delivered
     "id": "CC-BY-SA-4.0",               // SPDX id, or "proprietary"
@@ -113,21 +114,27 @@ Row ids are the source's own, but these are recommended so rows mean the same th
   "cover": "https://…/cover.jpg",       // optional, for the listing
   "updatedAt": "2026-12-05T00:00:00Z",
   "files": [                            // what Riffover downloads when the player confirms
-    { "role": "chart", "format": "riffover", "url": "https://…/chart.json",
+    { "role": "chart", "format": "mid", "url": "https://…/notes.mid",
       "size": 48213, "sha256": "…" },
+    { "role": "ini", "format": "ini", "url": "https://…/song.ini",
+      "size": 412, "sha256": "…" },
     { "role": "song", "format": "ogg", "url": "https://…/song.ogg",
       "size": 6120443, "sha256": "…" }  // only in a full package
   ]
 }
 ```
 
-**File roles:** `chart` (exactly one, unless there's a `package`), `package` (a whole song in one file, see below), `song`, `guitar`, `bass`, `drums`, `vocals`, `keys`, `rhythm` (audio stems), `cover`, `license`, `readme`.
+**File roles:** `chart` (exactly one, unless there's a `package`), `ini` (the `song.ini` shipped beside the chart; optional), `package` (a whole song in one file, see below), `song`, `guitar`, `bass`, `drums`, `vocals`, `keys`, `rhythm` (audio stems), `cover`, `license`, `readme`.
 
-**Chart formats:** `riffover` (see [chart-format.md](chart-format.md)), `mid` (a `notes.mid`), `chart` (a `notes.chart`).
+**Parts and difficulties:** `parts` keys are instruments (`guitar`, `bass`, `rhythm`, `keys`, `drums`), each mapping difficulty ids to note counts. Difficulty ids are open-ended: the known ones are `easy`, `medium`, `hard`, `expert` and `expert_plus` (Expert with the 2x kick notes, for drums). List only the difficulties the part has. A client shows a difficulty id it doesn't know by its raw name, and never rejects a result for one.
+
+**Chart formats:** `mid` (a `notes.mid`) and `chart` (a `notes.chart`): the community's formats, which Riffover keeps its own charts in too (see [chart-format.md](chart-format.md)).
+
+**Song info format:** `ini` (a `song.ini`, for the `ini` role).
 
 **Package formats:** `sng` (the single-file song package used by community chart tools) and `zip` (a zipped song folder, below).
 
-**Audio formats:** `ogg` (Vorbis). `opus` and `mp3` are planned, because community packages use them a lot.
+**Audio formats:** `ogg` (Vorbis), `opus` and `mp3`.
 
 A result with only a `chart` file is a chart-only result. A result with a `song` file, or a `package` that contains audio, is a full package. File URLs may be short-lived signed URLs: Riffover fetches them right after the player confirms. They don't have to be on the source's own domain.
 
@@ -135,7 +142,7 @@ A result with only a `chart` file is a chart-only result. A result with a `song`
 
 Riffover reads the formats the rhythm-game charting community already uses (see [importing-charts.md](importing-charts.md)). A source can deliver songs exactly as charters publish them, with no conversion:
 
-- **`sng`**: one `.sng` file. Riffover reads its metadata and chart, and its audio once local playback of packages lands.
+- **`sng`**: one `.sng` file. Riffover reads its metadata, chart and audio.
 - **`zip`**: a zipped song folder: `song.ini`, `notes.chart` or `notes.mid`, audio stems (`song.ogg`, `guitar.ogg`, `drums.ogg` and so on), and optionally `album.png` or `album.jpg`. Its contents may sit at the root of the archive or inside one top-level folder.
 
 Riffover unpacks a package into its own library and reads it with the same importer as a songs folder on disk. Fill the Song fields from `song.ini`:

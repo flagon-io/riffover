@@ -26,39 +26,32 @@ The quickest start is to let Riffover write a first draft:
 
 1. Play the song in your music app and choose **LEARN** on the main menu. Riffover rewinds the song and listens to it once, all the way through.
 2. It charts guitar and drums at four difficulties (easy, medium, hard, expert) on your PC, and the song shows up on your setlist.
-3. The chart is a JSON file in the game's data folder, under `charts/`. On Windows that's `%APPDATA%\Riffover\charts\`.
+3. The chart is a community song folder (`song.ini` + `notes.mid`) in the game's data folder, under `charts/`. On Windows that's `%APPDATA%\Riffover\charts\`.
 
-A generated chart is a draft: it's good at timing, and hit-or-miss at choosing frets the way a person would. To refine it, copy the file out of the charts folder and edit the copy in a text editor (the game writes it on one line, so let your editor format it first). Learning the song again (<kbd>F5</kbd> on the setlist) overwrites the original, never your copy. When you're done:
+A generated chart is a draft: it's good at timing, and hit-or-miss at choosing frets the way a person would. To refine it, export it (**EXPORT CHART**, <kbd>F6</kbd> on the setlist) and open the copy in a charting editor such as [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor). Learning the song again (<kbd>F5</kbd> on the setlist) overwrites the original, never your copy. When you're done:
 
-- Set `provenance.origin` to `"authored"` and `provenance.author` to your name. Hand-made charts are never flagged as "old" or offered a re-learn when the charter improves.
-- Put the file back in `charts/` to play it. Riffover matches it to your music app's song by artist, title and length.
+- Set `charter` in `song.ini` to your name, and `riffover_origin` to `authored` (or remove it). Hand-made charts are never flagged as "old" or offered a re-learn when the charter improves.
+- Put the folder in your songs folder (**Settings → Songs folder**) to play it. Riffover matches it to your music app's song by artist, title and length.
 
-Everything about the file is in [Chart format](chart-format.md).
+The `riffover_` keys in `song.ini` are explained in [Chart format](chart-format.md).
 
 ### Or author it by hand
 
-You can also write a chart from scratch in either of these:
-
-- **Riffover's own JSON** ([Chart format](chart-format.md)). Simple to generate from a script or your own tool: a list of notes per instrument and difficulty, each with a time in seconds, a lane and a sustain length.
-- **The community formats**: a song folder with `song.ini` and `notes.mid` or `notes.chart`, or a single `.sng` file. Most existing charting tools write these. Riffover plays them from your songs folder (**Settings → Songs folder**); see [Importing community charts](importing-charts.md) for exactly what's read.
+Write a song folder with `song.ini` and `notes.mid` or `notes.chart`, or a single `.sng` file, in any charting tool that writes the community formats. Riffover plays them from your songs folder; `tools/chartgen export` converts between `notes.mid`, `notes.chart` and `.sng`.
 
 ### What Riffover plays
 
-Whichever format you use, this is what ends up on the highway:
+[Importing community charts](importing-charts.md#whats-supported) has the full table. In short:
 
 | | Riffover |
 | --- | --- |
-| **Instruments** | Guitar and drums. Bass, rhythm, keys, pro guitar and vocals aren't playable yet, so they're skipped. |
-| **Difficulties** | Easy, medium, hard, expert. A missing difficulty plays the nearest one the chart has (the easier one on a tie), so a chart can skip some. |
-| **Guitar lanes** | Five: 0 green, 1 red, 2 yellow, 3 blue, 4 orange. Notes at the same time are a chord, played with one strum. |
-| **Drum lanes** | 0 kick, 1 red, 2 yellow, 3 blue, 4 green. Drum notes have no length. In community files, 5-lane drums' green plays as blue. |
-| **Sustains** | A note's length in seconds. In `notes.mid` and `notes.chart`, a note held a third of a beat or less is a plain note. |
-| **HOPOs** | Worked out by Riffover from note spacing, the same for every chart. Forced HOPO, strum and tap flags are ignored. |
-| **Beat grid** | From the tempo map (`notes.mid`, `notes.chart`) or `beats` (JSON). Bar lines are drawn every 4 beats whatever the time signature. |
+| **Instruments** | Guitar, bass, rhythm, keys (five frets) and drums. Vocals, 6-fret and pro guitar aren't playable yet; they stay in your files. |
+| **Difficulties** | Easy, medium, hard, expert, and Expert+ for drums with 2x kick. A part shows exactly the difficulties it has. |
+| **Guitar** | Five frets and open notes; HOPOs by the format's rule, forced HOPO / strum and taps as charted; star power as Surge; solos with a bonus; tremolo and trill lanes; big rock endings. |
+| **Drums** | Four-lane, pro (cymbals and toms) and five-lane kits; accents, ghosts and flams; fills as Surge activation; rolls and swells; disco flip; big rock endings. |
+| **Song** | The tempo map, time signatures (bar lines follow them), sections, and `delay` / `Offset`. |
 
-Not read: **open notes** (dropped, since there's no open lane: a song that leans on them will feel sparse), **star power** (Riffover's Surge phrases are its own), solos and section events, cymbal, accent and ghost markers, and double kick.
-
-Chart against the exact recording you mean to share, and record its length: `durationSec` in JSON, `song_length` (milliseconds) in `song.ini`. A player's music app has to report a length within a couple of seconds for the chart to match.
+Chart against the exact recording you mean to share, and record its length as `song_length` (milliseconds) in `song.ini`. A player's music app has to report a length within a couple of seconds for the chart to match.
 
 ## Packaging a song
 
@@ -66,7 +59,7 @@ A song package is the same set of files the game downloads for a song in its cat
 
 | File | Format | Notes |
 | --- | --- | --- |
-| Chart (required) | `notes.mid`, or a Riffover chart `.json` | Up to 2 MB. A `notes.mid` needs notes in the usual layout: 60-64 easy, 72-76 medium, 84-88 hard, 96-100 expert. Name the tracks `PART GUITAR` and `PART DRUMS` to have both parts; a file without named tracks is read whole, as guitar. |
+| Chart (required) | `notes.mid` or `notes.chart` | Up to 2 MB. A `notes.mid` needs notes in the usual layout: 60-64 easy, 72-76 medium, 84-88 hard, 96-100 expert. Name the tracks `PART GUITAR` and `PART DRUMS` to have both parts; a file without named tracks is read whole, as guitar. |
 | `song.ogg` | Ogg Vorbis | The backing track: everything but the guitar, or the full mix if you have no stems. |
 | `guitar.ogg` (optional) | Ogg Vorbis | The guitar stem. With one, Riffover drops the guitar out when the player misses a note and brings it back on the next hit. |
 | Cover art (optional) | PNG or JPEG | Up to 2 MB and 4096 × 4096 pixels. |
@@ -134,7 +127,7 @@ Uploads that break these rules are rejected, and listings found to break them la
 4. **Files:** the chart, and whichever of the backing track, guitar stem, cover, license and readme you have, one of each. With audio, `license.txt` is required.
 5. **Your confirmation:** that you made the chart or have permission to share it and the attribution is accurate, and, with audio, that you have the right to share it under the license you picked and anyone may redistribute it.
 
-Your files go straight to storage, and then each one is read back and checked: the size and type; that a `notes.mid` parses and has notes in the guitar layout, or that a chart `.json` matches the [chart format](chart-format.md) and has notes; that audio is a single, intact Ogg Vorbis stream under 20 minutes; that the cover is a real PNG or JPEG; and that text files are plain UTF-8. If anything fails, the whole upload is discarded and you're told why, so you can fix it and try again.
+Your files go straight to storage, and then each one is read back and checked: the size and type; that a `notes.mid` or `notes.chart` parses and has notes; that audio is a single, intact Ogg Vorbis stream under 20 minutes; that the cover is a real PNG or JPEG; and that text files are plain UTF-8. If anything fails, the whole upload is discarded and you're told why, so you can fix it and try again.
 
 ### Review
 
@@ -219,7 +212,7 @@ const manifest = {
   delivers: ["chart", "package"],
 };
 
-const formats = { ".json": "riffover", ".mid": "mid", ".chart": "chart", ".sng": "sng", ".ogg": "ogg" };
+const formats = { ".mid": "mid", ".chart": "chart", ".sng": "sng", ".ogg": "ogg" };
 
 // Read songs.json once, adding each file's URL, size and SHA-256.
 const songs = JSON.parse(readFileSync("songs.json", "utf8")).map(({ files, ...song }) => ({

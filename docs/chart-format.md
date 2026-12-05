@@ -20,7 +20,7 @@ What Riffover reads from these files, and what it does with each feature, is in 
 
 ## The library folder
 
-Learned songs and songs installed from Discover are kept in the user data folder (on Windows `%APPDATA%\Riffover\charts\`), one folder each, named from the song's track key:
+Learned songs are kept in the user data folder (on Windows `%APPDATA%\Riffover\charts\`), one folder each, named from the song's track key:
 
 ```text
 charts/
@@ -29,7 +29,7 @@ charts/
     notes.mid      the notes, written the community's way (game/src/Charts/Export/CommunityWriters.cs)
 ```
 
-Only the chart is written. Riffover never copies audio from your music app; a song installed with its own audio keeps that audio in its own folder under `songs/`.
+Only the chart is written: Riffover never copies audio from your music app. Songs downloaded with their own audio (from the catalog or DISCOVER) are song folders too, kept with their audio in `songs/` and `discover/`.
 
 Songs in your songs folders are never copied into the library: they're read where they are (see [importing community charts](importing-charts.md)).
 

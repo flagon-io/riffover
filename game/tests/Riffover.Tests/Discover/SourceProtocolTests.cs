@@ -97,11 +97,13 @@ public class SourceProtocolTests
     [Fact]
     public void Cleans_text_and_parts()
     {
-        var page = SourceProtocol.ParsePage(Page(Song("x", title: "  Line\nbreak\u0000 ", parts: new { guitar = new { expert = 5, insane = 9 }, kazoo = new { easy = 1 } })), false);
+        var page = SourceProtocol.ParsePage(Page(Song("x", title: "  Line\nbreak\u0000 ", parts: new { guitar = new { expert = 5, insane = 9 }, drums = new { expert_plus = 7, hard = -1 }, kazoo = new { easy = 1 } })), false);
         var s = page.Items[0].Song;
         Assert.Equal("Line break", s.Title);
-        Assert.Equal(new[] { "guitar" }, s.Parts!.Keys);
-        Assert.Equal(new[] { "expert" }, s.Parts["guitar"].Keys);
+        Assert.Equal(new[] { "guitar", "drums" }, s.Parts!.Keys);
+        // Difficulty ids are open-ended: unknown ones are kept, for clients to show by name.
+        Assert.Equal(new[] { "expert", "insane" }, s.Parts["guitar"].Keys);
+        Assert.Equal(new[] { "expert_plus" }, s.Parts["drums"].Keys);
     }
 
     [Fact]

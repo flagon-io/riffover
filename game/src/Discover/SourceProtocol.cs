@@ -80,8 +80,14 @@ public static class SourceProtocol
     public const int MaxPageBytes = 1024 * 1024;
     public const int MaxBrowseBytes = 2 * 1024 * 1024;
 
-    public static readonly string[] Parts = { "guitar", "bass", "drums", "vocals", "keys" };
+    public static readonly string[] Parts = { "guitar", "bass", "rhythm", "drums", "vocals", "keys" };
+
+    /// <summary>The standard difficulty ids, in order. Results may carry others (expert_plus, or ids this build doesn't know): see <see cref="IsDifficultyId"/>.</summary>
     public static readonly string[] Difficulties = { "easy", "medium", "hard", "expert" };
+
+    /// <summary>Difficulty ids are open-ended: any short snake_case id is kept, so expert_plus and ids a later protocol adds survive parsing.</summary>
+    public static bool IsDifficultyId(string id) =>
+        id.Length is > 0 and <= 32 && id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
 
     private static readonly string[] AudioRoles = { "song", "guitar", "bass", "drums", "vocals", "keys", "rhythm" };
     private static readonly Regex SafeId = new("^[A-Za-z0-9_-]{1,64}$", RegexOptions.CultureInvariant);
@@ -336,7 +342,7 @@ public static class SourceProtocol
                 continue;
             }
 
-            var d = diffs.Where(kv => Difficulties.Contains(kv.Key) && kv.Value >= 0).ToDictionary(kv => kv.Key, kv => Math.Min(kv.Value, 100_000));
+            var d = diffs.Where(kv => IsDifficultyId(kv.Key) && kv.Value >= 0).ToDictionary(kv => kv.Key, kv => Math.Min(kv.Value, 100_000));
             if (d.Count > 0)
             {
                 parts[part] = d;
