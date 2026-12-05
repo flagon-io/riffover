@@ -32,19 +32,38 @@ export default function Stage({ variant, className = "" }: { variant: Variant; c
 // The HUD numbers change every frame, so they're written straight to the DOM. Those spans have no
 // React children: React never owns the text nodes being replaced, so it can't trip over them later
 // (the "removeChild: not a child of this node" class of error).
-/** The game's in-song HUD (Hud.Play.cs), scaled to a card: progress bar, score, multiplier ring, streak. */
+/**
+ * The game's in-song HUD (Hud.Play.cs, Hud.Rails.cs), scaled to a card: progress bar, score and streak
+ * in the corner, and the multiplier beside the crowd rail's cap at the strike line. The crowd and
+ * Surge meters are on the highway's rails, in the 3D scene.
+ */
 function GameHud({ song }: { song: Song }) {
   const score = useRef<HTMLSpanElement>(null);
   const streak = useRef<HTMLSpanElement>(null);
   const mult = useRef<HTMLSpanElement>(null);
+  const tile = useRef<HTMLDivElement>(null);
+  const notches = useRef<HTMLSpanElement>(null);
   const bar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let raf = 0;
     const tick = () => {
+      const step = Math.min(4, 1 + Math.floor(song.streak / 10));
       if (score.current) score.current.textContent = song.score.toLocaleString("en-US").padStart(7, "0");
       if (streak.current) streak.current.textContent = String(song.streak);
-      if (mult.current) mult.current.textContent = `${Math.min(4, 1 + Math.floor(song.streak / 10))}×`;
+      if (mult.current) mult.current.textContent = `${step}×`;
+      if (notches.current) {
+        const lit = step >= 4 ? 10 : song.streak % 10;
+        const kids = notches.current.children;
+        for (let i = 0; i < kids.length; i++) (kids[i] as HTMLElement).dataset.lit = i < lit ? "1" : "";
+      }
+      if (tile.current) {
+        const c = song.capLeft;
+        tile.current.style.visibility = c.known ? "visible" : "hidden";
+        tile.current.style.left = `calc(${(c.x * 100).toFixed(2)}% - 14px)`;
+        tile.current.style.top = `calc(${(c.y * 100).toFixed(2)}% - 1px)`;
+        tile.current.classList.toggle("cut-chip", step >= 4);
+      }
       if (bar.current) bar.current.style.width = `${((song.time % 150) / 150) * 100}%`;
       raf = requestAnimationFrame(tick);
     };
@@ -59,23 +78,29 @@ function GameHud({ song }: { song: Song }) {
       </div>
       <div className="absolute top-3 left-3.5 leading-tight">
         <span className="block font-display text-lg uppercase">Riffover</span>
-        <span className="block text-[9px] uppercase tracking-[0.2em] text-white/50">Demo song</span>
+        <span className="block text-[9px] uppercase tracking-[0.2em] text-white/60">Demo song</span>
       </div>
       <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
         <div className="flex items-center gap-2 cut-sm border border-white/15 bg-black/55 px-2 py-1">
-          <span className="text-[8px] uppercase tracking-[0.2em] text-white/50">Score</span>
+          <span className="text-[8px] uppercase tracking-[0.2em] text-white/60">Score</span>
           <span ref={score} className="text-sm tabular-nums tracking-wider text-amber" />
         </div>
-        <div className="flex items-center gap-1.5">
-          <span
-            ref={mult}
-            className="grid size-9 place-items-center rounded-full border-2 border-amber bg-black/60 font-display text-base text-amber"
-          />
-          <div className="cut-sm border border-white/15 bg-black/55 px-2 py-0.5">
-            <span className="block text-[8px] uppercase tracking-[0.2em] text-white/50">Streak</span>
-            <span ref={streak} className="block text-sm tabular-nums" />
-          </div>
+        <div className="flex items-center gap-2 cut-sm border border-white/15 bg-black/55 px-2 py-1">
+          <span className="text-[8px] uppercase tracking-[0.2em] text-white/60">Streak</span>
+          <span ref={streak} className="min-w-6 text-right text-sm tabular-nums" />
         </div>
+      </div>
+      <div
+        ref={tile}
+        style={{ visibility: "hidden" }}
+        className="absolute flex -translate-x-full -translate-y-1/2 flex-col items-center gap-0.5 cut-sm border border-white/15 bg-black/70 px-1.5 pt-0.5 pb-1"
+      >
+        <span ref={mult} className="font-display text-base leading-none text-amber" />
+        <span ref={notches} className="flex gap-px" aria-hidden="true">
+          {Array.from({ length: 10 }, (_, i) => (
+            <span key={i} className="block h-[3px] w-[3px] bg-white/20 data-[lit=1]:bg-amber" />
+          ))}
+        </span>
       </div>
     </div>
   );

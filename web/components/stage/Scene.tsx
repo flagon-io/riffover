@@ -21,8 +21,11 @@ import {
   ledVertex,
   pointsFragment,
   pointsVertex,
+  railCapFragment,
+  railFragment,
+  railVertex,
 } from "./shaders";
-import type { Song } from "./song";
+import { type Song, demoMeters } from "./song";
 
 /* World layout. The highway is a raised runway that leaves the stage and runs out over the crowd. */
 const LANE_W = 0.56;
@@ -122,6 +125,7 @@ export default function Scene({ song, variant, lite }: { song: Song; variant: Va
       <Truss song={song} />
       <Spotlights song={song} />
       <Runway song={song} />
+      <Rails song={song} />
       <Frets song={song} />
       <Gems song={song} />
       <Flames song={song} />
@@ -501,6 +505,185 @@ function Runway({ song }: { song: Song }) {
     <mesh ref={ref} rotation-x={-Math.PI / 2} position={[0, DECK_Y + 0.01, (NEAR_Z + FAR_Z) / 2]} material={mat}>
       <planeGeometry args={[BOARD_W, len]} />
     </mesh>
+  );
+}
+
+/* ---------- Meters on the rails ---------- */
+
+/*
+ * The player's live meters, built into the highway's raised edges beside the strike line (the game's
+ * StageScene.Rails.cs, same sizes, colors and shader): the crowd on the left rail, Surge on the right,
+ * each from the strike line up the lower part of the highway, with an upright icon cap in the cut.
+ * Neither relies on color alone: the segment count and how high it's lit carry the level, a notch marks
+ * the line that matters, and the caps carry icons. The demo song drives them (demoMeters).
+ */
+const RAIL_LEN = 4.2;
+const RAIL_W = 0.2;
+const RAIL_H = 0.08;
+const SEG_NEAR = STRIKE_Z + 0.1;
+const CAP_RUN = 0.95;
+const CAP_SIZE = 0.3;
+const RAIL_X = LANE_W * 2.5 + 0.13;
+const CROWD_DANGER = 0.25;
+const SEGMENTS = 8;
+const CAP_Z = SEG_NEAR + CAP_RUN - 0.16;
+const CAP_Y = DECK_Y + RAIL_H + CAP_SIZE / 2 + 0.01;
+
+// Linear and above 1 where they should bloom (THREE.Color reads hex as sRGB, like the game's SrgbToLinear).
+const hdr = (hex: string, k: number) => new THREE.Color(hex).multiplyScalar(k);
+const CROWD_GREEN = new THREE.Color("#3ddc84");
+const CROWD_AMBER = new THREE.Color("#ffb22e");
+const CROWD_RED = new THREE.Color("#ff4d5e");
+const SURGE_CHARGING = hdr("#5cc8ff", 1.6);
+const SURGE_READY = hdr("#bfe9ff", 2.1);
+const SURGE_ON = hdr("#bfe9ff", 2.6);
+const MARK_LIT = hdr("#bfe9ff", 2.2);
+const MARK_DIM = new THREE.Color(0.3, 0.5, 0.7);
+const ICON_OFF = new THREE.Color(0.3, 0.3, 0.34);
+const _capPos = new THREE.Vector3();
+
+function railMaterial(inner: number, mark: number) {
+  return new THREE.ShaderMaterial({
+    vertexShader: railVertex,
+    fragmentShader: railFragment,
+    uniforms: {
+      ...fogUniforms(),
+      uSize: { value: new THREE.Vector3(RAIL_W, RAIL_H, RAIL_LEN + CAP_RUN) },
+      uInner: { value: inner },
+      uSegStart: { value: CAP_RUN },
+      uSegments: { value: SEGMENTS },
+      uFill: { value: 0 },
+      uLit: { value: new THREE.Color(1, 1, 1) },
+      uPulse: { value: 1 },
+      uZone: { value: 0 },
+      uZoneColor: { value: new THREE.Color(0.11, 0.014, 0.024) },
+      uMark: { value: mark },
+      uMarkColor: { value: new THREE.Color(1, 1, 1) },
+      uFlashLo: { value: 0 },
+      uFlashHi: { value: 0 },
+      uFlash: { value: 0 },
+      uHot: { value: 0 },
+      uHotColor: { value: new THREE.Color(0.25, 0.75, 1.5) },
+      uTime: { value: 0 },
+    },
+  });
+}
+
+function capMaterial(icon: number) {
+  return new THREE.ShaderMaterial({
+    vertexShader: railVertex,
+    fragmentShader: railCapFragment,
+    uniforms: {
+      ...fogUniforms(),
+      uSize: { value: new THREE.Vector2(CAP_SIZE, CAP_SIZE) },
+      uLit: { value: new THREE.Color(1, 1, 1) },
+      uIcon: { value: icon },
+      uIconColor: { value: new THREE.Color(1, 1, 1) },
+      uLive: { value: 0 },
+    },
+    transparent: true,
+    side: THREE.DoubleSide,
+  });
+}
+
+function Rails({ song }: { song: Song }) {
+  const mats = useMemo(
+    () => ({ crowd: railMaterial(1, -1), surge: railMaterial(-1, 0.5), crowdCap: capMaterial(0), surgeCap: capMaterial(1) }),
+    [],
+  );
+  const rails = useRef<(THREE.Mesh | null)[]>([]);
+  const caps = useRef<(THREE.Mesh | null)[]>([]);
+  const st = useRef({ crowd: -1, surge: -1, last: -1, flash: 0, lo: 0, hi: 0 });
+
+  useFrame((state, dt) => {
+    const cu = uniformsOf(rails.current[0]);
+    const su = uniformsOf(rails.current[1]);
+    const ccu = uniformsOf(caps.current[0]);
+    const scu = uniformsOf(caps.current[1]);
+    if (!cu || !su || !ccu || !scu) return;
+    const m = demoMeters(song.time);
+    const s = st.current;
+    const t = state.clock.elapsedTime;
+    // Ease the levels (the first frame lands on them: the reduced-motion still is a single frame).
+    s.crowd = s.crowd < 0 ? m.crowd : s.crowd + (m.crowd - s.crowd) * (1 - Math.exp(-dt * 9));
+    s.surge = s.surge < 0 ? m.surge : s.surge + (m.surge - s.surge) * (1 - Math.exp(-dt * 12));
+
+    // The crowd: lit in the color of how they feel (the demo plays with fail off, so no danger zone).
+    const c = s.crowd;
+    const lit = c < CROWD_DANGER ? CROWD_RED : c < 0.5 ? CROWD_AMBER : CROWD_GREEN;
+    cu.uFill.value = c;
+    (cu.uLit.value as THREE.Color).copy(lit).multiplyScalar(1.7);
+    (ccu.uLit.value as THREE.Color).copy(lit).multiplyScalar(1.4);
+    (ccu.uIconColor.value as THREE.Color).copy(lit).multiplyScalar(1.1);
+
+    // Surge: flash the stretch just earned (a completed phrase, or the whammy topping it up).
+    if (s.last >= 0 && m.surge > s.last + 0.0005 && !m.surgeOn) {
+      const lo = Math.floor(s.last * SEGMENTS + 0.001) / SEGMENTS;
+      s.lo = s.flash > 0.05 ? Math.min(s.lo, lo) : lo;
+      s.hi = m.surge;
+      s.flash = Math.max(s.flash, m.surge - s.last > 0.1 ? 1 : 0.55);
+    }
+    s.last = m.surge;
+    s.flash *= Math.exp(-dt * 3);
+
+    const ready = m.surge >= 0.5 && !m.surgeOn;
+    const breathe = ready ? 0.88 + 0.12 * Math.sin(t * 4) : 1;
+    const surgeLit = m.surgeOn ? SURGE_ON : ready ? SURGE_READY : SURGE_CHARGING;
+    su.uFill.value = s.surge;
+    (su.uLit.value as THREE.Color).copy(surgeLit);
+    su.uPulse.value = breathe;
+    (su.uMarkColor.value as THREE.Color).copy(ready || m.surgeOn ? MARK_LIT : MARK_DIM);
+    su.uFlash.value = s.flash;
+    su.uFlashLo.value = s.lo;
+    su.uFlashHi.value = s.hi;
+    su.uHot.value += ((m.surgeOn ? 1 : 0) - su.uHot.value) * Math.min(1, dt * 3);
+    su.uTime.value = t;
+    (scu.uLit.value as THREE.Color).copy(surgeLit);
+    const icon = scu.uIconColor.value as THREE.Color;
+    if (m.surge <= 0.001) icon.copy(ICON_OFF);
+    else icon.copy(surgeLit).multiplyScalar(breathe);
+    scu.uLive.value = ready || m.surgeOn ? breathe : 0;
+
+    // The caps stand upright, tipped back to face the camera; the HUD's multiplier follows the left one.
+    const cam = state.camera;
+    for (const cap of caps.current) {
+      if (!cap) continue;
+      const dy = cam.position.y - cap.position.y;
+      const dz = cam.position.z - cap.position.z;
+      cap.rotation.x = -Math.atan2(dy, Math.abs(dz));
+    }
+    _capPos.set(-RAIL_X, CAP_Y, CAP_Z).project(cam);
+    song.placeCap((_capPos.x + 1) / 2, (1 - _capPos.y) / 2, _capPos.z < 1);
+  });
+
+  const z = SEG_NEAR + (CAP_RUN - RAIL_LEN) / 2;
+  return (
+    <group>
+      {[-1, 1].map((side, i) => (
+        <mesh
+          key={side}
+          position={[side * RAIL_X, DECK_Y + RAIL_H / 2, z]}
+          material={side < 0 ? mats.crowd : mats.surge}
+          ref={(el) => {
+            rails.current[i] = el;
+          }}
+        >
+          <boxGeometry args={[RAIL_W, RAIL_H, RAIL_LEN + CAP_RUN]} />
+        </mesh>
+      ))}
+      {[-1, 1].map((side, i) => (
+        <mesh
+          key={side}
+          position={[side * RAIL_X, CAP_Y, CAP_Z]}
+          material={side < 0 ? mats.crowdCap : mats.surgeCap}
+          ref={(el) => {
+            caps.current[i] = el;
+          }}
+        >
+          <planeGeometry args={[CAP_SIZE, CAP_SIZE]} />
+        </mesh>
+      ))}
+    </group>
   );
 }
 

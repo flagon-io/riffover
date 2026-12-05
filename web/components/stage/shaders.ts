@@ -74,13 +74,7 @@ export const boardFragment = /* glsl */ `
     vec3 railCol = mix(vec3(1.0, 0.75, 0.35), vec3(0.3, 0.85, 1.0), step(0.0, x));
     col += railCol * inner * (1.3 + uEnergy * 1.5);
 
-    // Left rail: a multiplier meter that fills in segments. Right rail: a steady cyan glow.
-    float railBand = step(half5 + 0.05, ax) * (1.0 - step(half5 + 0.17, ax));
-    float seg = step(0.25, fract(z * 1.2));
-    float meterFill = step(uStrikeZ - z, 2.0 + 4.0 * fract(uTime * 0.12));
-    vec3 meterCol = mix(vec3(0.24, 0.86, 0.52), vec3(1.0, 0.3, 0.37), clamp((uStrikeZ - z) / 6.0, 0.0, 1.0));
-    col += step(x, 0.0) * railBand * seg * meterFill * meterCol * 1.8 * step(z, uStrikeZ + 0.3);
-    col += step(0.0, x) * railBand * seg * vec3(0.25, 0.85, 1.0) * 0.9 * smoothstep(uFarZ, uStrikeZ, z);
+    // The meters on the rails are the Rails component (railFragment).
 
     // Fade the far end into the stage.
     float alpha = smoothstep(uFarZ, uFarZ + 7.0, z);
@@ -309,5 +303,173 @@ export const pointsFragment = /* glsl */ `
     float d = length(gl_PointCoord - 0.5);
     float a = (1.0 - smoothstep(0.1, 0.5, d)) * vAlpha;
     gl_FragColor = vec4(vColor * a, a);
+  }
+`;
+
+/* ---------- Rail meters (same as game/assets/shaders/rail.gdshader and rail_cap.gdshader) ---------- */
+
+/*
+ * A meter built into the highway's raised edge: a box along z whose top face carries the segments in
+ * Riffover's cut (top-left and bottom-right corners cut off), lit from the strike line up. Everything
+ * (fill, the flash of a stretch just earned, the hot glow) comes from uniforms: one draw per rail.
+ */
+export const railVertex = /* glsl */ `
+  varying vec3 vLocal;
+  varying vec3 vNrm;
+  varying vec3 vWorld;
+  varying vec2 vUv;
+  void main() {
+    vLocal = position;
+    vNrm = normal;
+    vUv = uv;
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vWorld = w.xyz;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+
+const cutFns = /* glsl */ `
+  const float SQ2 = 1.41421356;
+  // Signed distance inside a w x h rect (x right, y up) with its top-left and bottom-right corners cut by c.
+  float cutRect(vec2 p, vec2 wh, float c) {
+    float d = min(min(p.x, wh.x - p.x), min(p.y, wh.y - p.y));
+    d = min(d, (p.x + (wh.y - p.y) - c) / SQ2);
+    d = min(d, ((wh.x - p.x) + p.y - c) / SQ2);
+    return d;
+  }
+  float coverage(float d) {
+    float aa = max(fwidth(d), 1e-4);
+    return clamp(d / aa + 0.5, 0.0, 1.0);
+  }
+`;
+
+export const railFragment = /* glsl */ `
+  ${fogFn}
+  ${cutFns}
+  uniform vec3 uSize;
+  uniform float uInner;
+  uniform float uSegStart;
+  uniform float uSegments;
+  uniform float uFill;
+  uniform vec3 uLit;
+  uniform float uPulse;
+  uniform float uZone;
+  uniform vec3 uZoneColor;
+  uniform float uMark;
+  uniform vec3 uMarkColor;
+  uniform float uFlashLo;
+  uniform float uFlashHi;
+  uniform float uFlash;
+  uniform float uHot;
+  uniform vec3 uHotColor;
+  uniform float uTime;
+  varying vec3 vLocal;
+  varying vec3 vNrm;
+  varying vec3 vWorld;
+
+  const vec3 METAL = vec3(0.04, 0.036, 0.05);
+  const vec3 SOCKET = vec3(0.055, 0.05, 0.068);
+
+  void main() {
+    float len = uSize.z - uSegStart;
+    float v = (uSize.z * 0.5 - vLocal.z - uSegStart) / len;
+    float onRail = step(0.0, v);
+    v = clamp(v, 0.0, 1.0);
+    float nseg = uSegments;
+    float segLen = len / nseg;
+    float s = v * nseg;
+    float idx = min(floor(s), nseg - 1.0);
+    float lit = clamp(uFill * nseg - idx, 0.0, 1.0);
+    float pos = (idx + 0.5) / nseg;
+    float earned = uFlash * step(uFlashLo * nseg - 0.001, idx) * step(idx, uFlashHi * nseg - 0.001);
+
+    float wave = 0.5 + 0.5 * sin(v * 18.0 + uTime * 7.0);
+    vec3 body = METAL + uHotColor * uHot * (0.22 + 0.2 * wave);
+
+    vec3 segCol = uLit * (0.82 + 0.36 * pos) * uPulse;
+    vec3 socket = mix(SOCKET, uZoneColor, step(pos, uZone));
+    vec3 cell = mix(socket, segCol, lit);
+    cell += (uLit * 0.9 + vec3(0.35)) * earned * max(lit, 0.35);
+    cell += uHotColor * uHot * 0.18 * (1.0 - lit);
+
+    vec3 col = body;
+    if (vNrm.y > 0.5) {
+      float inset = 0.026;
+      float gap = min(0.07, segLen * 0.22);
+      vec2 wh = vec2(uSize.x - inset * 2.0, segLen - gap);
+      vec2 p = vec2(vLocal.x + uSize.x * 0.5 - inset, (s - idx) * segLen - gap * 0.5);
+      float c = min(wh.x * 0.32, 0.045);
+      float inside = coverage(cutRect(p, wh, c)) * onRail;
+      col = mix(body, cell, inside);
+      if (uMark >= 0.0) {
+        float dm = abs(v - uMark) * len;
+        col = mix(col, uMarkColor, 1.0 - smoothstep(gap * 0.18, gap * 0.42, dm));
+      }
+    } else if (vNrm.x * uInner > 0.5) {
+      float edge = smoothstep(uSize.y * 0.1, uSize.y * 0.45, vLocal.y);
+      col = body + (segCol * lit * 0.55 + (uLit * 0.6 + vec3(0.3)) * earned * 0.5) * edge * onRail;
+    }
+
+    gl_FragColor = vec4(applyFog(col, distance(cameraPosition, vWorld)), 1.0);
+  }
+`;
+
+/* The cap: a small upright tile in the cut with its chip, showing the meter's icon (0: the crowd, 1: Surge's bolt). */
+export const railCapFragment = /* glsl */ `
+  ${fogFn}
+  ${cutFns}
+  uniform vec2 uSize;
+  uniform vec3 uLit;
+  uniform float uIcon;
+  uniform vec3 uIconColor;
+  uniform float uLive;
+  varying vec2 vUv;
+  varying vec3 vWorld;
+
+  float sdCircle(vec2 p, vec2 c, float r) { return length(p - c) - r; }
+
+  float sdCrowd(vec2 p) {
+    float d = sdCircle(p, vec2(0.0, 0.2), 0.2);
+    d = min(d, max(sdCircle(p, vec2(0.0, -0.42), 0.4), -p.y - 0.62));
+    float side = min(sdCircle(p, vec2(-0.52, 0.28), 0.15), sdCircle(p, vec2(0.52, 0.28), 0.15));
+    side = min(side, max(min(sdCircle(p, vec2(-0.55, -0.22), 0.3), sdCircle(p, vec2(0.55, -0.22), 0.3)), -p.y - 0.42));
+    float halo = sdCircle(p, vec2(0.0, 0.2), 0.27);
+    halo = min(halo, max(sdCircle(p, vec2(0.0, -0.42), 0.47), -p.y - 0.62));
+    return min(d, max(side, -halo));
+  }
+
+  float sdBolt(vec2 p) {
+    vec2 v[6] = vec2[6](vec2(0.2, 0.82), vec2(-0.42, -0.06), vec2(-0.03, -0.06), vec2(-0.2, -0.82), vec2(0.42, 0.1), vec2(0.03, 0.1));
+    float d = dot(p - v[0], p - v[0]);
+    float s = 1.0;
+    for (int i = 0, j = 5; i < 6; j = i, i++) {
+      vec2 e = v[j] - v[i];
+      vec2 w = p - v[i];
+      vec2 b = w - e * clamp(dot(w, e) / dot(e, e), 0.0, 1.0);
+      d = min(d, dot(b, b));
+      bvec3 c = bvec3(p.y >= v[i].y, p.y < v[j].y, e.x * w.y > e.y * w.x);
+      if (all(c) || all(not(c))) s *= -1.0;
+    }
+    return s * sqrt(d);
+  }
+
+  void main() {
+    vec2 wh = uSize;
+    vec2 p = vUv * wh;
+    float c = min(wh.x, wh.y) * 0.24;
+    float d = cutRect(p, wh, c);
+    float inside = coverage(d);
+    float k = min(c - 0.012 * SQ2, c * 0.55);
+    float chip = coverage(k - ((wh.x - p.x) + p.y)) * step(p.x, wh.x) * step(0.0, p.y);
+    float border = 1.0 - coverage(d - 0.008);
+    vec3 col = vec3(0.012, 0.01, 0.018);
+    col = mix(col, mix(vec3(0.16), uLit * 0.8, uLive), border);
+    vec2 q = (p / wh * 2.0 - 1.0) * vec2(wh.x / wh.y, 1.0) * 1.45;
+    float sd = uIcon < 0.5 ? sdCrowd(q) : sdBolt(q);
+    col = mix(col, uIconColor, coverage(-sd));
+    col = mix(col, uLit * (0.6 + 0.6 * uLive), chip * uLive);
+    float a = max(inside, chip * uLive);
+    if (a < 0.01) discard;
+    gl_FragColor = vec4(applyFog(col, distance(cameraPosition, vWorld)), a);
   }
 `;

@@ -3,6 +3,29 @@ import { BEAT, LOOP, chart } from "./chart";
 export type HitListener = (lane: number) => void;
 
 /**
+ * The meters the demo shows on the highway's rails at a time, on a two-loop cycle (64 beats), the same
+ * as the game's (DemoSong.Meters): Surge charges a quarter at a time from completed phrases, tops up
+ * with the whammy, turns on and drains at the game's rate; the crowd swells and dips.
+ */
+export function demoMeters(t: number) {
+  const b = (((t / BEAT) % 64) + 64) % 64;
+  const crowd = 0.62 + 0.28 * Math.sin((b / 64) * Math.PI * 2 + 1.2);
+  const topped = 0.75 + 0.06 * 4 * BEAT; // three phrases, then four beats of whammy
+  const surge =
+    b < 8 ? 0
+    : b < 16 ? 0.25
+    : b < 24 ? 0.5
+    : b < 26 ? 0.75
+    : b < 30 ? 0.75 + 0.06 * (b - 26) * BEAT
+    : b < 34 ? topped
+    : Math.max(0, topped - (b - 34) / 32);
+  return { crowd, surge, surgeOn: b >= 34 && surge > 0 };
+}
+
+/** Where a rail's cap is in the canvas, as fractions of its width and height (written by the scene for the HUD). */
+export type ScreenPoint = { x: number; y: number; known: boolean };
+
+/**
  * Mutable per-canvas simulation state: the song clock, which frets are lit, and hit events.
  * Every scene part reads it inside useFrame, so it lives outside React state on purpose.
  */
@@ -18,6 +41,8 @@ export class Song {
   energy = 0;
   score = 0;
   streak = 0;
+  /** The left rail's cap on screen: the HUD's multiplier sits beside it. */
+  capLeft: ScreenPoint = { x: 0, y: 0, known: false };
 
   private listeners: HitListener[] = [];
 
@@ -29,6 +54,13 @@ export class Song {
   seek(t: number) {
     this.time = t;
     this.beatPhase = (t / BEAT) % 1;
+  }
+
+  /** The scene says where the left rail's cap is on screen, each frame. */
+  placeCap(x: number, y: number, known: boolean) {
+    this.capLeft.x = x;
+    this.capLeft.y = y;
+    this.capLeft.known = known;
   }
 
   onHit(fn: HitListener) {
