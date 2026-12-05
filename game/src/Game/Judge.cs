@@ -83,7 +83,8 @@ public readonly record struct Judgement(JudgementKind Kind, double OffsetSec, in
 /// - Tap mode (keyboard): pressing the fret is the hit; ghost taps aren't punished.
 /// - Multiplier steps up every 10 notes, max 4x. Sustains score while held, with a short
 ///   release grace so a twitch doesn't drop them.
-/// - Surge: marked phrases fill the Surge meter by a quarter when every note in them is hit,
+/// - Surge: the part's phrases (the chart's star power, or <see cref="SurgePlanner"/>'s when it
+///   has none) fill the Surge meter by a quarter when every note in them is hit,
 ///   and the whammy on their sustains tops it up. With half a meter or more, activating Surge
 ///   doubles the multiplier until the meter drains (a full meter lasts 32 beats).
 /// Pure C#: no Godot types.
@@ -112,11 +113,7 @@ public sealed class Judge
 
     private const int NotePoints = 50;
 
-    // Surge: a phrase every SurgeEveryBeats, SurgeLenBeats long, worth a quarter meter.
-    private const double SurgeEveryBeats = 48;
-    private const double SurgeLenBeats = 8;
-    private const double SurgeFirstAfterBeats = 16;
-    private const int SurgeMinChords = 4;
+    // Surge: a completed phrase is worth a quarter meter.
     private const float SurgePhraseFill = 0.25f;
     private const float SurgeWhammyPerSec = 0.06f;
     private const double SurgeFullBeats = 32;
@@ -273,7 +270,7 @@ public sealed class Judge
     /// <param name="beatLengthAt">Seconds per beat at a song time, for HOPO spacing (null: no natural HOPOs).</param>
     /// <param name="hopos">Guitar-style: HOPOs, taps and open notes count. Drums have none.</param>
     /// <param name="hopoThreshold">The chart's natural HOPO threshold in beats (<see cref="Chart.HopoThreshold"/>): null for Riffover's, 0 for none.</param>
-    /// <param name="surge">The chart's own Surge phrases for this part, or null to generate them.</param>
+    /// <param name="surge">The part's Surge phrases: the chart's own, or <see cref="SurgePlanner"/>'s. None when null.</param>
     public void Load(IEnumerable<Note> notes, double playableFrom, Func<double, double>? beatLengthAt = null, bool hopos = true,
         double? hopoThreshold = null, IReadOnlyList<Phrase>? surge = null)
     {
@@ -331,14 +328,7 @@ public sealed class Judge
         }
 
         _beatLengthAt = beatLengthAt;
-        if (surge != null)
-        {
-            UseSurgePhrases(surge);
-        }
-        else
-        {
-            MarkSurgePhrases(playableFrom);
-        }
+        UseSurgePhrases(surge ?? Array.Empty<Phrase>());
 
         _cursor = 0;
         _sustainAccum = 0;
@@ -416,73 +406,7 @@ public sealed class Judge
         }
     }
 
-    /// <summary>
-    /// Pick the Surge phrases: about every SurgeEveryBeats, the chords in the next SurgeLenBeats,
-    /// if there are enough of them. Deterministic, so a chart always has the same phrases.
-    /// </summary>
-    private void MarkSurgePhrases(double playableFrom)
-    {
-        _surgeLeft.Clear();
-        if (_beatLengthAt == null || _chords.Count == 0)
-        {
-            return;
-        }
-
-        var first = _chords.FindIndex(c => !c.Skipped);
-        if (first < 0)
-        {
-            return;
-        }
-
-        var t = _chords[first].T + SurgeFirstAfterBeats * _beatLengthAt(_chords[first].T);
-        var i = first;
-        while (true)
-        {
-            while (i < _chords.Count && _chords[i].T < t)
-            {
-                i++;
-            }
-
-            if (i >= _chords.Count)
-            {
-                return;
-            }
-
-            var beat = _beatLengthAt(_chords[i].T);
-            var start = _chords[i].T;
-            var end = start + SurgeLenBeats * beat;
-            var j = i;
-            while (j < _chords.Count && _chords[j].T < end)
-            {
-                j++;
-            }
-
-            if (j - i >= SurgeMinChords)
-            {
-                var phrase = _surgeLeft.Count;
-                var count = 0;
-                for (var k = i; k < j; k++)
-                {
-                    foreach (var n in _chords[k].Notes)
-                    {
-                        n.SurgePhrase = phrase;
-                        count++;
-                    }
-                }
-
-                _surgeLeft.Add(count);
-                t = start + SurgeEveryBeats * beat;
-            }
-            else
-            {
-                t = start + 4 * beat; // too sparse here: try a bar later
-            }
-
-            i = j;
-        }
-    }
-
-    /// <summary>The chart's own phrases (imported star power): a phrase is the notes starting inside it; empty ones are dropped.</summary>
+    /// <summary>The part's Surge phrases: a phrase is the notes starting inside it; empty ones are dropped.</summary>
     private void UseSurgePhrases(IReadOnlyList<Phrase> phrases)
     {
         _surgeLeft.Clear();

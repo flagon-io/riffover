@@ -500,7 +500,7 @@ public partial class Main : Node
     {
         var chart = _chart!;
         _judge.Load(chart.NotesFor(MyPart.Instrument, MyPart.Difficulty), playableFrom, chart.BeatLengthAt, hopos: !OnDrums,
-            chart.HopoThreshold, chart.SurgeFor(MyPart.Instrument, MyPart.Difficulty));
+            chart.HopoThreshold, chart.SurgeFor(MyPart.Instrument, MyPart.Difficulty) ?? SurgePlanner.Plan(chart, MyPart.Instrument));
         _barLines = chart.BarLines();
     }
 

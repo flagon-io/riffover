@@ -18,8 +18,8 @@ namespace Riffover.Charts.Export;
 ///   these beat times. Before the first beat, whole beats of the opening tempo run back to 0:00.
 /// - HOPOs are settled with the chart's own rule (its flags, or Riffover's natural rule when it
 ///   has a threshold), so each writer only marks the notes its own format's rule would get wrong.
-/// - A part without Surge phrases gets the ones Riffover would generate, so it has star power in
-///   other games too.
+/// - A part without Surge phrases gets <see cref="SurgePlanner"/>'s, so it has star power in other
+///   games too, and a learned song keeps the phrases it was saved with.
 /// </summary>
 public sealed class ChartToTicks
 {
@@ -92,6 +92,7 @@ public sealed class ChartToTicks
             ticks.Sections.Add(new TickSection(Math.Max(0, T(section.T)), section.Name));
         }
 
+        var planned = source.Instruments.ToDictionary(i => i, i => SurgePlanner.Plan(source, i));
         foreach (var instrument in source.Instruments.Where(i => i != Instrument.Vocals))
         {
             var drums = instrument == Instrument.Drums;
@@ -120,7 +121,7 @@ public sealed class ChartToTicks
                 list = list.Select(n => tapTicks.Contains(n.On) ? n with { Flags = (n.Flags & TickFlags.Open) | TickFlags.Tap } : n).ToList();
                 part.Notes[difficulty] = list;
 
-                var surge = source.SurgeFor(instrument, difficulty) ?? GeneratedSurge(source, instrument, difficulty);
+                var surge = source.SurgeFor(instrument, difficulty) ?? planned[instrument];
                 (part.StarPower ??= new())[difficulty] = surge.Select(p => new TickPhrase(T(p.T), Math.Max(T(p.T) + 1, T(p.T + p.Len)))).ToList();
                 part.Solos[difficulty] = (source.SolosFor(instrument, difficulty) ?? new List<Phrase>())
                     .Select(p => new TickPhrase(T(p.T), Math.Max(T(p.T) + 1, T(p.T + p.Len)))).ToList();
@@ -136,16 +137,6 @@ public sealed class ChartToTicks
         var judge = new Judge();
         judge.Load(notes, double.NegativeInfinity, chart.BeatLengthAt, hopos: true, chart.HopoThreshold, new List<Phrase>());
         return judge.Notes.Where(s => s.Hopo).Select(s => s.Note).ToHashSet(); // by reference: Note has no value equality
-    }
-
-    /// <summary>The Surge phrases Riffover makes for a part with none of its own: each spans its first note to its last.</summary>
-    private static List<Phrase> GeneratedSurge(Chart chart, Instrument instrument, Difficulty difficulty)
-    {
-        var judge = new Judge();
-        judge.Load(chart.NotesFor(instrument, difficulty), double.NegativeInfinity, chart.BeatLengthAt, hopos: instrument != Instrument.Drums, chart.HopoThreshold);
-        return judge.Notes.Where(n => n.SurgePhrase >= 0).GroupBy(n => n.SurgePhrase)
-            .Select(g => new Phrase { T = g.Min(n => n.T), Len = Math.Max(0.01, g.Max(n => n.T) - g.Min(n => n.T) + 0.01) })
-            .OrderBy(p => p.T).ToList();
     }
 
     private void Fit(List<double> beats, TempoUnits units)

@@ -331,7 +331,7 @@ public class ConformanceTests : IDisposable
             Assert.Equal(expectedHopos.Select(t => Math.Round(t, 2)), Hopos(back, notes).Select(t => Math.Round(t, 2)));
 
             // The phrases Riffover would generate are written as star power, so they survive.
-            var generated = SurgeNotes(chart, null);
+            var generated = SurgeNotes(chart, SurgePlanner.Plan(chart, Instrument.Guitar));
             Assert.NotEmpty(generated);
             Assert.Equal(generated.Select(t => Math.Round(t, 2)), SurgeNotes(back, back.SurgeFor(Instrument.Guitar, Difficulty.Expert)).Select(t => Math.Round(t, 2)));
 

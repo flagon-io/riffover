@@ -20,6 +20,7 @@
     <Compile Include="../../game/src/Charts/Chart.cs" Link="Linked/Chart.cs" />
     <!-- Community formats (the readers the game uses, and the exporter), and the judge's HOPO and Surge rules the exporter follows. -->
     <Compile Include="../../game/src/Charts/TickChart.cs" Link="Linked/TickChart.cs" />
+    <Compile Include="../../game/src/Charts/SurgePlanner.cs" Link="Linked/SurgePlanner.cs" />
     <Compile Include="../../game/src/Charts/Import/SongIni.cs" Link="Linked/Import/SongIni.cs" />
     <Compile Include="../../game/src/Charts/Import/DotChart.cs" Link="Linked/Import/DotChart.cs" />
     <Compile Include="../../game/src/Charts/Import/SngPackage.cs" Link="Linked/Import/SngPackage.cs" />

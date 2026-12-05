@@ -7,12 +7,13 @@ public class SurgeTests
 {
     private const double Beat = 0.5;
 
-    /// <summary>A single green note every beat for a minute: phrases land at beats 16, 64, 112.</summary>
+    /// <summary>A single green note every beat for a minute, with phrases on beats 16, 64 and 112, 8 beats each.</summary>
     private static Judge Loaded(out List<Note> notes)
     {
         notes = Enumerable.Range(0, 120).Select(i => new Note { T = 1 + i * Beat, Lane = 0 }).ToList();
+        var phrases = new[] { 16, 64, 112 }.Select(b => new Phrase { T = 1 + b * Beat - 0.01, Len = 8 * Beat }).ToList();
         var judge = new Judge();
-        judge.Load(notes, playableFrom: 0, _ => Beat);
+        judge.Load(notes, playableFrom: 0, _ => Beat, surge: phrases);
         return judge;
     }
 
@@ -37,13 +38,22 @@ public class SurgeTests
     }
 
     [Fact]
-    public void Phrases_are_marked_every_48_beats_for_8_beats()
+    public void A_phrase_is_the_notes_starting_inside_it()
     {
         var judge = Loaded(out _);
         var phrases = judge.Notes.Where(n => n.SurgePhrase >= 0).GroupBy(n => n.SurgePhrase).ToList();
         Assert.Equal(3, phrases.Count);
         Assert.All(phrases, p => Assert.Equal(8, p.Count()));
         Assert.Equal(1 + 16 * Beat, phrases[0].First().T, 3);
+    }
+
+    [Fact]
+    public void Without_phrases_there_is_no_surge_to_earn()
+    {
+        var notes = Enumerable.Range(0, 120).Select(i => new Note { T = 1 + i * Beat, Lane = 0 }).ToList();
+        var judge = new Judge();
+        judge.Load(notes, playableFrom: 0, _ => Beat);
+        Assert.All(judge.Notes, n => Assert.Equal(-1, n.SurgePhrase));
     }
 
     [Fact]
