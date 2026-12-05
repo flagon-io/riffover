@@ -100,6 +100,9 @@ public sealed class ReplayUploader
     public bool Uploading { get; private set; }
     public bool Offline { get; private set; }
 
+    /// <summary>Riffover answered, but with an error (5xx, 429): not the player's connection, so not "offline".</summary>
+    public bool ServerTrouble { get; private set; }
+
     /// <summary>The website ended this device's session. Cleared when someone signs in again.</summary>
     public bool SignedOutRemotely { get; set; }
 
@@ -128,6 +131,11 @@ public sealed class ReplayUploader
             if (Uploading)
             {
                 return $"SCORES: {waiting} WAITING · UPLOADING…";
+            }
+
+            if (Offline && ServerTrouble)
+            {
+                return waiting > 0 ? $"SCORES: RIFFOVER HAD A PROBLEM · {waiting} WAITING" : "SCORES: RIFFOVER HAD A PROBLEM";
             }
 
             if (Offline)
@@ -216,6 +224,8 @@ public sealed class ReplayUploader
         }
         catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !ct.IsCancellationRequested))
         {
+            ServerTrouble = false;
+            LastResult = $"couldn't reach Riffover: {e.Message}";
             BackOff();
             return false;
         }
@@ -239,6 +249,7 @@ public sealed class ReplayUploader
             {
                 _queue.MarkUploaded(path);
                 Offline = false;
+                ServerTrouble = false;
                 _backoff = TimeSpan.Zero;
                 Uploaded++;
                 LastResult = Summarize(text);
@@ -254,6 +265,8 @@ public sealed class ReplayUploader
             }
 
             // 429, 5xx, anything else: try later.
+            ServerTrouble = true;
+            LastResult = $"Riffover answered {code}, trying again later";
             BackOff(res.Headers.RetryAfter?.Delta);
             return false;
         }

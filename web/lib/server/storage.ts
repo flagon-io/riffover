@@ -87,7 +87,20 @@ export function s3Storage(cfg: { endpoint: string; region: string; bucket: strin
       return new Uint8Array(await res.arrayBuffer());
     },
     async put(key, bytes, contentType) {
-      const res = await client.fetch(objectUrl(key), { method: "PUT", body: bytes as BodyInit, headers: { "content-type": contentType } });
+      // Signed here and sent with plain fetch: AwsClient.fetch wraps the body in a Request, which streams it
+      // without a Content-Length, and the bucket refuses that with 411.
+      const signer = new AwsV4Signer({
+        method: "PUT",
+        url: objectUrl(key),
+        headers: { "content-type": contentType, "content-length": String(bytes.byteLength) },
+        body: bytes as BodyInit,
+        accessKeyId: cfg.accessKeyId,
+        secretAccessKey: cfg.secretAccessKey,
+        service: "s3",
+        region: cfg.region,
+      });
+      const signed = await signer.sign();
+      const res = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: bytes as BodyInit });
       if (!res.ok) throw new Error(`Storage PUT ${key}: ${res.status}`);
     },
     async delete(key) {

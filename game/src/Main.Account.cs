@@ -123,8 +123,9 @@ public partial class Main
                 var ct = _accountCts.Token;
                 _uploadTask = Task.Run(async () =>
                 {
+                    var before = _uploader.LastResult;
                     await _uploader.TickAsync(ct);
-                    if (_uploader.LastResult.Length > 0)
+                    if (_uploader.LastResult.Length > 0 && _uploader.LastResult != before)
                     {
                         GD.Print($"[replay] {_uploader.LastResult}");
                     }

@@ -96,7 +96,7 @@ public sealed class ReplayUploaderTests : IDisposable
         Assert.True(uploader.Offline);
         Assert.Equal(_now.AddSeconds(30), uploader.NextTry);
         Assert.False(uploader.Due);
-        Assert.Equal("SCORES: OFFLINE · 1 WAITING", uploader.Status);
+        Assert.Equal("SCORES: RIFFOVER HAD A PROBLEM · 1 WAITING", uploader.Status); // a 500 isn't the player's connection
 
         // Every request: gzip JSON with the bearer token.
         Assert.All(http.Requests, r =>
@@ -123,6 +123,7 @@ public sealed class ReplayUploaderTests : IDisposable
 
         Assert.Equal(new double[] { 30, 60, 120, 240, 480, 600, 600, 600 }, waits);
         Assert.Single(queue.Pending());
+        Assert.Equal("SCORES: OFFLINE · 1 WAITING", uploader.Status);
 
         // Wake (a new replay, or signing in) tries straight away.
         uploader.Wake();
