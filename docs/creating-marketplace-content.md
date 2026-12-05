@@ -76,10 +76,10 @@ A song package is the same set of files the game downloads for a song in its cat
 Audio must be **Ogg Vorbis**, one stream per file, no longer than 20 minutes and no bigger than 40 MB. Opus, FLAC, MP3 and WAV aren't accepted. Most audio editors export Ogg Vorbis, or convert with [FFmpeg](https://ffmpeg.org):
 
 ```sh
-ffmpeg -i song.wav -c:a libvorbis -q:a 6 song.ogg
+ffmpeg -i song.wav -ar 44100 -c:a libvorbis -q:a 5 song.ogg
 ```
 
-Export the stems from the same session so they start at the same moment and run the same length: Riffover plays them together, and the chart's times are seconds from the start of the audio. The whole package can be up to 90 MB.
+Lower the level rather than let it clip. Export the stems from the same session so they start at the same moment and run the same length: Riffover plays them together, and the chart's times are seconds from the start of the audio. The whole package can be up to 90 MB.
 
 ## Licensing and credit
 
@@ -91,9 +91,9 @@ A song package lets anyone download the audio and keep it, so the audio needs a 
 | --- | --- | --- |
 | **CC0** | Nothing. The rights holder has given up their rights as far as the law allows. | Yes |
 | **CC BY** | Credit the creator, link the license, and say if you changed anything. | Yes |
-| **CC BY-SA** | Everything CC BY asks, and anything you adapt from it must be shared under the same license. | Yes. License your chart under CC BY-SA too, to be safe. |
+| **CC BY-SA** | Everything CC BY asks, and anything you adapt from it must be shared under the same license. | Yes. Riffover treats a chart as an adaptation of the song, so share the chart under the same license and say so in the credit. |
 | **MIT** | Keep the copyright notice and license text with the files. | Yes |
-| **Public domain** | Nothing, once it really is public domain. | Yes, in principle, but check it: an old composition can be public domain while a recording of it is not. The marketplace's upload form doesn't offer it yet. |
+| **Public domain** | Nothing, once it really is public domain. | Yes, once verified for the recording as well as the composition: an old composition can be public domain while a recording of it is not. The marketplace's upload form doesn't offer it yet. |
 | **NC** (NonCommercial) | No commercial use. | No. Riffover is a commercial game, and a marketplace download inside it may well count. |
 | **ND** (NoDerivatives) | No adaptations. | No. Splitting stems, trimming, or remixing is an adaptation, and a chart synced to a track arguably is too. |
 
@@ -109,7 +109,7 @@ Your chart is your own work, and in a package it's shared under the license you 
 "Feelings" composed and performed by Sectoid. Copyright (c) 2007 Sectoid, MIT License. Chart by yourname.
 ```
 
-Put the full license text (or the creator's own notice) in `license.txt`, and anything else the creator asks you to keep (a readme, thanks, links) in `readme.txt`.
+Put the full license text (or the creator's own notice) in `license.txt`, and in `readme.txt` the credit, the page the song came from, what you changed (converted to Ogg Vorbis, level lowered, trimmed), who made the chart, and anything else the creator asks you to keep. Riffover's own catalog works the same way: its [sourcing policy](catalog-sources.md#sourcing-policy) is a good model.
 
 ## Publishing on the Riffover marketplace
 
@@ -129,7 +129,7 @@ Your files go straight to storage, and then each one is read back and checked: t
 
 A checked upload is **pending** until a reviewer approves or rejects it. Your [account page](https://www.riffover.com/account) lists your uploads and their status, with the reviewer's note if one was rejected. You can have up to five packages waiting at a time. Approved packages are listed on the marketplace with their full credits and downloads. The [content policy](https://www.riffover.com/content-policy) says what's accepted and how takedowns work.
 
-The in-game marketplace doesn't show website uploads yet: for now they're downloaded from the website. Its free songs tab lists the songs in Riffover's own catalog.
+The in-game marketplace doesn't show website uploads yet: for now they're downloaded from the website. Its free songs tab lists the songs in Riffover's own catalog ([catalog sources](catalog-sources.md)).
 
 ## Running your own source
 

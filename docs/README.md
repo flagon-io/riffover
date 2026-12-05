@@ -11,6 +11,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 
 - [Chart format](chart-format.md): Riffover's JSON chart format (v2), field by field.
 - [Source protocol (draft)](search-protocol.md): the HTTP protocol for running your own source of songs and charts.
+- [Catalog sources](catalog-sources.md): where every free song in the catalog comes from, its license and credit, and the sourcing policy.
 
 ## Developers
 
