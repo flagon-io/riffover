@@ -66,9 +66,17 @@ public static class Brand
     }
 
     /// <summary>Rasterizes an SVG from the project at a given pixel width (crisp at any size).</summary>
-    public static ImageTexture SvgTexture(string resPath, float width)
+    /// The SVG has to ship as a file: its .import says importer="keep", or the export leaves only the
+    /// imported texture and this reads an empty string. Missing, it warns and draws nothing instead of erroring.
+    public static ImageTexture? SvgTexture(string resPath, float width)
     {
         var svg = FileAccess.GetFileAsString(resPath);
+        if (string.IsNullOrEmpty(svg))
+        {
+            GD.PushWarning($"{resPath} isn't in this build (set its importer to keep).");
+            return null;
+        }
+
         var probe = new Image();
         probe.LoadSvgFromString(svg, 1f);
         var scale = width / Math.Max(1, probe.GetWidth());
