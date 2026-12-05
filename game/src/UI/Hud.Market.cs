@@ -56,7 +56,7 @@ public partial class Hud
     {
         _market = Group(root);
         Backdrop(_market, 0.86f, 0.82f, 0.62f);
-        Header(_market, "Songs and charts", "MARKETPLACE", out var eyebrowRow);
+        Header(_market, "Songs and charts from your sources", "DISCOVER", out var eyebrowRow);
         _marketBadge = Brand.Text("", Brand.Tracked, 11, new Color("ff8ac0"));
         _marketBadge.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         eyebrowRow.AddChild(Brand.Text("·", Brand.Tracked, 13, Brand.Faint));

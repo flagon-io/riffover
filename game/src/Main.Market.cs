@@ -8,7 +8,7 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// The marketplace. Live today: FREE SONGS, the catalog of free, openly licensed songs (only ever
+/// DISCOVER (Phase.Market in code): browsing the player's song sources. Live today: FREE SONGS, the catalog of free, openly licensed songs (only ever
 /// songs whose license allows sharing them) with ready-made charts (hand-made, or made ahead of time
 /// by Riffover's charter), downloaded from
 /// content.riffover.com and played in the game's own player, no music app needed (see
@@ -283,7 +283,7 @@ public partial class Main
         m.MarketIndex = _marketIndex;
         m.MarketTop = _marketTop;
         m.MarketQuery = _marketQuery;
-        m.MarketBadge = _catalog.Status == CatalogStatus.Offline ? "OFFLINE · SAVED SONG LIST" : "FREE SONGS LIVE · PLAYER CHARTS SOON";
+        m.MarketBadge = _catalog.Status == CatalogStatus.Offline ? "OFFLINE · SAVED SONG LIST" : "RIFFOVER SOURCE · FREE SONGS · PLAYER CHARTS SOON";
 
         if (_marketTab == MarketFree)
         {

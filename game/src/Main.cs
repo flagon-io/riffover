@@ -336,7 +336,7 @@ public partial class Main : Node
                 return;
             }
 
-            // In the marketplace, Start switches a downloaded song's chart and Select deletes it.
+            // In DISCOVER, Start switches a downloaded song's chart and Select deletes it.
             if (_phase == Phase.Market && e is InputEventJoypadButton { Pressed: true } marketPad
                 && marketPad.ButtonIndex is JoyButton.Back or JoyButton.Start)
             {
@@ -934,7 +934,7 @@ public partial class Main : Node
         if (result.Ok && request.Source.App == CatalogAppName)
         {
             _libraryDirty = true;
-            EnterMenu($"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter replaced the one it came with (scores stay). The marketplace can put that chart back.");
+            EnterMenu($"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter replaced the one it came with (scores stay). DISCOVER can put that chart back.");
         }
         else if (result.Ok)
         {

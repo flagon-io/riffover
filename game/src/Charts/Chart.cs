@@ -83,7 +83,7 @@ public sealed class Provenance
     /// <summary>Display name of whoever made or uploaded it; null for your own local charts.</summary>
     public string? Author { get; set; }
 
-    /// <summary>Marketplace listing id, once charts can be shared; null for local charts.</summary>
+    /// <summary>Discover listing id, once charts can be shared; null for local charts.</summary>
     public string? ListingId { get; set; }
 
     /// <summary>

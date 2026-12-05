@@ -97,7 +97,7 @@ public partial class Main
         var count = _library.Count;
         list.Add(new MenuEntry("setlist", new MenuItem("PLAY", count == 0 ? "NO SONGS YET" : $"{count} song{(count == 1 ? "" : "s")}",
             count == 0
-                ? "No songs yet. LEARN one that's playing in your music app, or grab free songs from the MARKETPLACE."
+                ? "No songs yet. LEARN one that's playing in your music app, or grab free songs from DISCOVER."
                 : "Your setlist: every song you've learned, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
 
         if (snap.HasTrack)
@@ -122,8 +122,8 @@ public partial class Main
                 "Play any song in your music app and it shows up here: Riffover listens to it once and charts it.", Enabled: false)));
         }
 
-        list.Add(new MenuEntry("market", new MenuItem("MARKETPLACE", "FREE SONGS",
-            "Free, openly licensed songs with ready-made charts: download one and play it right here, no music app needed. Charts shared by players are coming soon."),
+        list.Add(new MenuEntry("market", new MenuItem("DISCOVER", "FREE SONGS",
+            "Browse the songs from your sources. Riffover's own source has free, openly licensed songs with ready-made charts: download one and play it right here, no music app needed. Charts shared by players are coming soon."),
             EnterMarket));
         if (UpdateEntry() is { } update)
         {
@@ -382,7 +382,7 @@ public partial class Main
                 return true;
         }
 
-        // Typing searches the setlist and the marketplace.
+        // Typing searches the setlist and DISCOVER.
         if (_phase is Phase.Setlist or Phase.Market && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
         {
             var c = char.ConvertFromUtf32((int)key.Unicode);
@@ -902,7 +902,7 @@ public partial class Main
         if (CatalogSongFor(song.TrackKey) != null)
         {
             _crowd.MenuBack();
-            Toast($"“{Short(song.Title)}” is a downloaded song", "Delete it from the marketplace's FREE SONGS tab, where you can also switch its chart.");
+            Toast($"“{Short(song.Title)}” is a downloaded song", "Delete it from DISCOVER's FREE SONGS tab, where you can also switch its chart.");
             return;
         }
 
@@ -960,7 +960,7 @@ public partial class Main
         if (CatalogSongFor(KeyOf(snap)) != null)
         {
             return new MenuEntry("relearn", new MenuItem("GENERATE CHART", "",
-                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the chart it came with. Your scores stay; the marketplace can put that chart back."),
+                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the chart it came with. Your scores stay; DISCOVER can put that chart back."),
                 () => LearnCurrent(snap));
         }
 

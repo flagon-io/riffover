@@ -183,7 +183,7 @@ public sealed class HudModel
     public MarketDetail? MarketDetail;
     public string MarketEmpty = "";
 
-    /// <summary>The note beside the marketplace title ("FREE SONGS LIVE · PLAYER CHARTS SOON").</summary>
+    /// <summary>The note beside the marketplace title ("RIFFOVER SOURCE · FREE SONGS · PLAYER CHARTS SOON").</summary>
     public string MarketBadge = "";
 
     // Waiting for the music app to play the picked song.
@@ -981,7 +981,7 @@ public partial class Hud : CanvasLayer
         // Sharing charts is planned, not built: shown so it's clear where it will live.
         var share = Brand.Text("SHARE  ·  SOON", Brand.Tracked, 10, new Color(1, 1, 1, 0.3f));
         share.MouseFilter = Control.MouseFilterEnum.Pass;
-        share.TooltipText = "Sharing charts to the marketplace is coming. Charts only, never the music.";
+        share.TooltipText = "Sharing charts on Riffover Discover is coming. Charts only, never the music.";
         sourceRow.AddChild(share);
         d.AddChild(sourceRow);
 
@@ -1041,7 +1041,7 @@ public partial class Hud : CanvasLayer
         if (empty)
         {
             _setEmpty.Text = noSongs
-                ? "No songs yet.\n\nLearn one: play any song in your music app, go back to the main menu and choose LEARN. Riffover listens once and charts it.\n\nOr grab free songs from the MARKETPLACE, or point Settings → Songs folder at charts you already have."
+                ? "No songs yet.\n\nLearn one: play any song in your music app, go back to the main menu and choose LEARN. Riffover listens once and charts it.\n\nOr grab free songs from DISCOVER, or point Settings → Songs folder at charts you already have."
                 : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
             _setBand.Show(null);
             return;

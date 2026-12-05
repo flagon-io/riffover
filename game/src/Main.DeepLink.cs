@@ -13,7 +13,7 @@ using HttpClient = System.Net.Http.HttpClient;
 namespace Riffover;
 
 /// <summary>
-/// "Open in Riffover" links from the website's marketplace:
+/// "Open in Riffover" links from Riffover Discover on the website:
 ///   riffover://song/&lt;catalog id&gt;         a free catalog song
 ///   riffover://community/&lt;submission id&gt; an approved community upload
 ///
@@ -22,7 +22,7 @@ namespace Riffover;
 /// exe, so portable copies work too). If a copy is already running, the new one hands the link over
 /// (<see cref="SingleInstance"/>) and quits; the running one comes to the front.
 ///
-/// A link only ever opens the song in the marketplace's FREE SONGS tab with a confirm on its card:
+/// A link only ever opens the song in DISCOVER's FREE SONGS tab with a confirm on its card:
 /// nothing downloads until the player presses Download. Community songs are fetched from the website as
 /// a source-protocol Song (<see cref="SourceSong"/>), checked, and installed like catalog songs (size and
 /// SHA-256 of every file).
@@ -133,7 +133,7 @@ public partial class Main
             if (!_linkWaitToasted && _phase is Phase.Playing or Phase.Intro or Phase.Paused)
             {
                 _linkWaitToasted = true;
-                Toast("Link received", "It opens in the marketplace after this song.");
+                Toast("Link received", "It opens in DISCOVER after this song.");
             }
 
             return;
@@ -260,7 +260,7 @@ public partial class Main
         }
         catch (HttpRequestStatusException ex) when (ex.Status == HttpStatusCode.NotFound)
         {
-            return (null, "It isn't listed on the marketplace (any more).");
+            return (null, "It isn't listed on Riffover Discover (any more).");
         }
         catch (InvalidDataException ex)
         {
@@ -270,7 +270,7 @@ public partial class Main
         catch (Exception ex)
         {
             GD.PrintErr($"[link] {link}: {ex.Message}");
-            return (null, "The marketplace couldn't be reached. Check your connection and open the link again.");
+            return (null, "Riffover Discover couldn't be reached. Check your connection and open the link again.");
         }
     }
 

@@ -10,7 +10,7 @@ public enum DeepLinkKind
     /// <summary>A song in the free song catalog: riffover://song/&lt;catalog id&gt;.</summary>
     Song,
 
-    /// <summary>An approved community upload on the website's marketplace: riffover://community/&lt;submission id&gt;.</summary>
+    /// <summary>An approved community upload on Riffover Discover on the website: riffover://community/&lt;submission id&gt;.</summary>
     Community,
 }
 

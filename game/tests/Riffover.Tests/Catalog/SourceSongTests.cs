@@ -19,7 +19,7 @@ public class SourceSongTests
           "id": "{{id}}", "title": "Feelings", "artist": "Sectoid", "durationSec": {{duration}},
           "charter": "tester", "chartOrigin": "authored",
           "license": { "id": "CC-BY-SA-4.0", "name": "CC BY-SA 4.0", "url": "https://creativecommons.org/licenses/by-sa/4.0/", "credit": "\"Feelings\" by Sectoid." },
-          "recording": "https://www.riffover.com/marketplace/{{id}}",
+          "recording": "https://www.riffover.com/discover/{{id}}",
           "files": [{{files}}]
         }
         """;
