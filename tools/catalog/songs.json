@@ -27,7 +27,7 @@
       "license": "cc-by-sa-3.0",
       "credit": "\"Armygeddon\" composed by El Senator of Muldjord (www.muldjord.com). CC BY-SA 3.0. Hand-made chart from the same pack.",
       "source": "Frets on Fire song pack by Muldjord (Debian: fretsonfire-songs-muldjord)",
-      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "label.png", "license": "license.txt", "readme": "readme.txt" }
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "cover.png", "license": "license.txt", "readme": "readme.txt" }
     },
     {
       "id": "muldjord-chaos-god",
@@ -37,7 +37,7 @@
       "license": "cc-by-sa-3.0",
       "credit": "\"Chaos God\" composed by El Senator of Muldjord (www.muldjord.com). CC BY-SA 3.0. Hand-made chart from the same pack.",
       "source": "Frets on Fire song pack by Muldjord (Debian: fretsonfire-songs-muldjord)",
-      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "label.png", "license": "license.txt", "readme": "readme.txt" }
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "cover.png", "license": "license.txt", "readme": "readme.txt" }
     },
     {
       "id": "muldjord-internal-degeneration",
@@ -47,7 +47,7 @@
       "license": "cc-by-sa-3.0",
       "credit": "\"Internal Degeneration\" composed by El Senator of Muldjord (www.muldjord.com). CC BY-SA 3.0. Hand-made chart from the same pack.",
       "source": "Frets on Fire song pack by Muldjord (Debian: fretsonfire-songs-muldjord)",
-      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "label.png", "license": "license.txt", "readme": "readme.txt" }
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "cover.png", "license": "license.txt", "readme": "readme.txt" }
     },
     {
       "id": "muldjord-mutilated-mime",
@@ -57,7 +57,7 @@
       "license": "cc-by-sa-3.0",
       "credit": "\"Mutilated Mime\" composed by El Senator of Muldjord (www.muldjord.com). CC BY-SA 3.0. Hand-made chart from the same pack.",
       "source": "Frets on Fire song pack by Muldjord (Debian: fretsonfire-songs-muldjord)",
-      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "label.png", "license": "license.txt", "readme": "readme.txt" }
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "cover.png", "license": "license.txt", "readme": "readme.txt" }
     },
     {
       "id": "sectoid-escape-from-chaosland",
