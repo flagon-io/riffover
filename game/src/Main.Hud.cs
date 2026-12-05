@@ -98,6 +98,7 @@ public partial class Main
         var learned = snap.HasTrack && _learnedKeys.Contains(KeyOf(snap));
         BuildControllerStatus(m, now);
         m.BuildBadge = BuildBadge;
+        m.AccountName = _account.SignedIn ? _account.DisplayName.ToUpperInvariant() : "";
         var tool = _phase == Phase.Studio ? _studioTool : null;
         m.SettingsPage = _phase != Phase.Settings ? "" : _settingsPage switch
         {

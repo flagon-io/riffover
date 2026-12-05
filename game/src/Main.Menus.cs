@@ -117,6 +117,14 @@ public partial class Main
             list.Add(update with { Item = update.Item with { Value = "", Badge = update.Item.Value } });
         }
 
+        if (!_account.SignedIn)
+        {
+            // Signed out: one press away from the leaderboards. Signed in, the name sits in the top right instead.
+            list.Add(new MenuEntry("signin", new MenuItem("SIGN IN", Badge: _signInTask != null ? "SIGNING IN…" : "LEADERBOARDS",
+                Hint: "Link this game to your riffover.com account: your scores go on the leaderboards and you can rate charts. Opens riffover.com/link with a code to confirm; no password is typed here. Playing never needs it."),
+                SignInFromMenu));
+        }
+
         list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", "Timing, audio offset, music app, guitar, sound."), EnterSettings));
         list.Add(new MenuEntry("quit", new MenuItem("QUIT", "", "See you at the next show."), () => GetTree().Quit()));
         return list;

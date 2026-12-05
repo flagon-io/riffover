@@ -147,6 +147,9 @@ public sealed class HudModel
     /// <summary>"PRE-ALPHA BUILD #42 · UNSTABLE" on dev builds; empty on local builds.</summary>
     public string BuildBadge = "";
 
+    /// <summary>The signed-in player's name, for the main menu's corner; empty when signed out.</summary>
+    public string AccountName = "";
+
     /// <summary>STUDIO's open tool page ("RECORD"), or "" on STUDIO's own menu.</summary>
     public string StudioPage = "";
 
@@ -386,6 +389,7 @@ public partial class Hud : CanvasLayer
     private Drawn _npDot = null!;
     private Color _npStatusColor = Brand.Green;
     private Label _buildBadge = null!;
+    private Label _accountTag = null!;
 
     // Setlist
     private Control _setlist = null!;
@@ -814,6 +818,10 @@ public partial class Hud : CanvasLayer
         // Top right: which development build this is, so nobody mistakes it for a finished game.
         _buildBadge = Brand.Text("", Brand.Tracked, 11, Brand.AmberHot, HorizontalAlignment.Right);
         Place(_menu, _buildBadge, Control.LayoutPreset.TopRight, new Vector2(-28, 22), growLeft: true);
+
+        // Under it: who's signed in (signed out, the menu has a SIGN IN row instead).
+        _accountTag = Brand.Text("", Brand.Tracked, 11, Brand.Dim, HorizontalAlignment.Right);
+        Place(_menu, _accountTag, Control.LayoutPreset.TopRight, new Vector2(-28, 44), growLeft: true);
     }
 
     private void ApplyMenu()
@@ -823,6 +831,8 @@ public partial class Hud : CanvasLayer
 
         _buildBadge.Visible = m.BuildBadge.Length > 0;
         _buildBadge.Text = "◆  " + m.BuildBadge;
+        _accountTag.Visible = m.AccountName.Length > 0;
+        _accountTag.Text = "SIGNED IN AS  " + m.AccountName;
 
     }
 

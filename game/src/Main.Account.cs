@@ -258,11 +258,23 @@ public partial class Main
 
     // --- Settings → ACCOUNT ------------------------------------------------------
 
+    /// <summary>Whether the ACCOUNT page was opened from the main menu's SIGN IN, so Back goes there.</summary>
+    private bool _accountFromMenu;
+
     private void EnterAccountPage()
     {
+        _accountFromMenu = false;
         _phase = Phase.Settings;
         _settingsPage = SettingsPage.Account;
         _menuSel.Remove(Phase.Settings);
+    }
+
+    /// <summary>The main menu's SIGN IN: the ACCOUNT page, with signing in already started.</summary>
+    private void SignInFromMenu()
+    {
+        EnterAccountPage();
+        _accountFromMenu = true;
+        BeginSignIn();
     }
 
     private void AccountBack()
@@ -271,6 +283,18 @@ public partial class Main
         if (_signInTask != null)
         {
             CancelSignIn();
+            if (!_accountFromMenu)
+            {
+                return; // back on the ACCOUNT page; from the main menu, one Back goes all the way home
+            }
+        }
+
+        if (_accountFromMenu)
+        {
+            _accountFromMenu = false;
+            _settingsPage = SettingsPage.Main;
+            _phase = Phase.Menu;
+            _menuSel[Phase.Menu] = _account.SignedIn ? "setlist" : "signin";
             return;
         }
 
