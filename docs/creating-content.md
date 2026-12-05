@@ -2,7 +2,7 @@
 title: Make songs and charts
 description: "Make a chart, package a song with its audio, license and credit it properly, then share it on Discover: through Riffover's listings or from a source of your own."
 section: Guides
-order: 1
+order: 2
 ---
 
 # Make your own songs and charts for Riffover

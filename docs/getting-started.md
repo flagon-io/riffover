@@ -1,0 +1,110 @@
+---
+title: Getting started
+description: "What Riffover is, how to install it, your first song, and the basics of playing: parts, difficulties, controls, Surge, the crowd and timing."
+section: Guides
+order: 1
+---
+
+# Getting started
+
+Start here. This page covers what Riffover is and how to play a song. The other docs go deeper into one topic each, and they're linked at the bottom.
+
+## What Riffover is
+
+Riffover is a rhythm game. Notes roll down a highway toward a strike line, and you hit them in time with the music on a keyboard or a guitar controller.
+
+There are two ways to get songs:
+
+- **Your own music.** Play a song in the music app you already use. Riffover listens to it once and charts it for guitar and drums. Then you play along while your app plays the song. Riffover never streams or keeps the audio.
+- **Free songs.** DISCOVER lists openly licensed songs with hand-made charts. Download one and it plays inside Riffover, no music app needed.
+
+You can also bring charts the community has made (song folders and `.sng` files). See [Importing community charts](importing-charts.md).
+
+Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or later) and 11; other systems are the plan.
+
+## Install
+
+1. Download it from [riffover.com/download](https://www.riffover.com/download).
+2. Pick the installer (**RiffoverSetup.exe**) or the portable zip:
+   - The installer needs no admin rights and updates itself. When a newer build is out, the main menu shows **UPDATE**.
+   - The portable zip runs from wherever you unzip it. It tells you about new builds but doesn't install them.
+3. The builds aren't code-signed yet, so Windows SmartScreen will warn you. Choose **More info**, then **Run anyway**.
+
+## Your first song
+
+### From your music app
+
+1. Play a song in any app that shows up in Windows' media controls (the panel that appears when you press a media or volume key). Desktop players work best; browser players are hit or miss.
+2. Open Riffover. The main menu shows the song under **Now playing**.
+3. Choose **LEARN** and let the song play to the end without pausing. Riffover rewinds it, listens once, and a few seconds later the song is in your **SETLIST**.
+4. Choose **PLAY**, then pick your part. Riffover pauses your app, rewinds the song, counts you in, and the notes start.
+
+If the menu says the app doesn't report a song position, Riffover can't follow it. Try a different player.
+
+### From DISCOVER
+
+1. Choose **DISCOVER** on the main menu.
+2. Pick a song from the **Free songs** row and press `Enter` to download it (a few MB).
+3. Press `Enter` again to play.
+
+## Parts and difficulties
+
+Before each song you pick a part: an instrument, then a difficulty.
+
+- **Instruments:** guitar or drums.
+- **Difficulties:** Easy, Medium, Hard and Expert. Drums also have **Expert+**, which adds double kick.
+
+Riffover offers your last pick first. After a song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks a new one.
+
+## Controls
+
+Menus work with the mouse, the keyboard or a guitar.
+
+| What | Keyboard | Guitar |
+| --- | --- | --- |
+| Frets (green, red, yellow, blue, orange) | `A` `S` `D` `F` `G` | The five frets |
+| Strum | `Enter`, `Space`, `↑` or `↓` | Strum bar |
+| Drum pads, kick | `D` `F` `J` `K`, `Space` | |
+| Surge | `Shift` | Tilt the neck up, or Select |
+| Pause | `Esc` | |
+
+On the keyboard, Riffover starts in **tap mode**: holding the right fret as the note crosses the line counts as a hit, with no strum. You can turn it off in Settings.
+
+A guitar always needs a strum. Hold the note's fret and strum; holding lower frets as well is fine, higher ones isn't. Xbox 360 guitars and newer Xbox guitars work with no setup. For any other guitar, press `B` on the main menu to bind it.
+
+Drums are tapped: every pad press is a hit. Drum kit controllers aren't supported yet.
+
+The full list of keys is in the [README](https://github.com/flagon-io/riffover#controls).
+
+## Scoring, Surge and the crowd
+
+- **Streak and multiplier:** every 10 notes in a row raise your multiplier, up to 4×. A miss resets it.
+- **Surge:** some phrases glow blue. Hit every note in one to charge the Surge meter on the highway's rail. With half a meter or more, activate Surge to double your multiplier until the meter drains. The whammy bar on blue sustains charges it faster.
+- **The crowd meter:** the other rail shows how the audience feels. Hits lift it; misses and extra strums drag it down. If it empties, the crowd gives up and the song ends.
+- **NO FAIL:** turn it on in Settings to play to the end whatever the crowd thinks. It's on by default in development builds.
+
+## Timing
+
+If your hits feel early or late, it's the audio offset, not you:
+
+- After a song, **FIX MY TIMING** sets the offset from how your hits landed.
+- While playing, `[` and `]` nudge the offset. Hold `Shift` for bigger steps.
+
+Bluetooth headphones add a lot of delay. Wired headphones or speakers are easier to play with.
+
+## Where your stuff lives
+
+Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riffover`. They're kept through updates and uninstalls.
+
+## Accounts are optional
+
+You never need an account to play. Signing in at [riffover.com](https://www.riffover.com) adds a profile, leaderboards and verified scores; to sign the game in, go to Settings → ACCOUNT → SIGN IN and enter the code it shows at [riffover.com/link](https://www.riffover.com/link). There's no password in the game.
+
+Everything you need to play runs on your PC. If Riffover's servers are down, or gone for good, the game keeps working. Only online features like DISCOVER and leaderboards say they can't reach us. See [Works without our servers](works-without-riffover.md).
+
+## Where to go next
+
+- [Importing community charts](importing-charts.md): play song folders and `.sng` files from a songs folder.
+- [Make songs and charts](creating-content.md): chart a song yourself and share it on Discover.
+- [Accounts and verified scores](accounts-and-scores.md): leaderboards, friends, and how scores are checked.
+- [Chart format](chart-format.md): the files behind every song.

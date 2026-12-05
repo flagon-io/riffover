@@ -2,7 +2,7 @@
 title: Works without our servers
 description: "What Riffover needs from its servers (almost nothing), what happens if they're down or gone, and how your songs stay yours."
 section: Guides
-order: 3
+order: 4
 ---
 
 # Riffover keeps working without us

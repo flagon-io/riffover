@@ -4,6 +4,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 
 ## Guides
 
+- [Getting started](getting-started.md): start here. What Riffover is, installing it, your first song, and the basics of playing: parts, difficulties, controls, Surge, the crowd meter and timing.
 - [Make songs and charts](creating-content.md): make a chart, package a song, license and credit it, and share it on Discover through Riffover's listings or a source of your own.
 - [Importing community charts](importing-charts.md): play `song.ini` + `notes.chart` / `notes.mid` folders and `.sng` files from a songs folder.
 - [Riffover keeps working without us](works-without-riffover.md): what's local, what's online, and what happens if Riffover's servers are down or gone.

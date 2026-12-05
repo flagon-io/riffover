@@ -2,7 +2,7 @@
 title: Importing community charts
 description: "Play community song folders (song.ini with notes.mid or notes.chart, and .sng packages) from your songs folders, read in place."
 section: Guides
-order: 2
+order: 3
 ---
 
 # Importing community charts
