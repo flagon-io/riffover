@@ -772,7 +772,7 @@ public partial class Main
             case UiKind.PartHover or UiKind.PartActivate when _phase == Phase.Part:
                 PartPointer(e);
                 break;
-            case UiKind.MarketTab or UiKind.MarketHover or UiKind.MarketActivate when _phase == Phase.Market:
+            case UiKind.MarketTab or UiKind.MarketHover or UiKind.MarketActivate or UiKind.MarketAction when _phase == Phase.Market:
                 MarketPointer(e);
                 break;
         }
@@ -1193,16 +1193,9 @@ public partial class Main
         }
 
         var song = _filtered[_setIndex];
-        if (CatalogSongFor(song.TrackKey) != null)
+        if (!KeptByRiffover(song) && ForgetImported(song))
         {
-            _crowd.MenuBack();
-            Toast($"“{Short(song.Title)}” is a downloaded song", "Delete it from EXPLORE's FREE SONGS tab, where you can also switch its chart.");
-            return;
-        }
-
-        if (ForgetImported(song))
-        {
-            return;
+            return; // in the player's own songs folder: never deleted from here
         }
 
         if (_forgetArmed != song.TrackKey)
@@ -1212,10 +1205,8 @@ public partial class Main
             return;
         }
 
-        ChartLibrary.Delete(song.Path);
         _forgetArmed = "";
-        Toast($"Forgot “{Short(song.Title)}”", "Learn it again any time from the main menu.");
-        RefreshLibrary();
+        RemoveLocal(song);
     }
 
     /// <summary>

@@ -292,9 +292,7 @@ public partial class Main
             Phase.Market when OnCatalogTab => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("green", "Get / Play"), P("start", "Switch chart"), P("select", "Delete"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("F4", "Add sources"), P("Del", "Delete"), P("Esc", "Back") },
-            Phase.Market => guitar
-                ? new[] { P("strum", "Choose"), P("yellow/blue", "Row"), P("green", "Get / Play"), P("orange", $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}"), P("start", "Source"), P("red", "Back") }
-                : new[] { P("↑↓", "Choose"), P("◀▶", "Row"), P("Enter", "Get / Play"), P("Tab", $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}"), P("F5", "Source"), P("F4", "Add sources"), P("Esc", "Back") },
+            Phase.Market => MarketPrompts(guitar),
             Phase.Settings => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },

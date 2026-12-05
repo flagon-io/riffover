@@ -129,7 +129,7 @@ public partial class Main
 
         tabs.AddRange(DiscoverRows.Take(SourceProtocol.MaxRows).Select(r => (RowPrefix + r.Id, RowLabel(r))));
         tabs.Add((TabCatalog, "CATALOG"));
-        tabs.Add((TabYours, "YOUR CHARTS"));
+        tabs.Add((TabYours, "ON THIS PC"));
         return tabs;
     }
 
@@ -188,12 +188,6 @@ public partial class Main
 
     // --- Lists -------------------------------------------------------------------------
 
-    /// <summary>YOUR CHARTS: your own charts, filtered by the search (every word in the title or artist).</summary>
-    private List<SongEntry> MarketSongs =>
-        MarketTab != TabYours
-            ? new List<SongEntry>()
-            : _library.Where(s => MatchesQuery(s.Title, s.Artist) && CatalogSongFor(s.TrackKey) == null && !s.Imported).OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList();
-
     /// <summary>CATALOG: the free song catalog plus anything installed, filtered by the search.</summary>
     private List<CatalogSong> FreeSongs =>
         MarketTab != TabCatalog
@@ -243,7 +237,7 @@ public partial class Main
     private int MarketCount => MarketTab switch
     {
         TabCatalog => FreeSongs.Count,
-        TabYours => MarketSongs.Count,
+        TabYours => OnThisPcSongs.Count,
         _ => MarketEntries.Count,
     };
 
@@ -341,8 +335,7 @@ public partial class Main
 
         if (tab == TabYours)
         {
-            _crowd.MenuBack();
-            Toast("Coming soon", "Sharing your charts isn't live yet. This is how they'll be listed.");
+            OnThisPcAction(MarketActionPrimary);
             return;
         }
 
@@ -436,7 +429,11 @@ public partial class Main
             {
                 MarketConfirm();
             }
-            else if (MarketTab != TabYours)
+            else if (MarketTab == TabYours)
+            {
+                OnThisPcAction(action);
+            }
+            else
             {
                 DiscoverAction(action);
             }
@@ -633,13 +630,12 @@ public partial class Main
 
         if (tab == TabYours)
         {
-            var songs = MarketSongs;
+            var songs = OnThisPcSongs;
             m.MarketEmpty = _marketQuery.Length > 0
-                ? $"No charts match “{_marketQuery}”.\n\nBackspace to edit the search, Esc to clear it."
-                : "Nothing here yet.\n\nSongs you learn show up in this tab, shown the way they'd be listed if you shared them.";
-            m.MarketRows = songs.Select(s => new MarketRow(s.Title, s.Artist, ChartByLine(s), PartTags(s), "YOURS",
-                $"{s.NotesFor(Instrument.Guitar)[3]} NOTES")).ToList();
-            m.MarketDetail = _marketIndex < songs.Count ? MarketDetailFor(songs[_marketIndex]) : null;
+                ? $"Nothing on this PC matches “{_marketQuery}”.\n\nBackspace to edit the search, Esc to clear it."
+                : "Nothing here yet.\n\nSongs you download, get from a source or chart in STUDIO show up here, biggest first, ready to play or delete.";
+            m.MarketRows = songs.Select(OnThisPcRow).ToList();
+            m.MarketDetail = _marketIndex < songs.Count ? OnThisPcDetail(songs[_marketIndex], songs) : null;
             return;
         }
 

@@ -12,7 +12,7 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|discover|discover-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|market-onpc|market-onpc-armed|discover|discover-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
 /// The Discover shots (discover, discover-search, menu-getchart, settings-sources) wait for the sources to
 /// answer (up to 15 s); point Riffover's source at a local copy of the website with --official-source=….
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
@@ -254,6 +254,16 @@ public partial class Main
                 _phase = Phase.Studio;
                 OpenLearnPage();
                 _shotMatchPending = true;
+                break;
+            case "market-onpc" or "market-onpc-armed":
+                // ON THIS PC: everything Riffover keeps, biggest first; -armed after one Delete press.
+                EnterMarket();
+                MarketSetTab(TabYours);
+                if (_shot == "market-onpc-armed" && OnThisPcSongs is { Count: > 0 } kept)
+                {
+                    _marketDeleteArmed = kept[0].TrackKey;
+                }
+
                 break;
             case "market-installed":
                 // FREE SONGS with the first downloaded song selected (download one first).

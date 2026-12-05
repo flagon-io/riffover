@@ -1457,6 +1457,7 @@ public partial class Main : Node
         EnsureCatalogCharts();
         _library = SongLibrary.Scan();
         VersionsChanged();
+        _diskSize.Clear();
         _learnedKeys = _library.Select(s => s.TrackKey).ToHashSet();
         _scores.Migrate(_library);
         _keyFor = null;
