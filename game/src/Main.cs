@@ -213,6 +213,7 @@ public partial class Main : Node
         _judge.SurgePhraseCompleted += () =>
         {
             _crowd.Cheer();
+            _stage.CrowdBurst(0.4f);
             Banner(_judge.SurgeReady ? "SURGE READY!" : "SURGE +25%");
         };
         _judge.SurgeChanged += on =>
@@ -220,6 +221,7 @@ public partial class Main : Node
             if (on)
             {
                 _crowd.Roar();
+                _stage.CrowdBurst(1f);
                 Banner("SURGE!");
             }
         };
@@ -227,6 +229,7 @@ public partial class Main : Node
         _judge.StreakMilestone += n =>
         {
             _crowd.Cheer();
+            _stage.CrowdBurst(n >= 100 ? 1f : 0.6f);
             Banner($"{n} NOTE STREAK!");
         };
         _judge.SoloEnded += (hit, total, bonus) =>
@@ -234,10 +237,12 @@ public partial class Main : Node
             if (hit == total)
             {
                 _crowd.Roar();
+                _stage.CrowdBurst(1f);
             }
             else if (hit * 2 >= total)
             {
                 _crowd.Cheer();
+                _stage.CrowdBurst(0.5f);
             }
 
             Banner(hit == total ? $"PERFECT SOLO! +{bonus:N0}" : $"SOLO {hit * 100 / Math.Max(1, total)}%  +{bonus:N0}");
@@ -247,6 +252,7 @@ public partial class Main : Node
             if (paid && points > 0)
             {
                 _crowd.Roar();
+                _stage.CrowdBurst(1f);
                 Banner($"BIG FINISH! +{points:N0}");
             }
         };

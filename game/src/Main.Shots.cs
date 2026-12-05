@@ -34,6 +34,12 @@ public partial class Main
     private bool _shotSurgeOn, _shotFail, _shotEarn;
     private int _shotStrip;      // --strip=N: save N frames (shot_00.png ...), --step frames apart
     private int _shotStep = 4;
+    private double _shotTiming;  // --timing=S: cap at 30 fps, count loop iterations and drawn frames for S seconds
+    private double _timingFrom, _timingLast, _timingMaxGap;
+    private int _timingLoops, _timingDrawn;
+    private bool _timingPrevDrew;
+    private readonly List<double> _timingGaps = new(), _timingDrawGaps = new();
+    private bool _shotBurst;     // --burst: a big moment just before the first frame is saved
     private int _shotMeasure;    // --measure=N: time N frames and print [perf] (frame, GPU, draws, triangles)
     private readonly System.Collections.Generic.List<double> _shotTimes = new();
 
@@ -105,6 +111,15 @@ public partial class Main
                 // --cam=x,y,z,lookx,looky,lookz: a fixed camera, to look at the crowd up close.
                 var f = Array.ConvertAll(c, v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
                 _stage.CameraOverride = (new Vector3(f[0], f[1], f[2]), new Vector3(f[3], f[4], f[5]));
+            }
+            else if (arg.StartsWith("--timing=", StringComparison.Ordinal))
+            {
+                // Checks that input is read at FramePacer.InputHz while the frame rate is capped at 30.
+                _shotTiming = double.Parse(arg["--timing=".Length..], System.Globalization.CultureInfo.InvariantCulture);
+            }
+            else if (arg == "--burst")
+            {
+                _shotBurst = true;
             }
             else if (arg == "--nohud")
             {
@@ -402,6 +417,11 @@ public partial class Main
             }
         }
 
+        if (_shotTiming > 0 && _shotFrames >= 89 && TickTiming())
+        {
+            return true;
+        }
+
         _shotFrames++;
         if (_shotFrames == 2 && _shotHide.Length > 0)
         {
@@ -476,6 +496,11 @@ public partial class Main
             return true;
         }
 
+        if (_shotBurst && _shotFrames == 88)
+        {
+            _stage.CrowdBurst(1);
+        }
+
         if (_shotFrames >= 90 && (_shotFrames - 90) % _shotStep == 0)
         {
             var img = GetViewport().GetTexture().GetImage();
@@ -491,6 +516,50 @@ public partial class Main
             {
                 GetTree().Quit();
             }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// --timing: with the frame rate capped at 30 (during a song), how often the main loop runs (and
+    /// so how often input is read and stamped) and how often a frame is drawn.
+    /// </summary>
+    private bool TickTiming()
+    {
+        var now = Time.GetTicksUsec() / 1e6;
+        if (_timingFrom == 0)
+        {
+            _pacer.Configure(30, vsync: false);
+            _timingFrom = _timingLast = now + 1; // settle for a second
+            return true;
+        }
+
+        if (now < _timingFrom)
+        {
+            _timingLast = now;
+            return true;
+        }
+
+        _timingMaxGap = Math.Max(_timingMaxGap, now - _timingLast);
+        (_timingPrevDrew ? _timingDrawGaps : _timingGaps).Add((now - _timingLast) * 1000);
+        _timingPrevDrew = FramePacer.DrawThisFrame;
+        _timingLast = now;
+        _timingLoops++;
+        _timingDrawn += FramePacer.DrawThisFrame ? 1 : 0;
+        var span = now - _timingFrom;
+        if (span >= _shotTiming)
+        {
+            GD.Print($"[timing] phase {_phase}, cap 30: loop {_timingLoops / span:0} Hz (longest gap {_timingMaxGap * 1000:0.0} ms), "
+                + $"drawn {_timingDrawn / span:0.0} fps. Input is stamped once per loop, so at most {_timingMaxGap * 1000:0.0} ms late.");
+            static string Stats(List<double> g)
+            {
+                g.Sort();
+                return g.Count == 0 ? "-" : $"median {g[g.Count / 2]:0.0} ms, p99 {g[(int)(g.Count * 0.99)]:0.0} ms, max {g[^1]:0.0} ms";
+            }
+
+            GD.Print($"[timing] gaps between loops: plain {Stats(_timingGaps)}; after a drawn frame {Stats(_timingDrawGaps)}");
+            GetTree().Quit();
         }
 
         return true;

@@ -152,6 +152,7 @@ public partial class StageScene : Node3D
         BuildRails();
         _sparks = new SparkPool(this);
         BuildCrowd();
+        BuildBand();
         BuildDust();
     }
 
@@ -280,6 +281,7 @@ public partial class StageScene : Node3D
         _sparks.Amount = _effects switch { EffectsLevel.Off => 0, EffectsLevel.Reduced => 0.4f, _ => 1 };
         _sparks.Update(dt);
         UpdateCrowd(dt, beatPhase);
+        UpdateBand(dt, beatPhase);
         _dust.Position = new Vector3(0, MathF.Sin((float)_clock * 0.1f) * 0.4f, 0);
         _dust.Rotation = new Vector3(0, MathF.Sin((float)_clock * 0.05f) * 0.05f, 0);
     }
@@ -1086,7 +1088,14 @@ public partial class StageScene : Node3D
     public float CrowdPerf { get; set; } = 0.5f;
 
     /// <summary>A big moment (a streak, Surge, a solo, the end): the room erupts, scaled by <paramref name="amount"/>.</summary>
-    public void CrowdBurst(float amount) => _crowdBurst = Math.Max(_crowdBurst, Math.Clamp(amount, 0, 1));
+    public void CrowdBurst(float amount)
+    {
+        _crowdBurst = Math.Max(_crowdBurst, Math.Clamp(amount, 0, 1));
+        if (amount >= 0.5f && _bandAge > 1.5f)
+        {
+            _bandAge = 0; // the band reacts too: a jump, a guitar up, a spotlight hit
+        }
+    }
 
     /// <summary>Overrides the player's performance for the crowd (screenshots), or null.</summary>
     public float? CrowdPerfOverride { get; set; }
@@ -1113,6 +1122,19 @@ public partial class StageScene : Node3D
         foreach (var m in new[] { _crowdMat, _crowdOutlineMat })
         {
             m.SetShaderParameter("fog_on", g.Fog);
+        }
+
+        // The band: LOW holds their poses (no animation), outlines with the crowd's, spot hits with the beams.
+        _bandBeams = g.Beams;
+        foreach (var m in new[] { _bandMat, _bandOutlineMat })
+        {
+            m.SetShaderParameter("anim", g.Crowd == CrowdTier.Low ? 0f : 1f);
+            m.SetShaderParameter("fog_on", g.Fog);
+        }
+
+        foreach (var node in _bandNodes)
+        {
+            node.MaterialOverlay = g.CrowdOutlines ? _bandOutlineMat : null;
         }
 
         _effects = g.HighwayEffects;
@@ -1163,6 +1185,25 @@ public partial class StageScene : Node3D
 
         var fig = CrowdModel.BuildFigure();
         CrowdFigureTriangles = fig.Triangles;
+        var mesh = ToArrayMesh(fig);
+
+        _crowdMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = mesh,
+            // Jumps and raised arms reach past the figure's own bounds.
+            CustomAabb = new Aabb(new Vector3(-16, -0.5f, -15), new Vector3(32, 4, 16)),
+        };
+        _crowdNode = new MultiMeshInstance3D { Multimesh = _crowdMesh, MaterialOverride = _crowdMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_crowdNode);
+        _crowdBuilt = true;
+        FillCrowd();
+    }
+
+    /// <summary>A crowd/band model mesh as a Godot mesh (attributes in COLOR and UV, see crowd_rig).</summary>
+    private static ArrayMesh ToArrayMesh(CrowdModel.Mesh fig)
+    {
         var verts = new Vector3[fig.Positions.Count];
         var normals = new Vector3[verts.Length];
         var colors = new Color[verts.Length];
@@ -1196,19 +1237,7 @@ public partial class StageScene : Node3D
         arrays[(int)Mesh.ArrayType.Index] = indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-
-        _crowdMesh = new MultiMesh
-        {
-            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData = true,
-            Mesh = mesh,
-            // Jumps and raised arms reach past the figure's own bounds.
-            CustomAabb = new Aabb(new Vector3(-16, -0.5f, -15), new Vector3(32, 4, 16)),
-        };
-        _crowdNode = new MultiMeshInstance3D { Multimesh = _crowdMesh, MaterialOverride = _crowdMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        AddChild(_crowdNode);
-        _crowdBuilt = true;
-        FillCrowd();
+        return mesh;
     }
 
     private void FillCrowd()
@@ -1248,6 +1277,140 @@ public partial class StageScene : Node3D
         }
 
         _crowdMat.SetShaderParameter("back_boost", MathF.Pow(1 - beatPhase, 3) * 0.3f * _crowdEnergy);
+    }
+
+    // --- Band --------------------------------------------------------------------
+
+    private ShaderMaterial _bandMat = null!;
+    private ShaderMaterial _bandOutlineMat = null!;
+    private readonly List<MultiMeshInstance3D> _bandNodes = new();
+    private readonly List<(MeshInstance3D Cone, ShaderMaterial Mat)> _bandCones = new();
+    private float _bandAge = 100; // seconds since the last big moment
+    private bool _bandBeams = true;
+    private double _demoBurstAt = 24;
+
+    /// <summary>Triangles in one band member (figure and instruments) and in the static gear.</summary>
+    public (int Member, int Props) BandTriangles { get; private set; }
+
+    /// <summary>
+    /// The band (see <see cref="BandModel"/>): four members drawn from one MultiMesh with the band
+    /// shader, their gear (riser, kit, mic stand, amps) as a second, static MultiMesh. Outlines are a
+    /// material overlay, as for the crowd. On High (beams on) a white spot drops on each member at
+    /// big moments.
+    /// </summary>
+    private void BuildBand()
+    {
+        _bandMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/band.gdshader") };
+        _bandOutlineMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/band_outline.gdshader") };
+        var palette = new Godot.Collections.Array();
+        foreach (var hex in CrowdModel.Palette())
+        {
+            var c = new Color(hex).SrgbToLinear();
+            palette.Add(new Vector3(c.R, c.G, c.B));
+        }
+
+        var bandPalette = new Godot.Collections.Array();
+        foreach (var hex in BandModel.Colors)
+        {
+            var c = new Color(hex).SrgbToLinear();
+            bandPalette.Add(new Vector3(c.R, c.G, c.B));
+        }
+
+        foreach (var m in new[] { _bandMat, _bandOutlineMat })
+        {
+            m.SetShaderParameter("palette", palette);
+            m.SetShaderParameter("band_palette", bandPalette);
+            m.SetShaderParameter("fog_color", FogColor.SrgbToLinear());
+            m.SetShaderParameter("fog_density", FogDensity);
+        }
+
+        var memberMesh = BandModel.BuildMember();
+        var propsMesh = BandModel.BuildProps(DeckY);
+        BandTriangles = (memberMesh.Triangles, propsMesh.Triangles);
+        var members = BandModel.Members(DeckY);
+        var bandMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = ToArrayMesh(memberMesh),
+            CustomAabb = new Aabb(new Vector3(-8, -1, -30), new Vector3(16, 5, 14)),
+            InstanceCount = members.Count,
+        };
+        for (var i = 0; i < members.Count; i++)
+        {
+            var b = members[i];
+            var s = b.Look.Scale * BandModel.Scale;
+            var basis = new Basis(Vector3.Up, b.Yaw) * Basis.FromScale(new Vector3(s.X, s.Y, s.Z));
+            bandMm.SetInstanceTransform(i, new Transform3D(basis, new Vector3(b.Pos.X, b.Pos.Y, b.Pos.Z)));
+            var (x, y, z, w) = BandModel.Pack(b, i);
+            bandMm.SetInstanceCustomData(i, new Color(x, y, z, w));
+        }
+
+        var propsMm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = ToArrayMesh(propsMesh),
+            InstanceCount = 1,
+        };
+        propsMm.SetInstanceTransform(0, Transform3D.Identity);
+        propsMm.SetInstanceCustomData(0, new Color(0, 0, (int)BandModel.Role.Props, 0));
+
+        foreach (var mm in new[] { bandMm, propsMm })
+        {
+            var node = new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _bandMat, MaterialOverlay = _bandOutlineMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            AddChild(node);
+            _bandNodes.Add(node);
+        }
+
+        // Spot hits: a narrow white cone from the rig onto each member.
+        var shader = GD.Load<Shader>("res://assets/shaders/cone.gdshader");
+        foreach (var b in members)
+        {
+            var h = 10.1f - b.Pos.Y;
+            var mat = new ShaderMaterial { Shader = shader };
+            mat.SetShaderParameter("color", new Color(1f, 0.93f, 0.85f));
+            mat.SetShaderParameter("half_len", h / 2);
+            mat.SetShaderParameter("intensity", 0f);
+            var cone = new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.05f, BottomRadius = 1.0f, Height = h, RadialSegments = 24, Rings = 1, CapTop = false, CapBottom = false },
+                MaterialOverride = mat,
+                Position = new Vector3(b.Pos.X, b.Pos.Y + h / 2, b.Pos.Z),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                Visible = false,
+            };
+            AddChild(cone);
+            _bandCones.Add((cone, mat));
+        }
+    }
+
+    private void UpdateBand(float dt, float beatPhase)
+    {
+        _bandAge += dt;
+        if (Demo && _clock >= _demoBurstAt)
+        {
+            // The menus' show has its big moments too.
+            _demoBurstAt = _clock + 40;
+            CrowdBurst(0.8f);
+        }
+
+        var beat = (float)((_time - _beatOrigin) / _beatLen);
+        foreach (var m in new[] { _bandMat, _bandOutlineMat })
+        {
+            m.SetShaderParameter("beat", beat);
+            m.SetShaderParameter("energy", _crowdEnergy);
+            m.SetShaderParameter("burst_age", _bandAge);
+        }
+
+        var spot = _bandAge < 3 ? MathF.Exp(-_bandAge * 1.6f) * 1.6f : 0;
+        _bandMat.SetShaderParameter("spot", spot);
+        _bandMat.SetShaderParameter("back_boost", MathF.Pow(1 - beatPhase, 3) * 0.3f * _crowdEnergy);
+        foreach (var (cone, mat) in _bandCones)
+        {
+            cone.Visible = _bandBeams && spot > 0.02f;
+            mat.SetShaderParameter("intensity", spot * 0.8f);
+        }
     }
 
     // --- Haze dust -------------------------------------------------------------

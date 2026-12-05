@@ -84,6 +84,9 @@ public partial class Main
 
         var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
         var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;
+        // The crowd and band follow the player: the crowd meter most, then the streak, multiplier and Surge.
+        _stage.CrowdPerf = Math.Clamp(0.55f * (float)_health.Value + 0.25f * Math.Min(1f, _judge.Streak / 50f)
+            + 0.1f * (_judge.BaseMultiplier - 1) / 3f + (_judge.SurgeActive ? 0.15f : 0f), 0f, 1f);
         _stage.SetSong(t, beatLen, origin, _gemViews, _controls.HeldSnapshot(), _judge.SurgeMeter, _judge.SurgeActive, _barLines);
         _stage.SetCrowd(_health.Value, NoFail);
     }

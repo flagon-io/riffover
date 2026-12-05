@@ -402,6 +402,14 @@ public static class CrowdModel
             Lathe(new[] { (ra, 0f), (rb, d.Length()) }, seg, FromUp(d) * Matrix4x4.CreateTranslation(a));
         }
 
+        /// <summary>A closed cylinder from a to b (a drum, a stand's base).</summary>
+        public void Drum(Vector3 a, Vector3 b, float r, int seg)
+        {
+            var d = b - a;
+            var l = d.Length();
+            Lathe(new[] { (0.0001f, 0f), (r, 0f), (r, l), (0.0001f, l) }, seg, FromUp(d) * Matrix4x4.CreateTranslation(a));
+        }
+
         public void Box(Vector3 size, Matrix4x4 xf)
         {
             var normalXf = NormalMatrix(xf);
@@ -454,7 +462,7 @@ public static class CrowdModel
         }
     }
 
-    private static Matrix4x4 Xf(float x, float y, float z, float sx = 1, float sy = 1, float sz = 1, float rx = 0) =>
+    internal static Matrix4x4 Xf(float x, float y, float z, float sx = 1, float sy = 1, float sz = 1, float rx = 0) =>
         Matrix4x4.CreateScale(sx, sy, sz) * Matrix4x4.CreateRotationX(rx) * Matrix4x4.CreateTranslation(x, y, z);
 
     /// <summary>
