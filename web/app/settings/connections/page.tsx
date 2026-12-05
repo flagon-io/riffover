@@ -20,19 +20,6 @@ export default function ConnectionsSettingsPage() {
       <Suspense fallback={<ConnectionsSkeleton />}>
         <Connections />
       </Suspense>
-      <SettingsSection title="Coming later">
-        <div className="border-t border-white/[0.08]">
-          <div className="flex flex-col gap-3 border-b border-white/[0.08] py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="font-semibold text-white">Steam</p>
-              <p className="mt-1 max-w-xl text-sm leading-relaxed text-white/60">
-                Sign in with your Steam account, and let the game sign in through Steam without a code. Not available yet; until then, sign in with your email and password.
-              </p>
-            </div>
-            <Tag>Coming later</Tag>
-          </div>
-        </div>
-      </SettingsSection>
     </>
   );
 }

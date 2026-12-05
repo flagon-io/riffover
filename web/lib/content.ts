@@ -109,7 +109,7 @@ export type Faq = { q: string; a: string };
 export const faqs: Faq[] = [
   {
     q: "What does it cost?",
-    a: "Riffover is open source, so the code and builds on GitHub are free for anyone. It's also coming to Steam at a pocket-change price, for anyone who wants their library in one place (or just wants to chip in).",
+    a: "Nothing. Riffover is open source, and the code and builds on GitHub are free for anyone.",
   },
   {
     q: "Is it finished?",

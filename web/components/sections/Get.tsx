@@ -7,7 +7,7 @@ import { requirements } from "@/lib/content";
 import { site } from "@/lib/site";
 
 export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
-  const { builds, steam } = site.downloads;
+  const { builds } = site.downloads;
   const dev = await getDevBuild();
   const systems: OsInfo[] = [
     {
@@ -15,12 +15,11 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
       name: "Windows",
       supported: true,
       note: dev
-        ? `Pre-alpha build #${dev.build} · ${formatBuildDate(dev.date)} · Windows 10 and 11. Steam much later, for pocket change.`
-        : "Windows 10 and 11. Pre-alpha builds from GitHub are on the way; Steam much later, for pocket change.",
+        ? `Pre-alpha build #${dev.build} · ${formatBuildDate(dev.date)} · Windows 10 and 11.`
+        : "Windows 10 and 11. Pre-alpha builds from GitHub are on the way.",
       options: [
         { label: dev ? `Pre-alpha installer · ${formatSize(dev.installer.size)}` : "Pre-alpha installer", href: dev?.installer.url ?? null, soon: "Builds on the way", primary: true },
         ...(dev?.portable ? [{ label: `Portable zip · ${formatSize(dev.portable.size)}`, href: dev.portable.url, soon: "" }] : []),
-        { label: "Steam", href: steam, soon: "Coming to Steam" },
       ],
       callout: (
         <div className="mx-auto mt-8 max-w-xl border-t border-white/10 pt-6 text-left text-sm leading-relaxed">

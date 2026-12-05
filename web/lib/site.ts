@@ -28,13 +28,11 @@ export const site = {
   /**
    * Where players get the game. The Windows downloads come from the rolling development build, which
    * .github/workflows/dev-build.yml republishes whenever a build is cut by hand; the download page reads its
-   * manifest (lib/builds.ts) for the links, build number and date. Steam: null until the store page
-   * is live, and the site shows "coming soon".
+   * manifest (lib/builds.ts) for the links, build number and date.
    */
   downloads: {
     manifest: "https://github.com/flagon-io/riffover/releases/download/dev/latest.json",
     builds: "https://github.com/flagon-io/riffover/releases/tag/dev",
-    steam: null as string | null,
   },
   description:
     "Riffover turns whatever's playing in your music app into a rhythm game. It learns a song in one listen, then puts you on stage with a crowd, a count-in and a note highway. Play on your keyboard or a controller.",

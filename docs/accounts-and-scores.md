@@ -1,6 +1,6 @@
 ---
 title: Accounts and verified scores
-description: "How Riffover profiles, leaderboards and friends work: the game uploads replays, the server re-judges them, and nothing stops working offline. What's checked, what isn't, and the Steam plan."
+description: "How Riffover profiles, leaderboards and friends work: the game uploads replays, the server re-judges them, and nothing stops working offline. What's checked, and what isn't."
 section: Reference
 order: 4
 ---
@@ -106,7 +106,7 @@ The rules are on the [fair play](https://www.riffover.com/fair-play) page: play 
 
 ## Limits, honestly
 
-- **A replay is a list of inputs, and a program can write one.** Re-judging stops edited scores, scores for charts that don't exist, and impossible results. It can't prove a human pressed the buttons. The plausibility checks catch lazy bots (perfect timing, inhuman rates); a careful one that adds human-looking error can pass them. Review, reports and kept replays are the backstop, and the Steam build will add trusted session tickets.
+- **A replay is a list of inputs, and a program can write one.** Re-judging stops edited scores, scores for charts that don't exist, and impossible results. It can't prove a human pressed the buttons. The plausibility checks catch lazy bots (perfect timing, inhuman rates); a careful one that adds human-looking error can pass them. Review, reports and kept replays are the backstop.
 - **The thresholds are first guesses.** They'll move as real runs come in.
 - **Learned charts can't be ranked**: everyone's learned chart of a song differs, so there's no shared board to put them on.
 - **Imported charts aren't ranked** unless the same notes are in the catalog or Discover.
@@ -123,16 +123,9 @@ The rules are on the [fair play](https://www.riffover.com/fair-play) page: play 
 
 Difficulties are open-ended string ids (`easy`, `medium`, `hard`, `expert`, `expert_plus`, and whatever comes next), never a fixed list, so boards and profiles show exactly the difficulties a chart has and you've played.
 
-## Steam (planned)
+## Other sign-in providers
 
-Steam isn't wired up yet: no Steam accounts or keys exist. This is the design, so the pieces above don't need reworking when it lands.
-
-- **Linked identities.** Accounts already store sign-in methods as separate rows (the `account` table, one per provider). Steam is one more provider, so a player can link Steam to an existing Riffover account or create one from Steam.
-- **Website sign-in** uses Steam's OpenID: "Sign in through Steam" on riffover.com, and "Link Steam" in [Settings → Connections](https://www.riffover.com/settings/connections).
-- **Game sign-in on Steam** skips the code: the game asks Steam for a session ticket and sends it; the server checks it with Steam's Web API (`ISteamUserAuth/AuthenticateUserTicket`) and issues the same device session and tokens as above. Those sessions show as "Steam" in Settings → Devices.
-- **Trusted writes.** A Steam-authenticated run is still re-judged from its replay; the ticket adds confidence about who played it, and can mirror ranked scores to Steam leaderboards.
-- **Friends.** Steam friends who have linked accounts can be suggested to follow. Nothing is followed automatically.
-- **Achievements** come from the same verified runs.
+Accounts store sign-in methods as separate rows (the `account` table, one per provider), and devices carry a platform. A new provider, such as a store or platform account, is one more row and one more device kind: a player links it to an existing Riffover account or creates one from it, the game can sign in with that platform's session ticket instead of a code, and every run is still re-judged from its replay. Nothing above needs reworking for it.
 
 ## For contributors
 
