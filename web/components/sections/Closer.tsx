@@ -47,7 +47,7 @@ export default function Closer() {
   );
 }
 
-/** A silhouette crowd strip, seeded so it never repeats visibly but renders the same everywhere. */
+/** A silhouette crowd strip, seeded so it never repeats visibly but renders the same everywhere. It bleeds through the section's side padding to both edges. */
 const people = (() => {
   let seed = 9;
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
@@ -64,7 +64,7 @@ function Crowd() {
     <svg
       viewBox="0 0 1600 160"
       preserveAspectRatio="xMidYMax slice"
-      className="relative mt-24 block h-40 w-full text-black sm:h-52"
+      className="relative -mx-5 mt-24 block h-40 w-[calc(100%+2.5rem)] max-w-none text-black sm:h-52"
       aria-hidden="true"
     >
       <rect x="-400" y="132" width="2400" height="40" fill="currentColor" />
