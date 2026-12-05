@@ -96,8 +96,9 @@ public partial class Main
     private bool _shotEmptySetlist;
 
     /// <summary>
-    /// The empty setlist's ways in: chart what's playing in STUDIO, free songs in EXPLORE, or charts already on this PC.
-    /// Each opens the place it names, so the first song is one press away.
+    /// The empty setlist's ways in, drawn as three cards (Label: the card's title, Badge: where it goes, Value: its
+    /// button): chart what's playing in STUDIO, free songs in EXPLORE, or charts already on this PC. Each opens the
+    /// place it names, so the first song is one press away. ◀ ▶ and ▲ ▼ both move between them.
     /// </summary>
     private List<MenuEntry> EmptySetlistMenu(MediaSnapshot snap)
     {
@@ -106,23 +107,26 @@ public partial class Main
         var folders = _settings.SongFolders.Count;
         return new List<MenuEntry>
         {
-            new("chart", new MenuItem("CHART A SONG", "STUDIO",
+            new("chart", new MenuItem("CHART ANY SONG", "OPEN CREATE",
                 playing
-                    ? $"“{Short(snap.Title)}” is playing in {AppLabel(snap)}. CREATE shows it: AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it."
-                    : "Play any song in your music app, then open CREATE: AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it."),
+                    ? $"“{Short(snap.Title)}” is playing in {AppLabel(snap)}. AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it."
+                    : "Play any song in your music app. AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it.",
+                Badge: "STUDIO"),
                 () =>
                 {
                     EnterStudioMenu();
                     OpenLearnPage();
                 }),
-            new("free", new MenuItem("FREE SONGS", "EXPLORE",
-                (free > 0 ? $"{free} free songs, " : "Free songs, ") +
-                "openly licensed, each with a hand-made chart. They play right inside Riffover, no music app needed: download one and it's in your setlist."),
+            new("free", new MenuItem("PLAY FREE SONGS", "BROWSE EXPLORE",
+                (free > 0 ? $"{free} openly licensed songs, " : "Openly licensed songs, ") +
+                "each with a hand-made chart. They play right here, no music app needed: download one and it's on your setlist.",
+                Badge: "EXPLORE"),
                 EnterExplore),
-            new("folder", new MenuItem(folders == 0 ? "USE CHARTS I HAVE" : "SONGS FOLDER", folders == 0 ? "CHOOSE…" : "SETTINGS",
+            new("folder", new MenuItem("BRING YOUR CHARTS", folders == 0 ? "CHOOSE A FOLDER" : "OPEN SETTINGS",
                 folders == 0
-                    ? "Already have community charts (song folders with song.ini and notes.chart or notes.mid, or .sng files)? Pick the folder they're in and they join your setlist."
-                    : "Your songs folder has no charts Riffover can play yet. Open it in Settings to rescan, or add another folder."),
+                    ? "Community charts on this PC (song.ini with notes.chart or notes.mid, or .sng)? Pick their folder and they join your setlist."
+                    : "Your songs folder has no charts Riffover can play yet. Rescan it or add another folder in Settings.",
+                Badge: "THIS PC"),
                 () =>
                 {
                     if (folders == 0)
@@ -899,6 +903,12 @@ public partial class Main
 
     private void Adjust(int dir)
     {
+        if (SetlistEmpty)
+        {
+            Nav(dir); // the cards sit side by side
+            return;
+        }
+
         if (_phase == Phase.Part)
         {
             PartNav(dir);

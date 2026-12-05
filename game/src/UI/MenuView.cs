@@ -43,6 +43,9 @@ public partial class MenuView : Control
     private sealed class Row
     {
         public Control Panel = null!;
+
+        /// <summary>Space and a rule above a BACK row, setting it apart from the choices.</summary>
+        public Control Sep = null!;
         public Label Label = null!;
         public Label Value = null!;
         public Label Left = null!;
@@ -80,6 +83,8 @@ public partial class MenuView : Control
     }
 
     public override Vector2 _GetMinimumSize() => _box.GetCombinedMinimumSize();
+
+    private const float SepHeight = 22;
 
     private float RowHeight(int count) => _look == Look.Big ? (count >= 7 ? 48 : 56) : 42;
 
@@ -119,6 +124,7 @@ public partial class MenuView : Control
         {
             var row = _rows[i];
             row.Panel.Visible = i < items.Count && i >= _first && i < _first + shown;
+            row.Sep.Visible = row.Panel.Visible && i > _first && IsBack(items[i]);
             if (!row.Panel.Visible)
             {
                 continue;
@@ -171,6 +177,9 @@ public partial class MenuView : Control
             _band.Show(null);
         }
     }
+
+    /// <summary>BACK and its kin ("BACK TO …"): the way out, set apart from the menu's choices.</summary>
+    private static bool IsBack(MenuItem item) => item.Label == "BACK" || item.Label.StartsWith("BACK TO ", StringComparison.Ordinal);
 
     private static StyleBoxFlat BadgeStyle(Color bg)
     {
@@ -282,6 +291,14 @@ public partial class MenuView : Control
         h.AddChild(row.Badge);
         panel.AddChild(h);
 
+        // Above a BACK row: a gap with a hairline across it (hidden on every other row).
+        row.Sep = new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(_width, SepHeight), Visible = false };
+        // Compact rows already have a rule under each one, so there the gap alone sets BACK apart.
+        var line = new ColorRect { Color = new Color(1, 1, 1, 0.14f), MouseFilter = MouseFilterEnum.Ignore, Visible = _look == Look.Big };
+        line.Position = new Vector2(inset, SepHeight / 2f);
+        line.Size = new Vector2(_width - inset - 18, 1);
+        row.Sep.AddChild(line);
+        _box.AddChild(row.Sep);
         _box.AddChild(panel);
         return row;
     }

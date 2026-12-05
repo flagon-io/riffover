@@ -411,9 +411,21 @@ public partial class Hud : CanvasLayer
     // Setlist
     private Control _setlist = null!;
     private Label _setCount = null!, _setEmpty = null!, _searchText = null!, _sortText = null!;
-    private Control _setTools = null!, _emptyBox = null!, _emptyCard = null!;
-    private MenuView _emptyList = null!;
-    private Label _emptyLede = null!, _emptyEyebrow = null!, _emptyTitle = null!, _emptyHint = null!;
+    private Control _setTools = null!, _emptyBox = null!;
+    private readonly List<EmptyCard> _emptyCards = new();
+
+    private const float EmptyCardGap = 22, EmptyCardHeight = 300;
+
+    /// <summary>The empty setlist's cards: STUDIO's red, EXPLORE's blue, and yellow for what's already on this PC.</summary>
+    private static readonly Color[] EmptyCardColors = { new("ff4d5e"), new("3d9dff"), new("ffd23f") };
+
+    private sealed class EmptyCard
+    {
+        public PanelContainer Box = null!;
+        public ColorRect Stripe = null!;
+        public Label Eyebrow = null!, Title = null!, Body = null!, Action = null!;
+        public PanelContainer Button = null!;
+    }
     private Control _setClip = null!, _setRowsHost = null!, _detail = null!;
     private FocusBand _setBand = null!;
     private readonly List<(Control Row, Marquee Title, Label Sub, Label Best, Label Tag)> _rowPool = new();
@@ -923,29 +935,25 @@ public partial class Hud : CanvasLayer
         _setEmpty = Wrap(Brand.Text("", Brand.Sans, 20, Brand.Dim), 560);
         Place(_setlist, _setEmpty, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 10));
 
-        // No songs at all: a line of welcome, then the ways in as a menu, and a card on the right for the one selected.
+        // No songs at all: a welcome, and three cards side by side for the ways to a first song. Not a menu: once
+        // there's a song, the page is the list.
         _emptyBox = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         _emptyBox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _setlist.AddChild(_emptyBox);
-        _emptyLede = Wrap(Brand.Text("Nothing to play yet. Every song you chart, download or import lands here, ready to pick a part and go. Get your first one:", Brand.Sans, 20, Brand.Dim), 600);
-        Place(_emptyBox, _emptyLede, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 4));
-        _emptyList = new MenuView(MenuView.Look.Big, 600, Margin);
-        WireMenu(_emptyList);
-        Place(_emptyBox, _emptyList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 84));
-        var (card, cardCol) = Fixed(ColumnWidth, 300, 4);
-        _emptyCard = card;
-        _emptyEyebrow = Brand.Eyebrow("Your first song");
-        cardCol.AddChild(_emptyEyebrow);
-        cardCol.AddChild(Gap(2));
-        _emptyTitle = Ellipsis(Brand.Text("", Brand.Display, 48), ColumnWidth);
-        Brand.Shadow(_emptyTitle, 8);
-        cardCol.AddChild(_emptyTitle);
-        cardCol.AddChild(Gap(10));
-        cardCol.AddChild(Hairline(ColumnWidth));
-        cardCol.AddChild(Gap(8));
-        _emptyHint = Lines(Brand.Text("", Brand.Sans, 17, Brand.Dim), ColumnWidth, 6);
-        cardCol.AddChild(_emptyHint);
-        Place(_emptyBox, card, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);
+        var welcome = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        welcome.AddThemeConstantOverride("separation", 6);
+        var headline = Brand.Text("NOTHING TO PLAY YET", Brand.Display, 44);
+        Brand.Shadow(headline, 8);
+        welcome.AddChild(headline);
+        welcome.AddChild(Wrap(Brand.Text("Every song you chart, download or bring lands here, ready to pick a part and go. Pick a way to your first one.", Brand.Sans, 19, Brand.Dim), 1152));
+        Place(_emptyBox, welcome, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 2));
+        var cards = Row((int)EmptyCardGap);
+        for (var i = 0; i < 3; i++)
+        {
+            cards.AddChild(MakeEmptyCard(i));
+        }
+
+        Place(_emptyBox, cards, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 112));
 
         // The selected song: a fixed column on the right. Long titles scroll; nothing resizes.
         var (box, d) = Fixed(ColumnWidth, 518, 2);
@@ -1089,6 +1097,76 @@ public partial class Hud : CanvasLayer
         return (row, title, sub, best, tag);
     }
 
+    private float EmptyCardWidth => (1280 - Margin * 2 - EmptyCardGap * 2) / 3f;
+
+    private Control MakeEmptyCard(int i)
+    {
+        var w = EmptyCardWidth;
+        var c = new EmptyCard { Box = new PanelContainer { CustomMinimumSize = new Vector2(w, EmptyCardHeight) } };
+        Clickable(c.Box, () => Emit(UiKind.Activate, i), () => Emit(UiKind.Hover, i));
+        var pad = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        foreach (var side in new[] { "left", "right" })
+        {
+            pad.AddThemeConstantOverride($"margin_{side}", 26);
+        }
+
+        pad.AddThemeConstantOverride("margin_top", 26);
+        pad.AddThemeConstantOverride("margin_bottom", 24);
+        var col = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        col.AddThemeConstantOverride("separation", 8);
+        c.Stripe = new ColorRect { Color = EmptyCardColors[i], CustomMinimumSize = new Vector2(44, 4), SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, MouseFilter = Control.MouseFilterEnum.Ignore };
+        col.AddChild(c.Stripe);
+        col.AddChild(Gap(6));
+        c.Eyebrow = Brand.Eyebrow("", EmptyCardColors[i]);
+        col.AddChild(c.Eyebrow);
+        c.Title = Ellipsis(Brand.Text("", Brand.Display, 38), w - 52);
+        col.AddChild(c.Title);
+        c.Body = Lines(Brand.Text("", Brand.Sans, 16, Brand.Dim), w - 52, 5);
+        col.AddChild(c.Body);
+        col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        c.Button = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, MouseFilter = Control.MouseFilterEnum.Ignore };
+        c.Action = Brand.Text("", Brand.Tracked, 12);
+        c.Button.AddChild(c.Action);
+        col.AddChild(c.Button);
+        pad.AddChild(col);
+        c.Box.AddChild(pad);
+        _emptyCards.Add(c);
+        return c.Box;
+    }
+
+    /// <summary>The selected card is lit like the menus' amber band: amber fill, dark type, its button dark.</summary>
+    private void ApplyEmptyCards(HudModel m)
+    {
+        var ink = new Color(0.04f, 0.03f, 0.06f);
+        for (var i = 0; i < _emptyCards.Count; i++)
+        {
+            var c = _emptyCards[i];
+            var item = i < m.Menu.Count ? m.Menu[i] : null;
+            c.Box.Visible = item != null;
+            if (item == null)
+            {
+                continue;
+            }
+
+            var on = i == m.MenuIndex;
+            c.Box.AddThemeStyleboxOverride("panel", Cut.Box(on ? Brand.Amber : new Color(1, 1, 1, 0.06f), Cut.Xl, on ? null : new Color(1, 1, 1, 0.12f)));
+            c.Stripe.Color = on ? ink : EmptyCardColors[i];
+            c.Eyebrow.Text = item.Badge;
+            c.Eyebrow.AddThemeColorOverride("font_color", on ? new Color(ink, 0.7f) : EmptyCardColors[i]);
+            c.Title.Text = item.Label;
+            c.Title.AddThemeColorOverride("font_color", on ? ink : Colors.White);
+            c.Body.Text = item.Hint;
+            c.Body.AddThemeColorOverride("font_color", on ? new Color(ink, 0.78f) : Brand.Dim);
+            c.Action.Text = item.Value + "  →";
+            c.Action.AddThemeColorOverride("font_color", on ? Brand.Amber : Colors.White);
+            var btn = Cut.Box(on ? ink : new Color(1, 1, 1, 0.12f), Cut.Xs + 2);
+            btn.ContentMarginLeft = btn.ContentMarginRight = 14;
+            btn.ContentMarginTop = 8;
+            btn.ContentMarginBottom = 7;
+            c.Button.AddThemeStyleboxOverride("panel", btn);
+        }
+    }
+
     private void ApplySetlist(double delta)
     {
         var m = _m;
@@ -1099,11 +1177,7 @@ public partial class Hud : CanvasLayer
             _setCount.Text = "·  NO SONGS YET";
             _setClip.Visible = _setScroll.Visible = _setEmpty.Visible = _detail.Visible = false;
             _setBand.Show(null);
-            _emptyList.Apply(m.Menu, m.MenuIndex);
-            var pick = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
-            _emptyEyebrow.Text = pick == null ? "YOUR FIRST SONG" : pick.Value is "STUDIO" or "EXPLORE" or "SETTINGS" ? $"YOUR FIRST SONG  ·  IN {pick.Value}" : "YOUR FIRST SONG  ·  FROM THIS PC";
-            _emptyTitle.Text = pick?.Label ?? "";
-            _emptyHint.Text = pick?.Hint ?? "";
+            ApplyEmptyCards(m);
             return;
         }
 
