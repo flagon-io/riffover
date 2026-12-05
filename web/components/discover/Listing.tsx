@@ -17,7 +17,7 @@ export function OpenInRiffover({ item }: { item: MarketItem }) {
       <div className="space-y-4">
         <p className="max-w-xl text-white/70">
           {item.hasAudio
-            ? "This one can't be opened in the game from a link yet."
+            ? "This one can't be opened from a link yet: find it in DISCOVER in the game."
             : "Chart only: play along to the song in your own music app. Opening chart-only uploads from a link isn't supported yet; download the chart below."}
         </p>
         <Button href="/download" variant="ghost">
