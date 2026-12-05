@@ -118,6 +118,9 @@ public sealed record ResultsInfo(
     string TimingLine);
 
 /// <summary>Everything the HUD shows, rebuilt by Main every frame.</summary>
+/// <summary>STUDIO's side card: eyebrow, title, the line under it, a status (green when <paramref name="Good"/>), and the hint shown when the selected row has none.</summary>
+public sealed record StudioCard(string Eyebrow, string Title, string Sub, string Status, bool Good, string Hint);
+
 public sealed class HudModel
 {
     public Screen Screen;
@@ -149,6 +152,9 @@ public sealed class HudModel
 
     /// <summary>STUDIO's "what next" page for a chart just made.</summary>
     public bool StudioMade;
+
+    /// <summary>STUDIO's side card spelled out (YOUR CHARTS' pages), or null for the screen's own logic.</summary>
+    public StudioCard? StudioCard;
 
     /// <summary>The settings page open below the main one (EXPLORE SOURCES, a source's name, ACCOUNT, GRAPHICS), or empty.</summary>
     public string SettingsPage = "";

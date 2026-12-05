@@ -231,6 +231,20 @@ public partial class Main
                 _phase = Phase.Studio;
                 OpenLearnPage();
                 break;
+            case "studio-charts":
+                _phase = Phase.Studio;
+                OpenChartsList();
+                break;
+            case "studio-versions" or "studio-version":
+                _phase = Phase.Studio;
+                OpenChartsList();
+                OpenVersions(_songKey);
+                if (_shot == "studio-version" && SongByKey(_songKey) is { } shotSong && VersionInUse(shotSong) is { } shotVersion)
+                {
+                    OpenVersion(shotVersion);
+                }
+
+                break;
             case "studio-made":
                 _phase = Phase.Studio;
                 OpenLearnPage();
@@ -632,7 +646,7 @@ public partial class Main
         m.Title = _songSnap.Title;
         m.Artist = _songSnap.Artist;
         m.PlayerPlaying = true;
-        if (_shot is "title" or "menu" or "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-learn" or "studio-made")
+        if (_shot is "title" or "menu" or "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-learn" or "studio-made" or "studio-charts" or "studio-versions" or "studio-version")
         {
             m.Learned = _learnedKeys.Contains(_songKey);
         }

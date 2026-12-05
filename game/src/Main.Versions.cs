@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Riffover.Charts;
+using Riffover.UI;
+
+namespace Riffover;
+
+/// <summary>
+/// STUDIO → YOUR CHARTS: every version of the songs you chart (<see cref="ChartVersions"/>). Charting again makes a new
+/// version and keeps the old one; USE THIS ONE picks the version PLAY uses (the newest isn't always best), DELETE clears
+/// out the ones you don't need, with the space each takes shown. Scores are kept per version, and the song's best (on
+/// any version) says which version it was set on.
+/// </summary>
+public partial class Main
+{
+    /// <summary>YOUR CHARTS' list of songs is open.</summary>
+    private bool _chartsList;
+
+    /// <summary>The song whose versions page is open (its track key), or null.</summary>
+    private string? _versionsKey;
+
+    /// <summary>The version whose own page is open, or null.</summary>
+    private int? _versionOpen;
+
+    /// <summary>DELETE was pressed once on this version's page; a second press deletes.</summary>
+    private int? _versionDeleteArmed;
+
+    /// <summary>Each song folder's versions and the one in use, read once (the menus rebuild every frame).</summary>
+    private readonly Dictionary<string, (IReadOnlyList<ChartVersion> List, int? InUse)> _versionInfo = new(StringComparer.OrdinalIgnoreCase);
+
+    private (IReadOnlyList<ChartVersion> List, int? InUse) VersionsOf(string dir)
+    {
+        if (!_versionInfo.TryGetValue(dir, out var info))
+        {
+            var list = ChartVersions.List(dir);
+            var hash = ChartVersions.CurrentHash(dir);
+            info = (list, list.FirstOrDefault(v => v.Sha256 == hash)?.Number);
+            _versionInfo[dir] = info;
+        }
+
+        return info;
+    }
+
+    private void VersionsChanged() => _versionInfo.Clear();
+
+    /// <summary>Songs that can have versions: the library's own song folders (learned or downloaded), not imports.</summary>
+    private static bool CanVersion(SongEntry song) => !song.Imported && Directory.Exists(song.Path);
+
+    /// <summary>How a song's current chart was made, from its provenance.</summary>
+    private static (string How, string Charter) HowMade(Provenance? p) =>
+        p is { Origin: ChartOrigin.Generated } ? (VersionHow.AutoChart, p.Generator?.Version ?? "") : (VersionHow.HandMade, "");
+
+    /// <summary>Keeps the song's current chart as a version (a no-op when it already is one). Before charting again, and on opening its versions.</summary>
+    private void KeepCurrentVersion(SongEntry song)
+    {
+        if (!CanVersion(song))
+        {
+            return;
+        }
+
+        try
+        {
+            var (how, charter) = HowMade(song.Provenance);
+            ChartVersions.SaveCurrent(song.Path, how, charter, song.LearnedAt);
+        }
+        catch (Exception ex)
+        {
+            Godot.GD.PrintErr($"[versions] couldn't keep the current chart of {song.TrackKey}: {ex.Message}");
+        }
+
+        VersionsChanged();
+    }
+
+    /// <summary>The version of the chart being played (scores are filed under it), or null when the song has no versions.</summary>
+    private int? _playingVersion;
+
+    /// <summary>A chart just made by AUTO CHART: kept as the song's newest version (it's also the one in use).</summary>
+    private void KeepNewVersion(string songDir)
+    {
+        try
+        {
+            if (Directory.Exists(songDir))
+            {
+                ChartVersions.SaveCurrent(songDir, VersionHow.AutoChart, Charts.Learn.ChartGenerator.GeneratorVersion);
+            }
+        }
+        catch (Exception ex)
+        {
+            Godot.GD.PrintErr($"[versions] couldn't keep the new chart in {songDir}: {ex.Message}");
+        }
+
+        VersionsChanged();
+    }
+
+    /// <summary>The version of a song PLAY would use now, for filing scores; null when it has no versions.</summary>
+    private int? VersionInUse(SongEntry song) => CanVersion(song) ? VersionsOf(song.Path).InUse : null;
+
+    private SongEntry? SongByKey(string key) => _library.FirstOrDefault(s => s.TrackKey == key);
+
+    private void OpenChartsList()
+    {
+        _chartsList = true;
+        _menuSel.Remove(Phase.Studio);
+    }
+
+    private void OpenVersions(string key)
+    {
+        if (SongByKey(key) is { } song)
+        {
+            KeepCurrentVersion(song);
+        }
+
+        _versionsKey = key;
+        _versionOpen = null;
+        _versionDeleteArmed = null;
+        _menuSel.Remove(Phase.Studio);
+    }
+
+    private void OpenVersion(int number)
+    {
+        _versionOpen = number;
+        _versionDeleteArmed = null;
+        _menuSel.Remove(Phase.Studio);
+    }
+
+    /// <summary>Back on YOUR CHARTS' pages: a version → its song's versions → the list (or where versions were opened from).</summary>
+    private bool VersionsBack()
+    {
+        if (_versionOpen is { } open)
+        {
+            _versionOpen = null;
+            _versionDeleteArmed = null;
+            _menuSel[Phase.Studio] = $"v:{open}";
+            return true;
+        }
+
+        if (_versionsKey is { } key)
+        {
+            _versionsKey = null;
+            _menuSel[Phase.Studio] = _chartsList ? $"song:{key}" : "versions";
+            return true;
+        }
+
+        if (_chartsList)
+        {
+            _chartsList = false;
+            _menuSel[Phase.Studio] = "charts";
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>YOUR CHARTS: the songs you've charted, newest first, each with how many versions it has.</summary>
+    private List<MenuEntry> ChartsListMenu()
+    {
+        var list = new List<MenuEntry>();
+        foreach (var song in _library.Where(CanVersion).OrderByDescending(s => s.LearnedAt))
+        {
+            var (versions, _) = VersionsOf(song.Path);
+            var count = Math.Max(1, versions.Count); // the chart it has now counts, kept or not yet
+            var key = song.TrackKey;
+            list.Add(new MenuEntry($"song:{key}", new MenuItem(song.Title.ToUpperInvariant(), Badge: count == 1 ? "1 VERSION" : $"{count} VERSIONS",
+                Hint: $"{song.Artist}. {(versions.Count > 0 ? $"{ChartVersions.FormatBytes(versions.Sum(v => v.Bytes))} on disk. " : "")}Pick the version you play, or delete the ones you don't need."),
+                () => OpenVersions(key)));
+        }
+
+        if (list.Count == 0)
+        {
+            list.Add(new MenuEntry("none", new MenuItem("NO CHARTS YET", Hint: "Chart a song in CREATE and it shows up here, with every version you make.", Enabled: false)));
+        }
+
+        list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
+        return list;
+    }
+
+    /// <summary>A song's versions, newest first; the one PLAY uses is marked IN USE.</summary>
+    private List<MenuEntry> VersionsMenu(string key)
+    {
+        var list = new List<MenuEntry>();
+        if (SongByKey(key) is not { } song || !CanVersion(song))
+        {
+            list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
+            return list;
+        }
+
+        var (versions, inUse) = VersionsOf(song.Path);
+        foreach (var v in versions)
+        {
+            var number = v.Number;
+            list.Add(new MenuEntry($"v:{number}", new MenuItem($"VERSION {number}", Badge: number == inUse ? "IN USE" : "", Hint: DescribeVersion(key, v)),
+                () => OpenVersion(number)));
+        }
+
+        list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
+        return list;
+    }
+
+    /// <summary>One version: use it, delete it.</summary>
+    private List<MenuEntry> VersionMenu(string key, int number)
+    {
+        var list = new List<MenuEntry>();
+        var song = SongByKey(key);
+        var (versions, inUse) = song != null ? VersionsOf(song.Path) : (Array.Empty<ChartVersion>(), null);
+        if (song == null || versions.FirstOrDefault(v => v.Number == number) is not { } version)
+        {
+            list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
+            return list;
+        }
+
+        var using_ = number == inUse;
+        list.Add(using_
+            ? new MenuEntry("use", new MenuItem("IN USE", Hint: $"PLAY uses version {number}. To switch, open another version and choose USE THIS ONE.", Enabled: false))
+            : new MenuEntry("use", new MenuItem("USE THIS ONE", Hint: $"PLAY uses version {number} from now on. Every version keeps its own scores, and the version in use now stays here."),
+                () => UseVersion(song, number)));
+
+        var armed = _versionDeleteArmed == number;
+        list.Add(using_
+            ? new MenuEntry("delete", new MenuItem("DELETE", ChartVersions.FormatBytes(version.Bytes), "It's the version PLAY uses, so it can't be deleted. Use another one first.", Enabled: false))
+            : new MenuEntry("delete", new MenuItem("DELETE", armed ? "PRESS AGAIN TO DELETE" : ChartVersions.FormatBytes(version.Bytes),
+                $"Deletes version {number} and its scores (frees {ChartVersions.FormatBytes(version.Bytes)}). Your best on the song stays. This can't be undone."),
+                () => DeleteVersion(song, number)));
+
+        list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
+        return list;
+    }
+
+    private void UseVersion(SongEntry song, int number)
+    {
+        if (!ChartVersions.Use(song.Path, number, out var error))
+        {
+            Toast("Couldn't switch versions", error);
+            return;
+        }
+
+        _crowd.MenuConfirm();
+        VersionsChanged();
+        _libraryDirty = true;
+        Toast($"Using version {number}", $"PLAY uses it for “{Short(song.Title)}” now.");
+    }
+
+    private void DeleteVersion(SongEntry song, int number)
+    {
+        if (_versionDeleteArmed != number)
+        {
+            _versionDeleteArmed = number;
+            return;
+        }
+
+        _versionDeleteArmed = null;
+        var bytes = VersionsOf(song.Path).List.FirstOrDefault(v => v.Number == number)?.Bytes ?? 0;
+        if (!ChartVersions.Delete(song.Path, number, out var error))
+        {
+            Toast("Couldn't delete that version", error);
+            return;
+        }
+
+        _scores.ForgetVersion(song.TrackKey, number);
+        VersionsChanged();
+        _versionOpen = null;
+        _menuSel.Remove(Phase.Studio);
+        Toast($"Deleted version {number}", $"Freed {ChartVersions.FormatBytes(bytes)}.");
+    }
+
+    /// <summary>"AUTO CHART (charter 1.4.0), Dec 5, 9 KB. Best: 182,400 · 96% Expert." for a version's row.</summary>
+    private string DescribeVersion(string key, ChartVersion v)
+    {
+        var how = VersionHow.Label(v.How).ToLowerInvariant();
+        var charter = v.Charter.Length > 0 ? $" (charter {v.Charter})" : "";
+        var best = _scores.TopVersion(key, v.Number) is { } top
+            ? $"Best: {top.Best.Score:N0} · {top.Best.AccuracyPct}% {Chart.DisplayName(top.Difficulty)}."
+            : "Not played yet.";
+        return $"{char.ToUpperInvariant(how[0])}{how[1..]}{charter}, {v.CreatedAt.ToLocalTime():MMM d, h:mm tt}, {ChartVersions.FormatBytes(v.Bytes)}. {best}";
+    }
+
+    /// <summary>The side card on YOUR CHARTS' pages, or null when none of them is open.</summary>
+    private StudioCard? VersionsCard()
+    {
+        if (_versionsKey is not { } key || SongByKey(key) is not { } song)
+        {
+            return _chartsList
+                ? new StudioCard("STUDIO", "YOUR CHARTS", "Every chart you make, and every version of it", "KEPT ON THIS PC", true,
+                    "Every song you've charted, each with all its versions. Pick the one PLAY uses, and delete the ones you don't need.")
+                : null;
+        }
+
+        var (versions, inUse) = VersionsOf(song.Path);
+        var total = ChartVersions.FormatBytes(versions.Sum(v => v.Bytes));
+        var songTop = _scores.Top(key);
+        var songBest = songTop is { } top
+            ? $"Your best on the song: {top.Best.Score:N0} · {top.Best.AccuracyPct}% {Chart.DisplayName(top.Difficulty)}{(top.Best.Version is { } v ? $", on version {v}" : "")}."
+            : "Not played yet.";
+        if (_versionOpen is { } number && versions.FirstOrDefault(x => x.Number == number) is { } version)
+        {
+            return new StudioCard($"VERSION {number}", song.Title, $"{VersionHow.Label(version.How)}  ·  {version.CreatedAt.ToLocalTime():MMM d, h:mm tt}",
+                number == inUse ? "IN USE" : "KEPT", number == inUse, songTop != null ? $"{DescribeVersion(key, version)} {songBest}" : DescribeVersion(key, version));
+        }
+
+        return new StudioCard("VERSIONS", song.Title, $"{versions.Count} {(versions.Count == 1 ? "version" : "versions")}  ·  {total} on disk",
+            inUse is { } n ? $"VERSION {n} IN USE" : "IN USE: NOT KEPT", inUse != null, songBest);
+    }
+}

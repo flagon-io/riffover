@@ -111,6 +111,11 @@ public partial class Main
         m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "EXPLORE SOURCES" : "";
         m.StudioPage = tool?.Label ?? (_phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "CREATE" : "");
         m.StudioMade = _phase == Phase.Studio && _studioTool == null && _studioMade != null;
+        m.StudioCard = _phase == Phase.Studio && _studioTool == null ? VersionsCard() : null;
+        if (m.StudioCard != null)
+        {
+            m.StudioPage = _versionsKey is { } vk && SongByKey(vk) is { } vs ? Short(vs.Title).ToUpperInvariant() : "YOUR CHARTS";
+        }
         m.StudioLearn = _phase == Phase.Studio && _studioLearn;
         m.StudioPageTagline = tool?.Tagline ?? "";
         m.StudioPageHint = tool?.Hint ?? "";
@@ -366,7 +371,7 @@ public partial class Main
             foreach (var d in new[] { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert })
             {
                 var b = _scores.Get(s.TrackKey, MyPart.Instrument, d);
-                bests[(int)d] = b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%";
+                bests[(int)d] = b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%{(b.Version is { } v ? $" · V{v}" : "")}";
             }
 
             var downloaded = CatalogSongFor(s.TrackKey);

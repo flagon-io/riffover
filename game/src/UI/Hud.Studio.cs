@@ -19,6 +19,8 @@ public partial class Hud
         _studioTitle = Header(_studio, StudioEyebrow, "STUDIO", out var eyebrowRow);
         _studioEyebrow = (Label)eyebrowRow.GetChild(0);
         _studioList = new MenuView(MenuView.Look.Big, 520, Margin);
+        // 48px rows from ContentTop to the footer bar (at 672): ten fit; YOUR CHARTS' longer lists scroll.
+        _studioList.MaxRows = 10;
         WireMenu(_studioList);
         Place(_studio, _studioList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 4));
 
@@ -55,10 +57,19 @@ public partial class Hud
         _studioList.Apply(m.Menu, m.MenuIndex);
         var page = m.StudioPage;
         _studioTitle.Text = page.Length > 0 ? page : "STUDIO";
-        _studioEyebrow.Text = m.StudioMade ? "STUDIO  ·  CREATE  ·  READY"
+        _studioEyebrow.Text = m.StudioCard != null ? "STUDIO  ·  YOUR CHARTS" : m.StudioMade ? "STUDIO  ·  CREATE  ·  READY"
             : m.StudioLearn ? "STUDIO" : page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
         var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
-        if (selected?.Badge == MenuItem.ComingSoon)
+        if (m.StudioCard is { } card)
+        {
+            // YOUR CHARTS' pages: the card as Main spelled it out; the selected row's hint when it has one.
+            _npEyebrow.Text = card.Eyebrow;
+            _npTitle.Text = card.Title;
+            _npArtist.Text = card.Sub;
+            SetStatus(_npDot, _npStatus, card.Status, card.Good ? Brand.Green.Lightened(0.3f) : Brand.AmberHot);
+            _npHint.Text = selected?.Hint.Length > 0 ? selected.Hint : card.Hint;
+        }
+        else if (selected?.Badge == MenuItem.ComingSoon)
         {
             // A coming-soon tool or step: the card shows its plan.
             _npEyebrow.Text = "COMING SOON";

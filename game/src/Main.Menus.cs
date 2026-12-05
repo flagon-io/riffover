@@ -128,6 +128,9 @@ public partial class Main
         _studioTool = null;
         _studioLearn = false;
         _studioMade = null;
+        _chartsList = false;
+        _versionsKey = null;
+        _versionOpen = null;
         _menuSel.Remove(Phase.Studio);
     }
 
@@ -140,6 +143,16 @@ public partial class Main
         if (_studioTool is { } open)
         {
             return StudioToolMenu(open);
+        }
+
+        if (_versionsKey is { } versionsOf)
+        {
+            return _versionOpen is { } number ? VersionMenu(versionsOf, number) : VersionsMenu(versionsOf);
+        }
+
+        if (_chartsList)
+        {
+            return ChartsListMenu();
         }
 
         if (_studioMade is { } made)
@@ -156,6 +169,8 @@ public partial class Main
         var list = new List<MenuEntry>
         {
             new("new", new MenuItem("CREATE", Hint: LearnOverview), OpenLearnPage),
+            new("charts", new MenuItem("YOUR CHARTS", Hint: "Every song you've charted, with every version of its chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."),
+                OpenChartsList),
         };
 
         // What STUDIO is growing into: selectable, so each says what it will do, and choosing one opens its plan.
@@ -212,10 +227,17 @@ public partial class Main
         {
             ("over", "RECORD OVER IT", "Play along with this chart and replace the parts you'd play differently: punch in on just a section, or record the whole thing. The result is a new version."),
             ("edit", "EDIT IT", "Open this version in the chart editor: fix notes with your mouse or guitar, then test it from any spot. Saving makes a new version."),
-            ("versions", "VERSIONS", "Every version of this song's chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."),
             ("publish", "PUBLISH", "Signed in, put this version on EXPLORE with your name on it (the chart only, never the audio). It stays private until you do, and you can publish a newer version whenever you like."),
         };
-        foreach (var (id, label, hint) in soon)
+        foreach (var (id, label, hint) in soon.Take(2))
+        {
+            list.Add(new MenuEntry(id, new MenuItem(label, Hint: hint, Badge: MenuItem.ComingSoon), () => Toast($"{label} is coming soon", "Being built for STUDIO.")));
+        }
+
+        var versions = SongByKey(key) is { } made && CanVersion(made) ? VersionsOf(made.Path).List.Count : 0;
+        list.Add(new MenuEntry("versions", new MenuItem("VERSIONS", Badge: versions > 1 ? $"{versions} VERSIONS" : "",
+            Hint: "Every version of this song's chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."), () => OpenVersions(key)));
+        foreach (var (id, label, hint) in soon.Skip(2))
         {
             list.Add(new MenuEntry(id, new MenuItem(label, Hint: hint, Badge: MenuItem.ComingSoon), () => Toast($"{label} is coming soon", "Being built for STUDIO.")));
         }
@@ -902,6 +924,9 @@ public partial class Main
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
                 break;
+            case Phase.Studio when _studioTool == null && VersionsBack():
+                _crowd.MenuBack();
+                break;
             case Phase.Studio when _studioTool is { } tool:
                 _crowd.MenuBack();
                 _studioTool = null;
@@ -1229,14 +1254,14 @@ public partial class Main
         if (CatalogSongFor(KeyOf(snap)) != null)
         {
             return new MenuEntry("relearn", new MenuItem("AUTO CHART", "",
-                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the hand-made chart it came with. Your scores stay; EXPLORE can put that chart back."),
+                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio. It becomes a new version: the hand-made chart it came with is kept in VERSIONS, and you pick which one PLAY uses."),
                 () => LearnCurrent(snap));
         }
 
         var old = _library.FirstOrDefault(s => s.TrackKey == KeyOf(snap))?.OldChart == true;
         return new MenuEntry("relearn", new MenuItem("AUTO CHART AGAIN", old ? "NEWER CHARTER" : "",
             (old ? "This chart came from an older version of the charter. " : "")
-            + $"Listen to “{Short(snap.Title)}” again for a new chart. For now it replaces the one you have (your scores stay); keeping every version, and picking which you use, is coming to YOUR CHARTS."), () => LearnCurrent(snap));
+            + $"Listen to “{Short(snap.Title)}” again for a new version of its chart. The one you have is kept in VERSIONS with its scores, so you can switch back."), () => LearnCurrent(snap));
     }
 
     private void PlaySelected()

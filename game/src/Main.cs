@@ -172,6 +172,7 @@ public partial class Main : Node
         Input.UseAccumulatedInput = false;
 
         _settings = Settings.Load();
+        Scores.Log = msg => GD.Print(msg);
         _scores = Scores.Load();
         _players.Add(new PlayerSlot(0, _settings.LastPart));
         _controls = new Controls(_settings);
@@ -796,6 +797,9 @@ public partial class Main : Node
         _studioTool = null;
         _studioLearn = true;
         _studioMade = null;
+        _chartsList = false;
+        _versionsKey = null;
+        _versionOpen = null;
         _menuSel.Remove(Phase.Studio);
     }
 
@@ -1019,6 +1023,11 @@ public partial class Main : Node
 
         // The library's file for this song if it has one (re-learning), else a new one.
         var existing = SongLibrary.Find(_library, _songSnap.Artist, _songSnap.Title, _songSnap.DurationSec);
+        if (existing != null)
+        {
+            KeepCurrentVersion(existing); // charting again makes a new version; the one it has is kept
+        }
+
         _learnRequest = new LearnRequest(
             Audio: clip,
             ChartPath: SongLibrary.LearnPath(existing, _songSnap.Artist, _songSnap.Title, _songSnap.DurationSec, _songKey),
@@ -1051,10 +1060,15 @@ public partial class Main : Node
         var request = _learnRequest!;
         _learnTask = null;
 
+        if (result.Ok)
+        {
+            KeepNewVersion(request.ChartPath);
+        }
+
         if (result.Ok && request.Source.App == CatalogAppName)
         {
             _libraryDirty = true;
-            EnterStudioMade(request.Title, $"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter replaced the one it came with (scores stay). EXPLORE can put that chart back.");
+            EnterStudioMade(request.Title, $"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter is the version PLAY uses now; the hand-made one is kept in VERSIONS.");
         }
         else if (result.Ok)
         {
@@ -1094,6 +1108,8 @@ public partial class Main : Node
             EnterMenu("Couldn't load chart", error ?? "");
             return;
         }
+
+        _playingVersion = VersionInUse(song);
 
         // Never start a part the chart doesn't have (an older chart, or a part added since):
         // that would be an empty highway and a zero score saved over nothing. Pick again instead.
@@ -1380,15 +1396,22 @@ public partial class Main : Node
         _crowd.SongEnded();
         var pct = (int)Math.Round(_judge.Accuracy * 100);
         var previousBest = _scores.Get(_songKey, MyPart.Instrument, MyPart.Difficulty);
-        var newBest = !abandoned && _judge.Playable > 0
-            && _scores.Record(_songKey, MyPart, _judge.Score, pct, _judge.MaxStreak);
+        var version = _playingVersion;
+        var previousOnVersion = version is { } pv ? _scores.GetVersion(_songKey, pv, MyPart.Instrument, MyPart.Difficulty) : null;
+        var record = !abandoned && _judge.Playable > 0
+            ? _scores.Record(_songKey, MyPart, _judge.Score, pct, _judge.MaxStreak, version)
+            : default;
+        var newBest = record.SongBest || record.VersionBest;
         var failed = failedAt >= 0;
+        var onVersion = version is { } vn ? $" on version {vn}" : "";
         var banner = failed ? "Song failed" : abandoned ? "Show's over" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
         var bestLine = failed
             ? $"The crowd gave up at {FormatTime(failedAt)}. Turn on NO FAIL in Settings to play through."
-            : newBest
+            : record.SongBest
             ? previousBest == null ? $"First score on {Chart.DisplayName(MyPart.Difficulty)}!" : $"New best! (was {previousBest.Score:N0})"
-            : previousBest != null ? $"Best on {Chart.DisplayName(MyPart.Difficulty)}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%" : "";
+            : record.VersionBest && previousBest != null
+            ? $"{(previousOnVersion == null ? "First score" : "New best")}{onVersion}! Your best on the song: {previousBest.Score:N0}{(previousBest.Version is { } bv ? $" on version {bv}" : "")}"
+            : previousBest != null ? $"Best on {Chart.DisplayName(MyPart.Difficulty)}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%{(previousBest.Version is { } bv2 && bv2 != version ? $" (version {bv2})" : "")}" : "";
         FinishReplay(failed ? "failed" : abandoned ? "quit" : "completed", failed ? failedAt : SongTimeAt(Now));
         var stars = _judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
 
@@ -1433,6 +1456,7 @@ public partial class Main : Node
         _stemsBySource.Clear(); // a rescan may have changed what's in the songs folder
         EnsureCatalogCharts();
         _library = SongLibrary.Scan();
+        VersionsChanged();
         _learnedKeys = _library.Select(s => s.TrackKey).ToHashSet();
         _scores.Migrate(_library);
         _keyFor = null;
