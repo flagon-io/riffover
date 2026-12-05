@@ -59,7 +59,7 @@ public sealed record ImportScanResult(int Found, int Skipped, int Converted, int
 public static class ImportScanner
 {
     /// <summary>Bump when conversion changes, so every source is converted again on the next scan.</summary>
-    public const int ConverterVersion = 1;
+    public const int ConverterVersion = 2; // 2: note flags, phrases, sections, time signatures, bass/rhythm/keys, stems
 
     public const string IndexFile = "index.json";
     private const int MaxDepth = 16;

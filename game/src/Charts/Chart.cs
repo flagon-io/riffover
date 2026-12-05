@@ -17,11 +17,16 @@ public enum Difficulty
 
 /// <summary>
 /// The parts of a song a player can take. A chart holds notes per instrument, then per
-/// difficulty; only guitar is generated today. The order is the order they're offered in.
+/// difficulty; Riffover's charter writes guitar and drums, and imported charts can bring bass,
+/// rhythm and keys (all played like guitar, on five lanes). The order is the order they're
+/// offered in. Saved as text keys ("bass"), never as numbers, so the order can change.
 /// </summary>
 public enum Instrument
 {
     Guitar,
+    Bass,
+    Rhythm,
+    Keys,
     Drums,
     Vocals,
 }
@@ -93,16 +98,65 @@ public sealed class Provenance
     public string? ImportedFrom { get; set; }
 }
 
-/// <summary>One gem on the highway. Lane 0..4 = green, red, yellow, blue, orange.</summary>
+/// <summary>
+/// One gem on the highway. Lane 0..4 = green, red, yellow, blue, orange. Each flag is left out
+/// of the JSON when false.
+/// </summary>
 public sealed class Note
 {
     /// <summary>Song time in seconds (the music app's position, not time into the learn audio).</summary>
     public double T { get; set; }
 
+    /// <summary>The fret (or drum pad). 0 for an open note, where it means nothing.</summary>
     public int Lane { get; set; }
 
     /// <summary>Sustain length in seconds; 0 for a plain note.</summary>
     public double Len { get; set; }
+
+    /// <summary>An open note: a bar across every lane, strummed with no frets held.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Open { get; set; }
+
+    /// <summary>A hammer-on / pull-off, whatever the spacing says (forced HOPO).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Hopo { get; set; }
+
+    /// <summary>A strum note, whatever the spacing says (forced strum).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Strum { get; set; }
+
+    /// <summary>A tap note: fretting it is enough, even straight after a miss.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Tap { get; set; }
+
+    public Note Clone() => (Note)MemberwiseClone();
+}
+
+/// <summary>A stretch of a part, in song time: a Surge (star power) phrase or a solo. Notes starting in [t, t + len) are in it.</summary>
+public sealed class Phrase
+{
+    public double T { get; set; }
+    public double Len { get; set; }
+
+    public bool Contains(double t) => t >= T - 0.0005 && t < T + Len - 0.0005;
+}
+
+/// <summary>A named practice section ("Verse 1") starting at a song time.</summary>
+public sealed class Section
+{
+    public double T { get; set; }
+    public string Name { get; set; } = "";
+}
+
+/// <summary>A time signature from a song time on: <see cref="Num"/> beats of 1/<see cref="Den"/> notes per bar.</summary>
+public sealed class TimeSignature
+{
+    public double T { get; set; }
+    public int Num { get; set; } = 4;
+    public int Den { get; set; } = 4;
+
+    /// <summary>Bar length in quarter notes (the beat grid's beats): 6/8 is 3.</summary>
+    public double BarBeats => Num * 4.0 / Den;
 }
 
 /// <summary>
@@ -117,9 +171,10 @@ public sealed class Envelope
 }
 
 /// <summary>
-/// A chart: notes per instrument and difficulty, the beat grid, and where it came from. Version 2
-/// (the game writes this); version 1 files from the retired Python prototype, and the C# charter's raw
-/// output, have guitar only under "difficulties" and no provenance, and still load. See
+/// A chart: notes per instrument and difficulty, the beat grid, where it came from, and the
+/// optional extras community charts carry (note flags, Surge phrases, solos, sections, time
+/// signatures, the song offset, the HOPO threshold, each part's audio stem, song.ini values).
+/// The C# charter's raw output (guitar only, under "difficulties") also loads. See
 /// docs/chart-format.md.
 /// </summary>
 public sealed class Chart
@@ -163,6 +218,145 @@ public sealed class Chart
 
     /// <summary>Null on version 1 files (made before charts recorded where they came from).</summary>
     public Provenance? Provenance { get; set; }
+
+    // --- Optional extras (left out of the JSON when unset) ----------------------
+
+    /// <summary>
+    /// The audio offset already applied to every time in the chart, in seconds (song.ini's
+    /// delay, or the notes.chart Offset): notes sit this much later than at the chart's tick 0.
+    /// Exporting takes it back out and writes it as song.ini's delay.
+    /// </summary>
+    public double OffsetSec { get; set; }
+
+    /// <summary>
+    /// How close (in beats) a single note must follow a different one to be a natural
+    /// hammer-on. Null: Riffover's rule (<see cref="DefaultHopoThreshold"/>). 0: no natural
+    /// HOPOs at all; only notes flagged <see cref="Note.Hopo"/> or <see cref="Note.Tap"/> are
+    /// played without strumming (imported charts, whose HOPOs were worked out with their own
+    /// format's rules when they were read).
+    /// </summary>
+    public double? HopoThreshold { get; set; }
+
+    /// <summary>Time signatures, earliest first. None: 4/4 throughout.</summary>
+    public List<TimeSignature>? TimeSignatures { get; set; }
+
+    /// <summary>Named practice sections, earliest first.</summary>
+    public List<Section>? Sections { get; set; }
+
+    /// <summary>
+    /// Surge phrases (the community's star power), instrument → difficulty → phrases. A part
+    /// listed here uses exactly these (none, if the list is empty); a part that isn't gets
+    /// Riffover's own generated phrases.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, List<Phrase>>>? Surge { get; set; }
+
+    /// <summary>Solos, instrument → difficulty → phrases.</summary>
+    public Dictionary<string, Dictionary<string, List<Phrase>>>? Solos { get; set; }
+
+    /// <summary>
+    /// Which audio stem each part plays on, instrument → stem name ("guitar", "bass", "rhythm",
+    /// "keys", "drums"), for songs played from their own audio files: missing a note drops that
+    /// stem out. A part with no stem drops nothing.
+    /// </summary>
+    public Dictionary<string, string>? Stems { get; set; }
+
+    /// <summary>
+    /// The song.ini values the chart was imported with (keys as written), kept so exporting
+    /// writes them back. Informational otherwise: what Riffover uses is in the fields above.
+    /// </summary>
+    public Dictionary<string, string>? Meta { get; set; }
+
+    /// <summary>Riffover's natural HOPO threshold: 170/480 of a beat.</summary>
+    public const double DefaultHopoThreshold = 170.0 / 480;
+
+    /// <summary>The Surge phrases for a part at a difficulty: null when the chart doesn't list any for that part (generate them).</summary>
+    public List<Phrase>? SurgeFor(Instrument instrument, Difficulty difficulty) => PhrasesFor(Surge, instrument, difficulty);
+
+    public List<Phrase>? SolosFor(Instrument instrument, Difficulty difficulty) => PhrasesFor(Solos, instrument, difficulty);
+
+    private static List<Phrase>? PhrasesFor(Dictionary<string, Dictionary<string, List<Phrase>>>? all, Instrument instrument, Difficulty difficulty)
+    {
+        if (all == null || !all.TryGetValue(Key(instrument), out var byDifficulty))
+        {
+            return null;
+        }
+
+        if (byDifficulty.TryGetValue(Key(difficulty), out var list))
+        {
+            return list;
+        }
+
+        // Same fallback as the notes: the nearest difficulty listed.
+        return Enum.GetValues<Difficulty>().Where(d => byDifficulty.ContainsKey(Key(d)))
+            .OrderBy(d => Math.Abs((int)d - (int)difficulty)).ThenBy(d => d)
+            .Select(d => byDifficulty[Key(d)]).FirstOrDefault() ?? new List<Phrase>();
+    }
+
+    /// <summary>
+    /// Song times of bar lines: from the time signatures (4/4 when there are none), counted along
+    /// the beat grid, so a 3/4 waltz gets a line every three beats and 7/8 every three and a half.
+    /// </summary>
+    public List<double> BarLines()
+    {
+        var bars = new List<double>();
+        if (Beats.Count < 2)
+        {
+            return bars;
+        }
+
+        // Segments of one bar length each: (start beat, bar length in beats).
+        var segments = new List<(double Start, double Len)>();
+        var sigs = (TimeSignatures ?? new List<TimeSignature>()).Where(s => s.Num > 0 && s.Den > 0).OrderBy(s => s.T).ToList();
+        if (sigs.Count == 0 || BeatAt(sigs[0].T) > 1e-6)
+        {
+            segments.Add((0, 4));
+        }
+
+        segments.AddRange(sigs.Select(s => (Math.Max(0, BeatAt(s.T)), s.BarBeats)));
+        var end = Beats.Count - 1.0;
+        for (var i = 0; i < segments.Count; i++)
+        {
+            var (start, len) = segments[i];
+            var stop = i + 1 < segments.Count ? segments[i + 1].Start - 1e-6 : end + 1e-6;
+            for (var b = start; b < stop && bars.Count < 50000; b += len)
+            {
+                bars.Add(Math.Round(TimeAt(b), 4));
+            }
+        }
+
+        return bars.Distinct().ToList();
+    }
+
+    /// <summary>Position on the beat grid (in beats from the first beat) of a song time, extrapolating past either end.</summary>
+    public double BeatAt(double t)
+    {
+        if (Beats.Count < 2)
+        {
+            return (t - (Beats.Count > 0 ? Beats[0] : 0)) / (60.0 / Math.Clamp(Bpm, 40, 240));
+        }
+
+        var i = Beats.BinarySearch(t);
+        if (i >= 0)
+        {
+            return i;
+        }
+
+        i = Math.Clamp(~i, 1, Beats.Count - 1);
+        var len = Beats[i] - Beats[i - 1];
+        return i - 1 + (t - Beats[i - 1]) / (len > 0 ? len : 0.5);
+    }
+
+    /// <summary>Song time of a (fractional) position on the beat grid.</summary>
+    public double TimeAt(double beat)
+    {
+        if (Beats.Count < 2)
+        {
+            return (Beats.Count > 0 ? Beats[0] : 0) + beat * 60.0 / Math.Clamp(Bpm, 40, 240);
+        }
+
+        var i = Math.Clamp((int)Math.Floor(beat), 0, Beats.Count - 2);
+        return Beats[i] + (beat - i) * (Beats[i + 1] - Beats[i]);
+    }
 
     public static string Key(Instrument instrument) => instrument.ToString().ToLowerInvariant();
 
@@ -212,7 +406,7 @@ public sealed class Chart
         return this;
     }
 
-    /// <summary>Serialize as version 2 (parts only; the version 1 field is left out).</summary>
+    /// <summary>Serialize as the current version (parts only; the version 1 field is left out).</summary>
     public string ToJson()
     {
         var legacy = Difficulties;

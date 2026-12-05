@@ -7,7 +7,10 @@ namespace Riffover.Stage;
 /// <summary>A gem on the runway, in song time.</summary>
 /// <param name="Surge">Part of a Surge phrase that can still pay out.</param>
 /// <param name="Wobble">A held sustain with the whammy down: the tail waves.</param>
-public readonly record struct GemView(double T, int Lane, double Len, bool Missed, bool Sustaining, bool Hopo = false, bool Surge = false, bool Wobble = false);
+/// <param name="Open">An open note: a violet bar across every lane.</param>
+/// <param name="Tap">A tap note: a dark, hollow cap ringed in the lane's color.</param>
+public readonly record struct GemView(double T, int Lane, double Len, bool Missed, bool Sustaining, bool Hopo = false, bool Surge = false, bool Wobble = false,
+    bool Open = false, bool Tap = false);
 
 /// <summary>
 /// The arena: a port of the website's three.js stage (web/components/stage/Scene.tsx) with the
@@ -33,6 +36,10 @@ public partial class StageScene : Node3D
     private static readonly string[] LaneHex = { "3ddc84", "ff4d5e", "ffd43b", "4dabf7", "ff922b" };
     private static readonly string[] SpotHex = { "ff2e88", "8b5cf6", "ffb22e", "4dd8ff", "8b5cf6", "ff2e88" };
     public static readonly Color[] LaneColors = Array.ConvertAll(LaneHex, h => new Color(h));
+
+    /// <summary>Open notes' violet (the spotlights' purple).</summary>
+    public static readonly Color OpenColor = new("8b5cf6");
+    private static readonly Color OpenLinear = OpenColor.SrgbToLinear();
     private static readonly Color[] LaneLinear = Array.ConvertAll(LaneHex, h => new Color(h).SrgbToLinear());
 
     /// <summary>Surge's electric blue-white (linear).</summary>
@@ -74,6 +81,8 @@ public partial class StageScene : Node3D
     private readonly float[] _flash = new float[5];
     private readonly bool[] _held = new bool[5];
     private readonly List<GemView> _gems = new();
+    private IReadOnlyList<double>? _barLines;
+    private readonly float[] _barZ = new float[16];
 
     private Camera3D _camera = null!;
     private ShaderMaterial _board = null!;
@@ -119,9 +128,11 @@ public partial class StageScene : Node3D
     // --- Driving -------------------------------------------------------------
 
     /// <summary>Feed the real song for this frame (ignored while Demo is on).</summary>
+    /// <param name="barLines">Song times of the chart's bar lines (from its time signatures); null: one every 4 beats.</param>
     public void SetSong(double songTime, double beatLen, double beatOrigin, IEnumerable<GemView> gems, bool[] held, float meter, int multiplier,
-        float surgeMeter = 0, bool surgeActive = false)
+        float surgeMeter = 0, bool surgeActive = false, IReadOnlyList<double>? barLines = null)
     {
+        _barLines = barLines is { Count: > 0 } ? barLines : null;
         _surgeMeter = surgeMeter;
         _surgeOn = surgeActive;
         _time = songTime;
@@ -152,6 +163,17 @@ public partial class StageScene : Node3D
         }
     }
 
+    /// <summary>An open note was hit: every fret flashes, sparks along the whole strike line.</summary>
+    public void HitOpen()
+    {
+        _energy = Math.Min(1, _energy + 0.18f);
+        for (var l = 0; l < 5; l++)
+        {
+            _flash[l] = 0.7f;
+            _sparks.Burst(X(l), OpenLinear, 4);
+        }
+    }
+
     public override void _Process(double delta)
     {
         var dt = (float)delta;
@@ -163,6 +185,7 @@ public partial class StageScene : Node3D
             _time = _demo.Time;
             _beatLen = DemoSong.Beat;
             _beatOrigin = 0;
+            _barLines = null;
             _multiplier = Math.Min(4, 1 + (int)(_demo.Time / 8) % 4);
             _meter = (float)((_demo.Time * 0.12) % 1.0);
             _gems.Clear();
@@ -567,11 +590,47 @@ public partial class StageScene : Node3D
         _board.SetShaderParameter("song_time", (float)_time);
         _board.SetShaderParameter("beat_len", (float)(Speed * _beatLen));
         _board.SetShaderParameter("beat_origin", (float)_beatOrigin);
+        var bars = -1;
+        if (_barLines != null)
+        {
+            // The bar lines on screen: from just behind the strike line to the far end.
+            bars = 0;
+            var from = _time - (NearZ - StrikeZ) / Speed;
+            var to = _time + (StrikeZ - FarZ) / Speed;
+            var i = BarIndex(_barLines, from);
+            for (; i < _barLines.Count && _barLines[i] <= to && bars < _barZ.Length; i++)
+            {
+                _barZ[bars++] = (float)((_barLines[i] - _time) * Speed);
+            }
+        }
+
+        _board.SetShaderParameter("bar_count", bars);
+        _board.SetShaderParameter("bars", _barZ);
         _board.SetShaderParameter("energy", _energy);
         _board.SetShaderParameter("meter", _meter);
         _board.SetShaderParameter("multiplier", (float)_multiplier);
         _board.SetShaderParameter("surge_meter", Demo ? 0f : _surgeMeter);
         _board.SetShaderParameter("surge", _surgeGlow);
+    }
+
+    /// <summary>The first bar line at or after a time.</summary>
+    private static int BarIndex(IReadOnlyList<double> bars, double t)
+    {
+        int lo = 0, hi = bars.Count;
+        while (lo < hi)
+        {
+            var mid = (lo + hi) / 2;
+            if (bars[mid] < t)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        return lo;
     }
 
     // --- Frets ---------------------------------------------------------------
@@ -742,6 +801,33 @@ public partial class StageScene : Node3D
                 continue;
             }
 
+            if (n.Open && !Drums)
+            {
+                // A violet bar across the board (brighter for a HOPO), its tail down the middle.
+                var open = n.Missed ? missed : n.Hopo ? OpenLinear * 1.8f : OpenLinear;
+                if (n.Len > 0 && ti < MaxTails)
+                {
+                    var z0 = n.Missed ? headZ : Math.Min(headZ, StrikeZ);
+                    var len = z0 - endZ;
+                    if (len > 0.05f)
+                    {
+                        var k = n.Sustaining ? (n.Wobble ? 2.8f : 2.2f) : 0.8f;
+                        var tail = n.Surge && !n.Missed ? SurgeLinear.Lerp(OpenLinear, 0.35f) : OpenLinear;
+                        _tails.SetInstanceTransform(ti, new Transform3D(Basis.Identity.Scaled(new Vector3(1, 1, len)), new Vector3(0, DeckY + 0.04f, (z0 + endZ) / 2)));
+                        _tails.SetInstanceColor(ti, new Color(tail.R * k, tail.G * k, tail.B * k));
+                        _tails.SetInstanceCustomData(ti, new Color(n.Wobble ? 0.07f : 0f, len, 2, 0));
+                        ti++;
+                    }
+                }
+
+                if ((n.T > _time || n.Missed) && headZ <= StrikeZ + 4f)
+                {
+                    AddKickGem(ref ki, headZ, fadeIn, open, n.Surge && !n.Missed, LaneW * 5 / (PadW * 4 - 0.2f));
+                }
+
+                continue;
+            }
+
             if (n.Len > 0 && ti < MaxTails)
             {
                 var z0 = n.Missed ? headZ : Math.Min(headZ, StrikeZ);
@@ -776,10 +862,15 @@ public partial class StageScene : Node3D
                     _gemHalo.SetInstanceColor(hi, new Color(0.25f * k, 0.75f * k, 1.0f * k));
                     hi++;
                 }
-                // HOPOs get a big white-hot cap so they read as "no strum needed".
-                var capScale = n.Hopo && !n.Missed ? 1.55f : 1f;
+                // HOPOs get a big white-hot cap so they read as "no strum needed". Taps get a big
+                // dark cap, so the gem reads as a hollow ring of its color: "just fret it".
+                var capScale = (n.Hopo || n.Tap) && !n.Missed ? 1.55f : 1f;
                 _gemCap.SetInstanceTransform(gi, new Transform3D(Basis.Identity.Scaled(new Vector3(s * capScale, s, s * capScale)), new Vector3(x, DeckY + 0.155f, headZ)));
-                _gemCap.SetInstanceColor(gi, n.Missed ? missed : n.Hopo ? new Color(1.25f, 1.25f, 1.3f) : surge ? lane * 2.2f : new Color(0.92f, 0.92f, 0.95f));
+                _gemCap.SetInstanceColor(gi, n.Missed ? missed : n.Tap ? new Color(0.03f, 0.025f, 0.04f) : n.Hopo ? new Color(1.25f, 1.25f, 1.3f) : surge ? lane * 2.2f : new Color(0.92f, 0.92f, 0.95f));
+                if (n.Tap && !n.Missed)
+                {
+                    _gemBase.SetInstanceColor(gi, (surge ? SurgeLinear.Lerp(lane, 0.3f) : lane) * 2.4f);
+                }
                 gi++;
             }
         }

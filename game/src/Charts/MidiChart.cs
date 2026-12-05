@@ -6,29 +6,31 @@ using System.Text;
 
 namespace Riffover.Charts;
 
-/// <summary>A note in ticks, before the tempo map turns it into seconds. <see cref="Lane"/> as in <see cref="Note"/>.</summary>
-public readonly record struct TickNote(long On, long Off, int Lane);
-
-/// <summary>A tempo change: from <see cref="Tick"/>, a beat lasts <see cref="UsPerBeat"/> microseconds.</summary>
-public readonly record struct TempoChange(long Tick, int UsPerBeat);
-
 /// <summary>
-/// Turns a hand-made Frets on Fire / Guitar Hero style notes.mid into a <see cref="Chart"/>: notes
-/// 60-64 Easy, 72-76 Medium, 84-88 Hard, 96-100 Expert, green to orange; note-on to note-off is the
-/// sustain. Times follow the file's tempo map, and the beat grid comes from it too, so count-ins
-/// and bar lines match the song. Only what charts use is parsed: notes, tempo and track names. Only
-/// difficulties the file has are written. Ported from tools/eval/Midi.cs.
+/// Reads a community notes.mid (GuitarGame_ChartFormats, "mid-format") into a <see cref="Chart"/>.
+/// Each instrument has its own named track; the same note numbers mean different things in each,
+/// so only these are read, and everything else (vocals, venue, beat, pro guitar…) is skipped:
 ///
-/// Community files hold every instrument in its own named track (PART GUITAR, PART BASS, PART
-/// DRUMS, PART VOCALS, EVENTS, BEAT…), and those reuse the same note numbers, so guitar is read
-/// from PART GUITAR (or the older name T1 GEMS) only and drums from PART DRUMS (96 kick, 97 red,
-/// 98 yellow, 99 blue, 100 green; the same per-difficulty bases). A file with no PART tracks at
-/// all (older single-track packs) is read whole, as guitar. Other parts (bass, rhythm, keys, pro
-/// guitar, vocals) have no instrument in Riffover yet and are skipped. Open notes, forced HOPO and
-/// tap markers, star power and solos aren't read: Riffover works out HOPOs itself.
+/// - Guitar-style parts: <c>PART GUITAR</c> (or the older <c>T1 GEMS</c>; <c>PART GUITAR COOP</c>
+///   when there's neither), <c>PART BASS</c>, <c>PART RHYTHM</c>, <c>PART KEYS</c>. Per difficulty
+///   (base 60 Easy, 72 Medium, 84 Hard, 96 Expert): base+0..4 green to orange, base+5 force HOPO,
+///   base+6 force strum, base-1 an open note when the track has an <c>[ENHANCED_OPENS]</c> text
+///   event. For every difficulty: 104 tap, 116 star power, 103 solo (star power instead when the
+///   file has no 116, or song.ini's multiplier_note / star_power_note says 103). The
+///   "PS" SysEx modifier phrases (<c>F0 08 50 53 00 00 dd mm vv F7</c>; modifier 1 open, 4 tap; difficulty
+///   0-3 or FF for all) mark open notes and taps too. Forcing is absolute (unlike notes.chart's
+///   flip); taps win over it.
+/// - <c>PART DRUMS</c> (or <c>PART DRUM</c>): base+0 kick, +1..+4 pads, +5 the 5-lane green
+///   (played as blue); 95 (expert+ double kick), cymbal/tom markers, fills and rolls are skipped;
+///   116 star power and 103 solos as above.
+/// - <c>EVENTS</c>: <c>[section …]</c> / <c>[prc_…]</c> text events become sections.
+/// - Tempo (FF 51) and time signature (FF 58) meta events, on any track.
 ///
-/// <see cref="Build"/> is shared with the .chart reader (<see cref="Import.DotChart"/>), so the two
-/// formats convert the same way.
+/// A file with no PART tracks at all (older single-track packs, like the free catalog's) is read
+/// whole, as guitar. HOPOs are settled with the notes.mid rules (threshold a third of a beat plus
+/// a tick, or song.ini's hopo_frequency / eighthnote_hopo) and sustains shorter than a third of a
+/// beat (or song.ini's sustain_cutoff_threshold) are plain notes. Conversion goes through
+/// <see cref="TickChart.Build"/>, shared with the notes.chart reader (<see cref="Import.DotChart"/>).
 /// </summary>
 public static class MidiChart
 {
@@ -37,22 +39,37 @@ public static class MidiChart
         (Difficulty.Easy, 60), (Difficulty.Medium, 72), (Difficulty.Hard, 84), (Difficulty.Expert, 96),
     };
 
-    private static readonly string[] GuitarTracks = { "PART GUITAR", "T1 GEMS" };
-    private const string DrumTrack = "PART DRUMS";
+    /// <summary>Guitar-style tracks per instrument, first one found wins.</summary>
+    private static readonly (Instrument Instrument, string[] Names)[] GuitarTracks =
+    {
+        (Instrument.Guitar, new[] { "PART GUITAR", "T1 GEMS", "PART GUITAR COOP" }),
+        (Instrument.Bass, new[] { "PART BASS" }),
+        (Instrument.Rhythm, new[] { "PART RHYTHM" }),
+        (Instrument.Keys, new[] { "PART KEYS" }),
+    };
 
-    /// <summary>
-    /// Notes held this many beats or less are plain notes, not sustains (charts give every note
-    /// some length; the usual cutoff is a third of a beat).
-    /// </summary>
-    public const double SustainCutoffBeats = 1.0 / 3;
+    private static readonly string[] DrumTracks = { "PART DRUMS", "PART DRUM" };
+
+    public const int TapNote = 104;
+    public const int StarPowerNote = 116;
+    public const int SoloNote = 103;
+
+    /// <summary>Kept for callers that used it; see <see cref="TickChart.MidiSustainCutoffBeats"/>.</summary>
+    public const double SustainCutoffBeats = TickChart.MidiSustainCutoffBeats;
 
     private sealed class Track
     {
         public string Name = "";
         public readonly List<(long On, long Off, int Key)> Notes = new();
+        public readonly List<(long Tick, string Text)> Texts = new();
+        public readonly List<(long Tick, byte[] Data)> SysEx = new();
     }
 
-    public static Chart Read(byte[] b, string title, string artist, double durationSec)
+    public static Chart Read(byte[] b, string title, string artist, double durationSec, Import.SongIni? ini = null) =>
+        ReadTicks(b, ini).Build(title, artist, durationSec);
+
+    /// <summary>The file in ticks, HOPOs settled.</summary>
+    public static TickChart ReadTicks(byte[] b, Import.SongIni? ini = null)
     {
         if (b.Length < 14 || b[0] != 'M' || b[1] != 'T' || b[2] != 'h' || b[3] != 'd')
         {
@@ -66,7 +83,7 @@ public static class MidiChart
             throw new InvalidDataException("SMPTE time division isn't supported");
         }
 
-        var tempos = new List<TempoChange>();
+        var chart = new TickChart { Resolution = division };
         var tracks = new List<Track>();
         var i = 14;
         try
@@ -90,13 +107,26 @@ public static class MidiChart
                         var type = b[i + 1];
                         i += 2;
                         var l = (int)Vlq(b, ref i);
+                        if (l < 0 || i + l > b.Length)
+                        {
+                            throw new IndexOutOfRangeException();
+                        }
+
                         if (type == 0x51 && l == 3)
                         {
-                            tempos.Add(new TempoChange(tick, (b[i] << 16) | (b[i + 1] << 8) | b[i + 2]));
+                            chart.Tempos.Add(new TempoChange(tick, (b[i] << 16) | (b[i + 1] << 8) | b[i + 2]));
                         }
-                        else if (type == 0x03 && track.Name.Length == 0 && l >= 0 && i + l <= b.Length)
+                        else if (type == 0x58 && l >= 2 && b[i] > 0 && b[i + 1] <= 6)
+                        {
+                            chart.TimeSignatures.Add(new TickTimeSignature(tick, b[i], 1 << b[i + 1]));
+                        }
+                        else if (type == 0x03 && track.Name.Length == 0)
                         {
                             track.Name = Encoding.Latin1.GetString(b, i, l).Trim();
+                        }
+                        else if (type is >= 0x01 and <= 0x0F)
+                        {
+                            track.Texts.Add((tick, Encoding.UTF8.GetString(b, i, l).Trim()));
                         }
 
                         i += l;
@@ -106,7 +136,14 @@ public static class MidiChart
                     if (st is 0xF0 or 0xF7)
                     {
                         i++;
-                        i += (int)Vlq(b, ref i);
+                        var l = (int)Vlq(b, ref i);
+                        if (l < 0 || i + l > b.Length)
+                        {
+                            throw new IndexOutOfRangeException();
+                        }
+
+                        track.SysEx.Add((tick, b[i..(i + l)]));
+                        i += l;
                         continue;
                     }
 
@@ -127,6 +164,11 @@ public static class MidiChart
                     i += 2;
                     if (hi == 0x90 && vel > 0)
                     {
+                        if (open.Remove(key, out var still))
+                        {
+                            track.Notes.Add((still, tick, key)); // a note-on with no note-off before it ends the earlier one
+                        }
+
                         open[key] = tick;
                     }
                     else if (hi is 0x80 or 0x90 && open.Remove(key, out var on))
@@ -143,172 +185,216 @@ public static class MidiChart
             throw new InvalidDataException("MIDI file is truncated");
         }
 
-        static bool Named(Track t, params string[] names) => names.Any(n => t.Name.Equals(n, StringComparison.OrdinalIgnoreCase));
-        var hasParts = tracks.Any(t => Named(t, GuitarTracks) || t.Name.StartsWith("PART ", StringComparison.OrdinalIgnoreCase));
-        var guitarNotes = (hasParts ? tracks.Where(t => Named(t, GuitarTracks)) : tracks).SelectMany(t => t.Notes).ToList();
-        var drumNotes = tracks.Where(t => Named(t, DrumTrack)).SelectMany(t => t.Notes).ToList();
+        static bool Named(Track t, string name) => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
+        var hasParts = tracks.Any(t => t.Name.StartsWith("PART ", StringComparison.OrdinalIgnoreCase) || Named(t, "T1 GEMS"));
 
-        var parts = new Dictionary<Instrument, Dictionary<Difficulty, List<TickNote>>>
+        // Star power: note 116, or 103 when the file has no 116 (older files) or song.ini says so.
+        var spSetting = ini?.Number("multiplier_note") ?? ini?.Number("star_power_note");
+        var soloIsStarPower = spSetting switch
         {
-            [Instrument.Guitar] = ByDifficulty(guitarNotes, 5),
-            [Instrument.Drums] = ByDifficulty(drumNotes, 6), // 5 lanes, plus 5-lane kits' green
+            103 => true,
+            116 => false,
+            _ => !tracks.Any(t => t.Notes.Any(n => n.Key == StarPowerNote)),
         };
-        if (parts[Instrument.Guitar].Count == 0 && parts[Instrument.Drums].Count == 0)
-        {
-            throw new InvalidDataException(hasParts ? "the MIDI file has no guitar or drum part" : "the MIDI file has no guitar notes");
-        }
 
-        return Build(tempos, division, parts, title, artist, durationSec);
-    }
-
-    private static Dictionary<Difficulty, List<TickNote>> ByDifficulty(List<(long On, long Off, int Key)> notes, int lanes)
-    {
-        var result = new Dictionary<Difficulty, List<TickNote>>();
-        foreach (var (difficulty, baseKey) in Bases)
+        var threshold = HopoRules.Threshold(division, midi: true, ini);
+        chart.SustainCutoff = ini?.Number("sustain_cutoff_threshold") is > 0 and var cut ? (long)cut : (long)(division * TickChart.MidiSustainCutoffBeats);
+        if (!hasParts)
         {
-            var list = notes.Where(n => n.Key >= baseKey && n.Key < baseKey + lanes)
-                .Select(n => new TickNote(n.On, n.Off, n.Key - baseKey)).ToList();
-            if (list.Count > 0)
+            var whole = new Track();
+            foreach (var t in tracks)
             {
-                result[difficulty] = list;
+                whole.Notes.AddRange(t.Notes);
+            }
+
+            if (GuitarPart(whole, threshold, soloIsStarPower) is { } part)
+            {
+                chart.Parts[Instrument.Guitar] = part;
             }
         }
-
-        return result;
-    }
-
-    /// <summary>
-    /// A chart from notes in ticks: times through the tempo map, sustains longer than
-    /// <see cref="SustainCutoffBeats"/> kept (guitar only; drum notes have no length), a beat grid
-    /// every <paramref name="division"/> ticks. Drum lane 5 (5-lane kits' green tom) becomes blue.
-    /// Throws if there are no notes at all.
-    /// </summary>
-    public static Chart Build(
-        IEnumerable<TempoChange> tempoChanges, int division,
-        IReadOnlyDictionary<Instrument, Dictionary<Difficulty, List<TickNote>>> parts,
-        string title, string artist, double durationSec)
-    {
-        if (division <= 0)
+        else
         {
-            throw new InvalidDataException("the chart's resolution isn't valid");
-        }
-
-        // Stable sort, then keep the last tempo at each tick (files often repeat them at tick 0).
-        var tempos = tempoChanges.Select((t, k) => (t, k)).OrderBy(x => x.t.Tick).ThenBy(x => x.k).Select(x => x.t)
-            .GroupBy(t => t.Tick).Select(g => g.Last()).Where(t => t.UsPerBeat > 0 && t.Tick >= 0).ToList();
-        if (tempos.Count == 0 || tempos[0].Tick > 0)
-        {
-            tempos.Insert(0, new TempoChange(0, 500000));
-        }
-
-        double Seconds(long tick)
-        {
-            double s = 0;
-            for (var k = 0; k < tempos.Count; k++)
+            foreach (var (instrument, names) in GuitarTracks)
             {
-                var from = tempos[k].Tick;
-                var to = k + 1 < tempos.Count ? Math.Min(tick, tempos[k + 1].Tick) : tick;
-                if (to <= from)
+                foreach (var name in names)
                 {
+                    if (tracks.FirstOrDefault(t => Named(t, name)) is { } track && GuitarPart(track, threshold, soloIsStarPower) is { } part)
+                    {
+                        chart.Parts[instrument] = part;
+                        break;
+                    }
+                }
+            }
+
+            foreach (var name in DrumTracks)
+            {
+                if (tracks.FirstOrDefault(t => Named(t, name)) is { } track && DrumPart(track, soloIsStarPower) is { } part)
+                {
+                    chart.Parts[Instrument.Drums] = part;
                     break;
                 }
-
-                s += (to - from) * (double)tempos[k].UsPerBeat / 1e6 / division;
             }
-
-            return s;
         }
 
-        var cutoff = (long)Math.Round(division * SustainCutoffBeats);
-        var chart = new Chart
+        foreach (var track in tracks.Where(t => Named(t, "EVENTS")))
         {
-            Version = Chart.CurrentVersion,
-            Title = title,
-            Artist = artist,
-            DurationSec = durationSec,
-            ChartStartSec = 0,
-        };
-
-        long lastOn = 0, lastOff = 0;
-        foreach (var (instrument, byDifficulty) in parts.OrderBy(kv => kv.Key))
-        {
-            var drums = instrument == Instrument.Drums;
-            var written = new Dictionary<string, List<Note>>();
-            foreach (var (difficulty, notes) in byDifficulty.OrderBy(kv => kv.Key))
+            foreach (var (tick, text) in track.Texts)
             {
-                var kept = notes
-                    .Select(n => n with { Lane = drums && n.Lane == 5 ? 3 : n.Lane })
-                    .Where(n => n.Lane is >= 0 and <= 4 && n.On >= 0)
-                    .GroupBy(n => (n.On, n.Lane)).Select(g => g.OrderByDescending(n => n.Off).First())
-                    .ToList();
-                if (kept.Count == 0)
+                if (Import.ChartEvents.SectionName(text) is { } name)
                 {
-                    continue;
+                    chart.Sections.Add(new TickSection(tick, name));
                 }
-
-                written[Chart.Key(difficulty)] = kept
-                    .Select(n => new Note
-                    {
-                        T = Math.Round(Seconds(n.On), 4),
-                        Lane = n.Lane,
-                        Len = !drums && n.Off - n.On > cutoff ? Math.Round(Seconds(n.Off) - Seconds(n.On), 4) : 0,
-                    })
-                    .OrderBy(n => n.T).ThenBy(n => n.Lane).ToList();
-                lastOn = Math.Max(lastOn, kept.Max(n => n.On));
-                lastOff = Math.Max(lastOff, kept.Max(n => Math.Max(n.On, n.Off)));
-            }
-
-            if (written.Count > 0)
-            {
-                chart.Parts[Chart.Key(instrument)] = written;
             }
         }
 
         if (chart.Parts.Count == 0)
         {
-            throw new InvalidDataException("the chart has no notes Riffover can play");
+            throw new InvalidDataException(hasParts ? "the MIDI file has no part Riffover can play" : "the MIDI file has no guitar notes");
         }
 
-        chart.Bpm = Math.Round(WeightedBpm(tempos, lastOn), 2);
-        chart.Beats = BeatGrid(division, Math.Max(durationSec, Seconds(lastOff)), Seconds);
         return chart;
     }
 
-    /// <summary>Tempo weighted by how long each lasts, up to the last note.</summary>
-    private static double WeightedBpm(List<TempoChange> tempos, long last)
+    /// <summary>Notes in [on, off) of a marker; a zero-length marker covers its own tick.</summary>
+    private static bool In(long tick, long on, long off) => tick >= on && tick < Math.Max(off, on + 1);
+
+    private static TickPart? GuitarPart(Track track, long threshold, bool soloIsStarPower)
     {
-        double sum = 0, weight = 0;
-        for (var k = 0; k < tempos.Count; k++)
+        var enhancedOpens = track.Texts.Any(t => t.Text.Trim('[', ']', ' ').Equals("ENHANCED_OPENS", StringComparison.OrdinalIgnoreCase));
+        var taps = track.Notes.Where(n => n.Key == TapNote).ToList();
+        var sysex = SysExPhrases(track);
+        var part = new TickPart();
+        foreach (var (difficulty, baseKey) in Bases)
         {
-            double from = tempos[k].Tick, to = k + 1 < tempos.Count ? tempos[k + 1].Tick : Math.Max(last, from + 1);
-            if (to <= from)
+            var notes = new List<TickNote>();
+            foreach (var (on, off, key) in track.Notes)
+            {
+                if (key >= baseKey && key < baseKey + 5)
+                {
+                    notes.Add(new TickNote(on, off, key - baseKey));
+                }
+                else if (enhancedOpens && key == baseKey - 1)
+                {
+                    notes.Add(new TickNote(on, off, 0, TickFlags.Open));
+                }
+            }
+
+            if (notes.Count == 0)
             {
                 continue;
             }
 
-            sum += (to - from) * (60e6 / tempos[k].UsPerBeat);
-            weight += to - from;
+            var forceHopo = track.Notes.Where(n => n.Key == baseKey + 5).ToList();
+            var forceStrum = track.Notes.Where(n => n.Key == baseKey + 6).ToList();
+            var d = (int)difficulty;
+            var opens = sysex.Where(p => p.Modifier == 1 && (p.Difficulty == d || p.Difficulty == 0xFF)).ToList();
+            var sysTaps = sysex.Where(p => p.Modifier == 4 && (p.Difficulty == d || p.Difficulty == 0xFF)).ToList();
+            notes = notes.Select(n =>
+            {
+                var f = n.Flags;
+                if (opens.Any(p => In(n.On, p.On, p.Off)))
+                {
+                    f |= TickFlags.Open;
+                    n = n with { Lane = 0 };
+                }
+
+                if (taps.Any(p => In(n.On, p.On, p.Off)) || sysTaps.Any(p => In(n.On, p.On, p.Off)))
+                {
+                    f |= TickFlags.Tap;
+                }
+
+                if (forceHopo.Any(p => In(n.On, p.On, p.Off)))
+                {
+                    f |= TickFlags.Hopo;
+                }
+
+                if (forceStrum.Any(p => In(n.On, p.On, p.Off)))
+                {
+                    f |= TickFlags.Strum;
+                }
+
+                return n with { Flags = f };
+            }).ToList();
+            part.Notes[difficulty] = HopoRules.Resolve(notes, threshold, midi: true);
         }
 
-        return weight > 0 ? sum / weight : 120;
+        if (part.Notes.Count == 0)
+        {
+            return null;
+        }
+
+        AddPhrases(track, part, soloIsStarPower);
+        return part;
     }
 
-    /// <summary>A beat every <paramref name="division"/> ticks from tick 0, until <paramref name="untilSec"/>.</summary>
-    private static List<double> BeatGrid(int division, double untilSec, Func<long, double> seconds)
+    private static TickPart? DrumPart(Track track, bool soloIsStarPower)
     {
-        var beats = new List<double>();
-        for (long tick = 0; beats.Count < 20000; tick += division)
+        var part = new TickPart();
+        foreach (var (difficulty, baseKey) in Bases)
         {
-            var t = seconds(tick);
-            if (t > untilSec + 0.001)
+            var notes = track.Notes.Where(n => n.Key >= baseKey && n.Key < baseKey + 6)
+                .Select(n => new TickNote(n.On, n.Off, n.Key - baseKey)).ToList();
+            if (notes.Count > 0)
             {
-                break;
+                part.Notes[difficulty] = notes;
             }
-
-            beats.Add(Math.Round(t, 4));
         }
 
-        return beats;
+        if (part.Notes.Count == 0)
+        {
+            return null;
+        }
+
+        AddPhrases(track, part, soloIsStarPower);
+        return part;
+    }
+
+    /// <summary>Star power and solos: one set for the whole track, copied to each difficulty.</summary>
+    private static void AddPhrases(Track track, TickPart part, bool soloIsStarPower)
+    {
+        var sp = track.Notes.Where(n => n.Key == (soloIsStarPower ? SoloNote : StarPowerNote)).Select(n => new TickPhrase(n.On, Math.Max(n.Off, n.On + 1))).ToList();
+        var solos = soloIsStarPower ? new List<TickPhrase>() : track.Notes.Where(n => n.Key == SoloNote).Select(n => new TickPhrase(n.On, Math.Max(n.Off, n.On + 1))).ToList();
+        if (sp.Count > 0)
+        {
+            part.StarPower = part.Notes.Keys.ToDictionary(d => d, _ => sp.ToList());
+        }
+
+        foreach (var d in part.Notes.Keys)
+        {
+            part.Solos[d] = solos.ToList();
+        }
+    }
+
+    /// <summary>The "PS" SysEx modifier phrases in a track: (difficulty, modifier, start, end), each start paired with the next end.</summary>
+    private static List<(int Difficulty, int Modifier, long On, long Off)> SysExPhrases(Track track)
+    {
+        var result = new List<(int, int, long, long)>();
+        var open = new Dictionary<(int, int), long>();
+        foreach (var (tick, data) in track.SysEx)
+        {
+            // 'P' 'S' 0 type difficulty modifier value [F7]
+            if (data.Length < 7 || data[0] != 0x50 || data[1] != 0x53 || data[2] != 0 || data[3] != 0)
+            {
+                continue;
+            }
+
+            var key = (data[4], data[5]);
+            if (data[6] != 0)
+            {
+                open.TryAdd(key, tick);
+            }
+            else if (open.Remove(key, out var on))
+            {
+                result.Add((data[4], data[5], on, tick));
+            }
+        }
+
+        foreach (var ((d, m), on) in open)
+        {
+            result.Add((d, m, on, long.MaxValue / 4));
+        }
+
+        return result;
     }
 
     private static long Vlq(byte[] b, ref int i)

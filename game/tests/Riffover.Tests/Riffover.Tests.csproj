@@ -18,6 +18,9 @@
     <Compile Include="../../src/Charts/TrackKeys.cs" Link="Linked/TrackKeys.cs" />
     <Compile Include="../../src/Charts/Chart.cs" Link="Linked/Chart.cs" />
     <Compile Include="../../src/Charts/MidiChart.cs" Link="Linked/MidiChart.cs" />
+    <Compile Include="../../src/Charts/TickChart.cs" Link="Linked/TickChart.cs" />
+    <!-- Export to the community formats (notes.chart, notes.mid, song.ini, .sng). -->
+    <Compile Include="../../src/Charts/Export/*.cs" Link="Linked/Export/%(Filename)%(Extension)" />
     <Compile Include="../../src/Charts/SongLibrary.Match.cs" Link="Linked/SongLibrary.Match.cs" />
     <!-- Community chart import (song.ini, notes.chart, .sng, the folder scanner). -->
     <Compile Include="../../src/Charts/Import/*.cs" Link="Linked/Import/%(Filename)%(Extension)" />

@@ -105,7 +105,8 @@ public partial class StageScene
         _kickBar.Position = new Vector3(0, DeckY + 0.015f - f * 0.008f, StrikeZ);
     }
 
-    private void AddKickGem(ref int ki, float headZ, float fadeIn, Color color, bool surge)
+    /// <param name="width">Width relative to the kick bar (open notes span the five guitar lanes).</param>
+    private void AddKickGem(ref int ki, float headZ, float fadeIn, Color color, bool surge, float width = 1)
     {
         if (ki >= _kickGems.InstanceCount)
         {
@@ -113,7 +114,7 @@ public partial class StageScene
         }
 
         var s = Math.Max(0.001f, fadeIn);
-        _kickGems.SetInstanceTransform(ki, new Transform3D(Basis.Identity.Scaled(new Vector3(s, 1, 1)), new Vector3(0, DeckY + 0.05f, headZ)));
+        _kickGems.SetInstanceTransform(ki, new Transform3D(Basis.Identity.Scaled(new Vector3(s * width, 1, 1)), new Vector3(0, DeckY + 0.05f, headZ)));
         _kickGems.SetInstanceColor(ki, surge ? SurgeLinear.Lerp(color, 0.25f) * 2.2f : color);
         ki++;
     }

@@ -46,13 +46,13 @@ public partial class Main
 
             var sustaining = n.Hit && n.SustainActive;
             _gemViews.Add(new GemView(n.T, n.Lane, n.Note.Len, n.Missed, sustaining, n.Hopo,
-                Surge: n.SurgePhrase >= 0 && !n.SurgeLost, Wobble: sustaining && _judge.Whammy));
+                Surge: n.SurgePhrase >= 0 && !n.SurgeLost, Wobble: sustaining && _judge.Whammy, Open: n.Open && !OnDrums, Tap: n.Tap));
         }
 
         var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
         var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;
         var meter = _judge.BaseMultiplier >= 4 ? 1f : _judge.Streak % 10 / 10f;
-        _stage.SetSong(t, beatLen, origin, _gemViews, _controls.HeldSnapshot(), meter, _judge.BaseMultiplier, _judge.SurgeMeter, _judge.SurgeActive);
+        _stage.SetSong(t, beatLen, origin, _gemViews, _controls.HeldSnapshot(), meter, _judge.BaseMultiplier, _judge.SurgeMeter, _judge.SurgeActive, _barLines);
     }
 
     private void UpdateHud(MediaSnapshot snap)

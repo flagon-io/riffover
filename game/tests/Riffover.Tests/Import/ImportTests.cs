@@ -41,7 +41,9 @@ public sealed class ImportTests : IDisposable
         Assert.Equal("Real Title", chart.Title);
         Assert.Equal("Real Artist", chart.Artist);
         Assert.Equal(200.5, chart.DurationSec);
-        Assert.Equal(new[] { 0.25, 1.25, 2.25, 3.25, 5.25, 6.25 }, chart.Parts["guitar"]["expert"].Select(n => n.T));
+        Assert.Equal(new[] { 0.25, 1.25, 2.25, 3.25, 4.25, 5.25, 6.25 }, chart.Parts["guitar"]["expert"].Select(n => n.T));
+        Assert.Equal(0.25, chart.OffsetSec);
+        Assert.Equal("250", chart.Meta!["delay"]);
         Assert.Equal(0.25, chart.Beats[0]);
         Assert.Equal("LP", chart.Provenance!.Source.Album);
         Assert.Equal("Someone", chart.Provenance.Author);
@@ -54,7 +56,7 @@ public sealed class ImportTests : IDisposable
     public void A_negative_delay_drops_notes_before_the_song_starts()
     {
         var chart = ChartImporter.Convert(SongIni.Parse("[song]\nname=t\nartist=a\ndelay=-500"), null, Encoding.UTF8.GetBytes(Fixtures.DotChartText), "x", "src", DateTime.UtcNow);
-        Assert.Equal(new[] { 0.5, 1.5, 2.5, 4.5, 5.5 }, chart.Parts["guitar"]["expert"].Select(n => n.T));
+        Assert.Equal(new[] { 0.5, 1.5, 2.5, 3.5, 4.5, 5.5 }, chart.Parts["guitar"]["expert"].Select(n => n.T));
         Assert.Equal(0.0, chart.Beats[0]); // the beat at 0.5 s is now at 0
     }
 
@@ -95,9 +97,9 @@ public sealed class ImportTests : IDisposable
         var fromMid = ChartImporter.Convert(ini, MidiChartWithOneNote(), Encoding.UTF8.GetBytes(Fixtures.DotChartText), "x", "src", DateTime.UtcNow);
         Assert.Single(fromMid.Parts["guitar"]["expert"]);
 
-        var bassOnly = Fixtures.Midi(480, new[] { (0L, 500_000) }, ("PART BASS", new (long, long, int)[] { (0, 100, 96) }));
-        var fromChart = ChartImporter.Convert(ini, bassOnly, Encoding.UTF8.GetBytes(Fixtures.DotChartText), "x", "src", DateTime.UtcNow);
-        Assert.Equal(6, fromChart.Parts["guitar"]["expert"].Count);
+        var vocalsOnly = Fixtures.Midi(480, new[] { (0L, 500_000) }, ("PART VOCALS", new (long, long, int)[] { (0, 100, 60) }));
+        var fromChart = ChartImporter.Convert(ini, vocalsOnly, Encoding.UTF8.GetBytes(Fixtures.DotChartText), "x", "src", DateTime.UtcNow);
+        Assert.Equal(7, fromChart.Parts["guitar"]["expert"].Count);
 
         // A junk notes.chart next to a good notes.mid doesn't spoil it.
         var junk = ChartImporter.Convert(ini, MidiChartWithOneNote(), Encoding.UTF8.GetBytes("not a chart"), "x", "src", DateTime.UtcNow);

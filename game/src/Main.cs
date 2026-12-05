@@ -200,7 +200,17 @@ public partial class Main : Node
         StartUpdater();
         LearnAudio.SweepLegacy();
 
-        _judge.NoteHit += n => _stage.Hit(n.Lane);
+        _judge.NoteHit += n =>
+        {
+            if (n.Open && !OnDrums)
+            {
+                _stage.HitOpen();
+            }
+            else
+            {
+                _stage.Hit(n.Lane);
+            }
+        };
         _judge.SurgePhraseCompleted += () =>
         {
             _crowd.Cheer();
@@ -503,6 +513,18 @@ public partial class Main : Node
 
     private bool OnDrums => MyPart.Instrument == Instrument.Drums;
 
+    /// <summary>Bar lines of the chart being played (from its time signatures), for the stage.</summary>
+    private List<double> _barLines = new();
+
+    /// <summary>Load the chart's notes for my part into the judge, with the chart's HOPO rule and Surge phrases.</summary>
+    private void LoadJudge(double playableFrom)
+    {
+        var chart = _chart!;
+        _judge.Load(chart.NotesFor(MyPart.Instrument, MyPart.Difficulty), playableFrom, chart.BeatLengthAt, hopos: !OnDrums,
+            chart.HopoThreshold, chart.SurgeFor(MyPart.Instrument, MyPart.Difficulty));
+        _barLines = chart.BarLines();
+    }
+
     private void SetPart(Part part)
     {
         Player1.Part = part;
@@ -601,6 +623,9 @@ public partial class Main : Node
             {
                 case PlayInputKind.Strum when !_controls.TapMode:
                     _judge.Strum(t, held);
+                    break;
+                case PlayInputKind.Strum when !OnDrums:
+                    _judge.TapOpen(t); // keyboard tap mode: the strum key plays open notes
                     break;
                 case PlayInputKind.FretDown when _controls.TapMode:
                     _judge.Tap(t, input.Lane);
@@ -1146,7 +1171,7 @@ public partial class Main : Node
         _clock.Set(resumePos - (_songStartAt - now), now, running: true);
         if (!_resuming)
         {
-            _judge.Load(_chart.NotesFor(MyPart.Instrument, MyPart.Difficulty), playableFrom: resumePos + 0.05, _chart.BeatLengthAt, hopos: !OnDrums);
+            LoadJudge(resumePos + 0.05);
         }
 
         _switch.Local.DuckGuitar(false);
@@ -1158,7 +1183,7 @@ public partial class Main : Node
         _clock.Set(position, Now, running: true);
         if (!_resuming)
         {
-            _judge.Load(_chart!.NotesFor(MyPart.Instrument, MyPart.Difficulty), playableFrom: position + 0.3, _chart.BeatLengthAt, hopos: !OnDrums);
+            LoadJudge(position + 0.3);
             _health.Reset(MyPart.Difficulty);
             _failPending = false;
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -6,9 +7,10 @@ namespace Riffover.Charts.Import;
 
 /// <summary>
 /// Converts one community song (a folder with song.ini + notes.chart or notes.mid, or a .sng
-/// package of the same) into a Riffover <see cref="Chart"/>. Only the chart and its metadata are
-/// read; the audio, album art and video next to it are never opened, copied or kept, because the
-/// music comes from the player's own music app.
+/// package of the same) into a Riffover <see cref="Chart"/>. Only the chart and its
+/// metadata are read here. The audio stems are only listed by name (<see cref="SongStems"/>), so
+/// the chart can say which stem each part plays on; the game reads them in place when the song
+/// is played from its own audio, and never copies them.
 ///
 /// - Title, artist and album come from song.ini (or the .sng's metadata), then the .chart's
 ///   [Song] section, then the folder name ("Artist - Title").
@@ -19,6 +21,8 @@ namespace Riffover.Charts.Import;
 ///   there's no delay. Notes that would land before 0:00 are dropped.
 /// - notes.mid is preferred when a folder has both (it's what most charting tools save last);
 ///   notes.chart is tried if the MIDI has nothing playable.
+/// - song.ini's values are kept in <see cref="Chart.Meta"/>, and the offset applied in
+///   <see cref="Chart.OffsetSec"/>, so exporting gives back an equivalent song.
 /// - The chart is hand-made (<see cref="ChartOrigin.Authored"/>), credited to song.ini's charter,
 ///   with <see cref="Provenance.ImportedFrom"/> set to the source.
 /// </summary>
@@ -41,7 +45,7 @@ public static class ChartImporter
         var ini = iniPath != null ? SongIni.Parse(File.ReadAllBytes(iniPath)) : null;
         var mid = FindFile(dir, MidiFile) is { } m ? ReadLimited(m) : null;
         var chart = FindFile(dir, ChartFile) is { } c ? ReadLimited(c) : null;
-        return Convert(ini, mid, chart, Path.GetFileName(Path.TrimEndingDirectorySeparator(dir)), dir, DateTime.UtcNow);
+        return Convert(ini, mid, chart, Path.GetFileName(Path.TrimEndingDirectorySeparator(dir)), dir, DateTime.UtcNow, ListFiles(dir));
     }
 
     public static Chart FromSng(string path)
@@ -51,11 +55,12 @@ public static class ChartImporter
         var chart = package.Find(ChartFile) is { } c ? package.Read(c) : null;
         // Metadata lives in the header; some packers also include a song.ini file.
         var ini = package.Metadata.Count > 0 ? package.Ini : package.Find(IniFile) is { } i ? SongIni.Parse(package.Read(i)) : null;
-        return Convert(ini, mid, chart, Path.GetFileNameWithoutExtension(path), path, DateTime.UtcNow);
+        return Convert(ini, mid, chart, Path.GetFileNameWithoutExtension(path), path, DateTime.UtcNow, package.Files.Select(f => f.Name));
     }
 
     /// <summary>The conversion, from bytes already read. <paramref name="fallbackName"/> is the folder or file name.</summary>
-    public static Chart Convert(SongIni? ini, byte[]? mid, byte[]? dotChart, string fallbackName, string source, DateTime importedAt)
+    /// <param name="files">File names next to the chart (or in the package), to find its audio stems.</param>
+    public static Chart Convert(SongIni? ini, byte[]? mid, byte[]? dotChart, string fallbackName, string source, DateTime importedAt, IEnumerable<string>? files = null)
     {
         if (mid == null && dotChart == null)
         {
@@ -94,7 +99,7 @@ public static class ChartImporter
         {
             try
             {
-                chart = MidiChart.Read(mid, title, artist, duration);
+                chart = MidiChart.Read(mid, title, artist, duration, ini);
             }
             catch (InvalidDataException ex) when (parsed != null)
             {
@@ -107,7 +112,7 @@ public static class ChartImporter
         {
             try
             {
-                chart = parsed!.ToChart(title, artist, duration);
+                chart = parsed!.ToChart(title, artist, duration, ini);
             }
             catch (InvalidDataException) when (midError != null)
             {
@@ -121,6 +126,14 @@ public static class ChartImporter
         }
 
         Shift(chart, offset);
+        chart.OffsetSec = offset;
+        if (ini.Values.Count > 0)
+        {
+            chart.Meta = ini.Values.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
+        }
+
+        var stems = SongStems.Assign(chart, SongStems.Find(files ?? Array.Empty<string>()));
+        chart.Stems = stems.Count > 0 ? stems : null;
         if (!chart.Parts.Values.Any(p => p.Values.Any(n => n.Count > 0)))
         {
             throw new InvalidDataException("every note is before the start of the song");
@@ -150,7 +163,12 @@ public static class ChartImporter
             foreach (var key in byDifficulty.Keys.ToList())
             {
                 var moved = byDifficulty[key].Where(n => n.T + seconds >= 0)
-                    .Select(n => new Note { T = Math.Round(n.T + seconds, 4), Lane = n.Lane, Len = n.Len }).ToList();
+                    .Select(n =>
+                    {
+                        var m = n.Clone();
+                        m.T = Math.Round(n.T + seconds, 4);
+                        return m;
+                    }).ToList();
                 if (moved.Count > 0)
                 {
                     byDifficulty[key] = moved;
@@ -168,6 +186,48 @@ public static class ChartImporter
         }
 
         chart.Beats = chart.Beats.Select(b => Math.Round(b + seconds, 4)).Where(b => b >= 0).ToList();
+        if (chart.Sections != null)
+        {
+            chart.Sections = chart.Sections.Where(x => x.T + seconds >= 0).Select(x => new Section { T = Math.Round(x.T + seconds, 4), Name = x.Name }).ToList();
+        }
+
+        if (chart.TimeSignatures != null)
+        {
+            // One that would land before 0:00 still governs from there.
+            var sigs = chart.TimeSignatures.Select(x => new TimeSignature { T = Math.Round(x.T + seconds, 4), Num = x.Num, Den = x.Den }).ToList();
+            var before = sigs.LastOrDefault(x => x.T < 0);
+            chart.TimeSignatures = sigs.Where(x => x.T >= 0).ToList();
+            if (before != null && !chart.TimeSignatures.Any(x => x.T <= 0.0001) && chart.Beats.Count > 0)
+            {
+                before.T = chart.Beats[0];
+                chart.TimeSignatures.Insert(0, before);
+            }
+        }
+
+        foreach (var phrases in new[] { chart.Surge, chart.Solos })
+        {
+            foreach (var byDifficulty in phrases?.Values ?? Enumerable.Empty<Dictionary<string, List<Phrase>>>())
+            {
+                foreach (var key in byDifficulty.Keys.ToList())
+                {
+                    byDifficulty[key] = byDifficulty[key].Where(p => p.T + p.Len + seconds > 0)
+                        .Select(p => new Phrase { T = Math.Round(Math.Max(0, p.T + seconds), 4), Len = Math.Round(p.Len + Math.Min(0, p.T + seconds), 4) }).ToList();
+                }
+            }
+        }
+    }
+
+    /// <summary>The file names in a folder (no subfolders); empty if it can't be read.</summary>
+    public static List<string> ListFiles(string dir)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(dir).Select(f => Path.GetFileName(f)).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new List<string>();
+        }
     }
 
     /// <summary>"Artist - Title" → (artist, title); anything else is all title.</summary>

@@ -7,6 +7,8 @@ uniform float song_time;
 uniform float speed;
 uniform float beat_len;     // world units between beat lines (speed * seconds per beat)
 uniform float beat_origin;  // song time of a downbeat, so lines land on real beats
+uniform int bar_count = -1; // -1: a bar line every 4 beats; else bar lines at bars[] (time signatures)
+uniform float bars[16];      // world units ahead of the strike line of the next bar lines
 uniform float lane_w;
 uniform float lanes = 5.0;  // 5 for guitar, 4 pads for drums
 uniform float strike_z;
@@ -51,8 +53,19 @@ void fragment() {
 	float s = z - strike_z + (song_time - beat_origin) * speed;
 	float beat_d = mod(s, beat_len);
 	float beat_line = line(min(beat_d, beat_len - beat_d), 0.02);
-	float bar_d = mod(s, beat_len * 4.0);
-	float bar_line = line(min(bar_d, beat_len * 4.0 - bar_d), 0.04);
+	float bar_line;
+	if (bar_count < 0) {
+		float bar_d = mod(s, beat_len * 4.0);
+		bar_line = line(min(bar_d, beat_len * 4.0 - bar_d), 0.04);
+	} else {
+		float nearest = 1e6;
+		for (int i = 0; i < 16; i++) {
+			if (i < bar_count) {
+				nearest = min(nearest, abs(z - (strike_z - bars[i])));
+			}
+		}
+		bar_line = line(nearest, 0.04);
+	}
 	col += (beat_line * 0.09 + bar_line * 0.16) * step(ax, half5);
 
 	// Strike line.

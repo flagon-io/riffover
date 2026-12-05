@@ -131,7 +131,7 @@ public partial class Main
 
                 if (_chart != null)
                 {
-                    _judge.Load(_chart.NotesFor(MyPart.Instrument, MyPart.Difficulty), 0, _chart.BeatLengthAt);
+                    LoadJudge(0);
                     // The Surge shot looks at the first Surge phrase as it comes in.
                     var phrase = _judge.Notes.FirstOrDefault(n => n.SurgePhrase >= 0);
                     var at = _shot == "surge" && phrase != null ? phrase.T - 0.6 : 40;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Riffover.Charts;
 
 namespace Riffover.Game;
@@ -33,9 +34,16 @@ public sealed class NoteState
     /// <summary>Song time the sustain's fret was let go (for release grace), or NaN.</summary>
     public double ReleasedAt { get; set; } = double.NaN;
 
+    /// <summary>A tap note: fretting it is a hit, no strum, even straight after a miss.</summary>
+    public bool Tap { get; set; }
+
     public bool Resolved => Hit || Missed || Skipped;
     public double T => Note.T;
     public int Lane => Note.Lane;
+    public bool Open => Note.Open;
+
+    /// <summary>The note's bit in a chord mask: frets 0-4, open 5.</summary>
+    public int Bit => Note.Open ? Judge.OpenBit : 1 << Note.Lane;
     public double End => Note.T + Note.Len;
 }
 
@@ -64,7 +72,12 @@ public readonly record struct Judgement(JudgementKind Kind, double OffsetSec, in
 /// - Strum mode: hold the note's fret (lower frets may stay down: "anchoring") and strum within
 ///   the hit window. The frets may land a little after the strum (StrumGrace) and still count.
 /// - HOPOs (fast notes after a different note) can be fretted without strumming, as long as
-///   the note before was hit. Strumming them as well is fine.
+///   the note before was hit. Strumming them as well is fine. The natural rule is the
+///   community's: a single note within the threshold of the previous chord, not on its lane
+///   (after a chord: not one of its frets). A chart can force a note either way (forced HOPO /
+///   forced strum), or turn the natural rule off and flag every HOPO itself (imported charts).
+/// - Taps are HOPOs that need nothing before them: fret them at any time, even after a miss.
+/// - Open notes are strummed with no frets held (letting go of every fret plays an open HOPO).
 /// - Overstrum (strum with nothing to hit) breaks the streak, but strum-bar bounce and
 ///   strumming an already-hammered note are ignored.
 /// - Tap mode (keyboard): pressing the fret is the hit; ghost taps aren't punished.
@@ -89,8 +102,13 @@ public sealed class Judge
     // Notes closer together than this start "together" (a chord).
     private const double ChordEpsilon = 0.012;
 
-    // A single note this soon after a different single note is a HOPO (GH: 170/480 of a beat).
-    private const double HopoBeatFraction = 0.354;
+    /// <summary>The open note's bit in a chord mask (frets are bits 0-4).</summary>
+    public const int OpenBit = 1 << 5;
+
+    private const int FretBits = 0x1F;
+
+    // Slack on the HOPO threshold, in beats, for times rounded to 0.1 ms.
+    private const double HopoSlackBeats = 0.002;
 
     private const int NotePoints = 50;
 
@@ -121,6 +139,8 @@ public sealed class Judge
         public int Mask;
         public int Lowest = 99;
         public bool Hopo;
+        public bool Tap;
+        public bool Open => (Mask & OpenBit) != 0;
         public readonly List<NoteState> Notes = new();
 
         public bool Resolved => Notes.TrueForAll(n => n.Resolved);
@@ -250,9 +270,12 @@ public sealed class Judge
         };
     }
 
-    /// <param name="beatLengthAt">Seconds per beat at a song time, for HOPO spacing (null: no HOPOs).</param>
-    /// <param name="hopos">Mark fast single notes as HOPOs (guitar). Drums have none.</param>
-    public void Load(IEnumerable<Note> notes, double playableFrom, Func<double, double>? beatLengthAt = null, bool hopos = true)
+    /// <param name="beatLengthAt">Seconds per beat at a song time, for HOPO spacing (null: no natural HOPOs).</param>
+    /// <param name="hopos">Guitar-style: HOPOs, taps and open notes count. Drums have none.</param>
+    /// <param name="hopoThreshold">The chart's natural HOPO threshold in beats (<see cref="Chart.HopoThreshold"/>): null for Riffover's, 0 for none.</param>
+    /// <param name="surge">The chart's own Surge phrases for this part, or null to generate them.</param>
+    public void Load(IEnumerable<Note> notes, double playableFrom, Func<double, double>? beatLengthAt = null, bool hopos = true,
+        double? hopoThreshold = null, IReadOnlyList<Phrase>? surge = null)
     {
         _notes.Clear();
         _chords.Clear();
@@ -266,35 +289,56 @@ public sealed class Judge
         foreach (var n in _notes)
         {
             var last = _chords.Count > 0 ? _chords[^1] : null;
-            if (last == null || n.T - last.T > ChordEpsilon || (last.Mask & (1 << n.Lane)) != 0)
+            var bit = hopos ? n.Bit : 1 << n.Lane;
+            if (last == null || n.T - last.T > ChordEpsilon || (last.Mask & bit) != 0)
             {
                 last = new Chord { Index = _chords.Count, T = n.T };
                 _chords.Add(last);
             }
 
             last.Notes.Add(n);
-            last.Mask |= 1 << n.Lane;
-            last.Lowest = Math.Min(last.Lowest, n.Lane);
+            last.Mask |= bit;
+            last.Lowest = Math.Min(last.Lowest, n.Open && hopos ? 0 : n.Lane);
         }
 
-        if (beatLengthAt != null && hopos)
+        if (hopos)
         {
-            for (var i = 1; i < _chords.Count; i++)
+            var threshold = hopoThreshold ?? Chart.DefaultHopoThreshold;
+            for (var i = 0; i < _chords.Count; i++)
             {
                 var c = _chords[i];
-                var prev = _chords[i - 1];
-                var single = c.Notes.Count == 1 && prev.Notes.Count == 1;
-                var gap = c.T - prev.T;
-                c.Hopo = single && c.Mask != prev.Mask && gap > 0.02 && gap <= HopoBeatFraction * beatLengthAt(c.T);
+                var forcedHopo = c.Notes.Exists(n => n.Note.Hopo);
+                var forcedStrum = c.Notes.Exists(n => n.Note.Strum);
+                c.Tap = c.Notes.Exists(n => n.Note.Tap);
+                var natural = false;
+                if (i > 0 && threshold > 0 && beatLengthAt != null && !forcedStrum)
+                {
+                    var prev = _chords[i - 1];
+                    var single = (c.Mask & (c.Mask - 1)) == 0;
+                    var prevSingle = (prev.Mask & (prev.Mask - 1)) == 0;
+                    var gap = c.T - prev.T;
+                    natural = single && (prevSingle ? c.Mask != prev.Mask : (prev.Mask & c.Mask) == 0)
+                        && gap > 0.02 && gap <= (threshold + HopoSlackBeats) * beatLengthAt(c.T);
+                }
+
+                c.Hopo = c.Tap || forcedHopo || natural;
                 foreach (var n in c.Notes)
                 {
                     n.Hopo = c.Hopo;
+                    n.Tap = c.Tap;
                 }
             }
         }
 
         _beatLengthAt = beatLengthAt;
-        MarkSurgePhrases(playableFrom);
+        if (surge != null)
+        {
+            UseSurgePhrases(surge);
+        }
+        else
+        {
+            MarkSurgePhrases(playableFrom);
+        }
 
         _cursor = 0;
         _sustainAccum = 0;
@@ -438,6 +482,27 @@ public sealed class Judge
         }
     }
 
+    /// <summary>The chart's own phrases (imported star power): a phrase is the notes starting inside it; empty ones are dropped.</summary>
+    private void UseSurgePhrases(IReadOnlyList<Phrase> phrases)
+    {
+        _surgeLeft.Clear();
+        foreach (var p in phrases.OrderBy(p => p.T))
+        {
+            var members = _notes.Where(n => !n.Skipped && n.SurgePhrase < 0 && p.Contains(n.T)).ToList();
+            if (members.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var n in members)
+            {
+                n.SurgePhrase = _surgeLeft.Count;
+            }
+
+            _surgeLeft.Add(members.Count);
+        }
+    }
+
     private void LoseSurgePhrase(int phrase)
     {
         if (phrase < 0 || _surgeLeft[phrase] < 0)
@@ -489,7 +554,8 @@ public sealed class Judge
                     continue;
                 }
 
-                if (!held[n.Lane])
+                // Open sustains need no fret; any other needs its own.
+                if (!n.Open && !held[n.Lane])
                 {
                     if (double.IsNaN(n.ReleasedAt))
                     {
@@ -578,13 +644,26 @@ public sealed class Judge
             return;
         }
 
-        // Hammer-on / pull-off: the earliest open note is a HOPO, the note before it was hit,
-        // and the frets now match it.
+        // Hammer-on / pull-off: the earliest unplayed note is a HOPO, the note before it was hit
+        // (or it's the first), and the frets now match it. A tap needs nothing before it.
         var c = OpenChordNear(t);
-        if (c is { Hopo: true } && c.Index > 0 && _chords[c.Index - 1].AnyHit && FretsMatch(c, held))
+        if (c is { Hopo: true } && (c.Tap || c.Index == 0 || _chords[c.Index - 1].AnyHit) && FretsMatch(c, held))
         {
             HopoHits++;
             HitChord(c, t, counted: false);
+        }
+    }
+
+    /// <summary>
+    /// Keyboard tap mode: the strum key plays an open note (there's no fret to press for one).
+    /// Ignored when no open note is in the window.
+    /// </summary>
+    public void TapOpen(double t)
+    {
+        var c = OpenChordNear(t);
+        if (c is { Open: true } && (c.Mask & FretBits) == 0)
+        {
+            HitChord(c, t, counted: true);
         }
     }
 
@@ -606,7 +685,7 @@ public sealed class Judge
 
             foreach (var n in c.Notes)
             {
-                if (!n.Resolved && n.Lane == lane)
+                if (!n.Resolved && !n.Open && n.Lane == lane)
                 {
                     RegisterHit(n, t);
                     _offsets.Add(t - n.T);
@@ -658,9 +737,21 @@ public sealed class Judge
 
     /// <summary>
     /// The chord's frets are down, nothing above its lowest fret that isn't in it. Frets below
-    /// the chord may stay down (anchoring), for single notes and chords alike.
+    /// the chord may stay down (anchoring), for single notes and chords alike. An open note
+    /// wants no fret at all; an open note in a chord with frets wants exactly those frets
+    /// (no anchoring), as the community's engines play them.
     /// </summary>
-    private static bool FretsMatch(Chord c, bool[] held) => HeldMask(held) >> c.Lowest == c.Mask >> c.Lowest;
+    private static bool FretsMatch(Chord c, bool[] held)
+    {
+        var mask = HeldMask(held) & FretBits;
+        var frets = c.Mask & FretBits;
+        if (c.Open)
+        {
+            return mask == frets;
+        }
+
+        return mask >> c.Lowest == frets >> c.Lowest;
+    }
 
     private static int HeldMask(bool[] held)
     {

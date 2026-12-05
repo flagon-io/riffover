@@ -194,7 +194,7 @@ public sealed class SngPackage
         return Encoding.UTF8.GetString(r.ReadBytes(length));
     }
 
-    /// <summary>Pack files into a .sng (used by tests to build fixtures; the game never writes these).</summary>
+    /// <summary>Pack files into a .sng (chart export, and test fixtures). <paramref name="metadata"/> is song.ini's values.</summary>
     public static byte[] Write(IEnumerable<KeyValuePair<string, string>> metadata, IReadOnlyList<(string Name, byte[] Data)> files, byte[] xorMask, uint version = 1)
     {
         var meta = new MemoryStream();
