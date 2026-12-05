@@ -121,17 +121,16 @@ A source is untrusted input, and the client treats it that way:
 - **Every file is checked.** Its size and sha256 must match what the result declared. A chart must parse with Riffover's own readers. Audio must be a valid Ogg stream. Images must be real PNG or JPEG. Anything else is rejected and deleted.
 - **Limits:** 1 MB per chart, 50 MB per audio file, 5 MB per image, 25 results per page. A source that times out (5 s) or errors is skipped. One broken source never breaks the marketplace.
 - **HTTPS only.** No redirects to `http:`, and no private or local addresses (localhost, 10.x, 192.168.x and so on), except a source the player explicitly added as local.
-- **Every result shows where it came from.** The same song from several sources appears once, with a choice of source.
-- **Sources are opt-in.** Riffover ships with only its own source. The player adds others by pasting a URL in settings, by a `riffover://add-source?url=…` link (which asks for confirmation), or from their account on the website. The account option works for players who only have a guitar controller in hand.
+- **Every result shows where it came from and its license.** The same song from several sources appears once, with a choice of source. Openly licensed results (Creative Commons, CC0, public domain) get a clear badge saying the files are free to download and keep. Any other license is shown as the source states it, with a link to the source's terms.
+- **Sources are the player's choice.** Riffover ships with its own source and doesn't vet, approve or restrict which others a player adds; it publishes none of them. The player adds others by pasting a URL in settings, by a `riffover://add-source?url=…` link (which asks for confirmation), or from their account on the website. The account option works for players who only have a guitar controller in hand.
 
 ## What a source is responsible for
 
-- **Rights.** Only deliver what you're allowed to distribute, and label its license honestly. Audio in particular: Riffover can't verify it, so the listing shows your license and your policies.
-- **Takedowns.** Publish a content policy and honor it. Riffover may remove a source from its suggested list, or block it, if it distributes infringing or harmful content.
+- **Rights.** Audio, charts and art are all allowed. You're responsible for what you distribute: only deliver what you have the right to, and label its license honestly. Riffover shows your license and policies with every result and doesn't host or republish anything from your source.
+- **Takedowns.** Publish a content policy and honor it; rights holders contact you, not Riffover.
 - **Stability.** Keep `id`s stable and `sha256` values accurate. Send `Cache-Control` headers; Riffover respects them.
 
 ## Later (not in v1)
 
 - **Accounts** for paid or private catalogs: the OAuth 2.0 device flow. The game shows a short code, and the player approves it on their phone. No typing on a guitar.
 - **Ratings and play counts** reported back to the source.
-- **Webhooks** for the official directory of public sources.
