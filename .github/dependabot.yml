@@ -1,27 +1,83 @@
+# Dependency updates. Minor and patch updates arrive grouped, once a week per area; majors come one per
+# pull request, so each can be read and tested on its own. New releases wait a few days (cooldown) before
+# Dependabot proposes them, which keeps a bad or compromised release from landing the day it's published.
+# Security updates aren't delayed and arrive grouped per area.
 version: 2
 updates:
+  # The website (web/).
   - package-ecosystem: npm
     directory: /web
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Denver
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "web"]
+    commit-message:
+      prefix: "Web"
     groups:
-      web:
+      web-security:
+        applies-to: security-updates
         patterns: ["*"]
+      react-three:
+        patterns: ["three", "@types/three", "@react-three/*", "postprocessing"]
         update-types: ["minor", "patch"]
-    open-pull-requests-limit: 5
+      web-runtime:
+        dependency-type: production
+        update-types: ["minor", "patch"]
+      web-tooling:
+        dependency-type: development
+        update-types: ["minor", "patch"]
+    ignore:
+      # typescript stays on 6.x for eslint and Next; the TypeScript 7 compiler comes in as typescript-native.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  # The game, its tests and the tools that compile against it.
   - package-ecosystem: nuget
-    directories: ["/game", "/game/tests/Riffover.Tests"]
+    directories:
+      - /game
+      - /game/tests/Riffover.Tests
+      - /tools/chartgen
+      - /tools/eval
     schedule:
       interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Denver
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "game"]
+    commit-message:
+      prefix: "Game"
     groups:
+      game-security:
+        applies-to: security-updates
+        patterns: ["*"]
       game:
         patterns: ["*"]
         update-types: ["minor", "patch"]
-    open-pull-requests-limit: 5
+    ignore:
+      # The Godot SDK has to match the Godot editor everyone builds with; it moves by hand, with the editor.
+      - dependency-name: Godot.NET.Sdk
+
+  # GitHub Actions used by the workflows.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+      timezone: America/Denver
+    cooldown:
+      default-days: 3
+    labels: ["dependencies", "ci"]
+    commit-message:
+      prefix: "CI"
     groups:
       actions:
         patterns: ["*"]
