@@ -163,6 +163,11 @@ public partial class Main : Node
 
     public override void _Ready()
     {
+        if (ForwardDeepLink())
+        {
+            return; // another copy took the riffover:// link; this one is quitting
+        }
+
         Input.UseAccumulatedInput = false;
 
         MigrateFormerUserData();
@@ -224,6 +229,7 @@ public partial class Main : Node
 
         EnterMenu("", "");
         InitShot();
+        InitDeepLinks();
     }
 
     /// <summary>The rename to Riffover moved the user folder: bring settings, scores and charts over once.</summary>
@@ -251,6 +257,7 @@ public partial class Main : Node
         _extras?.Dispose();
         _updater?.Dispose();
         _catalog?.Dispose();
+        DisposeDeepLinks();
         _recorder?.Dispose();
         _bridge?.Dispose();
     }
@@ -517,6 +524,7 @@ public partial class Main : Node
         TickUpdater();
         TickCatalog();
         TickImport();
+        TickDeepLinks();
         var snap = _bridge.Current;
         if (_libraryDirty && IsMenuPhase)
         {

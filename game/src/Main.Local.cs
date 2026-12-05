@@ -148,7 +148,7 @@ public partial class Main
 
         try
         {
-            var chart = MidiChart.Read(File.ReadAllBytes(_catalog.FileOf(song, CatalogSong.ChartFile)), song.Title, song.Artist, song.DurationSec);
+            var chart = AuthoredChart.Read(_catalog.FileOf(song, CatalogSong.ChartFile), song.Title, song.Artist, song.DurationSec);
             chart.Provenance = new Provenance
             {
                 Origin = song.ChartIsGenerated ? ChartOrigin.Generated : ChartOrigin.Authored,

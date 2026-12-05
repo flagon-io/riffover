@@ -369,12 +369,12 @@ public partial class Main
             (IsCatalogChart(entry, s) || entry == null ? "GENERATE CHART" : s.ChartIsGenerated ? "SONG'S OWN CHART" : "HAND-MADE CHART", installed),
             (armed ? "PRESS AGAIN TO DELETE" : "DELETE", installed),
         };
-        return new MarketDetail(s.Title, s.Artist, s.Credit, facts.ToArray(), parts, status)
+        return LinkConfirmDetail(s, new MarketDetail(s.Title, s.Artist, s.Credit, facts.ToArray(), parts, status)
         {
             Eyebrow = "Free song",
             Actions = actions,
             Footer = "Free, openly licensed songs only, so the music comes with the chart.",
-        };
+        });
     }
 
     private static string[] PartTags(SongEntry s) =>

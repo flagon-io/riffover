@@ -23,6 +23,12 @@
     <Compile Include="../../src/Charts/Import/*.cs" Link="Linked/Import/%(Filename)%(Extension)" />
     <Compile Include="../../src/Charts/MidiChartWriter.cs" Link="Linked/MidiChartWriter.cs" />
     <Compile Include="../../src/Catalog/CatalogIndex.cs" Link="Linked/CatalogIndex.cs" />
+    <Compile Include="../../src/Catalog/SourceSong.cs" Link="Linked/SourceSong.cs" />
+    <Compile Include="../../src/Charts/AuthoredChart.cs" Link="Linked/AuthoredChart.cs" />
+    <!-- riffover:// links: parsing, the single-instance pipe and the protocol registration. -->
+    <Compile Include="../../src/Platform/DeepLink.cs" Link="Linked/DeepLink.cs" />
+    <Compile Include="../../src/Platform/SingleInstance.cs" Link="Linked/SingleInstance.cs" />
+    <Compile Include="../../src/Platform/UrlProtocol.cs" Link="Linked/UrlProtocol.cs" />
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
     <Compile Include="../../src/Game/Health.cs" Link="Linked/Health.cs" />
     <!-- The C# learn pass (port of tools/learn), engine-free by design. -->

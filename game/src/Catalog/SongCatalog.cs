@@ -49,6 +49,7 @@ public sealed class SongCatalog : IDisposable
     private readonly ConcurrentQueue<DownloadDone> _done = new();
     private CancellationTokenSource? _current;
     private DateTime _lastFetch = DateTime.MinValue;
+    private readonly Dictionary<string, (CatalogSong Song, DateTime FetchedAt)> _linked = new();
     private bool _fetching;
 
     public SongCatalog(string userAgent)
@@ -105,7 +106,13 @@ public sealed class SongCatalog : IDisposable
     public List<CatalogSong> AllSongs()
     {
         var list = Index?.Songs.ToList() ?? new List<CatalogSong>();
-        foreach (var s in _installed.Values)
+        List<CatalogSong> linked;
+        lock (_lock)
+        {
+            linked = _linked.Values.Select(l => l.Song).ToList();
+        }
+
+        foreach (var s in _installed.Values.Concat(linked))
         {
             if (list.All(x => x.Id != s.Id))
             {
@@ -115,6 +122,28 @@ public sealed class SongCatalog : IDisposable
 
         return list;
     }
+
+    /// <summary>
+    /// A community song opened from a riffover:// link (<see cref="SourceSong"/>): listed with the
+    /// catalog's songs this session, and downloaded from the signed URLs its files carry.
+    /// </summary>
+    public void AddLinked(CatalogSong song)
+    {
+        lock (_lock)
+        {
+            _linked[song.Id] = (song, DateTime.UtcNow);
+        }
+    }
+
+    /// <summary>
+    /// Fetches a linked song's details again: its signed URLs only last a few minutes, so a download
+    /// that starts later asks for fresh ones. Set by the game (Main.DeepLink.cs).
+    /// </summary>
+    public Func<CatalogSong, CancellationToken, Task<CatalogSong>>? RefetchLinked { get; set; }
+
+    private static readonly TimeSpan LinkedUrlsFreshFor = TimeSpan.FromMinutes(3);
+
+    private static bool HasOwnUrls(CatalogSong song) => song.Files.Values.All(f => f.Url is { Length: > 0 });
 
     /// <summary>Fetch the catalog if it hasn't been fetched lately (or <paramref name="force"/>).</summary>
     public void Refresh(bool force = false)
@@ -189,7 +218,7 @@ public sealed class SongCatalog : IDisposable
     /// <summary>Queue a song for download. False if it's already installed, downloading or queued.</summary>
     public bool Download(CatalogSong song)
     {
-        if (Index == null || _installed.ContainsKey(song.Id))
+        if ((Index == null && !HasOwnUrls(song)) || _installed.ContainsKey(song.Id))
         {
             return false;
         }
@@ -273,7 +302,7 @@ public sealed class SongCatalog : IDisposable
     // Called with _lock held.
     private void StartNext()
     {
-        if (_queue.Count == 0 || Index == null)
+        if (_queue.Count == 0)
         {
             DownloadingId = null;
             return;
@@ -281,6 +310,7 @@ public sealed class SongCatalog : IDisposable
 
         var song = _queue.Dequeue();
         var index = Index;
+        var linkedAt = _linked.TryGetValue(song.Id, out var l) ? l.FetchedAt : (DateTime?)null;
         DownloadingId = song.Id;
         Progress = 0;
         _current = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -290,6 +320,22 @@ public sealed class SongCatalog : IDisposable
             DownloadDone result;
             try
             {
+                if (linkedAt is { } at && DateTime.UtcNow - at > LinkedUrlsFreshFor && RefetchLinked is { } refetch)
+                {
+                    var fresh = await refetch(song, token);
+                    if (!SourceSong.SameFiles(song, fresh))
+                    {
+                        throw new InvalidDataException("The song changed on the website since you opened it. Open its link again.");
+                    }
+
+                    song = fresh;
+                }
+
+                if (index == null && !HasOwnUrls(song))
+                {
+                    throw new InvalidDataException("The song list isn't loaded yet.");
+                }
+
                 await InstallAsync(index, song, token);
                 result = new DownloadDone(song, true, "");
                 GD.Print($"[catalog] installed {song.Id}");
@@ -318,7 +364,7 @@ public sealed class SongCatalog : IDisposable
         });
     }
 
-    private async Task InstallAsync(CatalogIndex index, CatalogSong song, CancellationToken token)
+    private async Task InstallAsync(CatalogIndex? index, CatalogSong song, CancellationToken token)
     {
         var dir = DirOf(song.Id);
         Directory.CreateDirectory(dir);
@@ -329,7 +375,7 @@ public sealed class SongCatalog : IDisposable
             var dest = System.IO.Path.Combine(dir, CatalogSong.LocalName(file));
             if (!FileCheck.Matches(dest, file.Size, file.Sha256))
             {
-                await DownloadFileAsync(index.UrlOf(file), file, dest, read => Progress = (float)((before + read) / (double)total), token);
+                await DownloadFileAsync(file.Url is { Length: > 0 } own ? own : index!.UrlOf(file), file, dest, read => Progress = (float)((before + read) / (double)total), token);
             }
 
             before += file.Size;

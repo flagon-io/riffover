@@ -15,6 +15,25 @@ public sealed record CatalogLicense
     [JsonPropertyName("id")] public string Id { get; init; } = "";
     [JsonPropertyName("name")] public string Name { get; init; } = "";
     [JsonPropertyName("url")] public string Url { get; init; } = "";
+
+    /// <summary>
+    /// Creative Commons, CC0 or public domain, judged from the license id alone ("cc-by-sa-3.0",
+    /// "CC0-1.0", "cc-pdm-1.0", "public-domain"…): files under these are free to download and keep.
+    /// </summary>
+    [JsonIgnore] public bool FreeToKeep => IsFreeToKeep(Id);
+
+    public static bool IsFreeToKeep(string? id)
+    {
+        var x = (id ?? "").Trim().ToLowerInvariant();
+        return x.StartsWith("cc0", StringComparison.Ordinal) || x.StartsWith("cc-", StringComparison.Ordinal)
+            || x is "pd" or "public-domain" or "publicdomain" or "pdm";
+    }
+
+    /// <summary>The badge for a free-to-keep license: "Creative Commons: free to download and keep" (or public domain).</summary>
+    [JsonIgnore]
+    public string KeepBadge => !FreeToKeep ? ""
+        : Id.Trim().ToLowerInvariant() is "pd" or "public-domain" or "publicdomain" or "pdm" or "cc-pdm-1.0" ? "Public domain: free to download and keep"
+        : "Creative Commons: free to download and keep";
 }
 
 /// <summary>One file of a catalog song: its path relative to the catalog's base, size and SHA-256.</summary>
@@ -23,6 +42,15 @@ public sealed record CatalogFile
     [JsonPropertyName("path")] public string Path { get; init; } = "";
     [JsonPropertyName("size")] public long Size { get; init; }
     [JsonPropertyName("sha256")] public string Sha256 { get; init; } = "";
+
+    /// <summary>
+    /// Where to download it from, when it isn't under the catalog's base: community songs opened from a
+    /// riffover:// link list short-lived signed URLs here (see <see cref="SourceSong"/>). Never saved
+    /// with an installed song.
+    /// </summary>
+    [JsonPropertyName("url")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Url { get; init; }
 }
 
 /// <summary>
@@ -107,6 +135,11 @@ public sealed record CatalogSong
     /// <summary>The chart was made by Riffover's charter, not by hand.</summary>
     [JsonIgnore] public bool ChartIsGenerated => string.Equals(Chart?.Origin, CatalogChartInfo.Generated, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Who made the chart, when the listing says (community uploads do).</summary>
+    [JsonPropertyName("chartAuthor")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ChartBy { get; init; }
+
     /// <summary>Total download size of every file.</summary>
     [JsonIgnore] public long TotalSize => Files.Values.Sum(f => f.Size);
 
@@ -116,6 +149,7 @@ public sealed record CatalogSong
     /// <summary>Who made the chart, for its provenance: Riffover's charter, or the pack it came from.</summary>
     [JsonIgnore]
     public string ChartAuthor => ChartIsGenerated ? "Riffover charter"
+        : ChartBy is { Length: > 0 } by ? by
         : Source.Contains("Frets on Fire", StringComparison.OrdinalIgnoreCase) ? "Frets on Fire pack" : Artist;
 }
 
@@ -138,7 +172,7 @@ public sealed record CatalogIndex
     private static readonly Regex Hex64 = new("^[0-9a-fA-F]{64}$", RegexOptions.CultureInvariant);
 
     /// <summary>The URL a file downloads from: the catalog's base plus the file's path.</summary>
-    public string UrlOf(CatalogFile file) => Base.TrimEnd('/') + "/" + file.Path.TrimStart('/');
+    public string UrlOf(CatalogFile file) => file.Url is { Length: > 0 } url ? url : Base.TrimEnd('/') + "/" + file.Path.TrimStart('/');
 
     /// <summary>Parse catalog.json. Throws <see cref="InvalidDataException"/> when it isn't a catalog this build can read.</summary>
     public static CatalogIndex Parse(string json)
@@ -169,9 +203,14 @@ public sealed record CatalogIndex
         }
 
         var seen = new HashSet<string>();
-        var songs = index.Songs.Where(s => IsValid(s) && seen.Add(s.Id)).ToList();
+        // Catalog files always come from the catalog's own base, never from a URL of their own.
+        var songs = index.Songs.Where(s => IsValid(s) && seen.Add(s.Id)).Select(WithoutUrls).ToList();
         return index with { Songs = songs };
     }
+
+    /// <summary>The song with every file's download URL dropped: what an installed song keeps.</summary>
+    public static CatalogSong WithoutUrls(CatalogSong s) =>
+        s.Files.Values.Any(f => f.Url != null) ? s with { Files = s.Files.ToDictionary(kv => kv.Key, kv => kv.Value with { Url = null }) } : s;
 
     /// <summary>A song the game can safely install: safe id and file names, the three files it needs, sizes and hashes present.</summary>
     public static bool IsValid(CatalogSong s)
@@ -237,7 +276,7 @@ public static class SongInstall
     public static string ManifestPath(string dir) => Path.Combine(dir, ManifestName);
 
     public static void WriteManifest(string dir, CatalogSong song) =>
-        File.WriteAllText(ManifestPath(dir), JsonSerializer.Serialize(song, Indented));
+        File.WriteAllText(ManifestPath(dir), JsonSerializer.Serialize(CatalogIndex.WithoutUrls(song), Indented));
 
     /// <summary>The installed song in a folder, or null when it isn't a complete install.</summary>
     public static CatalogSong? ReadManifest(string dir)
