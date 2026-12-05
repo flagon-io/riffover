@@ -12,7 +12,7 @@ async function image(file: string) {
   "use cache";
   cacheLife("max");
   if (!listImages().includes(file)) return null;
-  return new Uint8Array(await readFile(path.join(DOCS_DIR, "images", file)));
+  return new Uint8Array(await readFile(/*turbopackIgnore: true*/ path.join(DOCS_DIR, "images", file)));
 }
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {

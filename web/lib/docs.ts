@@ -22,6 +22,10 @@ import { site } from "./site";
  *
  * A doc is published when it starts with a YAML frontmatter block (title, description, section, order). A doc
  * without one stays in the repo only, and so does one with `publish: false`. See docs/README.md.
+ *
+ * The files are read while the site builds (every docs page is prerendered), never on a request: the reads are
+ * marked turbopackIgnore so the build doesn't trace the whole project into the server bundle. On a server with no
+ * docs folder, the loaders return nothing and unknown pages 404.
  */
 
 export const DOCS_DIR = path.join(process.cwd(), "..", "docs");
@@ -99,13 +103,13 @@ const isDocFile = (name: string) => /\.md$/i.test(name) && name.toLowerCase() !=
 export function listDocs(dir = DOCS_DIR): DocMeta[] {
   let names: string[];
   try {
-    names = readdirSync(dir);
+    names = readdirSync(/*turbopackIgnore: true*/ dir);
   } catch {
     return [];
   }
   const docs = names
     .filter(isDocFile)
-    .map((file) => readMeta(file, readFileSync(path.join(dir, file), "utf8")))
+    .map((file) => readMeta(file, readFileSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, file), "utf8")))
     .filter((d): d is DocMeta => d !== null);
   return sortDocs(docs);
 }
@@ -143,7 +147,7 @@ export const imageTypes: Record<string, string> = {
 
 export function listImages(dir = DOCS_DIR): string[] {
   try {
-    return readdirSync(path.join(dir, "images")).filter((n) => /^[\w.-]+$/.test(n) && imageTypes[n.split(".").pop()!.toLowerCase()]);
+    return readdirSync(/*turbopackIgnore: true*/ path.join(dir, "images")).filter((n) => /^[\w.-]+$/.test(n) && imageTypes[n.split(".").pop()!.toLowerCase()]);
   } catch {
     return [];
   }
@@ -280,7 +284,7 @@ export async function loadDoc(slug: string, dir = DOCS_DIR): Promise<Doc | null>
   const docs = listDocs(dir);
   const meta = docs.find((d) => d.slug === slug);
   if (!meta) return null;
-  const source = readFileSync(path.join(dir, meta.file), "utf8");
+  const source = readFileSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, meta.file), "utf8");
   const rendered = await renderMarkdown(source, new Set(docs.map((d) => d.slug)));
   return { ...meta, ...rendered, heading: rendered.heading || meta.title };
 }
