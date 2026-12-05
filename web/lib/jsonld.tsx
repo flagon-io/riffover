@@ -79,7 +79,7 @@ export function breadcrumbs(trail: { name: string; path: string }[]): Thing {
   };
 }
 
-export function techArticle(a: { path: string; headline: string; description: string; section: string }): Thing {
+export function techArticle(a: { path: string; headline: string; description: string; section: string; image?: string }): Thing {
   return {
     "@type": "TechArticle",
     headline: a.headline,
@@ -87,7 +87,7 @@ export function techArticle(a: { path: string; headline: string; description: st
     articleSection: a.section,
     url: abs(a.path),
     mainEntityOfPage: abs(a.path),
-    image: abs(`${a.path}/opengraph-image`),
+    image: abs(a.image ?? `${a.path}/opengraph-image`),
     inLanguage: "en",
     author: { "@id": ORG_ID },
     publisher: { "@id": ORG_ID },

@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const doc = (await getDocs()).find((d) => d.slug === slug);
   if (!doc) return {};
-  return pageMetadata({ path: `/docs/${doc.slug}`, title: `${doc.title} · Docs`, description: doc.description });
+  return pageMetadata({ path: `/docs/${doc.slug}`, title: `${doc.title} · Docs`, description: doc.description, image: `/docs/${doc.slug}/card` });
 }
 
 /** The doc reads its slug inside Suspense, so every link to /docs/… shares one App Shell (Partial Prefetching). */
@@ -128,7 +128,7 @@ async function Doc({ params }: { params: Promise<{ slug: string }> }) {
       </aside>
       <JsonLd
         data={[
-          techArticle({ path: `/docs/${doc.slug}`, headline: doc.heading, description: doc.description, section: doc.section }),
+          techArticle({ path: `/docs/${doc.slug}`, headline: doc.heading, description: doc.description, section: doc.section, image: `/docs/${doc.slug}/card` }),
           breadcrumbs([
             { name: "Docs", path: "/docs" },
             { name: doc.title, path: `/docs/${doc.slug}` },
