@@ -325,7 +325,7 @@ To put it online, run it anywhere that serves Node behind HTTPS, set `BASE_URL` 
 
 ### How players add it
 
-Players add yours by typing or pasting its base URL in Settings → SOURCES, or by opening a `riffover://add-source?url=…` link you publish. The game reads your manifest first and asks them to confirm, showing your name, description and policies. Riffover doesn't vet or approve sources: you're responsible for what yours distributes. Keep your `id`s stable, publish a content policy and honor takedown requests (they come to you, not to Riffover), and label every license honestly. The [protocol](search-protocol.md#what-a-source-is-responsible-for) has the full list, and what Riffover checks on every download.
+Players add yours by typing or pasting its base URL in Settings → DISCOVER SOURCES (`F4` in DISCOVER opens it), or by opening a `riffover://add-source?url=…` link you publish. The game reads your manifest first and asks them to confirm, showing your name, description and policies. Riffover doesn't vet or approve sources: you're responsible for what yours distributes. Keep your `id`s stable, publish a content policy and honor takedown requests (they come to you, not to Riffover), and label every license honestly. The [protocol](search-protocol.md#what-a-source-is-responsible-for) has the full list, and what Riffover checks on every download.
 
 ## Before you publish
 

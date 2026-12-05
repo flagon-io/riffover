@@ -45,7 +45,7 @@ They're plain files: back them up, move them to another PC, or open them in a te
 
 Only three things, and all are optional:
 
-- **Discover's sources.** Discover asks Riffover's listings (`api.riffover.com/discover`) and any other sources you've added, and downloads the free song list from `cdn.riffover.com`. If one can't be reached, Discover says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → SOURCES. Songs you've already downloaded keep playing.
+- **Discover's sources.** Discover asks Riffover's listings (`api.riffover.com/discover`) and any other sources you've added, and downloads the free song list from `cdn.riffover.com`. If one can't be reached, Discover says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → DISCOVER SOURCES. Songs you've already downloaded keep playing.
 - **Your account**, if you sign the game in. It uploads replays of your runs in the background so they show on your profile and the leaderboards ([accounts and scores](accounts-and-scores.md)). Your scores on this PC never depend on it: if the upload fails, Settings → ACCOUNT says so and the replays wait. If Riffover goes away, they just stay on your PC.
 - **Update checks** (dev builds). If the check fails, the game carries on with the version you have.
 

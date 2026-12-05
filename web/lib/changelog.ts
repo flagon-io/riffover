@@ -89,12 +89,12 @@ export const releases: Release[] = [
         items: [
           "Free, openly licensed songs that play inside Riffover, with their credits, plus charts other players shared.",
           "GET CHART in STUDIO: charts made for the song playing in your music app, no typing.",
-          "Add any song source in Settings → Sources, or with a riffover://add-source link. The source protocol is open.",
+          "Add any song source in Settings → Discover sources, or with a riffover://add-source link. The source protocol is open.",
           "Search that forgives typos, and browsing with just a guitar.",
           "Riffover's free songs all come with hand-made charts, and only charts that play as charted are listed.",
           "Share songs and charts on riffover.com; they're listed once they're reviewed.",
           "Says plainly when a source can't be reached; everything you already have keeps working.",
-          "Settings → Sources → LOCAL PROXY lets Discover go through a proxy on your own network (office networks, VPN tools). It's off unless you turn it on.",
+          "Settings → Discover sources → LOCAL PROXY lets Discover go through a proxy on your own network (office networks, VPN tools). It's off unless you turn it on.",
         ],
       },
       {

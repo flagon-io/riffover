@@ -53,7 +53,7 @@ The rows marked SOON are what STUDIO is growing into: **RECORD** (play over a so
 2. Pick a song from the **Free songs** row and press `Enter` to download it (a few MB).
 3. Press `Enter` again to play.
 
-If DISCOVER can't reach anything at work or behind a VPN tool, your network may send web traffic through a proxy on your own network, which DISCOVER blocks by default. Turn on **Settings → SOURCES → LOCAL PROXY** to allow it.
+If DISCOVER can't reach anything at work or behind a VPN tool, your network may send web traffic through a proxy on your own network, which DISCOVER blocks by default. Turn on **Settings → DISCOVER SOURCES → LOCAL PROXY** to allow it.
 
 ## Parts and difficulties
 
