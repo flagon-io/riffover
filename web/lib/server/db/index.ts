@@ -1,0 +1,45 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { env } from "../env";
+import { schema } from "./schema";
+
+/**
+ * The database. With DATABASE_URL: Postgres over node-postgres (Neon's pooled connection string works on
+ * Vercel). Without it (development and tests only): PGlite, Postgres compiled to WebAssembly, in
+ * PGLITE_DIR, migrated on first use. Production refuses to start without DATABASE_URL.
+ */
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+
+const globalForDb = globalThis as unknown as { riffoverDb?: Promise<Db> };
+
+export function getDb(): Promise<Db> {
+  globalForDb.riffoverDb ??= open().catch((e) => {
+    globalForDb.riffoverDb = undefined;
+    throw e;
+  });
+  return globalForDb.riffoverDb;
+}
+
+export const migrationsFolder = path.join(process.cwd(), "drizzle");
+
+async function open(): Promise<Db> {
+  const url = env.databaseUrl();
+  if (url) {
+    const { Pool } = await import("pg");
+    const { drizzle } = await import("drizzle-orm/node-postgres");
+    const pool = new Pool({ connectionString: url, max: 5 });
+    return drizzle(pool, { schema }) as unknown as Db;
+  }
+  if (env.isProd()) throw new Error("DATABASE_URL is not set. See web/.env.example.");
+
+  const { PGlite } = await import("@electric-sql/pglite");
+  const { drizzle } = await import("drizzle-orm/pglite");
+  const { migrate } = await import("drizzle-orm/pglite/migrator");
+  const dir = env.pgliteDir();
+  if (dir !== "memory://") await mkdir(path.dirname(path.resolve(dir)), { recursive: true });
+  const client = dir === "memory://" ? new PGlite() : new PGlite(path.resolve(dir));
+  const db = drizzle(client, { schema });
+  await migrate(db, { migrationsFolder });
+  return db as unknown as Db;
+}

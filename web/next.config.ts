@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   reactCompiler: true,
   poweredByHeader: false,
+  // PGlite (local dev database) loads its WebAssembly from its own package folder, so it isn't bundled.
+  serverExternalPackages: ["@electric-sql/pglite", "pg"],
   // Next's own trailing-slash redirect answers with a text body. The API must only ever answer JSON (a
   // trailing slash there is a JSON 404, per "no trailing slash"), so the site's redirect is a rule below.
   skipTrailingSlashRedirect: true,
