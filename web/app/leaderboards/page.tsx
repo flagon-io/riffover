@@ -21,6 +21,15 @@ export const instant = false;
 type Params = { period?: string; instrument?: string };
 
 const INSTRUMENTS = ["guitar", "bass", "rhythm", "keys", "drums"] as const;
+/*
+ * Each list holds a fixed number of fixed-height rows, and reserves room for all of them even when it has fewer (or
+ * none), so the skeletons below can be exactly its size and nothing moves when the numbers arrive.
+ */
+type List = { rows: number; rowHeight: number };
+const TRENDING: List = { rows: 10, rowHeight: 56 };
+const LATEST: List = { rows: 12, rowHeight: 68 };
+const listHeight = (l: List) => ({ minHeight: l.rows * l.rowHeight });
+const rowHeight = (l: List) => ({ height: l.rowHeight });
 const PERIOD_LABEL: Record<TrendingPeriod, string> = { week: "This week", month: "This month", year: "This year", all: "All time" };
 
 export default function LeaderboardsPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -43,10 +52,10 @@ export default function LeaderboardsPage({ searchParams }: { searchParams: Promi
           <Totals />
         </Suspense>
         <div className="mt-14 grid gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-          <Suspense fallback={<ListSkeleton title="Trending" rows={10} filters={<FiltersSkeleton />} />}>
+          <Suspense fallback={<ListSkeleton title="Trending" list={TRENDING} filters={<FiltersSkeleton />} />}>
             <Trending searchParams={searchParams} />
           </Suspense>
-          <Suspense fallback={<ListSkeleton title="Latest runs" rows={12} />}>
+          <Suspense fallback={<ListSkeleton title="Latest runs" list={LATEST} />}>
             <Latest />
           </Suspense>
         </div>
@@ -131,7 +140,7 @@ async function Trending({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const period: TrendingPeriod = (TRENDING_PERIODS as readonly string[]).includes(params.period ?? "") ? (params.period as TrendingPeriod) : "week";
   const instrument = (INSTRUMENTS as readonly string[]).includes(params.instrument ?? "") ? params.instrument! : null;
-  const rows = await trendingSongs(period, instrument, 10);
+  const rows = await trendingSongs(period, instrument, TRENDING.rows);
   return (
     <section>
       <Heading title="Trending">
@@ -156,13 +165,15 @@ async function Trending({ searchParams }: { searchParams: Promise<Params> }) {
         </nav>
       </Heading>
       {rows.length === 0 ? (
-        <p className="border-b border-white/[0.08] py-5 text-white/60">No verified runs in this period yet.</p>
+        <div style={listHeight(TRENDING)}>
+          <p className="border-b border-white/[0.08] py-5 text-white/60">No verified runs in this period yet.</p>
+        </div>
       ) : (
-        <ol>
+        <ol style={listHeight(TRENDING)}>
           {rows.map((r, i) => {
             const to = songHref(r.songRef);
             return (
-              <li key={`${r.songRef}-${r.title}`} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-white/[0.08] py-3">
+              <li key={`${r.songRef}-${r.title}`} style={rowHeight(TRENDING)} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-white/[0.08]">
                 <span className="font-display text-2xl leading-none text-white/60">{i + 1}</span>
                 <p className="min-w-0 truncate font-semibold">
                   {to ? (
@@ -188,20 +199,22 @@ async function Trending({ searchParams }: { searchParams: Promise<Params> }) {
 
 async function Latest() {
   await connection();
-  const plays = await latestPlays(12);
+  const plays = await latestPlays(LATEST.rows);
   return (
     <section>
       <Heading title="Latest runs">
         <p className="mt-3 flex h-8 items-center font-mono text-[11px] tracking-[0.14em] text-white/60 uppercase">Newest verified scores on ranked charts</p>
       </Heading>
       {plays.length === 0 ? (
-        <p className="border-b border-white/[0.08] py-5 text-white/60">No verified runs yet.</p>
+        <div style={listHeight(LATEST)}>
+          <p className="border-b border-white/[0.08] py-5 text-white/60">No verified runs yet.</p>
+        </div>
       ) : (
-        <ul>
+        <ul style={listHeight(LATEST)}>
           {plays.map((v) => {
             const to = songHref(v.songRef);
             return (
-              <li key={v.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-white/[0.08] py-3">
+              <li key={v.id} style={rowHeight(LATEST)} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-white/[0.08]">
                 <div className="min-w-0">
                   <p className="truncate font-semibold">
                     <Link href={`/u/${v.username}`} className="hover:text-amber">
@@ -254,13 +267,13 @@ function FiltersSkeleton() {
   );
 }
 
-function ListSkeleton({ title, rows, filters }: { title: string; rows: number; filters?: ReactNode }) {
+function ListSkeleton({ title, list, filters }: { title: string; list: List; filters?: ReactNode }) {
   return (
     <section>
       <Heading title={title}>{filters ?? <div className="mt-3 h-8" />}</Heading>
       <Loading label={`Loading ${title.toLowerCase()}…`}>
-        {Array.from({ length: rows }, (_, n) => (
-          <div key={n} className="flex h-[61px] items-center border-b border-white/[0.08]">
+        {Array.from({ length: list.rows }, (_, n) => (
+          <div key={n} style={rowHeight(list)} className="flex items-center border-b border-white/[0.08]">
             <SkeletonLine className="font-semibold" width="60%" />
           </div>
         ))}
