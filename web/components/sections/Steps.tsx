@@ -12,28 +12,28 @@ export default function Steps({ as = "h2" }: { as?: HeadingLevel }) {
       <p className="reveal mx-auto mt-6 max-w-2xl text-center text-base leading-relaxed text-neutral-700 sm:text-lg">{stepsIntro}</p>
       <ol className="mx-auto mt-12 grid max-w-6xl gap-6 sm:mt-16 md:grid-cols-3">
         {steps.map((s, i) => (
-          <li key={s.title} className="reveal group flex flex-col overflow-hidden cut-xl bg-neutral-950 text-white">
+          // From md up the cards share row tracks (subgrid), so each row (picture, number, title, body, points)
+          // lines up across all three, and the rule above the points sits at one height.
+          <li key={s.title} className="reveal group flex flex-col overflow-hidden cut-xl bg-neutral-950 text-white md:row-span-5 md:grid md:grid-rows-subgrid md:gap-0">
             <div className="relative aspect-[4/3] overflow-hidden border-b border-white/10 bg-[radial-gradient(80%_70%_at_50%_100%,#22163a,#0b0812)]">
               {visuals[i]}
             </div>
-            <div className="flex flex-1 flex-col p-6 sm:p-7">
-              <div className="flex items-baseline gap-3">
-                <span className="font-display text-5xl leading-none" style={{ color: laneColors[i * 2] }}>
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/50">{s.kicker}</span>
-              </div>
-              <Title className="mt-4 text-2xl font-bold uppercase tracking-tight">{s.title}</Title>
-              <p className="mt-3 leading-relaxed text-white/75">{s.body}</p>
-              <ul className="mt-5 space-y-2 border-t border-white/10 pt-5 text-sm leading-snug text-white/60">
-                {s.points.map((pt) => (
-                  <li key={pt} className="flex gap-2.5">
-                    <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: laneColors[i * 2] }} />
-                    {pt}
-                  </li>
-                ))}
-              </ul>
+            <div className="flex items-baseline gap-3 px-6 pt-6 sm:px-7 sm:pt-7">
+              <span className="font-display text-5xl leading-none" style={{ color: laneColors[i * 2] }}>
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/60">{s.kicker}</span>
             </div>
+            <Title className="mt-4 px-6 text-2xl font-bold uppercase tracking-tight sm:px-7">{s.title}</Title>
+            <p className="mt-3 px-6 leading-relaxed text-white/75 sm:px-7">{s.body}</p>
+            <ul className="mx-6 mt-5 mb-6 space-y-2 self-start border-t border-white/10 pt-5 text-sm leading-snug text-white/60 sm:mx-7 sm:mb-7">
+              {s.points.map((pt) => (
+                <li key={pt} className="flex gap-2.5">
+                  <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 rounded-full" style={{ background: laneColors[i * 2] }} />
+                  {pt}
+                </li>
+              ))}
+            </ul>
           </li>
         ))}
       </ol>
