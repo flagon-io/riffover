@@ -109,7 +109,8 @@ public partial class Main
             _ => "",
         };
         m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "DISCOVER SOURCES" : "";
-        m.StudioPage = tool?.Label ?? (_phase == Phase.Studio && _studioLearn ? "LEARN" : "");
+        m.StudioPage = tool?.Label ?? (_phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "NEW CHART" : "");
+        m.StudioMade = _phase == Phase.Studio && _studioTool == null && _studioMade != null;
         m.StudioLearn = _phase == Phase.Studio && _studioLearn;
         m.StudioPageTagline = tool?.Tagline ?? "";
         m.StudioPageHint = tool?.Hint ?? "";
@@ -218,7 +219,7 @@ public partial class Main
         {
             Phase.Menu => guitar ? "Strum ▲▼ choose · Green select" : "↑↓ choose · Enter select · F11 fullscreen",
             Phase.Studio => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
-            Phase.Setlist => guitar ? "Strum ▲▼ choose · Green play · Red back · Orange sort · Start re-learn · Select forget" : "↑↓ choose · Enter play · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
+            Phase.Setlist => guitar ? "Strum ▲▼ choose · Green play · Red back · Orange sort · Start auto chart · Select forget" : "↑↓ choose · Enter play · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
             Phase.Part => _partStep == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
@@ -275,8 +276,8 @@ public partial class Main
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Setlist => guitar
-                ? new[] { P("strum", "Choose"), P("green", "Play"), P("orange", "Sort"), P("start", "Re-learn"), P("select", "Forget"), P("red", "Back") }
-                : new[] { P("↑↓", "Choose"), P("Enter", "Play"), P("Tab", "Sort"), P("F5", "Re-learn"), P("F6", "Export chart"), P("Del", "Forget"), P("Esc", "Back") },
+                ? new[] { P("strum", "Choose"), P("green", "Play"), P("orange", "Sort"), P("start", "Auto chart"), P("select", "Forget"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Play"), P("Tab", "Sort"), P("F5", "Auto chart"), P("F6", "Export chart"), P("Del", "Forget"), P("Esc", "Back") },
             Phase.Part when _partStep == 0 => guitar
                 ? new[] { P("yellow/blue", "Instrument"), P("green", "Pick"), P("red", "Back") }
                 : new[] { P("◀▶", "Instrument"), P("Enter", "Pick"), P("Esc", "Back") },
@@ -373,7 +374,7 @@ public partial class Main
             var added = s.Imported ? "IMPORTED" : "LEARNED";
             var meta = downloaded != null
                 ? $"{s.Bpm:0} BPM  ·  {length}  ·  FREE SONG  ·  {downloaded.License.Name}"
-                : $"{s.Bpm:0} BPM  ·  {length}  ·  {added} {s.LearnedAt.ToLocalTime():MMM d}{(s.OldChart ? "  ·  OLD CHART, RE-LEARN FOR A BETTER ONE" : "")}";
+                : $"{s.Bpm:0} BPM  ·  {length}  ·  {added} {s.LearnedAt.ToLocalTime():MMM d}{(s.OldChart ? "  ·  OLD CHART, AUTO CHART IT AGAIN" : "")}";
             var third = downloaded != null
                 ? (downloaded.License.Name.ToUpperInvariant(), "LICENSE")
                 : (s.LearnedAt.ToLocalTime().ToString("MMM d").ToUpperInvariant(), added);
@@ -381,7 +382,7 @@ public partial class Main
                 s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null, downloaded == null && ImportedStemsFor(s) != null)
             {
                 Stats = new[] { ($"{s.Bpm:0}", "BPM"), (length, "LENGTH"), third },
-                Note = downloaded != null ? "" : s.OldChart ? "OLD CHART: RE-LEARN FOR A BETTER ONE" : "",
+                Note = downloaded != null ? "" : s.OldChart ? "OLD CHART: AUTO CHART IT AGAIN" : "",
             };
         }
         else

@@ -97,7 +97,7 @@ public static class Instruments
     public static (string Short, string Long) Explain(PartState state, InstrumentInfo info) => state switch
     {
         PartState.ComingSoon => ("COMING SOON", info.Soon ?? $"{info.Name} is coming."),
-        PartState.ChartTooOld => ("RE-LEARN TO ADD", $"This song was charted before Riffover charted {info.Name.ToLowerInvariant()}. Re-learn it (F5 in the setlist) to add the part; your scores stay."),
+        PartState.ChartTooOld => ("AUTO CHART TO ADD", $"This song was charted before Riffover charted {info.Name.ToLowerInvariant()}. Auto chart it again (F5 in the setlist) to add the part; your scores stay."),
         PartState.NotInChart when info.ChartedSince == null => ("NOT IN THIS CHART", $"Riffover's charter doesn't write {info.Name.ToLowerInvariant()}; it comes with imported charts that have it."),
         PartState.NotInChart => ("NOT IN THIS CHART", $"This chart has no {info.Name.ToLowerInvariant()} part."),
         _ => ("", ""),

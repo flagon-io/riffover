@@ -55,16 +55,26 @@ public partial class Hud
         _studioList.Apply(m.Menu, m.MenuIndex);
         var page = m.StudioPage;
         _studioTitle.Text = page.Length > 0 ? page : "STUDIO";
-        _studioEyebrow.Text = m.StudioLearn ? "STUDIO" : page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
+        _studioEyebrow.Text = m.StudioMade ? "STUDIO  ·  NEW CHART  ·  READY"
+            : m.StudioLearn ? "STUDIO" : page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
         var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
         if (selected?.Badge == MenuItem.ComingSoon)
         {
             // A coming-soon tool or step: the card shows its plan.
             _npEyebrow.Text = "COMING SOON";
             _npTitle.Text = selected.Label;
-            _npArtist.Text = page.Length > 0 ? $"Part of {page}" : "Being built for STUDIO";
+            _npArtist.Text = m.StudioMade ? "What's next for this chart" : m.StudioLearn ? "Part of NEW CHART" : page.Length > 0 ? $"Part of {page}" : "Being built for STUDIO";
             SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
             _npHint.Text = selected.Hint;
+        }
+        else if (m.StudioMade)
+        {
+            // A chart was just made: it's in the setlist; the card says so and what the selected choice does.
+            _npEyebrow.Text = "CHARTED";
+            _npTitle.Text = page;
+            _npArtist.Text = "In your setlist on all four difficulties";
+            SetStatus(_npDot, _npStatus, "READY TO PLAY", Brand.Green.Lightened(0.3f));
+            _npHint.Text = selected?.Hint.Length > 0 ? selected.Hint : "Back to NEW CHART.";
         }
         else if (m.StudioLearn)
         {
@@ -86,11 +96,11 @@ public partial class Hud
         }
         else
         {
-            // STUDIO's own menu: what LEARN does. What's playing stays on LEARN's page.
+            // STUDIO's own menu: what NEW CHART does. What's playing stays on NEW CHART's page.
             _npEyebrow.Text = "STUDIO";
-            _npTitle.Text = "LEARN";
+            _npTitle.Text = "NEW CHART";
             _npArtist.Text = "Chart any song in one listen";
-            SetStatus(_npDot, _npStatus, "LISTENS ONLY WHEN YOU START", Brand.Green.Lightened(0.3f));
+            SetStatus(_npDot, _npStatus, "LISTENS ONLY WHEN YOU CHOOSE", Brand.Green.Lightened(0.3f));
             _npHint.Text = Riffover.Main.LearnOverview;
         }
     }
@@ -123,12 +133,12 @@ public partial class Hud
             else if (m.Learned)
             {
                 SetStatus(_npDot, _npStatus, m.BestLine.Length > 0 ? $"IN YOUR SETLIST  ·  {m.BestLine}" : "IN YOUR SETLIST  ·  NOT PLAYED YET", Brand.Green.Lightened(0.3f));
-                _npHint.Text = "It's in your setlist: PLAY it from the main menu. RE-LEARN charts it again (your scores stay).";
+                _npHint.Text = "It's in your setlist: PLAY it from the main menu. AUTO CHART AGAIN charts it once more (your scores stay).";
             }
             else
             {
                 SetStatus(_npDot, _npStatus, "NOT LEARNED YET", Brand.AmberHot);
-                _npHint.Text = $"Choose START: Riffover rewinds it and listens once, all the way through (only {app}'s audio), then builds the chart.";
+                _npHint.Text = $"Choose AUTO CHART: Riffover rewinds it and listens once, all the way through (only {app}'s audio), then builds the chart.";
             }
         }
         else
@@ -137,7 +147,7 @@ public partial class Hud
             _npTitle.Text = "Nothing playing";
             _npArtist.Text = "Start any song in your music app.";
             SetStatus(_npDot, _npStatus, "WAITING FOR A SONG", Brand.Faint);
-            _npHint.Text = "Play any song in your music app and it shows up here. Choose START when you're ready.";
+            _npHint.Text = "Play any song in your music app and it shows up here. Choose AUTO CHART when you're ready.";
         }
     }
 }

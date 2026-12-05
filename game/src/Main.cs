@@ -16,7 +16,7 @@ namespace Riffover;
 /// <summary>
 /// The show runner. Menus (main, setlist, settings) lead into one of two flows:
 ///
-///   LEARN: now-playing track → rewind → Learning (listen to the whole song) → Analyzing → menu
+///   AUTO CHART (STUDIO → NEW CHART): now-playing track → rewind → Learning (listen to the whole song) → Analyzing → menu
 ///   PLAY:  Intro (pause the app, rewind, count-in, play) → Playing ⇄ Paused → Results
 ///
 /// Your music app is the jukebox: whichever app Windows' media controls show (or the one pinned
@@ -795,7 +795,15 @@ public partial class Main : Node
         _phase = Phase.Studio;
         _studioTool = null;
         _studioLearn = true;
+        _studioMade = null;
         _menuSel.Remove(Phase.Studio);
+    }
+
+    /// <summary>A chart was just made: STUDIO's "what next" page for it (PLAY IT, AUTO CHART AGAIN, and what's coming).</summary>
+    private void EnterStudioMade(string title, string toast, string sub)
+    {
+        EnterStudio(toast, sub);
+        _studioMade = (_songKey, title);
     }
 
     // --- Learning ------------------------------------------------------------
@@ -924,7 +932,7 @@ public partial class Main : Node
 
             if (changedTrack)
             {
-                EnterStudio("Song changed", "Choose LEARN again on the song you want.");
+                EnterStudio("Song changed", "Choose AUTO CHART again on the song you want.");
             }
             else if (snap.State == PlaybackState.Playing && PositionNow(snap) <= RewindToleranceSec && now - _rewindAt > 0.25)
             {
@@ -932,7 +940,7 @@ public partial class Main : Node
             }
             else if (now - _rewindAt > RewindGiveUpSec)
             {
-                EnterStudio($"Couldn't rewind “{_songSnap.Title}”", $"Restart it in {AppLabel(_songSnap)} from the beginning, then choose START.");
+                EnterStudio($"Couldn't rewind “{_songSnap.Title}”", $"Restart it in {AppLabel(_songSnap)} from the beginning, then choose AUTO CHART.");
             }
 
             return;
@@ -987,7 +995,7 @@ public partial class Main : Node
             }
             else if (now - _notPlayingSince > 1.0)
             {
-                CancelLearning("Paused while learning", "Choose LEARN again and let it play all the way through.");
+                CancelLearning("Paused while learning", "Choose AUTO CHART again and let it play all the way through.");
             }
 
             return;
@@ -1046,12 +1054,12 @@ public partial class Main : Node
         if (result.Ok && request.Source.App == CatalogAppName)
         {
             _libraryDirty = true;
-            EnterMenu($"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter replaced the one it came with (scores stay). DISCOVER can put that chart back.");
+            EnterStudioMade(request.Title, $"Charted “{Short(request.Title)}”!", "A fresh chart from Riffover's charter replaced the one it came with (scores stay). DISCOVER can put that chart back.");
         }
         else if (result.Ok)
         {
             _libraryDirty = true;
-            EnterMenu($"Learned “{Short(request.Title)}”!", "It's in your setlist on all four difficulties. Choose PLAY to rock it.");
+            EnterStudioMade(request.Title, $"Charted “{Short(request.Title)}”!", "It's in your setlist on all four difficulties. PLAY IT now, or AUTO CHART AGAIN for another version.");
         }
         else
         {

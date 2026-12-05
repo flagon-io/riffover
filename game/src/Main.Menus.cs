@@ -127,11 +127,12 @@ public partial class Main
         _phase = Phase.Studio;
         _studioTool = null;
         _studioLearn = false;
+        _studioMade = null;
         _menuSel.Remove(Phase.Studio);
     }
 
     /// <summary>
-    /// STUDIO: making charts for songs Riffover doesn't know. LEARN (or RE-LEARN) what's playing in the music app, or GET
+    /// STUDIO: making charts for songs Riffover doesn't know. NEW CHART: AUTO CHART what's playing in the music app, or GET
     /// CHART when a source already has one. Only here does Riffover show and act on what the music app is playing.
     /// </summary>
     private List<MenuEntry> StudioMenu(MediaSnapshot snap)
@@ -141,19 +142,25 @@ public partial class Main
             return StudioToolMenu(open);
         }
 
+        if (_studioMade is { } made)
+        {
+            return MadeMenu(made.Key, made.Title, snap);
+        }
+
         if (_studioLearn)
         {
             return LearnMenu(snap);
         }
 
-        // LEARN opens its page: what's playing, and START when you're ready. Nothing is listened to from here.
+        // NEW CHART opens its page: what's playing, and AUTO CHART when you're ready. Nothing is listened to from here.
         var list = new List<MenuEntry>
         {
-            new("learn", new MenuItem("LEARN", Hint: LearnOverview), OpenLearnPage),
+            new("new", new MenuItem("NEW CHART", Hint: LearnOverview), OpenLearnPage),
         };
 
         // What STUDIO is growing into: selectable, so each says what it will do, and choosing one opens its plan.
-        foreach (var tool in StudioSoon)
+        // RECORD lives on NEW CHART's page, next to AUTO CHART.
+        foreach (var tool in StudioSoon.Where(t => t.Id != "record"))
         {
             list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, Hint: tool.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool(tool.Id)));
         }
@@ -162,9 +169,9 @@ public partial class Main
         return list;
     }
 
-    /// <summary>What LEARN does, for STUDIO's side card while the LEARN row is selected.</summary>
+    /// <summary>What NEW CHART does, for STUDIO's side card while its row is selected.</summary>
     public const string LearnOverview =
-        "Play any song in your music app, then open LEARN: it shows what's playing, and nothing happens until you choose START. Riffover rewinds the song, listens once, and charts it for guitar and drums.";
+        "Play any song in your music app, then open NEW CHART: it shows what's playing, and nothing happens until you choose. AUTO CHART rewinds the song, listens once and charts it for guitar and drums; run it again whenever you like for another version. Soon you'll RECORD your own, too.";
 
     /// <summary>STUDIO's LEARN page is open: the song the music app is playing, START, and GET CHART when a source has one.</summary>
     private bool _studioLearn;
@@ -173,6 +180,48 @@ public partial class Main
     {
         _studioLearn = true;
         _menuSel.Remove(Phase.Studio);
+    }
+
+    /// <summary>The chart just made in STUDIO (its song key and title): its "what next" page is open.</summary>
+    private (string Key, string Title)? _studioMade;
+
+    /// <summary>What next for a chart just made: play it, chart it again, or (soon) record over it, edit it, manage its versions.</summary>
+    private List<MenuEntry> MadeMenu(string key, string title, MediaSnapshot snap)
+    {
+        var list = new List<MenuEntry>();
+        if (_library.FirstOrDefault(s => s.TrackKey == key) is { } song)
+        {
+            list.Add(new MenuEntry("play", new MenuItem("PLAY IT", Hint: $"Pick your part and difficulty, and play “{Short(title)}” along with your music app."),
+                () => EnterPartSelect(song, Phase.Studio)));
+        }
+        else
+        {
+            list.Add(new MenuEntry("play", new MenuItem("PLAY IT", Hint: "Adding it to your setlist…", Enabled: false)));
+        }
+
+        if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == key)
+        {
+            list.Add(RelearnEntry(snap) with { Id = "again" });
+        }
+        else
+        {
+            list.Add(new MenuEntry("again", new MenuItem("AUTO CHART AGAIN", Hint: $"Play “{Short(title)}” in your music app to chart it again.", Enabled: false)));
+        }
+
+        (string Id, string Label, string Hint)[] soon =
+        {
+            ("over", "RECORD OVER IT", "Play along with this chart and replace the parts you'd play differently: punch in on just a section, or record the whole thing. The result is a new version."),
+            ("edit", "EDIT IT", "Open this version in the chart editor: fix notes with your mouse or guitar, then test it from any spot. Saving makes a new version."),
+            ("versions", "VERSIONS", "Every version of this song's chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."),
+            ("publish", "PUBLISH", "Signed in, put this version on DISCOVER with your name on it (the chart only, never the audio). It stays private until you do, and you can publish a newer version whenever you like."),
+        };
+        foreach (var (id, label, hint) in soon)
+        {
+            list.Add(new MenuEntry(id, new MenuItem(label, Hint: hint, Badge: MenuItem.ComingSoon), () => Toast($"{label} is coming soon", "Being built for STUDIO.")));
+        }
+
+        list.Add(new MenuEntry("done", new MenuItem("DONE"), () => Back()));
+        return list;
     }
 
     /// <summary>LEARN's page. Learning starts only from START here, so it's always on purpose.</summary>
@@ -187,21 +236,24 @@ public partial class Main
 
         if (!snap.HasTrack)
         {
-            list.Add(new MenuEntry("start", new MenuItem("START", Hint: "Play any song in your music app and it shows up here, ready to learn.", Enabled: false)));
+            list.Add(new MenuEntry("autochart", new MenuItem("AUTO CHART", Hint: "Play any song in your music app and it shows up here, ready to chart.", Enabled: false)));
         }
         else if (!snap.TimelineOk)
         {
-            list.Add(new MenuEntry("start", new MenuItem("START", Hint: $"{NoTimelineTitle(snap)}. {NoTimelineHint}", Enabled: false)));
+            list.Add(new MenuEntry("autochart", new MenuItem("AUTO CHART", Hint: $"{NoTimelineTitle(snap)}. {NoTimelineHint}", Enabled: false)));
         }
         else if (_learnedKeys.Contains(KeyOf(snap)))
         {
-            list.Add(RelearnEntry(snap) with { Id = "start" });
+            list.Add(RelearnEntry(snap) with { Id = "autochart" });
         }
         else
         {
-            list.Add(new MenuEntry("start", new MenuItem("START",
-                Hint: $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {AppLabel(snap)}'s audio), then charts it."), () => LearnCurrent(snap)));
+            list.Add(new MenuEntry("autochart", new MenuItem("AUTO CHART",
+                Hint: $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {AppLabel(snap)}'s audio), then charts it for guitar and drums."), () => LearnCurrent(snap)));
         }
+
+        var record = StudioSoon.First(t => t.Id == "record");
+        list.Add(new MenuEntry("record", new MenuItem(record.Label, Hint: record.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool("record")));
 
         // Charts on Discover for what's playing, when it isn't in the setlist yet (Main.Discover.cs). Never waits for the sources.
         if (snap.HasTrack && FindSong(snap) == null && MatchesFor(snap) is { Count: > 0 } matches)
@@ -251,25 +303,18 @@ public partial class Main
                 ("DIFFICULTIES", "Write Expert, then make Hard, Medium and Easy from it, and fix any of them by hand."),
                 ("TEST FROM HERE", "One press drops you on stage at the cursor, and you're back where you were when you stop."),
             }),
-        new("versions", "TAKES & VERSIONS", "Every chart you make, with its history",
-            "Every chart you record or edit, with all its takes: compare them, pick the one you play, and go back to any of them.",
+        new("versions", "YOUR CHARTS", "Every chart you make, and every version of it",
+            "Every song you've charted in STUDIO, each with all its versions: auto charts, recorded takes and edits. Pick the one you play, clear out the ones you don't need, and publish the one you're proud of.",
             new[]
             {
-                ("YOUR CHARTS", "Every song you've recorded or edited, newest first."),
-                ("TAKES", "Each take and version of a song's chart, with when you made it and how."),
+                ("YOUR SONGS", "Every song you've charted, newest first, with how many versions each has and the space they take."),
+                ("VERSIONS", "Each version of a song's chart: when you made it, how (auto chart, a take, an edit) and which charter made it."),
+                ("USE THIS ONE", "Pick the version PLAY uses. The newest isn't always best: if a fresh auto chart came out worse, switch back."),
+                ("PLAY ANY VERSION", "Try a version on stage without making it the one you use."),
                 ("COMPARE", "Two versions side by side on the highway, with what changed marked."),
-                ("PLAY THIS ONE", "Pick which version PLAY uses for the song. Your scores stay with each version."),
-                ("GO BACK", "Bring back any earlier version. Nothing is ever thrown away unless you delete it."),
-            }),
-        new("share", "SHARE", "Your charts on DISCOVER",
-            "Put a chart you made on DISCOVER, with your name on it, for anyone to play.",
-            new[]
-            {
-                ("PICK A CHART", "Any chart or version you made in STUDIO."),
-                ("CREDITS", "Your name as the charter, and anyone who helped."),
-                ("CHECK IT", "Riffover checks the chart plays cleanly on every difficulty before it goes anywhere."),
-                ("SEND TO DISCOVER", "The chart only, never the song's audio, so it's fine for any song. It's listed once it's reviewed."),
-                ("YOUR SHARED CHARTS", "What you've shared, how it's doing, and updates when you make a new version."),
+                ("DELETE A VERSION", "Remove versions you don't want (press twice to be sure). The one you use can't be deleted."),
+                ("SPACE USED", "What each song's versions take on disk, and what deleting the old ones would free. Charts are small; nothing fills your disk without you seeing it here."),
+                ("PUBLISH", "Signed in, pick the version to put on DISCOVER with your name on it: the chart only, never the song's audio. Your versions stay private until you publish one; publish a newer one whenever you like and DISCOVER updates."),
             }),
     };
 
@@ -857,15 +902,20 @@ public partial class Main
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
                 break;
-            case Phase.Studio when _studioLearn:
-                _crowd.MenuBack();
-                _studioLearn = false;
-                _menuSel[Phase.Studio] = "learn";
-                break;
             case Phase.Studio when _studioTool is { } tool:
                 _crowd.MenuBack();
                 _studioTool = null;
                 _menuSel[Phase.Studio] = tool.Id;
+                break;
+            case Phase.Studio when _studioMade != null:
+                _crowd.MenuBack();
+                _studioMade = null;
+                _menuSel[Phase.Studio] = "autochart";
+                break;
+            case Phase.Studio when _studioLearn:
+                _crowd.MenuBack();
+                _studioLearn = false;
+                _menuSel[Phase.Studio] = "new";
                 break;
             case Phase.Studio:
                 _crowd.MenuBack();
@@ -1178,15 +1228,15 @@ public partial class Main
     {
         if (CatalogSongFor(KeyOf(snap)) != null)
         {
-            return new MenuEntry("relearn", new MenuItem("GENERATE CHART", "",
-                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the chart it came with. Your scores stay; DISCOVER can put that chart back."),
+            return new MenuEntry("relearn", new MenuItem("AUTO CHART", "",
+                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the hand-made chart it came with. Your scores stay; DISCOVER can put that chart back."),
                 () => LearnCurrent(snap));
         }
 
         var old = _library.FirstOrDefault(s => s.TrackKey == KeyOf(snap))?.OldChart == true;
-        return new MenuEntry("relearn", new MenuItem("RE-LEARN", old ? "NEWER CHARTER" : "",
+        return new MenuEntry("relearn", new MenuItem("AUTO CHART AGAIN", old ? "NEWER CHARTER" : "",
             (old ? "This chart came from an older version of the charter. " : "")
-            + $"Listen to “{Short(snap.Title)}” again and replace its chart. Your scores stay."), () => LearnCurrent(snap));
+            + $"Listen to “{Short(snap.Title)}” again for a new chart. For now it replaces the one you have (your scores stay); keeping every version, and picking which you use, is coming to YOUR CHARTS."), () => LearnCurrent(snap));
     }
 
     private void PlaySelected()

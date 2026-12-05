@@ -147,6 +147,9 @@ public sealed class HudModel
     /// <summary>STUDIO's open tool page ("RECORD"), or "" on STUDIO's own menu.</summary>
     public string StudioPage = "";
 
+    /// <summary>STUDIO's "what next" page for a chart just made.</summary>
+    public bool StudioMade;
+
     /// <summary>The settings page open below the main one (DISCOVER SOURCES, a source's name, ACCOUNT, GRAPHICS), or empty.</summary>
     public string SettingsPage = "";
 
@@ -156,7 +159,7 @@ public sealed class HudModel
     /// <summary>The open STUDIO tool's one-line summary and its plan, for the side card.</summary>
     public string StudioPageTagline = "", StudioPageHint = "";
 
-    /// <summary>STUDIO's LEARN page is open: the side card shows what the music app is playing.</summary>
+    /// <summary>STUDIO's NEW CHART page is open: the side card shows what the music app is playing.</summary>
     public bool StudioLearn;
     public bool ControllerConnected;
     /// <summary>A controller sent input in the last moment: the pill flashes.</summary>
@@ -1039,7 +1042,7 @@ public partial class Hud : CanvasLayer
         if (empty)
         {
             _setEmpty.Text = noSongs
-                ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, open LEARN and choose START. Riffover listens once and charts it.\n\nOr grab free songs from DISCOVER, or point Settings → Songs folder at charts you already have."
+                ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, then NEW CHART, and choose AUTO CHART. Riffover listens once and charts it.\n\nOr grab free songs from DISCOVER, or point Settings → Songs folder at charts you already have."
                 : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
             _setBand.Show(null);
             return;
