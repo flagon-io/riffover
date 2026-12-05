@@ -168,7 +168,7 @@ public partial class Hud
         d.AddChild(Gap(2));
         _mdFooter = Lines(Brand.Text("", Brand.Sans, 12, Brand.Faint), ColumnWidth, 2);
         d.AddChild(_mdFooter);
-        Place(_market, box, Control.LayoutPreset.TopRight, new Vector2(-Margin, MarketTop), growLeft: true);
+        Place(_market, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, MarketTop), growLeft: true);
     }
 
     private (Control Row, Marquee Title, Label Sub, Label Tags, Label Badge, Label Stat) MakeMarketRow(int slot)

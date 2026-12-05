@@ -10,8 +10,10 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|market|market-installed|part|part-difficulty|part-soon|intro|playing|results --out=C:/path/shot.png
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
+/// --size sets the window size (default: the project's 1280x720), to check the layout from a small
+/// window up to 1920x1080. setlist-long swaps in very long names, to check nothing resizes.
 /// </summary>
 public partial class Main
 {
@@ -31,6 +33,11 @@ public partial class Main
             else if (arg.StartsWith("--out=", StringComparison.Ordinal))
             {
                 _shotOut = arg["--out=".Length..];
+            }
+            else if (arg.StartsWith("--size=", StringComparison.Ordinal) && arg["--size=".Length..].Split('x') is [var w, var h]
+                && int.TryParse(w, out var width) && int.TryParse(h, out var height))
+            {
+                DisplayServer.WindowSetSize(new Vector2I(width, height));
             }
             else if (arg.StartsWith("--hide=", StringComparison.Ordinal))
             {
@@ -64,7 +71,7 @@ public partial class Main
             case "analyzing":
                 _phase = Phase.Analyzing;
                 break;
-            case "setlist":
+            case "setlist" or "setlist-long":
                 EnterSetlist();
                 break;
             case "market":
@@ -231,5 +238,16 @@ public partial class Main
         m.Multiplier = 3;
         m.AccuracyPct = 94;
         m.SongProgress = 0.32;
+        if (_shot == "setlist-long")
+        {
+            // Long names from streams and live bootlegs: they must cut or scroll, never resize anything.
+            const string longTitle = "The Extremely Long Live Bootleg Version Of This Song (Remastered Deluxe Edition)";
+            const string longArtist = "An Artist With A Very Long Name And Several Featured Guests Besides";
+            m.Setlist = m.Setlist.Select((r, i) => i % 2 == 0 ? r with { Title = longTitle, Artist = longArtist } : r).ToList();
+            if (m.Detail != null)
+            {
+                m.Detail = m.Detail with { Title = longTitle, Artist = longArtist };
+            }
+        }
     }
 }

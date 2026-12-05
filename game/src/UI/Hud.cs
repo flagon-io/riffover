@@ -436,10 +436,10 @@ public partial class Hud : CanvasLayer
     /// </summary>
     private static (Control Box, VBoxContainer Col) Fixed(float width, float height, int sep = 6)
     {
-        var box = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(width, height), ClipContents = true };
+        var box = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(width + 8, height), ClipContents = true };
         var col = Col(sep);
         col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        col.OffsetRight = -6; // tracked caps run a little past their measured width
+        col.OffsetRight = -8; // spare room: tracked caps run a little past their measured width
         box.AddChild(col);
         return (box, col);
     }
@@ -749,7 +749,7 @@ public partial class Hud : CanvasLayer
         npCol.AddChild(Gap(4));
         _npHint = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), ColumnWidth, 4);
         npCol.AddChild(_npHint);
-        Place(_menu, np, Control.LayoutPreset.TopRight, new Vector2(-Margin, 236), growLeft: true);
+        Place(_menu, np, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, 236), growLeft: true);
 
         // Top right: which development build this is, so nobody mistakes it for a finished game.
         _buildBadge = Brand.Text("", Brand.Tracked, 11, Brand.AmberHot, HorizontalAlignment.Right);
@@ -989,7 +989,7 @@ public partial class Hud : CanvasLayer
         d.AddChild(cta);
         _dHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 2);
         d.AddChild(_dHint);
-        Place(_setlist, box, Control.LayoutPreset.TopRight, new Vector2(-Margin, ContentTop), growLeft: true);
+        Place(_setlist, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop), growLeft: true);
     }
 
     private (Control Row, Marquee Title, Label Sub, Label Best, Label Tag) MakeSetRow(int slot)
@@ -1155,7 +1155,7 @@ public partial class Hud : CanvasLayer
         col.AddChild(Gap(10));
         _settingsHint = Wrap(Brand.Text("", Brand.Sans, 18, Brand.Dim), ColumnWidth);
         col.AddChild(_settingsHint);
-        Place(_settings, box, Control.LayoutPreset.TopRight, new Vector2(-Margin, ContentTop + 4), growLeft: true);
+        Place(_settings, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);
     }
 
     private void ApplySettings()
