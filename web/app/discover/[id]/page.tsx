@@ -8,6 +8,7 @@ import { Attribution, FileList, formatDuration } from "@/components/discover/Att
 import { ListingBody, ListingFrame, listingMetadata } from "@/components/discover/ListingBody";
 import ListingSkeleton from "@/components/discover/ListingSkeleton";
 import StatusBadge from "@/components/discover/StatusBadge";
+import { type BoardParams, LeaderboardSkeleton, SongLeaderboard } from "@/components/scores/Leaderboard";
 import { fromCommunity } from "@/lib/discover/listings";
 import { communityItem } from "@/lib/server/catalog";
 import { getCurrentUser, isActiveAdmin } from "@/lib/server/session";
@@ -27,23 +28,33 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 /** Listings are made at runtime, so there are no ids to prerender; the page renders per request. */
 export const instant = false;
 
-export default function ListingPage({ params }: { params: Promise<{ id: string }> }) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<BoardParams> };
+
+export default function ListingPage({ params, searchParams }: Props) {
   return (
     <ListingFrame>
       <Suspense fallback={<ListingSkeleton />}>
-        <Listing params={params} />
+        <Listing params={params} searchParams={searchParams} />
       </Suspense>
     </ListingFrame>
   );
 }
 
-async function Listing({ params }: { params: Promise<{ id: string }> }) {
+async function Listing({ params, searchParams }: Props) {
   const { id } = await params;
   await connection();
   if (!UUID.test(id)) notFound();
   const listing = await getListing(id);
   if (!listing) notFound();
-  if (listing.status === "approved") return <ListingBody item={await communityItem(listing)} />;
+  if (listing.status === "approved")
+    return (
+      <>
+        <ListingBody item={await communityItem(listing)} />
+        <Suspense fallback={<LeaderboardSkeleton />}>
+          <SongLeaderboard songRef={`community:${id}`} base={`/discover/${id}`} searchParams={searchParams} />
+        </Suspense>
+      </>
+    );
 
   // Pending or rejected: only the uploader and reviewers get this far.
   const viewer = await getCurrentUser(await headers());

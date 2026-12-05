@@ -13,6 +13,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 - [Chart format](chart-format.md): the community song folder Riffover keeps charts in, the `song.ini` keys it adds, and its charter's rules.
 - [Source protocol](search-protocol.md): the HTTP protocol for running your own source of songs and charts.
 - [Catalog sources](catalog-sources.md): where every free song in the catalog comes from, its license and credit, and the sourcing policy.
+- [Accounts and verified scores](accounts-and-scores.md): profiles, leaderboards and friends; how replays are re-judged, what's checked, game sign-in, and the Steam plan.
 
 ## Developers
 

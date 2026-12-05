@@ -1,0 +1,83 @@
+"use server";
+
+import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { getAuth } from "@/lib/server/auth";
+import { revokeBrowserSession } from "@/lib/server/browser-sessions";
+import { revokeAllDeviceSessions, revokeDeviceSession } from "@/lib/server/devices";
+import { changeUsername, unfollowUser, updateProfile } from "@/lib/server/profiles";
+import { getCurrentUser } from "@/lib/server/session";
+
+/**
+ * Server actions behind /settings. Each checks the session itself (an action is a public endpoint) and
+ * answers a short message for the page to show.
+ */
+
+export type ActionResult = { ok: true; message: string } | { ok: false; message: string; errors?: Record<string, string> };
+
+async function me() {
+  return getCurrentUser(await headers());
+}
+
+const signedOut: ActionResult = { ok: false, message: "Your session ended. Sign in again." };
+
+export async function saveProfile(input: { bio: string; mainInstrument: string; avatarUrl: string; profilePublic: boolean }): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const errors = await updateProfile(user.id, {
+    bio: String(input.bio ?? ""),
+    mainInstrument: String(input.mainInstrument ?? ""),
+    avatarUrl: String(input.avatarUrl ?? "").trim(),
+    profilePublic: input.profilePublic === true,
+  });
+  if (errors) return { ok: false, message: "Some fields need fixing.", errors };
+  revalidatePath("/settings", "layout");
+  return { ok: true, message: input.profilePublic ? "Profile saved." : "Profile saved. It's private, so only your name shows." };
+}
+
+export async function saveUsername(username: string): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const problem = await changeUsername(user.id, String(username ?? ""));
+  if (problem) return { ok: false, message: problem };
+  revalidatePath("/settings", "layout");
+  return { ok: true, message: "Username changed. Your old profile address points to the new one for 90 days." };
+}
+
+export async function signOutDevice(id: string): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const done = await revokeDeviceSession(user.id, String(id));
+  revalidatePath("/settings/devices");
+  return done ? { ok: true, message: "Signed out. The game there needs you to sign in again before it uploads scores." } : { ok: false, message: "That device was already signed out." };
+}
+
+export async function signOutBrowser(id: string): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const auth = await getAuth();
+  const current = await auth.api.getSession({ headers: await headers() });
+  if (current?.session.id === id) return { ok: false, message: "That's this browser. Use Sign out instead." };
+  const done = await revokeBrowserSession(user.id, String(id));
+  revalidatePath("/settings/devices");
+  return done ? { ok: true, message: "Signed out of that browser." } : { ok: false, message: "That browser was already signed out." };
+}
+
+/** Every game install and every other browser. This browser stays signed in. */
+export async function signOutEverywhereElse(): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  await revokeAllDeviceSessions(user.id, "signed-out-remotely");
+  const auth = await getAuth();
+  await auth.api.revokeOtherSessions({ headers: await headers() });
+  revalidatePath("/settings/devices");
+  return { ok: true, message: "Signed out everywhere else. This browser is still signed in." };
+}
+
+export async function unfollow(username: string): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  await unfollowUser(user.id, String(username));
+  revalidatePath("/settings/friends");
+  return { ok: true, message: `Unfollowed ${username}.` };
+}

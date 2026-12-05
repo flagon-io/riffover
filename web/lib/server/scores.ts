@@ -332,14 +332,35 @@ export async function friendIds(viewerId: string): Promise<string[]> {
 
 export type BoardEntry = PlayView & { rank: number };
 
-/** A chart part's leaderboard: each player's best, highest first (earlier wins a tie). `friends` narrows it to the viewer and their friends. */
-export async function leaderboard(fp: string, opts: { viewerId?: string | null; friends?: boolean; limit?: number } = {}): Promise<BoardEntry[]> {
+export const BOARD_SORTS = ["score", "accuracy", "date"] as const;
+export type BoardSort = (typeof BOARD_SORTS)[number];
+
+export type BoardOptions = {
+  viewerId?: string | null;
+  /** Only the viewer and their friends. */
+  friends?: boolean;
+  /** Only plays from this controller ("guitar", "drums", "gamepad", "keyboard", "mixed"). */
+  device?: string | null;
+  /** "strict": only strict timing. "no-fail-off": hide runs played with NO FAIL. */
+  modifier?: "strict" | "no-fail-off" | null;
+  sort?: BoardSort;
+  limit?: number;
+};
+
+/**
+ * A chart part's leaderboard: each player's best (by score, earlier wins a tie) among the plays that match the
+ * filters, then ordered by `sort`. Places follow that order.
+ */
+export async function leaderboard(fp: string, opts: BoardOptions = {}): Promise<BoardEntry[]> {
   const db = await getDb();
   let where = onBoard(fp, opts.viewerId);
   if (opts.friends) {
     if (!opts.viewerId) return [];
     where = and(where, inArray(play.userId, [opts.viewerId, ...(await friendIds(opts.viewerId))]));
   }
+  if (opts.device) where = and(where, eq(play.device, opts.device));
+  if (opts.modifier === "strict") where = and(where, eq(play.leniency, "strict"));
+  if (opts.modifier === "no-fail-off") where = and(where, eq(play.noFail, false));
   const best = db
     .selectDistinctOn([play.userId], { ...playColumns, userId: play.userId })
     .from(play)
@@ -347,13 +368,89 @@ export async function leaderboard(fp: string, opts: { viewerId?: string | null; 
     .where(where)
     .orderBy(play.userId, desc(play.score), asc(play.playedAt))
     .as("best");
+  const order =
+    opts.sort === "accuracy" ? [desc(best.accuracy), desc(best.score)] : opts.sort === "date" ? [desc(best.playedAt)] : [desc(best.score), asc(best.playedAt)];
   const rows = await db
     .select()
     .from(best)
-    .orderBy(desc(best.score), asc(best.playedAt))
+    .orderBy(...order)
     .limit(Math.min(100, opts.limit ?? 50));
   return rows.map((r, i) => ({ ...toView(r as unknown as PlayRow), rank: i + 1 }));
 }
+
+/** How busy a board is: verified plays on it and how many players made them (public boards' rules). */
+export async function boardTotals(fp: string) {
+  const db = await getDb();
+  const [r] = await db
+    .select({ plays: count(), players: sql<number>`count(distinct ${play.userId})`.mapWith(Number) })
+    .from(play)
+    .innerJoin(user, eq(user.id, play.userId))
+    .where(onBoard(fp));
+  return { plays: r?.plays ?? 0, players: r?.players ?? 0 };
+}
+
+/** Riffover-wide numbers for the leaderboards page. Every verified play counts, ranked or not. */
+export async function siteStats() {
+  const db = await getDb();
+  const [r] = await db
+    .select({
+      players: sql<number>`count(distinct ${play.userId})`.mapWith(Number),
+      plays: count(),
+      songs: sql<number>`count(distinct ${play.fingerprint})`.mapWith(Number),
+      notesHit: sum(play.hits).mapWith(Number),
+      fullCombos: sql<number>`count(*) filter (where ${play.fullCombo})`.mapWith(Number),
+      timeMs: sum(play.durationMs).mapWith(Number),
+      totalScore: sum(play.score).mapWith(Number),
+    })
+    .from(play)
+    .where(ne(play.status, "removed"));
+  return {
+    players: r?.players ?? 0,
+    plays: r?.plays ?? 0,
+    charts: r?.songs ?? 0,
+    notesHit: r?.notesHit ?? 0,
+    fullCombos: r?.fullCombos ?? 0,
+    hoursPlayed: Math.round((r?.timeMs ?? 0) / 3_600_000),
+    totalScore: r?.totalScore ?? 0,
+  };
+}
+
+export const TRENDING_PERIODS = ["week", "month", "year", "all"] as const;
+export type TrendingPeriod = (typeof TRENDING_PERIODS)[number];
+
+/** The most played ranked songs over a period, optionally on one instrument. */
+export async function trendingSongs(period: TrendingPeriod, instrument?: string | null, limit = 10) {
+  const db = await getDb();
+  const days = period === "week" ? 7 : period === "month" ? 30 : period === "year" ? 365 : null;
+  let where = and(eq(play.ranked, true), inArray(play.status, ["ok", "approved"]));
+  if (days) where = and(where, sql`${play.playedAt} > now() - make_interval(days => ${days})`);
+  if (instrument) where = and(where, eq(play.instrument, instrument));
+  const rows = await db
+    .select({ songRef: play.songSource, title: play.songTitle, artist: play.songArtist, plays: count(), players: sql<number>`count(distinct ${play.userId})`.mapWith(Number) })
+    .from(play)
+    .where(where)
+    .groupBy(play.songSource, play.songTitle, play.songArtist)
+    .orderBy(desc(count()), asc(play.songTitle))
+    .limit(limit);
+  return rows;
+}
+
+/** The newest verified plays on public boards. */
+export async function latestPlays(limit = 12): Promise<PlayView[]> {
+  const db = await getDb();
+  const rows = await db
+    .select(playColumns)
+    .from(play)
+    .innerJoin(user, eq(user.id, play.userId))
+    .where(and(eq(play.ranked, true), inArray(play.status, ["ok", "approved"]), eq(user.profilePublic, true)))
+    .orderBy(desc(play.createdAt))
+    .limit(limit);
+  return rows.map(toView);
+}
+
+/** Where a song's page is on this site, from its ref. */
+export const songHref = (ref: string | null) =>
+  !ref ? null : ref.startsWith("official:") ? `/discover/songs/${ref.slice(9)}` : ref.startsWith("community:") ? `/discover/${ref.slice(10)}` : null;
 
 /* ---------- Profiles ---------- */
 
@@ -429,7 +526,12 @@ export async function profileStats(userId: string): Promise<ProfileStats> {
 export async function exportPlays(userId: string) {
   const db = await getDb();
   const rows = await db.select().from(play).where(eq(play.userId, userId)).orderBy(desc(play.playedAt));
-  return rows.map(({ userId: _u, replayKey, reviewedBy: _r, ...rest }) => ({ ...rest, replayKept: replayKey !== null }));
+  return rows.map((r) => {
+    const { userId, replayKey, reviewedBy, ...rest } = r;
+    void userId;
+    void reviewedBy;
+    return { ...rest, replayKept: replayKey !== null };
+  });
 }
 
 /** Upload status for /settings/scores: how many plays, when the last one arrived, how many are held for review. */

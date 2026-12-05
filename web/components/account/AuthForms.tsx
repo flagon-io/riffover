@@ -179,7 +179,7 @@ export function SignUpForm({ countries, defaultCountry }: { countries: { code: s
       </p>
       <p className="text-center text-sm text-white/60">
         Already have an account?{" "}
-        <Link href={`/sign-in${next !== "/account" ? `?next=${encodeURIComponent(next)}` : ""}`} className={linkClass}>
+        <Link href={`/sign-in${next !== "/settings" ? `?next=${encodeURIComponent(next)}` : ""}`} className={linkClass}>
           Sign in
         </Link>
       </p>
@@ -233,7 +233,7 @@ export function SignInForm() {
         </Link>
         <span>
           New here?{" "}
-          <Link href={`/sign-up${next !== "/account" ? `?next=${encodeURIComponent(next)}` : ""}`} className={linkClass}>
+          <Link href={`/sign-up${next !== "/settings" ? `?next=${encodeURIComponent(next)}` : ""}`} className={linkClass}>
             Create an account
           </Link>
         </span>
@@ -315,7 +315,7 @@ export function ForgotPasswordForm({ available }: { available: boolean }) {
     return (
       <Notice>
         Resetting a password by email isn&apos;t available yet. If you&apos;re signed in, you can change your password in your{" "}
-        <Link href="/account" className={linkClass}>
+        <Link href="/settings/security" className={linkClass}>
           account settings
         </Link>
         .

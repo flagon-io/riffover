@@ -5,9 +5,11 @@ import { twoFactor, username } from "better-auth/plugins";
 import { isCountryCode, PASSWORD_HINT, PASSWORD_MAX, passwordOk, USERNAME_MAX, usernameOk } from "@/lib/account-rules";
 import { verifyChallenge } from "./challenge";
 import { getDb } from "./db";
-import { schema } from "./db/schema";
+import { play, schema } from "./db/schema";
 import { emailEnabled, sendEmail } from "./email";
 import { env } from "./env";
+import { getStorage } from "./storage";
+import { and, eq, isNotNull } from "drizzle-orm";
 
 /** Where Better Auth's endpoints live. Not under /api: on riffover.com that path redirects to the API host. */
 export const authBasePath = "/auth";
@@ -57,6 +59,14 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
       // Unverified addresses (all of them, while there's no email provider) change straight away; a verified
       // one gets a confirmation link at the new address first.
       changeEmail: { enabled: true, updateEmailWithoutVerification: true },
+      // Settings → Account → Delete account. The password confirms it (no email round trip, so it works
+      // without an email provider). Rows go by cascade; stored replays are removed first.
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (user) => {
+          await deleteStoredReplays(db, user.id);
+        },
+      },
       additionalFields: {
         role: { type: "string", required: false, defaultValue: "user", input: false },
         /** ISO 3166-1 alpha-2, picked at sign-up. Required there (checked in hooks.before). */
@@ -127,6 +137,13 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
       twoFactor({ issuer: "Riffover" }),
     ],
   });
+}
+
+/** A deleted account's replays leave storage with it. Best effort: a missing object isn't a reason to keep the account. */
+async function deleteStoredReplays(db: Awaited<ReturnType<typeof getDb>>, userId: string) {
+  const rows = await db.select({ key: play.replayKey }).from(play).where(and(eq(play.userId, userId), isNotNull(play.replayKey)));
+  const storage = getStorage();
+  await Promise.allSettled(rows.map((r) => (r.key ? storage.delete(r.key) : Promise.resolve())));
 }
 
 export type Auth = ReturnType<typeof createAuth>;

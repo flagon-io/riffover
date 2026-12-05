@@ -1,0 +1,252 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { type ReactNode, Suspense } from "react";
+import { compact, formatAccuracy, formatDate, formatScore } from "@/components/scores/format";
+import { Loading, SkeletonLine, SkeletonText } from "@/components/skeleton";
+import { pageMetadata } from "@/lib/meta";
+import { difficultyLabel, instrumentLabel, latestPlays, siteStats, songHref, TRENDING_PERIODS, type TrendingPeriod, trendingSongs } from "@/lib/server/scores";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = pageMetadata({
+  path: "/leaderboards",
+  title: "Leaderboards",
+  description: "Verified Riffover scores: what's being played, the newest runs and every song's leaderboard. The server re-judges each run from its inputs.",
+});
+
+/** Live numbers; renders per request. */
+export const instant = false;
+
+type Params = { period?: string; instrument?: string };
+
+const INSTRUMENTS = ["guitar", "bass", "rhythm", "keys", "drums"] as const;
+const PERIOD_LABEL: Record<TrendingPeriod, string> = { week: "This week", month: "This month", year: "This year", all: "All time" };
+
+export default function LeaderboardsPage({ searchParams }: { searchParams: Promise<Params> }) {
+  return (
+    <section className="bg-night px-5 pt-12 pb-24 sm:pt-16">
+      <div className="mx-auto max-w-6xl">
+        <p className="eyebrow text-[11px] text-amber">Verified scores</p>
+        <h1 className="mt-2 font-display text-5xl leading-[0.95] uppercase sm:text-7xl">Leaderboards</h1>
+        <p className="mt-4 max-w-2xl text-white/70">
+          Every score here was re-judged by our server from the run&apos;s inputs, never taken on the game&apos;s word. Each song&apos;s board is on its Discover page.{" "}
+          <Link href="/docs/accounts-and-scores" className="text-amber underline-offset-4 hover:underline">
+            How it works
+          </Link>{" "}
+          ·{" "}
+          <Link href="/fair-play" className="text-amber underline-offset-4 hover:underline">
+            Fair play
+          </Link>
+        </p>
+        <Suspense fallback={<TotalsSkeleton />}>
+          <Totals />
+        </Suspense>
+        <div className="mt-14 grid gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <Suspense fallback={<ListSkeleton title="Trending" rows={10} />}>
+            <Trending searchParams={searchParams} />
+          </Suspense>
+          <Suspense fallback={<ListSkeleton title="Latest runs" rows={12} />}>
+            <Latest />
+          </Suspense>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const tilesClass = "mt-10 grid grid-cols-2 border-t border-l border-white/10 sm:grid-cols-4 lg:grid-cols-7";
+const tileClass = "border-r border-b border-white/10 px-4 py-4";
+const TILE_LABELS = ["Players", "Runs", "Charts", "Notes hit", "Full combos", "Hours played", "Total score"];
+
+async function Totals() {
+  await connection();
+  const s = await siteStats();
+  const values = [s.players, s.plays, s.charts, s.notesHit, s.fullCombos, s.hoursPlayed, s.totalScore];
+  return (
+    <dl className={tilesClass}>
+      {TILE_LABELS.map((label, i) => (
+        <div key={label} className={tileClass}>
+          <dt className="eyebrow text-[10px] text-white/45">{label}</dt>
+          <dd className="mt-2 font-display text-3xl leading-none tabular-nums" title={formatScore(values[i])}>
+            {compact(values[i])}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function TotalsSkeleton() {
+  return (
+    <Loading label="Loading totals…" className={tilesClass}>
+      {TILE_LABELS.map((label) => (
+        <div key={label} className={tileClass}>
+          <SkeletonText>
+            <span className="eyebrow text-[10px]">{label}</span>
+          </SkeletonText>
+          <SkeletonLine className="mt-2 font-display text-3xl leading-none" width="4ch" />
+        </div>
+      ))}
+    </Loading>
+  );
+}
+
+function Heading({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="border-b border-white/10 pb-3">
+      <h2 className="font-display text-3xl uppercase sm:text-4xl">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+function Tab({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={active ? "true" : undefined}
+      className={cn(
+        "inline-flex h-8 items-center px-2.5 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap",
+        active ? "bg-amber text-ink" : "text-white/60 hover:bg-white/[0.06] hover:text-white",
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
+const href = (p: Params) => {
+  const q = new URLSearchParams();
+  if (p.period && p.period !== "week") q.set("period", p.period);
+  if (p.instrument) q.set("instrument", p.instrument);
+  const s = q.toString();
+  return `/leaderboards${s ? `?${s}` : ""}`;
+};
+
+async function Trending({ searchParams }: { searchParams: Promise<Params> }) {
+  await connection();
+  const params = await searchParams;
+  const period: TrendingPeriod = (TRENDING_PERIODS as readonly string[]).includes(params.period ?? "") ? (params.period as TrendingPeriod) : "week";
+  const instrument = (INSTRUMENTS as readonly string[]).includes(params.instrument ?? "") ? params.instrument! : null;
+  const rows = await trendingSongs(period, instrument, 10);
+  return (
+    <section>
+      <Heading title="Trending">
+        <nav aria-label="Trending filters" className="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Period">
+            {TRENDING_PERIODS.map((p) => (
+              <Tab key={p} href={href({ period: p, instrument: instrument ?? undefined })} active={p === period}>
+                {PERIOD_LABEL[p]}
+              </Tab>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Instrument">
+            <Tab href={href({ period })} active={!instrument}>
+              All
+            </Tab>
+            {INSTRUMENTS.map((i) => (
+              <Tab key={i} href={href({ period, instrument: i })} active={i === instrument}>
+                {instrumentLabel(i)}
+              </Tab>
+            ))}
+          </div>
+        </nav>
+      </Heading>
+      {rows.length === 0 ? (
+        <p className="border-b border-white/[0.08] py-5 text-white/55">No verified runs in this period yet.</p>
+      ) : (
+        <ol>
+          {rows.map((r, i) => {
+            const to = songHref(r.songRef);
+            return (
+              <li key={`${r.songRef}-${r.title}`} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-white/[0.08] py-3">
+                <span className="font-display text-2xl leading-none text-white/60">{i + 1}</span>
+                <p className="min-w-0 truncate font-semibold">
+                  {to ? (
+                    <Link href={`${to}#leaderboard`} className="hover:text-amber">
+                      {r.title}
+                    </Link>
+                  ) : (
+                    r.title
+                  )}
+                  <span className="font-normal text-white/50"> · {r.artist}</span>
+                </p>
+                <p className="text-right font-mono text-[11px] tracking-[0.12em] text-white/55 uppercase">
+                  {formatScore(r.plays)} runs · {formatScore(r.players)} players
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+async function Latest() {
+  await connection();
+  const plays = await latestPlays(12);
+  return (
+    <section>
+      <Heading title="Latest runs">
+        <p className="mt-3 flex h-8 items-center font-mono text-[11px] tracking-[0.14em] text-white/45 uppercase">Newest verified scores on ranked charts</p>
+      </Heading>
+      {plays.length === 0 ? (
+        <p className="border-b border-white/[0.08] py-5 text-white/55">No verified runs yet.</p>
+      ) : (
+        <ul>
+          {plays.map((v) => {
+            const to = songHref(v.songRef);
+            return (
+              <li key={v.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-b border-white/[0.08] py-3">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">
+                    <Link href={`/u/${v.username}`} className="hover:text-amber">
+                      {v.displayName}
+                    </Link>
+                    <span className="font-normal text-white/50"> on </span>
+                    {to ? (
+                      <Link href={`${to}#leaderboard`} className="hover:text-amber">
+                        {v.title}
+                      </Link>
+                    ) : (
+                      v.title
+                    )}
+                  </p>
+                  <p className="mt-0.5 font-mono text-[11px] tracking-[0.12em] text-white/45 uppercase">
+                    {instrumentLabel(v.instrument)} {difficultyLabel(v.difficulty)} · {formatDate(v.playedAt)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-display text-2xl leading-none tabular-nums">{formatScore(v.score)}</p>
+                  <p className="mt-1 text-[12px] tabular-nums text-white/60">
+                    {formatAccuracy(v.accuracy)}
+                    {v.fullCombo && <span className="eyebrow ml-1.5 bg-lane-green/15 px-1 py-0.5 text-[9px] text-lane-green">FC</span>}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ListSkeleton({ title, rows }: { title: string; rows: number }) {
+  return (
+    <section>
+      <Heading title={title}>
+        <div className="mt-3 h-8" />
+      </Heading>
+      <Loading label={`Loading ${title.toLowerCase()}…`}>
+        {Array.from({ length: rows }, (_, n) => (
+          <div key={n} className="flex h-[61px] items-center border-b border-white/[0.08]">
+            <SkeletonLine className="font-semibold" width="60%" />
+          </div>
+        ))}
+      </Loading>
+    </section>
+  );
+}

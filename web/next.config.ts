@@ -35,6 +35,10 @@ const nextConfig: NextConfig = {
       { source: "/marketplace", missing: apiHost, destination: "/discover", permanent: true },
       { source: "/marketplace/:path+", missing: apiHost, destination: "/discover/:path+", permanent: true },
       { source: "/docs/creating-marketplace-content", missing: apiHost, destination: "/docs/creating-content", permanent: true },
+      // Account settings moved to /settings (a sidebar of sections, each its own page).
+      { source: "/account", missing: apiHost, destination: "/settings", permanent: true },
+      { source: "/account/:path+", missing: apiHost, destination: "/settings", permanent: true },
+      { source: "/settings", missing: apiHost, destination: "/settings/profile", permanent: false },
       { source: "/api", has: siteHost, destination: "https://api.riffover.com", permanent: true },
       { source: "/api/:path+", has: siteHost, destination: "https://api.riffover.com/:path+", permanent: true },
     ];

@@ -193,10 +193,10 @@ export default function UploadForm({ username }: { username: string }) {
     return (
       <div className="space-y-5">
         <Notice tone="success">
-          Thanks! Your upload passed the checks and is waiting for review. Nobody else can see it until it&apos;s approved. You can follow it on your account page.
+          Thanks! Your upload passed the checks and is waiting for review. Nobody else can see it until it&apos;s approved. You can follow it under Settings → Uploads.
         </Notice>
         <div className="flex flex-wrap gap-3">
-          <Link href="/account" className="inline-flex h-12 items-center bg-amber px-6 text-sm font-bold uppercase tracking-[0.06em] text-black hover:bg-amber-hot">
+          <Link href="/settings/uploads" className="inline-flex h-12 items-center bg-amber px-6 text-sm font-bold uppercase tracking-[0.06em] text-black hover:bg-amber-hot">
             Your uploads
           </Link>
           <button type="button" onClick={() => window.location.reload()} className="inline-flex h-12 items-center border border-white/25 px-6 text-sm font-bold uppercase tracking-[0.06em] hover:bg-white/5">

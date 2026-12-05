@@ -13,10 +13,18 @@ export default function Privacy() {
       sections={[
         { heading: "Who we are", note: "To be written: the operator (Flagon, Inc.) and how to contact us about privacy." },
         { heading: "What an account stores", note: "To be written: the details collected at sign-up (email, username, country or region, email preference) and for uploads." },
+        {
+          heading: "Profiles and scores",
+          note: "To be written: every account has a profile at riffover.com/u/<username>, public by default, showing the username, picture, bio, main instrument, follower counts and verified scores. A private profile shows only the name, and its scores stay off public leaderboards. Who you follow is visible to you; a follow is public on both profiles' counts. When the game is signed in it uploads a replay of each run (the chart's fingerprint, settings, the controller type and the timed inputs, no audio or recordings of you) and the server scores it. Replays are kept for personal bests and runs held for review; others are discarded after scoring. Reports you make about a run are seen only by reviewers.",
+        },
+        {
+          heading: "Signed-in devices",
+          note: "To be written: signing the game in creates a device session named after the device (for example \"Riffover on Windows\"), with when it was last used and an approximate city and country taken from our host's request headers (no precise location and no IP address is stored with it). You can sign out any device, or all others, from Settings. The game stores its sign-in in the operating system's protected storage.",
+        },
         { heading: "How it's used", note: "To be written: running accounts and Discover, security, and product emails for those who opt in." },
         { heading: "Site analytics", note: "To be written: the site counts page views and visits with Vercel Web Analytics, which uses no cookies and doesn't identify individual visitors." },
         { heading: "Who it's shared with", note: "To be written: the service providers that host the site, its database and its file storage." },
-        { heading: "Your choices", note: "To be written: changing your details and email preference, and asking for your data or for deletion." },
+        { heading: "Your choices", note: "To be written: changing your details, email preference and profile privacy; downloading your scores from Settings; and deleting your account, which deletes your profile, follows, device sessions, scores and stored replays." },
         { heading: "Changes to this statement", note: "To be written: how changes are announced." },
       ]}
     />

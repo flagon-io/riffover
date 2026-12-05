@@ -81,9 +81,9 @@ export default function Nav() {
             </svg>
           </a>
           <Link
-            href="/account"
-            aria-label="Your account"
-            aria-current={pathname === "/account" ? "page" : undefined}
+            href="/settings"
+            aria-label="Your account settings"
+            aria-current={pathname.startsWith("/settings") ? "page" : undefined}
             className="hidden size-9 place-items-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white aria-[current=page]:text-amber sm:grid"
           >
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -127,7 +127,7 @@ export default function Nav() {
             ))}
             <li>
               <Link
-                href="/account"
+                href="/settings"
                 onClick={() => setOpenOn(null)}
                 className="flex h-14 items-center justify-between border-b border-white/10 text-sm font-bold uppercase tracking-[0.12em] text-white/80"
               >

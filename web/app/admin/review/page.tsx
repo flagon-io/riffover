@@ -40,7 +40,7 @@ async function Queue() {
     return (
       <Notice>
         Admin tools need two-factor authentication.{" "}
-        <Link href="/account#two-factor" className="font-bold text-amber underline-offset-4 hover:underline">
+        <Link href="/settings/security#two-factor" className="font-bold text-amber underline-offset-4 hover:underline">
           Turn it on in your account
         </Link>
         .

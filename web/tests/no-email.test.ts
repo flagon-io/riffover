@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { resetAuth } from "@/lib/server/auth";
 import { setEmailSender } from "@/lib/server/email";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/lib/server/db";
+import { user } from "@/lib/server/db/schema";
 import { authCall, Jar } from "./helpers";
 
 /** Without an email provider (production today), sign-up doesn't wait for verification and reset by email is off. */
@@ -29,5 +32,16 @@ describe("without an email provider", () => {
   it("doesn't offer password reset by email", async () => {
     const res = await authCall("/request-password-reset", { email: "noemail@example.com", redirectTo: "/reset-password" });
     expect(res.ok).toBe(false);
+  });
+
+  it("deletes an account with just the password (Settings → Account), no email round trip", async () => {
+    const jar = new Jar();
+    expect((await authCall("/sign-up/email", { email: "leaving@example.com", password: "correct horse battery", name: "leaving", username: "leaving", country: "CA" }, jar)).status).toBe(200);
+    expect((await authCall("/delete-user", { password: "wrong password!!" }, jar)).ok).toBe(false);
+    const res = await authCall("/delete-user", { password: "correct horse battery" }, jar);
+    expect(res.status).toBe(200);
+    const db = await getDb();
+    expect(await db.select().from(user).where(eq(user.email, "leaving@example.com"))).toHaveLength(0);
+    expect((await authCall("/sign-in/email", { email: "leaving@example.com", password: "correct horse battery" }, new Jar())).ok).toBe(false);
   });
 });

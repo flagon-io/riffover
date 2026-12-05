@@ -5,8 +5,16 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { PASSWORD_HINT, PASSWORD_MAX, passwordOk, USERNAME_HINT, USERNAME_MAX, usernameProblem } from "@/lib/account-rules";
 import { authClient, authError } from "@/lib/auth-client";
+import { saveUsername } from "@/app/settings/actions";
+import { SettingsSection as Section, Tag } from "@/components/settings/Section";
 import { SkeletonBlock } from "@/components/skeleton";
 import { Field, Input, Notice, SubmitButton } from "../forms";
+
+/*
+ * The forms on /settings/account and /settings/security. Each is its own export so a page can place it; they
+ * talk to Better Auth from the browser, except the username, which goes through a server action so the old
+ * name keeps redirecting to the new one.
+ */
 
 export type AccountUser = {
   email: string;
@@ -19,15 +27,6 @@ export type AccountUser = {
 };
 
 type Status = { tone: "error" | "success"; text: ReactNode } | null;
-
-function Section({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
-  return (
-    <section id={id} className="rounded-2xl border border-white/10 bg-panel/70 p-5 sm:p-8">
-      <h2 className="text-xl font-bold uppercase tracking-tight">{title}</h2>
-      <div className="mt-5 space-y-5">{children}</div>
-    </section>
-  );
-}
 
 /** Wraps a form with pending state and a status line. */
 function useAction() {
@@ -49,20 +48,7 @@ function StatusLine({ status }: { status: Status }) {
   return status ? <Notice tone={status.tone}>{status.text}</Notice> : null;
 }
 
-export default function AccountSettings({ user, emailEnabled }: { user: AccountUser; emailEnabled: boolean }) {
-  return (
-    <div className="space-y-6">
-      <Username user={user} />
-      <Email user={user} emailEnabled={emailEnabled} />
-      <Password />
-      <EmailPreferences optedIn={user.marketingOptIn} />
-      <TwoFactor enabled={user.twoFactorEnabled} isAdmin={user.role === "admin"} />
-      <SignOut />
-    </div>
-  );
-}
-
-function Username({ user }: { user: AccountUser }) {
+export function Username({ displayUsername }: { displayUsername: string }) {
   const router = useRouter();
   const { pending, status, run } = useAction();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -71,18 +57,18 @@ function Username({ user }: { user: AccountUser }) {
     const problem = usernameProblem(username);
     if (problem) return run(async () => ({ tone: "error", text: problem }));
     run(async () => {
-      const { error } = await authClient.updateUser({ username, displayUsername: username });
-      if (error) return { tone: "error", text: authError(error) };
+      const result = await saveUsername(username);
+      if (!result.ok) return { tone: "error", text: result.message };
       router.refresh();
-      return { tone: "success", text: "Username changed." };
+      return { tone: "success", text: result.message };
     });
   };
   return (
     <Section title="Username">
       <form onSubmit={onSubmit} className="space-y-5">
         <StatusLine status={status} />
-        <Field label="Username" htmlFor="username" hint={`Shown on everything you share. ${USERNAME_HINT}`}>
-          <Input id="username" name="username" defaultValue={user.displayUsername} required maxLength={USERNAME_MAX} autoCapitalize="none" spellCheck={false} />
+        <Field label="Username" htmlFor="username" hint={`Shown on everything you share, and your profile address. ${USERNAME_HINT} After a change, your old address points to the new one for 90 days, and nobody else can take the old name meanwhile.`}>
+          <Input id="username" name="username" defaultValue={displayUsername} required maxLength={USERNAME_MAX} autoCapitalize="none" spellCheck={false} />
         </Field>
         <SubmitButton pending={pending} variant="ghost">
           Save username
@@ -92,7 +78,7 @@ function Username({ user }: { user: AccountUser }) {
   );
 }
 
-function Email({ user, emailEnabled }: { user: AccountUser; emailEnabled: boolean }) {
+export function Email({ user, emailEnabled }: { user: Pick<AccountUser, "email" | "emailVerified">; emailEnabled: boolean }) {
   const router = useRouter();
   const { pending, status, run } = useAction();
   const resend = useAction();
@@ -101,7 +87,7 @@ function Email({ user, emailEnabled }: { user: AccountUser; emailEnabled: boolea
     const newEmail = String(new FormData(e.currentTarget).get("email")).trim();
     if (newEmail.toLowerCase() === user.email.toLowerCase()) return;
     run(async () => {
-      const { error } = await authClient.changeEmail({ newEmail, callbackURL: "/account" });
+      const { error } = await authClient.changeEmail({ newEmail, callbackURL: "/settings/account" });
       if (error) return { tone: "error", text: authError(error) };
       if (user.emailVerified && emailEnabled) return { tone: "success", text: `We sent a link to ${newEmail}. Your email changes once you open it.` };
       router.refresh();
@@ -112,8 +98,8 @@ function Email({ user, emailEnabled }: { user: AccountUser; emailEnabled: boolea
     <Section title="Email">
       <p className="text-sm text-white/70">
         {user.email}{" "}
-        <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.12em] ${user.emailVerified ? "bg-lane-green/15 text-lane-green" : "bg-white/10 text-white/60"}`}>
-          {user.emailVerified ? "Confirmed" : "Not confirmed"}
+        <span className="ml-2">
+          <Tag tone={user.emailVerified ? "green" : "muted"}>{user.emailVerified ? "Confirmed" : "Not confirmed"}</Tag>
         </span>
       </p>
       {!user.emailVerified && emailEnabled && (
@@ -124,7 +110,7 @@ function Email({ user, emailEnabled }: { user: AccountUser; emailEnabled: boolea
             disabled={resend.pending}
             onClick={() =>
               resend.run(async () => {
-                const { error } = await authClient.sendVerificationEmail({ email: user.email, callbackURL: "/account" });
+                const { error } = await authClient.sendVerificationEmail({ email: user.email, callbackURL: "/settings/account" });
                 return error ? { tone: "error", text: authError(error) } : { tone: "success", text: "Sent. Check your inbox." };
               })
             }
@@ -147,7 +133,7 @@ function Email({ user, emailEnabled }: { user: AccountUser; emailEnabled: boolea
   );
 }
 
-function Password() {
+export function Password() {
   const { pending, status, run } = useAction();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -183,7 +169,7 @@ function Password() {
   );
 }
 
-function EmailPreferences({ optedIn }: { optedIn: boolean }) {
+export function EmailPreferences({ optedIn }: { optedIn: boolean }) {
   const router = useRouter();
   const { pending, status, run } = useAction();
   return (
@@ -217,7 +203,7 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
       <Notice tone="success">
         Save these backup codes somewhere safe, like a password manager. Each one signs you in once if you lose your authenticator app. You won&apos;t see them again.
       </Notice>
-      <ul className="grid grid-cols-2 gap-2 rounded-lg bg-black/40 p-4 font-mono text-sm sm:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-2 border border-white/10 bg-black/40 p-4 font-mono text-sm sm:grid-cols-3">
         {codes.map((c) => (
           <li key={c}>{c}</li>
         ))}
@@ -234,7 +220,7 @@ function BackupCodes({ codes, onDone }: { codes: string[]; onDone: () => void })
   );
 }
 
-function TwoFactor({ enabled, isAdmin }: { enabled: boolean; isAdmin: boolean }) {
+export function TwoFactor({ enabled, isAdmin }: { enabled: boolean; isAdmin: boolean }) {
   const router = useRouter();
   const { pending, status, run } = useAction();
   const [setup, setSetup] = useState<{ uri: string; codes: string[] } | null>(null);
@@ -274,7 +260,7 @@ function TwoFactor({ enabled, isAdmin }: { enabled: boolean; isAdmin: boolean })
         </ol>
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL made in the browser */}
-          {qr ? <img src={qr} alt="QR code for your authenticator app" width={220} height={220} className="rounded-lg" /> : <SkeletonBlock className="size-[220px] shrink-0" />}
+          {qr ? <img src={qr} alt="QR code for your authenticator app" width={220} height={220} className="bg-white" /> : <SkeletonBlock className="size-[220px] shrink-0" />}
           <div className="min-w-0 text-sm text-white/60">
             <p>Can&apos;t scan? Enter this key instead:</p>
             <p className="mt-2 break-all font-mono text-white">{secret}</p>
@@ -405,7 +391,7 @@ function TwoFactorManage({
   );
 }
 
-function SignOut() {
+export function SignOut() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   return (
@@ -423,6 +409,58 @@ function SignOut() {
       >
         Sign out
       </SubmitButton>
+    </Section>
+  );
+}
+
+/** Deletes the account for good, after the password (and the word DELETE) confirm it. */
+export function DeleteAccount({ username }: { username: string }) {
+  const router = useRouter();
+  const { pending, status, run } = useAction();
+  const [open, setOpen] = useState(false);
+  return (
+    <Section title="Delete account" tone="danger">
+      <p className="max-w-2xl text-sm leading-relaxed text-white/70">
+        Deletes your account, profile, follows, uploaded scores and their replays, and signs out every browser and game install. Songs and charts you shared that are
+        already on Discover stay up under the license you chose. This can&apos;t be undone.
+      </p>
+      {!open ? (
+        <SubmitButton type="button" variant="danger" onClick={() => setOpen(true)}>
+          Delete my account
+        </SubmitButton>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = new FormData(e.currentTarget);
+            if (String(data.get("confirm")).trim() !== "DELETE") return run(async () => ({ tone: "error", text: "Type DELETE to confirm." }));
+            run(async () => {
+              const { error } = await authClient.deleteUser({ password: String(data.get("password")) });
+              if (error) return { tone: "error", text: error.status === 400 || error.status === 401 ? "That password isn't right." : authError(error) };
+              router.push("/");
+              router.refresh();
+              return null;
+            });
+          }}
+          className="space-y-5"
+        >
+          <StatusLine status={status} />
+          <Field label="Your password" htmlFor="delete-password">
+            <Input id="delete-password" name="password" type="password" autoComplete="current-password" required maxLength={128} />
+          </Field>
+          <Field label={`Type DELETE to delete ${username}`} htmlFor="delete-confirm">
+            <Input id="delete-confirm" name="confirm" required autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+          </Field>
+          <div className="flex flex-wrap gap-3">
+            <SubmitButton pending={pending} variant="danger">
+              Delete my account for good
+            </SubmitButton>
+            <SubmitButton type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </SubmitButton>
+          </div>
+        </form>
+      )}
     </Section>
   );
 }

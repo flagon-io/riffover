@@ -9,7 +9,7 @@ order: 2
 
 `https://api.riffover.com` is the Riffover REST API. The website's Next.js app (`web/`) serves it: `next.config.ts` rewrites the `api.` host to the app's `/api` routes, and `www.riffover.com/api/…` redirects to the API host, so every resource has one address. Locally, it answers at both `http://localhost:3000/api` and `http://api.localhost:3000`. Everywhere except production, the site links to `/api`. URLs inside responses are built from the request's own host (`ctx.url(path)` in a handler), so a local response links to local URLs.
 
-Its one resource so far is Discover, Riffover's official [source](search-protocol.md). More will arrive with accounts, leaderboards and shared charts.
+It serves Discover, Riffover's official [source](search-protocol.md), and players: game sign-in, verified scores, profiles, leaderboards and follows ([accounts and scores](accounts-and-scores.md)).
 
 ## Conventions
 
@@ -23,7 +23,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
   - Timestamps end in `_at` and use RFC 3339.
   - Booleans start with `is_`, `has_` or `can_`.
   - IDs are UUID v7 strings.
-- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today it's `{ "discover_url": "https://api.riffover.com/discover" }`.
+- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `discover_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `replays_url`, `player_url`, `leaderboards_url` and `leaderboard_url` (the last few as URI templates).
 - **No version in the path.** Clients pin a dated version with the `Api-Version` request header, and the response echoes it. A request without the header is served by the oldest supported version. An unknown version gets a `400` that lists the supported ones. A breaking change ships as a new dated version, never in place.
   - Supported versions: `2026-12-04`.
 - **Errors** are always the same shape, and the status code carries the outcome:
@@ -42,7 +42,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 - **Methods:**
   - A method a resource doesn't support gets a `405`, with `Allow` listing the ones it does.
   - `OPTIONS` answers CORS preflights.
-  - CORS is open to any origin while the API is public and read-only.
+  - CORS is open to any origin. The API never reads cookies: signed-in calls carry a bearer token, so another site can't act as a visitor.
 
 ## Resources
 
@@ -54,6 +54,17 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 | `GET` | `/discover/match` | Listings for one recording: `artist`, `title`, `duration_sec`, `album` |
 | `GET` | `/discover/suggest` | Up to 10 "Artist — Title" suggestions for `q` (2 letters or more) |
 | `GET` | `/discover/browse` | Discover's front-page rows |
+| `POST` | `/devices/authorizations` | Start game sign-in: `device_name`, `platform` |
+| `POST` | `/devices/tokens` | Poll for, or refresh, the game's tokens |
+| `DELETE` | `/sessions/current` | Sign this device out (bearer) |
+| `GET` | `/me` | The signed-in player's profile and stats (bearer) |
+| `GET` | `/me/following`, `/me/friends` | Who they follow; who follows back (bearer) |
+| `PUT`, `DELETE` | `/me/following/{username}` | Follow, unfollow (bearer) |
+| `POST` | `/replays` | Upload a run's replay; answers the server's score (bearer, `scores:write`) |
+| `GET` | `/players/{username}` | A profile (a private one answers only the name) |
+| `GET` | `/players/{username}/plays` | `sort`: `top`, `recent` or `personal` |
+| `GET` | `/leaderboards` | A song's ranked parts with their top five: `song` (`official:<id>` or `community:<id>`) |
+| `GET` | `/leaderboards/{fingerprint}` | One chart part's board: `limit`, `scope=friends` (bearer) |
 
 ## Discover
 
@@ -66,6 +77,16 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 - **File URLs** for community uploads point at the website's stable `/discover/<id>/files/<role>` redirects, so a cached response never holds an expired signed URL.
 
 The website's own [Discover page](https://www.riffover.com/discover) ranks its search with the same query.
+
+## Players and scores
+
+How it fits together, and why, is in [accounts and scores](accounts-and-scores.md). The wire details:
+
+- **Sign-in is the OAuth 2.0 device flow (RFC 8628).** `POST /devices/authorizations` with `{ "device_name": "Riffover on Windows", "platform": "windows" }` answers `201` with `device_code`, `user_code` (`XXXX-XXXX`), `verification_uri` (`https://www.riffover.com/link`), `verification_uri_complete` (code filled in), `expires_in` (600) and `interval` (5). The game polls `POST /devices/tokens` with `{ "grant_type": "urn:ietf:params:oauth:grant-type:device_code", "device_code": "…" }`; until the player approves it gets `400` with `error: "authorization_pending"` (or `slow_down`: wait 5 seconds longer), then `access_denied` or `expired_token` end it. Approval answers `{ access_token, token_type: "Bearer", expires_in, refresh_token, scope }`; `GET /me` then says who signed in. A user code works once and lives ten minutes; starting is limited to 10 per IP per 10 minutes.
+- **Tokens.** Access tokens (`rva_…`) last an hour. `{ "grant_type": "refresh_token", "refresh_token": "rvr_…" }` returns a new pair and retires the old refresh token; presenting a retired one again signs that device out (`invalid_grant`), because only a copied token gets reused. A session unused for 90 days ends. The scope is `scores:write profile:read friends:read`, nothing else: a game token can't change a password, an email or a profile. The server stores only hashes of tokens.
+- **Bearer calls** send `Authorization: Bearer rva_…`. An unknown, expired or signed-out token gets a `401` with `WWW-Authenticate: Bearer error="invalid_token"`; the game then refreshes once, and if that fails it shows itself signed out.
+- **`POST /replays`** takes the replay JSON described in [the replay format](accounts-and-scores.md#the-replay), optionally gzipped (`Content-Encoding: gzip`), up to 4 MB. It answers the play the server recorded: `201` when new, `200` when the same replay (by `id`) came before, so retrying is safe. The body has the server's `score`, `accuracy`, `full_combo`, `notes_hit`, `notes`, `misses`, `overstrums`, `ghost_inputs`, `ranked`, `status` (`ok` or `flagged`), `flags`, plus `rank` and `personal_best`. A chart whose fingerprint doesn't match its notes gets a `422`. 120 uploads an hour per player.
+- **Leaderboard entries** are plays with a `rank`: `player` (`username`, `display_name`, `avatar_url`, `url`), `song`, `chart`, `score`, `accuracy`, `full_combo`, `notes_hit`, `notes`, `misses`, `overstrums`, `ghost_inputs`, `device`, `no_fail`, `leniency` and `played_at`. Public boards are cached for 30 seconds.
 
 ## Adding a resource
 

@@ -36,14 +36,17 @@ What's inside:
 | `catalog/` | The last copy of Riffover's song list, so it shows even offline |
 | `discover/` | What you got from other sources (songs, charts, unpacked packages), and the last copy of each source's rows |
 | `scores.json`, `settings.json` | Your scores and settings |
+| `replays/` | A replay of each run, waiting to upload (or uploaded) if you sign in |
+| `account.bin` | Your sign-in, if you signed the game in, encrypted for your Windows user |
 
 They're plain files: back them up, move them to another PC, or open them in a text editor.
 
 ## What uses the internet
 
-Only two things, and both are optional:
+Only three things, and all are optional:
 
 - **Discover's sources.** Discover asks Riffover's listings (`api.riffover.com/discover`) and any other sources you've added, and downloads the free song list from `cdn.riffover.com`. If one can't be reached, Discover says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → SOURCES. Songs you've already downloaded keep playing.
+- **Your account**, if you sign the game in. It uploads replays of your runs in the background so they show on your profile and the leaderboards ([accounts and scores](accounts-and-scores.md)). Your scores on this PC never depend on it: if the upload fails, Settings → ACCOUNT says so and the replays wait. If Riffover goes away, they just stay on your PC.
 - **Update checks** (dev builds). If the check fails, the game carries on with the version you have.
 
 ## If Riffover goes away
