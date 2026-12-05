@@ -5,6 +5,7 @@ import DiscoverBrowser from "@/components/discover/DiscoverBrowser";
 import DiscoverSkeleton from "@/components/discover/DiscoverSkeleton";
 import Unavailable from "@/components/discover/Unavailable";
 import { Button } from "@/components/ui";
+import { JsonLd, breadcrumbs } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/meta";
 import { loadMarket } from "@/lib/server/catalog";
 
@@ -57,8 +58,11 @@ export default function Discover() {
           </div>
         </div>
       </section>
-      <section id="listings" className="scroll-mt-20 bg-ink px-5 pt-10 pb-20 sm:pt-14">
+      <section id="listings" aria-labelledby="listings-title" className="scroll-mt-20 bg-ink px-5 pt-10 pb-20 sm:pt-14">
         <div className="mx-auto max-w-7xl">
+          <h2 id="listings-title" className="sr-only">
+            Songs and charts
+          </h2>
           <Suspense fallback={<DiscoverSkeleton />}>
             <Listings />
           </Suspense>
@@ -72,6 +76,7 @@ export default function Discover() {
           </p>
         </div>
       </section>
+      <JsonLd data={[breadcrumbs([{ name: "Discover", path: "/discover" }])]} />
     </>
   );
 }

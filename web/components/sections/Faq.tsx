@@ -1,17 +1,8 @@
 import { type HeadingLevel, SectionHeading } from "@/components/ui";
 import { faqs } from "@/lib/content";
+import { JsonLd, faqPage } from "@/lib/jsonld";
 
 export default function Faq({ as = "h2" }: { as?: HeadingLevel }) {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqs.map((f) => ({
-      "@type": "Question",
-      name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.a },
-    })),
-  };
-
   return (
     <section id="faq" className="bg-paper px-5 py-24 text-neutral-950 sm:py-32">
       <SectionHeading as={as} tone="light" eyebrow="Roadie notes" title="Questions" />
@@ -28,10 +19,7 @@ export default function Faq({ as = "h2" }: { as?: HeadingLevel }) {
           </details>
         ))}
       </div>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={[faqPage(faqs)]} />
     </section>
   );
 }

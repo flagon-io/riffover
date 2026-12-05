@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { freeToKeep, keepBadgeText, type MarketItem } from "@/lib/discover/listings";
+import { JsonLd, breadcrumbs, musicRecording } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/meta";
 import { listingOgImage } from "@/lib/og";
 import { sourceLabel } from "./Bits";
@@ -40,6 +41,15 @@ export function ListingBody({ item }: { item: MarketItem }) {
         <Credits item={item} />
       </div>
       <FileTable item={item} />
+      <JsonLd
+        data={[
+          musicRecording(item),
+          breadcrumbs([
+            { name: "Discover", path: "/discover" },
+            { name: item.title, path: item.href },
+          ]),
+        ]}
+      />
     </article>
   );
 }

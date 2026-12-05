@@ -7,6 +7,7 @@ import DocEnhancer from "@/components/docs/DocEnhancer";
 import DocKeys from "@/components/docs/DocKeys";
 import DocToc from "@/components/docs/DocToc";
 import { repoBlob } from "@/lib/docs";
+import { JsonLd, breadcrumbs, techArticle } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/meta";
 import { getDoc, getDocs } from "../data";
 
@@ -127,6 +128,15 @@ async function Doc({ params }: { params: Promise<{ slug: string }> }) {
       <aside className="hidden xl:block">
         <DocToc toc={doc.toc} />
       </aside>
+      <JsonLd
+        data={[
+          techArticle({ path: `/docs/${doc.slug}`, headline: doc.heading, description: doc.description, section: doc.section }),
+          breadcrumbs([
+            { name: "Docs", path: "/docs" },
+            { name: doc.title, path: `/docs/${doc.slug}` },
+          ]),
+        ]}
+      />
     </div>
   );
 }

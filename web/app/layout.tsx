@@ -4,6 +4,7 @@ import { Anton, Geist_Mono, Instrument_Sans } from "next/font/google";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/sections/Footer";
+import { JsonLd, organization, website } from "@/lib/jsonld";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -55,7 +56,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
         </main>
         <Footer />
-        <Analytics />
+        <JsonLd data={[organization(), website()]} />
+        {/* Vercel serves the analytics script; anywhere else it would 404 and log a console error. */}
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   );

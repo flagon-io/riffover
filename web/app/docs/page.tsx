@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { groupDocs } from "@/lib/docs";
+import { JsonLd, breadcrumbs } from "@/lib/jsonld";
 import { pageMetadata } from "@/lib/meta";
 import { site } from "@/lib/site";
 import { getDocs } from "./data";
@@ -60,6 +61,7 @@ export default async function DocsIndex() {
           </section>
         ))}
       </div>
+      <JsonLd data={[breadcrumbs([{ name: "Docs", path: "/docs" }])]} />
     </article>
   );
 }
