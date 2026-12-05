@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Lists the chart fingerprints that get leaderboards: reads Riffover's catalog, loads each song's chart
+    exactly as the game does (the game's own readers, compiled in by link) and writes
+    web/lib/scores/ranked-charts.json. See tools/fingerprints/README.md and docs/accounts-and-scores.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Riffover.Fingerprints</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../game/src/Charts/Chart.cs" Link="Linked/Chart.cs" />
+    <Compile Include="../../game/src/Charts/MidiChart.cs" Link="Linked/MidiChart.cs" />
+    <Compile Include="../../game/src/Charts/TickChart.cs" Link="Linked/TickChart.cs" />
+    <Compile Include="../../game/src/Charts/SurgePlanner.cs" Link="Linked/SurgePlanner.cs" />
+    <Compile Include="../../game/src/Charts/Import/SongIni.cs" Link="Linked/Import/SongIni.cs" />
+    <Compile Include="../../game/src/Charts/Import/RiffoverKeys.cs" Link="Linked/Import/RiffoverKeys.cs" />
+    <Compile Include="../../game/src/Charts/Import/DotChart.cs" Link="Linked/Import/DotChart.cs" />
+    <Compile Include="../../game/src/Charts/TrackKeys.cs" Link="Linked/TrackKeys.cs" />
+    <Compile Include="../../game/src/Online/JudgeChart.cs" Link="Linked/Online/JudgeChart.cs" />
+  </ItemGroup>
+</Project>

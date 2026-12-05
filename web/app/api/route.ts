@@ -8,6 +8,14 @@ import { apiUrl, json, methodNotAllowed, preflight, route } from "@/lib/api";
 const resources = (request: Request): Record<string, string> => ({
   // Riffover's official source (docs/search-protocol.md): the manifest, then /songs, /match, /suggest, /browse.
   discover_url: apiUrl(request, "/discover"),
+  // Accounts and verified scores (docs/accounts-and-scores.md).
+  device_authorizations_url: apiUrl(request, "/devices/authorizations"),
+  device_tokens_url: apiUrl(request, "/devices/tokens"),
+  current_user_url: apiUrl(request, "/me"),
+  replays_url: apiUrl(request, "/replays"),
+  player_url: apiUrl(request, "/players/{username}"),
+  leaderboards_url: apiUrl(request, "/leaderboards{?song}"),
+  leaderboard_url: apiUrl(request, "/leaderboards/{fingerprint}"),
 });
 
 export const GET = route(({ request }) => json(resources(request), { headers: { "cache-control": "public, max-age=60, s-maxage=60" } }));

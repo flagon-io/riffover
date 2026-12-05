@@ -80,7 +80,7 @@ export function route(handler: Handler) {
     headers.set("api-version", version);
     headers.set("vary", "Accept, Api-Version");
     headers.set("x-content-type-options", "nosniff");
-    // Public, read-only so far: any origin may read it. Revisit when authenticated endpoints arrive.
+    // Any origin may call it: authenticated endpoints take a bearer token (the game's), never cookies.
     headers.set("access-control-allow-origin", "*");
     headers.set("access-control-expose-headers", "Request-Id, Api-Version, Link");
     return new Response(res.body, { status: res.status, headers });
@@ -101,7 +101,7 @@ export function preflight(allow: string[]) {
         headers: {
           allow: allow.join(", "),
           "access-control-allow-methods": allow.join(", "),
-          "access-control-allow-headers": "Accept, Api-Version, Content-Type, Idempotency-Key",
+          "access-control-allow-headers": "Accept, Api-Version, Authorization, Content-Encoding, Content-Type, Idempotency-Key",
           "access-control-max-age": "86400",
         },
       }),
