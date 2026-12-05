@@ -45,6 +45,14 @@ jobs:
         with:
           dotnet-version: 11.0.x
 
+      # NuGet packages, keyed on the projects that declare them; a changed project still starts from the last set.
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Cache Godot and export templates
         id: godot-cache
         uses: actions/cache@v6
@@ -91,6 +99,15 @@ jobs:
 
       - name: Test
         run: dotnet test game/tests/Riffover.Tests -c Release
+
+      # Godot's import cache (.godot isn't in git). Godot checks each asset against it and reimports only
+      # what changed, so a stale cache costs nothing but a fresh one saves the full import.
+      - name: Cache Godot imports
+        uses: actions/cache@v6
+        with:
+          path: game/.godot
+          key: godot-import-${{ env.GODOT_TAG }}-${{ hashFiles('game/**/*.import', 'game/assets/**') }}
+          restore-keys: godot-import-${{ env.GODOT_TAG }}-
 
       - name: Stamp the build
         id: stamp

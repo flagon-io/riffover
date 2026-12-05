@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "node scripts/migrate.mjs && next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-location .next/cache/eslint/",
     "typecheck": "node node_modules/typescript-native/bin/tsc --noEmit",
     "test": "vitest run",
     "test:a11y": "playwright test",

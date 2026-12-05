@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
+      # NuGet packages, keyed on the projects that declare them; a changed project still starts from the last set.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
       # Godot.NET.Sdk restores from NuGet, so this compiles the game without the editor.
       - run: dotnet build game/Riffover.csproj -c Debug
       # Engine-free logic (track keys, app names, timeline checks, the charter and its
@@ -39,6 +45,12 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
+      # Next.js build cache (and ESLint's, kept beside it): unchanged pages and files aren't redone.
+      - uses: actions/cache@v6
+        with:
+          path: web/.next/cache
+          key: next-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/**/*.ts', 'web/**/*.tsx', 'web/**/*.css', 'web/**/*.md', 'web/**/*.mdx', '!web/node_modules/**') }}
+          restore-keys: next-${{ hashFiles('web/package-lock.json') }}-
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -73,6 +85,18 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
+      # Next.js build cache (and ESLint's, kept beside it): unchanged pages and files aren't redone.
+      - uses: actions/cache@v6
+        with:
+          path: web/.next/cache
+          key: next-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/**/*.ts', 'web/**/*.tsx', 'web/**/*.css', 'web/**/*.md', 'web/**/*.mdx', '!web/node_modules/**') }}
+          restore-keys: next-${{ hashFiles('web/package-lock.json') }}-
+      # Playwright's browsers, keyed on its version; the install below then only adds the system libraries.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+          restore-keys: playwright-${{ runner.os }}-
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       # Builds and runs the database migrations against the service, like production.
