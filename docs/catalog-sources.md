@@ -21,7 +21,7 @@ Every song in the free catalog (`tools/catalog/songs.json`, served from cdn.riff
 - Credit the way the artist asks (the exact attribution text when they give one). The credit is in `songs.json` and in the song's `readme.txt`; the full license text is its `license.txt`. Both ship with the song.
 - Say what changed: the audio is converted to Ogg Vorbis and, if it would clip, its level lowered; the readme says so.
 - **Charts are hand-made, and licensed too.** A person charted it, and the chart carries a license that allows redistribution (or the charter's written permission, recorded). "No license stated" isn't enough. Credit the charter next to the artist. Riffover's own charter doesn't make catalog charts: it's for songs players learn themselves.
-- **Charts play as charted.** A chart that's out of step with its audio stays out, even if a retime looks close: Discover lists only charts we're sure of. The fix belongs to the charter (or a player who resyncs it by ear and shares it).
+- **Charts play as charted.** A chart that's out of step with its audio stays out, even if a retime looks close: Explore lists only charts we're sure of. The fix belongs to the charter (or a player who resyncs it by ear and shares it).
 - **Share-alike:** a chart is an adaptation of the song, so for a CC BY-SA song the chart is shared under the same license, and the credit says so.
 - Covers: the release's own cover only when its license clearly covers the artwork; otherwise a plain generated cover (title and artist on a colour field). Never images from elsewhere.
 - Download politely: one file at a time, with pauses, following each site's terms and robots rules.

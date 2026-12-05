@@ -19,7 +19,7 @@ Code: `game/src/Charts/Import/` and `game/src/Charts/MidiChart.cs` (engine-free,
 2. The scan runs in the background. When it's done, a toast says how many songs were found and how many were skipped (the reason for each skipped song is in the log, `[import] skipped …`).
 3. On the setlist, pick the song. If it came with its audio it plays right away (see [audio](#audio)); otherwise play it in your music app and the chart follows, like a learned song.
 
-On the **Songs folder** row, Enter rescans and ◀ ▶ switch to adding another folder or removing them all. Riffover also rescans at startup. Songs installed from DISCOVER are in a folder the scan always includes. Removing the folders takes their songs off the setlist; your files and your scores are left alone. To drop one song, delete it from the songs folder and rescan (Forget on the setlist explains this instead of deleting, since the next scan would bring it back).
+On the **Songs folder** row, Enter rescans and ◀ ▶ switch to adding another folder or removing them all. Riffover also rescans at startup. Songs installed from EXPLORE are in a folder the scan always includes. Removing the folders takes their songs off the setlist; your files and your scores are left alone. To drop one song, delete it from the songs folder and rescan (Forget on the setlist explains this instead of deleting, since the next scan would bring it back).
 
 ## Read in place
 
@@ -47,7 +47,7 @@ Every feature below has a conformance test reading it from `notes.mid` and from 
 | `notes.chart` | Supported. A `.chart` and the equivalent `.mid` give the same chart (tested) |
 | `.sng` packages | Supported: the open SngFileFormat (header, XOR mask, song.ini metadata, file index). Only the files needed are unmasked |
 | `song.ini` | Supported: the `[song]` section in any case, UTF-8 / UTF-16 / Latin-1, comments and junk lines skipped, rich-text tags stripped from names. Without one, the `.chart`'s `[Song]` section, then the folder name (`Artist - Title`) |
-| Zipped song folders | Not in songs folders: unzip them. DISCOVER installs zipped uploads as song folders |
+| Zipped song folders | Not in songs folders: unzip them. EXPLORE installs zipped uploads as song folders |
 
 ### Parts and difficulties
 
@@ -130,7 +130,7 @@ Charts are timed to the audio the charter used. With the song's own audio they l
 
 ## Exporting charts
 
-**EXPORT CHART** (F6 on the setlist) copies a learned song's folder (`song.ini` + `notes.mid`) into a folder you pick, such as another game's songs folder, as `Artist - Title`. Only the chart is written, never audio. Songs from your songs folders and from DISCOVER aren't exported: the first are already community song folders, and the second come with their own.
+**EXPORT CHART** (F6 on the setlist) copies a learned song's folder (`song.ini` + `notes.mid`) into a folder you pick, such as another game's songs folder, as `Artist - Title`. Only the chart is written, never audio. Songs from your songs folders and from EXPLORE aren't exported: the first are already community song folders, and the second come with their own.
 
 To convert between the formats, `tools/chartexport` rewrites any song folder or `.sng`:
 

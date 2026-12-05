@@ -15,7 +15,7 @@ This page is for players who want to know what's going on, and for contributors 
 
 - **The game never sends a score.** When you finish a song it saves a *replay*: the chart's fingerprint, your settings and every input you made, with timings. Signed in, it uploads the replay in the background. The server plays the chart back with the same judge the game uses and records **its own** score.
 - **Leaderboards are per chart part**: one board for each song × instrument × difficulty, keyed by the chart's fingerprint, so a board only ever compares runs of exactly the same notes.
-- **Only known charts are ranked**: catalog songs and approved Discover uploads. Charts the game learned from your own audio, or charts you imported, count on your profile as personal bests, unranked.
+- **Only known charts are ranked**: catalog songs and approved Explore uploads. Charts the game learned from your own audio, or charts you imported, count on your profile as personal bests, unranked.
 - **Suspicious runs are held**, not rejected: they wait for a person to review them before they show on public boards.
 - **Offline first.** Nothing waits on the network. Replays queue on your PC and upload when they can; if Riffover's servers are gone, the game plays on (see [Riffover keeps working without us](works-without-riffover.md)).
 
@@ -64,7 +64,7 @@ A fingerprint is the SHA-256 of a chart part's **parsed notes** in a fixed seria
 
 The canonical form is integers only: times in tenths of a millisecond, BPM ×1000, the HOPO threshold ×10⁶, notes as `[time, lane, length, flags]` sorted and de-duplicated, plus the beat grid and the Surge phrases. The game (`game/src/Online/JudgeChart.cs`) and the server (`web/lib/scores/chart.ts`) each build it, and shared fixtures make sure they agree.
 
-Catalog charts are MIDI files the server doesn't parse. Instead `tools/fingerprints` runs the game's own parsers over the published catalog and writes the ranked fingerprints to `web/lib/scores/ranked-charts.json`. Admins rank an approved Discover upload's chart from the score review page once it's been played.
+Catalog charts are MIDI files the server doesn't parse. Instead `tools/fingerprints` runs the game's own parsers over the published catalog and writes the ranked fingerprints to `web/lib/scores/ranked-charts.json`. Admins rank an approved Explore upload's chart from the score review page once it's been played.
 
 ## How the server judges
 
@@ -109,7 +109,7 @@ The rules are on the [fair play](https://www.riffover.com/fair-play) page: play 
 - **A replay is a list of inputs, and a program can write one.** Re-judging stops edited scores, scores for charts that don't exist, and impossible results. It can't prove a human pressed the buttons. The plausibility checks catch lazy bots (perfect timing, inhuman rates); a careful one that adds human-looking error can pass them. Review, reports and kept replays are the backstop.
 - **The thresholds are first guesses.** They'll move as real runs come in.
 - **Learned charts can't be ranked**: everyone's learned chart of a song differs, so there's no shared board to put them on.
-- **Imported charts aren't ranked** unless the same notes are in the catalog or Discover.
+- **Imported charts aren't ranked** unless the same notes are in the catalog or Explore.
 - **Run times are song time**, not wall-clock time, so a paused run looks the same as an unpaused one.
 
 ## Profiles and friends

@@ -45,19 +45,19 @@ They're plain files: back them up, move them to another PC, or open them in a te
 
 Only three things, and all are optional:
 
-- **Discover's sources.** Discover asks Riffover's listings (`api.riffover.com/discover`) and any other sources you've added, and downloads the free song list from `cdn.riffover.com`. If one can't be reached, Discover says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → DISCOVER SOURCES. Songs you've already downloaded keep playing.
+- **Explore's sources.** Explore asks Riffover's listings (`api.riffover.com/explore`) and any other sources you've added, and downloads the free song list from `cdn.riffover.com`. If one can't be reached, Explore says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → EXPLORE SOURCES. Songs you've already downloaded keep playing.
 - **Your account**, if you sign the game in. It uploads replays of your runs in the background so they show on your profile and the leaderboards ([accounts and scores](accounts-and-scores.md)). Your scores on this PC never depend on it: if the upload fails, Settings → ACCOUNT says so and the replays wait. If Riffover goes away, they just stay on your PC.
 - **Update checks** (dev builds). If the check fails, the game carries on with the version you have.
 
 ## If Riffover goes away
 
 - **The game keeps launching and playing.** There's no online check at startup and nothing to expire.
-- **Discover isn't tied to us.** Discover browses sources, and Riffover's own listings are only one of them. Anyone can run a source using the open [source protocol](search-protocol.md), and you can add whichever sources you like. Community chart folders work too ([importing community charts](importing-charts.md)).
+- **Explore isn't tied to us.** Explore browses sources, and Riffover's own listings are only one of them. Anyone can run a source using the open [source protocol](search-protocol.md), and you can add whichever sources you like. Community chart folders work too ([importing community charts](importing-charts.md)).
 - **The code is yours too.** Riffover is open source under the MIT License at [github.com/flagon-io/riffover](https://github.com/flagon-io/riffover). Anyone can build it, fork it and keep it going.
 
 ## What we still have to do
 
 We're working toward this; it isn't all built yet:
 
-- [x] **More sources in Discover.** Done: Discover reads any source that speaks the [source protocol](search-protocol.md), and Riffover's own is just the one it ships with.
+- [x] **More sources in Explore.** Done: Explore reads any source that speaks the [source protocol](search-protocol.md), and Riffover's own is just the one it ships with.
 - [ ] **Signed song lists and updates.** These would mean that if one of our domains ever lapsed, nobody else could use it to push files to your game. Until then, every download is checked against the size and checksum the song list declares. Downloads are only charts, audio, images and text; nothing from the song list is ever run.

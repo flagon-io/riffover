@@ -1,13 +1,13 @@
 ---
 title: Make songs and charts
-description: "Make a chart, package a song with its audio, license and credit it properly, then share it on Discover: through Riffover's listings or from a source of your own."
+description: "Make a chart, package a song with its audio, license and credit it properly, then share it on Explore: through Riffover's listings or from a source of your own."
 section: Guides
 order: 2
 ---
 
 # Make your own songs and charts for Riffover
 
-This guide is for charters, musicians, and anyone running a store or a community who wants their songs in Riffover. It covers making a chart, packaging a song, licensing and credit, and the two ways to get it in front of players on **Discover**, the part of Riffover that browses songs from every source a player has added: uploading to Riffover's listings (the official source), or running a source of your own.
+This guide is for charters, musicians, and anyone running a store or a community who wants their songs in Riffover. It covers making a chart, packaging a song, licensing and credit, and the two ways to get it in front of players on **Explore**, the part of Riffover that browses songs from every source a player has added: uploading to Riffover's listings (the official source), or running a source of your own.
 
 ## Two kinds of listing
 
@@ -24,7 +24,7 @@ A song needs audio you're allowed to give away, which in practice means an open 
 
 The quickest start is to let Riffover write a first draft:
 
-1. Play the song in your music app, open **STUDIO** on the main menu and choose **NEW CHART**, then **AUTO CHART**. Riffover rewinds the song and listens to it once, all the way through.
+1. Play the song in your music app, open **STUDIO** on the main menu and choose **CREATE**, then **AUTO CHART**. Riffover rewinds the song and listens to it once, all the way through.
 2. It charts guitar and drums at four difficulties (easy, medium, hard, expert) on your PC, and the song shows up on your setlist.
 3. The chart is a community song folder (`song.ini` + `notes.mid`) in the game's data folder, under `charts/`. On Windows that's `%APPDATA%\Riffover\charts\`.
 
@@ -106,14 +106,14 @@ Put the full license text (or the creator's own notice) in `license.txt`, and in
 
 ## Sharing through Riffover's listings
 
-Riffover's listings at [riffover.com/discover](https://www.riffover.com/discover) are the official source, and they take uploads from anyone with an account. Every upload is checked automatically, then reviewed by a person before it's listed.
+Riffover's listings at [riffover.com/explore](https://www.riffover.com/explore) are the official source, and they take uploads from anyone with an account. Every upload is checked automatically, then reviewed by a person before it's listed.
 
 ### Copyright comes first
 
 Only upload what you have the right to share. In practice:
 
 - **Audio only when it's openly licensed** for anyone to redistribute (see [Licensing and credit](#licensing-and-credit)), and you can point to where that license is stated. Never audio ripped from a music app, a video site, a game or a CD; never a commercial release; never stems you found somewhere. "Free to download" or "no copyright" claims aren't a license.
-- **A chart of a copyrighted song is chart-only.** Upload the notes with **Chart only, no audio** and players bring their own copy in their music app. That's how commercial songs get on Discover.
+- **A chart of a copyrighted song is chart-only.** Upload the notes with **Chart only, no audio** and players bring their own copy in their music app. That's how commercial songs get on Explore.
 - **The chart has to be yours,** or you need the charter's permission. Converting someone else's chart to another format doesn't make it yours.
 - **Cover art** has to be yours, or covered by the song's license. When in doubt, leave it out.
 
@@ -121,7 +121,7 @@ Uploads that break these rules are rejected, and listings found to break them la
 
 ### Uploading
 
-1. [Create an account](https://www.riffover.com/sign-up) or sign in, then open **[Upload a song](https://www.riffover.com/discover/upload)**.
+1. [Create an account](https://www.riffover.com/sign-up) or sign in, then open **[Upload a song](https://www.riffover.com/explore/upload)**.
 2. **The song:** the title, the artist, the chart author (your username, unless someone else made the chart) and, optionally, a source link: the artist's page or wherever the track came from.
 3. **License and credit:** pick the license from the list (CC0 1.0, CC BY 3.0 or 4.0, CC BY-SA 3.0 or 4.0, MIT, or **Chart only, no audio**) and write the credit line. A chart-only upload can't include audio.
 4. **Files:** the chart, and whichever of the backing track, guitar stem, cover, license and readme you have, one of each. With audio, `license.txt` is required.
@@ -133,13 +133,13 @@ Your files go straight to storage, and then each one is read back and checked: t
 
 A checked upload is **pending** until a reviewer approves or rejects it. Your [uploads page](https://www.riffover.com/settings/uploads) lists your uploads and their status, with the reviewer's note if one was rejected. You can have up to five packages waiting at a time. Approved packages are listed on Riffover's listings with their full credits and downloads. The [content policy](https://www.riffover.com/content-policy) says what's accepted and how takedowns work.
 
-Approved uploads show in the game's Discover through Riffover's own source, next to the free songs from Riffover's catalog ([catalog sources](catalog-sources.md)).
+Approved uploads show in the game's Explore through Riffover's own source, next to the free songs from Riffover's catalog ([catalog sources](catalog-sources.md)).
 
 ## Running your own source
 
-If you run a store, a charting community, or just want to host your own songs, you can serve them yourself. A **source** is a small web service that answers a few JSON requests. Players add it by its address, and its songs show up in Discover next to everything else, marked with your name and your license.
+If you run a store, a charting community, or just want to host your own songs, you can serve them yourself. A **source** is a small web service that answers a few JSON requests. Players add it by its address, and its songs show up in Explore next to everything else, marked with your name and your license.
 
-[Source protocol](search-protocol.md) is the specification. Riffover's own source at `https://api.riffover.com/discover` implements all of it, so you can compare your answers with it.
+[Source protocol](search-protocol.md) is the specification. Riffover's own source at `https://api.riffover.com/explore` implements all of it, so you can compare your answers with it.
 
 ### What you serve
 
@@ -325,7 +325,7 @@ To put it online, run it anywhere that serves Node behind HTTPS, set `BASE_URL` 
 
 ### How players add it
 
-Players add yours by typing or pasting its base URL in Settings → DISCOVER SOURCES (`F4` in DISCOVER opens it), or by opening a `riffover://add-source?url=…` link you publish. The game reads your manifest first and asks them to confirm, showing your name, description and policies. Riffover doesn't vet or approve sources: you're responsible for what yours distributes. Keep your `id`s stable, publish a content policy and honor takedown requests (they come to you, not to Riffover), and label every license honestly. The [protocol](search-protocol.md#what-a-source-is-responsible-for) has the full list, and what Riffover checks on every download.
+Players add yours by typing or pasting its base URL in Settings → EXPLORE SOURCES (`F4` in EXPLORE opens it), or by opening a `riffover://add-source?url=…` link you publish. The game reads your manifest first and asks them to confirm, showing your name, description and policies. Riffover doesn't vet or approve sources: you're responsible for what yours distributes. Keep your `id`s stable, publish a content policy and honor takedown requests (they come to you, not to Riffover), and label every license honestly. The [protocol](search-protocol.md#what-a-source-is-responsible-for) has the full list, and what Riffover checks on every download.
 
 ## Before you publish
 

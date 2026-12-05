@@ -1,6 +1,6 @@
-# Accounts, Discover listings and uploads (website)
+# Accounts, Explore listings and uploads (website)
 
-The website (`web/`) has accounts and **Discover** (`/discover`): Riffover's official listings. It lists the game's free catalog (`catalog.json`, fetched on the server and cached for about ten minutes; if it can't be read, community uploads still list) next to approved community uploads. Signed-in players share a song or chart in the formats the rhythm-game community already uses, with its attribution; an admin reviews it, and approved uploads are listed in the format they were uploaded in. Every listing has a public, indexable page with a share card, and an **Open in Riffover** button that opens it in the game.
+The website (`web/`) has accounts and **Explore** (`/explore`): Riffover's official listings. It lists the game's free catalog (`catalog.json`, fetched on the server and cached for about ten minutes; if it can't be read, community uploads still list) next to approved community uploads. Signed-in players share a song or chart in the formats the rhythm-game community already uses, with its attribution; an admin reviews it, and approved uploads are listed in the format they were uploaded in. Every listing has a public, indexable page with a share card, and an **Open in Riffover** button that opens it in the game.
 
 ## Pieces
 
@@ -15,7 +15,7 @@ The website (`web/`) has accounts and **Discover** (`/discover`): Riffover's off
 | `web/lib/server/catalog.ts` | Loading the catalog and approved uploads as listings |
 | `web/lib/server/submissions.ts` | Upload, finalize, list and review |
 
-Pages: `/sign-up`, `/sign-in`, `/sign-in/two-factor`, `/forgot-password`, `/reset-password`, `/account`, `/discover`, `/discover/songs/<catalog id>`, `/discover/<submission id>`, `/discover/upload`, `/admin/review`, `/content-policy`, `/terms` and `/privacy` (both drafts pending legal review).
+Pages: `/sign-up`, `/sign-in`, `/sign-in/two-factor`, `/forgot-password`, `/reset-password`, `/account`, `/explore`, `/explore/songs/<catalog id>`, `/explore/<submission id>`, `/explore/upload`, `/admin/review`, `/content-policy`, `/terms` and `/privacy` (both drafts pending legal review).
 
 ## What to upload
 
@@ -67,7 +67,7 @@ The form reads the files in the browser as soon as they're picked (`read-upload.
 2. The browser PUTs each file straight to the bucket, under `submissions/<id>/` and its community name: `notes.mid` / `notes.chart`, `song.ini`, `song.sng` / `song.zip`, `song.ogg`, `guitar.ogg`, `cover.png`, `license.txt`, `readme.txt`.
 3. `POST /uploads/<id>/finalize`: the server reads every file back and checks it (above), records each sha256, and moves the submission to `pending`. A package with audio in it is held to the audio rules here, whatever the form said. Any failure deletes the whole upload.
 4. An admin approves or rejects (with a reason the uploader sees) at `/admin/review`. Admin tools need the `admin` role and two-factor auth turned on.
-5. Approved uploads show on `/discover` with full credits. Downloads go through `/discover/<id>/files/<role>`, which redirects to a presigned GET URL valid for 5 minutes and keeps the community file name. Pending and rejected files are visible only to their uploader and admins.
+5. Approved uploads show on `/explore` with full credits. Downloads go through `/explore/<id>/files/<role>`, which redirects to a presigned GET URL valid for 5 minutes and keeps the community file name. Pending and rejected files are visible only to their uploader and admins.
 
 ### Copyright first
 
@@ -77,14 +77,14 @@ The form has three required checkboxes, unticked by default, and Submit stays of
 
 ## Listings and Open in Riffover
 
-- `/discover` lists everything, newest first. One filter config (`lib/discover/filters.ts`: key, label, single/multi/range, options, URL parameter, predicate) drives the type switch (All / Songs / Charts), the filter panel (type, instrument, difficulty, license, chart origin, listed in, length, tempo), the removable chips and the URL (`?type=song&inst=guitar&diff=expert&license=cc&origin=authored&len=mid&bpm=fast&sort=title&view=list&page=2`). Parts, difficulties, note counts and tempo come from reading each chart or package once (cached by its sha256).
+- `/explore` lists everything, newest first. One filter config (`lib/discover/filters.ts`: key, label, single/multi/range, options, URL parameter, predicate) drives the type switch (All / Songs / Charts), the filter panel (type, instrument, difficulty, license, chart origin, listed in, length, tempo), the removable chips and the URL (`?type=song&inst=guitar&diff=expert&license=cc&origin=authored&len=mid&bpm=fast&sort=title&view=list&page=2`). Parts, difficulties, note counts and tempo come from reading each chart or package once (cached by its sha256).
 - **Formats:** every listing has a format, from its files (the protocol's `role` and `format`): **Song folder (notes.mid)**, **notes.chart**, **.sng package** or **Song folder (zip)**. Listing pages have a Format row with what's inside: the chart, `song.ini`, and "Chart only" or "Chart + audio stems: song, guitar, drums" (for a package, read from the package). What almost every listing in view shares (kind, parts, difficulties, chart origin, format; `lib/discover/norms.ts`) is said once above the results, and cards only mention where they differ, so a `.sng` among notes.mid folders says ".sng" and the rest say nothing.
 - **Difficulties** come from the chart: Easy to Expert per part, plus Expert+ for drums with the double kick.
-- Listing pages: `/discover/songs/<catalog id>` and `/discover/<submission id>` (approved only; pending and rejected pages are visible to their uploader and admins, and never indexed). Each has an Open Graph image, and both kinds are in the sitemap.
+- Listing pages: `/explore/songs/<catalog id>` and `/explore/<submission id>` (approved only; pending and rejected pages are visible to their uploader and admins, and never indexed). Each has an Open Graph image, and both kinds are in the sitemap.
 - Creative Commons, CC0 and public-domain listings say "Creative Commons: free to download and keep" (or public domain), linked to the license. This comes from the license id only.
-- **Open in Riffover** links are `riffover://song/<catalog id>` and `riffover://community/<submission id>`. The game opens links to uploads with a `notes.mid` and a backing track; everything else (notes.chart, packages, chart only) installs from DISCOVER in the game. Next to it, **Get Riffover** goes to `/download`, with a note on what to do if nothing happens.
-- **Source protocol:** the API at `api.riffover.com/discover` ([api.md](api.md)) lists approved uploads as [source-protocol](search-protocol.md) Songs whose `files` say what was uploaded: `chart` + `mid` or `chart` + `chart` for a song folder (with `ini` + `ini` when it has a `song.ini`, and `song` / `guitar` + `ogg` for stems), or `package` + `sng` / `zip`. `album` comes from the `song.ini`. The game installs all of them (`game/src/Discover/DiscoverInstaller.cs`): `notes.mid` + Ogg through the catalog installer; song folders (with their `song.ini`, stems and cover) and packages into `user://discover/packages` for the importer.
-- Entry routes, for the game: `GET /discover/<submission id>/entry` answers an approved upload with a `notes.mid` and backing track as a Song, with absolute, short-lived signed file URLs and `cache-control: private, no-store`; anything else is a 404. `GET /discover/songs/<catalog id>/entry` answers a catalog song the same way, with its public cdn.riffover.com URLs (503 while the catalog can't be read).
+- **Open in Riffover** links are `riffover://song/<catalog id>` and `riffover://community/<submission id>`. The game opens links to uploads with a `notes.mid` and a backing track; everything else (notes.chart, packages, chart only) installs from EXPLORE in the game. Next to it, **Get Riffover** goes to `/download`, with a note on what to do if nothing happens.
+- **Source protocol:** the API at `api.riffover.com/explore` ([api.md](api.md)) lists approved uploads as [source-protocol](search-protocol.md) Songs whose `files` say what was uploaded: `chart` + `mid` or `chart` + `chart` for a song folder (with `ini` + `ini` when it has a `song.ini`, and `song` / `guitar` + `ogg` for stems), or `package` + `sng` / `zip`. `album` comes from the `song.ini`. The game installs all of them (`game/src/Discover/DiscoverInstaller.cs`): `notes.mid` + Ogg through the catalog installer; song folders (with their `song.ini`, stems and cover) and packages into `user://discover/packages` for the importer.
+- Entry routes, for the game: `GET /explore/<submission id>/entry` answers an approved upload with a `notes.mid` and backing track as a Song, with absolute, short-lived signed file URLs and `cache-control: private, no-store`; anything else is a 404. `GET /explore/songs/<catalog id>/entry` answers a catalog song the same way, with its public cdn.riffover.com URLs (503 while the catalog can't be read).
 
 Differences from the protocol's Song as written: `license` carries an extra `name`; `chartOrigin` on uploads is what the uploader said, not something the site can check; a song folder's `song.ini` is a file with role `ini`, which the protocol doesn't list yet (older builds ignore it).
 
@@ -114,7 +114,7 @@ The bucket stays private. Its CORS rules must allow `PUT`, `GET` and `HEAD` from
 
 ## Not done yet
 
-- Opening chart-only uploads, notes.chart uploads and packages from a link (they install from DISCOVER in the game).
+- Opening chart-only uploads, notes.chart uploads and packages from a link (they install from EXPLORE in the game).
 - Zip64 and encrypted zips, and loose stems other than `song` and `guitar` (put them in a zip or `.sng`).
 - Cover art from inside a package: upload it next to the package to show it on the listing.
 - Publishing approved songs into the game's `catalog.json`. The catalog is built by `tools/catalog/publish.py` from `songs.json`, which would overwrite entries a website action added, and its files live in another bucket. A reviewer can copy an approved upload (files and sha256s are on its page) into `songs.json` and publish as usual.

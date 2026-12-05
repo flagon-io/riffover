@@ -16,11 +16,11 @@ Riffover is a rhythm game. Notes roll down a highway toward a strike line, and y
 There are two ways to get songs:
 
 - **Your own music.** Play a song in the music app you already use. Riffover listens to it once and charts it for guitar and drums. Then you play along while your app plays the song. Riffover never streams or keeps the audio.
-- **Free songs.** DISCOVER lists openly licensed songs with hand-made charts. Download one and it plays inside Riffover, no music app needed.
+- **Free songs.** EXPLORE lists openly licensed songs with hand-made charts. Download one and it plays inside Riffover, no music app needed.
 
 You can also bring charts the community has made (song folders and `.sng` files). See [Importing community charts](importing-charts.md).
 
-The main menu has three modes: **PLAY** for songs Riffover knows (your setlist), **STUDIO** for charting songs it doesn't know yet, and **DISCOVER** for songs and charts other people made.
+The main menu has three modes: **PLAY** for songs Riffover knows (your setlist), **STUDIO** for charting songs it doesn't know yet, and **EXPLORE** for songs and charts other people made.
 
 Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or later) and 11; other systems are the plan.
 
@@ -37,23 +37,23 @@ Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or 
 ### From your music app
 
 1. Play a song in any app that shows up in Windows' media controls (the panel that appears when you press a media or volume key). Desktop players work best; browser players are hit or miss.
-2. Open Riffover, choose **STUDIO**, then **NEW CHART**. It shows the song under **Now playing**, with the app's name. Nothing listens until you choose.
-3. Choose **AUTO CHART** and let the song play to the end without pausing. Riffover rewinds it, listens once, and a few seconds later the song is in your setlist. If it's cancelled or fails, you're back on NEW CHART with the reason.
+2. Open Riffover, choose **STUDIO**, then **CREATE**. It shows the song under **Now playing**, with the app's name. Nothing listens until you choose.
+3. Choose **AUTO CHART** and let the song play to the end without pausing. Riffover rewinds it, listens once, and a few seconds later the song is in your setlist. If it's cancelled or fails, you're back on CREATE with the reason.
 4. Choose **PLAY IT**, then your part (or run **AUTO CHART AGAIN** for another take on the chart). Riffover pauses your app, rewinds the song, counts you in, and the notes start.
 
 If STUDIO says the app doesn't report a song position, Riffover can't follow it. Try a different player.
 
-If a source on DISCOVER already has a chart for that exact recording, NEW CHART also shows **GET CHART**: download a hand-made chart instead of auto charting the song.
+If a source on EXPLORE already has a chart for that exact recording, CREATE also shows **GET CHART**: download a hand-made chart instead of auto charting the song.
 
-The rows marked COMING SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart), **EDIT A CHART**, and **YOUR CHARTS**, where every auto chart, take and edit is kept as a version: pick the one you play, delete the ones you don't need, and, signed in, publish the one you choose to DISCOVER. Select one to read what it will do.
+The rows marked COMING SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart), **EDIT A CHART**, and **YOUR CHARTS**, where every auto chart, take and edit is kept as a version: pick the one you play, delete the ones you don't need, and, signed in, publish the one you choose to EXPLORE. Select one to read what it will do.
 
-### From DISCOVER
+### From EXPLORE
 
-1. Choose **DISCOVER** on the main menu.
+1. Choose **EXPLORE** on the main menu.
 2. Pick a song from the **Free songs** row and press `Enter` to download it (a few MB).
 3. Press `Enter` again to play.
 
-If DISCOVER can't reach anything at work or behind a VPN tool, your network may send web traffic through a proxy on your own network, which DISCOVER blocks by default. Turn on **Settings → DISCOVER SOURCES → LOCAL PROXY** to allow it.
+If EXPLORE can't reach anything at work or behind a VPN tool, your network may send web traffic through a proxy on your own network, which EXPLORE blocks by default. Turn on **Settings → EXPLORE SOURCES → LOCAL PROXY** to allow it.
 
 ## Parts and difficulties
 
@@ -108,11 +108,11 @@ Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riff
 
 You never need an account to play. Signing in at [riffover.com](https://www.riffover.com) adds a profile, leaderboards and verified scores; to sign the game in, go to Settings → ACCOUNT → SIGN IN and enter the code it shows at [riffover.com/link](https://www.riffover.com/link). There's no password in the game.
 
-Everything you need to play runs on your PC. If Riffover's servers are down, or gone for good, the game keeps working. Only online features like DISCOVER and leaderboards say they can't reach us. See [Works without our servers](works-without-riffover.md).
+Everything you need to play runs on your PC. If Riffover's servers are down, or gone for good, the game keeps working. Only online features like EXPLORE and leaderboards say they can't reach us. See [Works without our servers](works-without-riffover.md).
 
 ## Where to go next
 
 - [Importing community charts](importing-charts.md): play song folders and `.sng` files from a songs folder.
-- [Make songs and charts](creating-content.md): chart a song yourself and share it on Discover.
+- [Make songs and charts](creating-content.md): chart a song yourself and share it on Explore.
 - [Accounts and verified scores](accounts-and-scores.md): leaderboards, friends, and how scores are checked.
 - [Chart format](chart-format.md): the files behind every song.

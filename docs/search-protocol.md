@@ -7,9 +7,9 @@ order: 2
 
 # Riffover source protocol
 
-Riffover's official source implements this protocol at `https://api.riffover.com/discover` (the website's `/api/discover` routes, see [api.md](api.md)), and the game's Discover reads any source that speaks it. The protocol identifier is `riffover-source/1`.
+Riffover's official source implements this protocol at `https://api.riffover.com/explore` (the website's `/api/explore` routes, see [api.md](api.md)), and the game's Explore reads any source that speaks it. The protocol identifier is `riffover-source/1`.
 
-A **source** is a web service that Riffover can search for songs. Riffover's official source is one; anyone else (a charting community, a label, a store, a friend with a folder of charts) can run another. Players add a source by its URL, and its results appear in Discover next to everything else, marked with the source's name.
+A **source** is a web service that Riffover can search for songs. Riffover's official source is one; anyone else (a charting community, a label, a store, a friend with a folder of charts) can run another. Players add a source by its URL, and its results appear in Explore next to everything else, marked with the source's name.
 
 A source can return either of these:
 
@@ -39,7 +39,7 @@ The base URL returns the source's manifest. Riffover fetches it when the player 
 }
 ```
 
-Riffover ignores fields it doesn't know. A source must implement `search`; every other endpoint is optional. Without `browse`, Discover's front page falls back to `/songs?sort=new`.
+Riffover ignores fields it doesn't know. A source must implement `search`; every other endpoint is optional. Without `browse`, Explore's front page falls back to `/songs?sort=new`.
 
 Bodies use camelCase and the `{ "items", "next" }` shape below, unlike the snake_case, envelope-free Riffover REST API: a source is anyone's server, and the protocol keeps its own small, fixed shape so the game can read every source the same way.
 
@@ -81,7 +81,7 @@ Autocomplete for the on-screen keyboard: `{ "suggestions": ["Artist — Title", 
 
 ## Browse: `GET {base}/browse`
 
-Rows for Discover's front page, so players with a guitar controller can find songs without typing:
+Rows for Explore's front page, so players with a guitar controller can find songs without typing:
 
 ```jsonc
 { "rows": [ { "id": "new", "title": "New", "items": [ /* Song */ ] } ] }
@@ -157,7 +157,7 @@ Riffover unpacks a package into its own library and reads it with the same impor
 
 Archives get extra checks: at most 300 MB unpacked and 64 files. Only known file types are extracted (`.ini`, `.chart`, `.mid`, `.sng`, audio, images, `.txt`); paths that try to leave the folder are rejected; and nothing executable is ever extracted or run.
 
-### Putting an existing chart index on Discover
+### Putting an existing chart index on Explore
 
 A source can be a thin adapter in front of a community chart index or download site that already exists. The adapter translates its search into `/songs` and `/match`, and points `files` at the index's own download URLs. Since file URLs may live on any domain, the adapter hosts nothing itself. Any such adapter should identify the index it fronts in its manifest's `description` and `homepage`, and honor the index's own terms and rate limits.
 
@@ -170,11 +170,11 @@ A source is untrusted input, and the client treats it that way:
 - **Limits:**
   - Files: 2 MB per chart (the same limit as uploads to Riffover), 50 MB per audio file, 5 MB per image, 256 KB per text file (`license`, `readme`), 200 MB per package (`sng` or `zip`), 16 files per song.
   - Responses: 64 KB for the manifest, 32 KB for `/suggest`, 1 MB for a page of `/songs` or `/match`, 2 MB for `/browse`. 25 results per page, 10 suggestions, 12 rows.
-  - A source that times out (5 s), errors or goes past a limit is skipped. One broken source never breaks Discover, and its last answer stays on screen, marked as saved.
+  - A source that times out (5 s), errors or goes past a limit is skipped. One broken source never breaks Explore, and its last answer stays on screen, marked as saved.
 - **HTTPS only.** No redirects to `http:`, at most 3 redirects, and no private or local addresses (localhost, 10.x, 192.168.x and so on), checked against what the host name actually resolves to. The exception is a source the player explicitly added as local, by typing its address in settings.
-- **A proxy on the local network is blocked too, unless the player allows it.** Office networks and VPN tools often send web traffic through a proxy at a local address, and the local-address rule refuses it by default. With **Settings → DISCOVER SOURCES → LOCAL PROXY** turned on (BLOCKED by default, ALLOWED once the player turns it on), Discover may connect to the system proxy even at a local address. Source links that point at local addresses stay blocked either way. With it off, a blocked proxy's error says to turn it on. Catalog downloads, updates and accounts were never affected: they use the system proxy as plain HTTP.
+- **A proxy on the local network is blocked too, unless the player allows it.** Office networks and VPN tools often send web traffic through a proxy at a local address, and the local-address rule refuses it by default. With **Settings → EXPLORE SOURCES → LOCAL PROXY** turned on (BLOCKED by default, ALLOWED once the player turns it on), Explore may connect to the system proxy even at a local address. Source links that point at local addresses stay blocked either way. With it off, a blocked proxy's error says to turn it on. Catalog downloads, updates and accounts were never affected: they use the system proxy as plain HTTP.
 - **Every result shows where it came from and its license.** The same song from several sources appears once, with a choice of source. Openly licensed results (Creative Commons, CC0, public domain) get a clear badge saying the files are free to download and keep. Any other license is shown as the source states it, with a link to the source's terms.
-- **Sources are the player's choice.** Riffover ships with its own source and doesn't vet, approve or restrict which others a player adds; it publishes none of them. The player adds others by typing or pasting a URL in Settings → DISCOVER SOURCES (`F4` in DISCOVER opens it), or by a `riffover://add-source?url=…` link. Either way the game reads the manifest first and shows the source's name, description and policies; nothing is added until the player confirms. Links can't add local sources. The official source can be turned off and back on, but not removed.
+- **Sources are the player's choice.** Riffover ships with its own source and doesn't vet, approve or restrict which others a player adds; it publishes none of them. The player adds others by typing or pasting a URL in Settings → EXPLORE SOURCES (`F4` in EXPLORE opens it), or by a `riffover://add-source?url=…` link. Either way the game reads the manifest first and shows the source's name, description and policies; nothing is added until the player confirms. Links can't add local sources. The official source can be turned off and back on, but not removed.
 
 ## What a source is responsible for
 

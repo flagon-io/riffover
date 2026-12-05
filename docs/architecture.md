@@ -22,7 +22,7 @@ flowchart TD
     Playing["Playing"]
     Paused["Paused"]
     Results["Results"]
-    Other["Discover, Settings, Binding"]
+    Other["Explore, Settings, Binding"]
 
     Menu -- PLAY --> Setlist
     Menu -- STUDIO --> Studio
@@ -43,13 +43,13 @@ flowchart TD
     Playing --> Results
     Results -- "PLAY AGAIN" --> Intro
     Results -- "CHANGE PART" --> Part
-    Menu -- "DISCOVER, SETTINGS" --> Other
+    Menu -- "EXPLORE, SETTINGS" --> Other
     Studio -- "GET CHART, several charts" --> Other
 ```
 
 Nothing happens to the music app unless the player picks something from a menu.
 
-- **Three modes:** the main menu is PLAY (the setlist: songs Riffover knows, opened on the song playing now if it's there), STUDIO (charts for songs it doesn't know yet) and DISCOVER (charts other people made). Only STUDIO shows and acts on what the music app is playing: its NEW CHART page holds AUTO CHART (AUTO CHART AGAIN for a song already in the setlist), RECORD (coming soon) and, when a source has a chart for that exact recording, GET CHART, which installs a single match right away and opens DISCOVER to pick between several. An auto chart that's cancelled or fails goes back to NEW CHART with the reason; a finished one opens its "what next" page: PLAY IT and AUTO CHART AGAIN work, while RECORD OVER IT, EDIT IT, VERSIONS and PUBLISH are coming soon. STUDIO's own menu lists NEW CHART and the planned tools (EDIT A CHART, YOUR CHARTS) as COMING SOON rows (`StudioSoon` in `Main.Menus.cs`); choosing one opens its planned steps, and the side card shows each plan. Planned: every auto chart, take and edit is kept as a version; the player picks the one PLAY uses, deletes the rest, and, signed in, publishes the one they choose to DISCOVER.
+- **Three modes:** the main menu is PLAY (the setlist: songs Riffover knows, opened on the song playing now if it's there), STUDIO (charts for songs it doesn't know yet) and EXPLORE (charts other people made). Only STUDIO shows and acts on what the music app is playing: its CREATE page holds AUTO CHART (AUTO CHART AGAIN for a song already in the setlist), RECORD (coming soon) and, when a source has a chart for that exact recording, GET CHART, which installs a single match right away and opens EXPLORE to pick between several. An auto chart that's cancelled or fails goes back to CREATE with the reason; a finished one opens its "what next" page: PLAY IT and AUTO CHART AGAIN work, while RECORD OVER IT, EDIT IT, VERSIONS and PUBLISH are coming soon. STUDIO's own menu lists CREATE and the planned tools (EDIT A CHART, YOUR CHARTS) as COMING SOON rows (`StudioSoon` in `Main.Menus.cs`); choosing one opens its planned steps, and the side card shows each plan. Planned: every auto chart, take and edit is kept as a version; the player picks the one PLAY uses, deletes the rest, and, signed in, publishes the one they choose to EXPLORE.
 
 - **Which app:** the media bridge follows one session at a time (see below). From the moment a song is picked until the game is back at the menu, the bridge is locked to the app playing it, so another app starting up can't take over mid-song.
 - **Unusable timelines:** if the session reports no usable song position (`MediaSnapshot.TimelineOk` is false), AUTO CHART and PLAY are disabled with an explanation, and a learn pass in progress is cancelled.
@@ -146,15 +146,15 @@ Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normaliz
 
 Every half second the game lists what it can see (those guitars plus every joypad Godot reports) for the controller pill on the menus: `NO CONTROLLER · KEYBOARD READY`, or `GUITAR · <name>` / `CONTROLLER · <name>` with `+N` for extras. The pill lights up while a controller is sending input, so a connected-but-silent controller is easy to spot. Plugging one in or pulling it out shows a toast.
 
-## Discover (`game/src/Main.Market.cs`)
+## Explore (`game/src/Main.Market.cs`)
 
-DISCOVER browses the songs from the player's sources: Riffover's own source today, others later. In code it's still `Phase.Market`. Four tabs. **Free songs** is live (below). The other three show the planned shape of player-shared charts and are marked as coming soon: for your setlist and top rated (empty, with a description), and **Your charts**, your own learned songs shown the way they'd be listed. Typing searches the tab (every word must match the title or artist), the mouse wheel scrolls it, and Esc clears the search before it leaves.
+EXPLORE browses the songs from the player's sources: Riffover's own source today, others later. In code it's still `Phase.Market`. Four tabs. **Free songs** is live (below). The other three show the planned shape of player-shared charts and are marked as coming soon: for your setlist and top rated (empty, with a description), and **Your charts**, your own learned songs shown the way they'd be listed. Typing searches the tab (every word must match the title or artist), the mouse wheel scrolls it, and Esc clears the search before it leaves.
 
 ## Links from the website (`game/src/Platform/`, `game/src/Main.DeepLink.cs`)
 
 The website's **Open in Riffover** buttons are `riffover://song/<catalog id>` and `riffover://community/<submission id>` links. `DeepLink.TryParse` accepts only those two shapes (lowercase ids, no query, fragment, port or escapes). The installer registers the protocol for the user (`HKCU\Software\Classes\riffover`, removed on uninstall), and exported builds re-register at startup when the keys are missing or point at another exe (`UrlProtocol`). Windows starts a second copy with the link; `SingleInstance` hands it to the running copy over a per-user named pipe and quits, and the running copy comes to the front.
 
-A link opens the song in DISCOVER's FREE SONGS tab with a confirm on its card (title, artist, size, license, and "Creative Commons: free to download and keep" for CC, CC0 and public-domain licenses, judged from the license id only). Nothing downloads until the player presses Enter. A community song is fetched from the website's `/discover/<id>/entry`, a [source-protocol](search-protocol.md) Song with short-lived signed file URLs (`SourceSong.Parse`), then installed like a catalog song with the same size and SHA-256 checks; the URLs are refetched if they're over 3 minutes old when the download starts, and never saved.
+A link opens the song in EXPLORE's FREE SONGS tab with a confirm on its card (title, artist, size, license, and "Creative Commons: free to download and keep" for CC, CC0 and public-domain licenses, judged from the license id only). Nothing downloads until the player presses Enter. A community song is fetched from the website's `/explore/<id>/entry`, a [source-protocol](search-protocol.md) Song with short-lived signed file URLs (`SourceSong.Parse`), then installed like a catalog song with the same size and SHA-256 checks; the URLs are refetched if they're over 3 minutes old when the download starts, and never saved.
 
 To try it against a local site, start the game with `-- --site=http://localhost:3101` (development builds only; exported builds always use riffover.com).
 
@@ -166,7 +166,7 @@ The catalog only lists free, openly licensed songs (CC0, CC BY, CC BY-SA, MIT; s
 sequenceDiagram
     participant G as Riffover
     participant C as cdn.riffover.com
-    G->>C: GET catalog.json (on opening DISCOVER, at most every 5 min)
+    G->>C: GET catalog.json (on opening EXPLORE, at most every 5 min)
     C-->>G: songs: title, artist, license, credit, files with size and SHA-256
     Note over G: saved to user://catalog/catalog.json for offline use
     G->>C: GET each file of the picked song
@@ -177,8 +177,8 @@ sequenceDiagram
 - **Install** (`SongCatalog`): one download at a time, others queue; cancellable; progress shows on the listing. `CatalogIndex.Parse` drops entries with unsafe ids or file names, missing song or chart files, or bad sizes and hashes. A song counts as installed only when its `installed.json` is there and every file it lists exists.
 - **Chart** (`MidiChart`): the song's `notes.mid` (notes 60-64 Easy, 72-76 Medium, 84-88 Hard, 96-100 Expert) becomes a chart with a guitar part, saved in the library as a song folder (`song.ini` with Riffover's `riffover_*` keys, and `notes.mid`), the beat grid from the MIDI tempo map, and provenance `authored`, author "Frets on Fire pack", `source.app` "Riffover catalog", `listingId` the song id. Notes held a third of a beat or less are plain notes. Only the difficulties the file has are written; a missing one plays the nearest (`Chart.NotesFor`). It's keyed like any song (artist + title + length), so setlist, part select and scores need nothing special.
 - **Other sources** (`DiscoverInstaller`): a result with a `notes.mid` and Ogg audio goes through the same installer. Everything else becomes a song folder in `user://discover/packages/` that the importer reads: chart-only results and full songs the catalog path can't take (a `notes.chart`, other audio, or a `song.ini` of their own) download their chart, `song.ini`, stems and cover under their community names; `.sng` and `.zip` packages are checked by `PackageArchive` (the archive rules in [the source protocol](search-protocol.md)) and unpacked there. Every file is checked against its size and SHA-256 first.
-- **Generate** (`OggMix`, NVorbis): `F5` in DISCOVER (or AUTO CHART AGAIN/F5 on the setlist, AUTO CHART on results) decodes the backing track and guitar stem, mixes them to mono and runs the normal `LearnRunner`, replacing the song's own chart with a fresh one (guitar and drums). `F5` again puts the song's own chart back. Scores are kept either way. This doubles as a test bed for the charter against hand-made charts.
-- **Play** (`LocalAudioBridge`, `SwitchableBridge`): `Main._bridge` is a `SwitchableBridge` over the Windows bridge and the in-game player. Starting a downloaded song loads it into the player (paused at 0:00), pauses the music app if it's playing, and switches every read and command to the player, so the music app can't change the song underneath. The intro then runs unchanged: pause, seek, count in, play. The play command goes out the audio output latency before the downbeat instead of the app's start delay. Going to the main menu, setlist or DISCOVER unloads it and switches back.
+- **Generate** (`OggMix`, NVorbis): `F5` in EXPLORE (or AUTO CHART AGAIN/F5 on the setlist, AUTO CHART on results) decodes the backing track and guitar stem, mixes them to mono and runs the normal `LearnRunner`, replacing the song's own chart with a fresh one (guitar and drums). `F5` again puts the song's own chart back. Scores are kept either way. This doubles as a test bed for the charter against hand-made charts.
+- **Play** (`LocalAudioBridge`, `SwitchableBridge`): `Main._bridge` is a `SwitchableBridge` over the Windows bridge and the in-game player. Starting a downloaded song loads it into the player (paused at 0:00), pauses the music app if it's playing, and switches every read and command to the player, so the music app can't change the song underneath. The intro then runs unchanged: pause, seek, count in, play. The play command goes out the audio output latency before the downbeat instead of the app's start delay. Going to the main menu, setlist or EXPLORE unloads it and switches back.
 - **Position:** both stems play through one `AudioStreamSynchronized`, so they start, seek and stop on the same audio frame. Position is `GetPlaybackPosition() + GetTimeSinceLastMix() - GetOutputLatency()`, fresh every frame; measured against `SongClock` it stays within about 12 ms, under its 30 ms deadband, so the clock rarely corrects. Commands from worker threads (the intro's restart and pause) are queued for the main thread; Godot's audio nodes belong to it.
 - **Misses:** the guitar stem ducks to -30 dB on a miss or overstrum and comes back on the next hit.
 - **Credit:** the song's credit line (CC BY-SA asks for attribution) is on its listing, the intro and the results screen; the setlist shows its license.
