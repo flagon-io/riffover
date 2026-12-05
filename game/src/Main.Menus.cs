@@ -83,10 +83,59 @@ public partial class Main
             SettingsPage.Graphics => GraphicsMenu(),
             _ => WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu()))),
         },
+        Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
         Phase.Paused => PauseMenu(),
         Phase.Results => ResultsMenu(),
         _ => new List<MenuEntry>(),
     };
+
+    /// <summary>PLAY with nothing in it: the page is three ways to get a first song instead of a list.</summary>
+    private bool SetlistEmpty => _phase == Phase.Setlist && (_library.Count == 0 || _shotEmptySetlist);
+
+    /// <summary>Shots only: "setlist-empty" shows the empty page whatever's on this PC.</summary>
+    private bool _shotEmptySetlist;
+
+    /// <summary>
+    /// The empty setlist's ways in: chart what's playing in STUDIO, free songs in EXPLORE, or charts already on this PC.
+    /// Each opens the place it names, so the first song is one press away.
+    /// </summary>
+    private List<MenuEntry> EmptySetlistMenu(MediaSnapshot snap)
+    {
+        var playing = snap.HasTrack && snap.Title.Length > 0;
+        var free = _catalog.AllSongs().Count;
+        var folders = _settings.SongFolders.Count;
+        return new List<MenuEntry>
+        {
+            new("chart", new MenuItem("CHART A SONG", "STUDIO",
+                playing
+                    ? $"“{Short(snap.Title)}” is playing in {AppLabel(snap)}. CREATE shows it: AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it."
+                    : "Play any song in your music app, then open CREATE: AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it."),
+                () =>
+                {
+                    EnterStudioMenu();
+                    OpenLearnPage();
+                }),
+            new("free", new MenuItem("FREE SONGS", "EXPLORE",
+                (free > 0 ? $"{free} free songs, " : "Free songs, ") +
+                "openly licensed, each with a hand-made chart. They play right inside Riffover, no music app needed: download one and it's in your setlist."),
+                EnterExplore),
+            new("folder", new MenuItem(folders == 0 ? "USE CHARTS I HAVE" : "SONGS FOLDER", folders == 0 ? "CHOOSE…" : "SETTINGS",
+                folders == 0
+                    ? "Already have community charts (song folders with song.ini and notes.chart or notes.mid, or .sng files)? Pick the folder they're in and they join your setlist."
+                    : "Your songs folder has no charts Riffover can play yet. Open it in Settings to rescan, or add another folder."),
+                () =>
+                {
+                    if (folders == 0)
+                    {
+                        OpenSongsFolderDialog();
+                        return;
+                    }
+
+                    EnterSettings();
+                    _menuSel[Phase.Settings] = "songs";
+                }),
+        };
+    }
 
     private List<MenuEntry> MainMenu(MediaSnapshot snap)
     {
@@ -557,16 +606,16 @@ public partial class Main
             case Key.Backspace when !echo:
                 Back();
                 return true;
-            case Key.Delete when !echo && _phase == Phase.Setlist:
+            case Key.Delete when !echo && _phase == Phase.Setlist && !SetlistEmpty:
                 Forget();
                 return true;
-            case Key.F5 when !echo && _phase == Phase.Setlist:
+            case Key.F5 when !echo && _phase == Phase.Setlist && !SetlistEmpty:
                 RelearnSelected();
                 return true;
-            case Key.F6 when !echo && _phase == Phase.Setlist:
+            case Key.F6 when !echo && _phase == Phase.Setlist && !SetlistEmpty:
                 ExportSelected();
                 return true;
-            case Key.Tab when !echo && _phase == Phase.Setlist:
+            case Key.Tab when !echo && _phase == Phase.Setlist && !SetlistEmpty:
                 CycleSort();
                 return true;
             case Key.Tab when !echo && _phase == Phase.Explore:
@@ -584,7 +633,7 @@ public partial class Main
         }
 
         // Typing searches the setlist and EXPLORE.
-        if (_phase is Phase.Setlist or Phase.Explore && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
+        if (_phase is Phase.Setlist or Phase.Explore && !SetlistEmpty && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
         {
             var c = char.ConvertFromUtf32((int)key.Unicode);
             if (_phase == Phase.Setlist)
@@ -633,7 +682,7 @@ public partial class Main
                 case PlayInputKind.FretDown when input.Lane is 2 or 3:
                     Adjust(input.Lane == 2 ? -1 : 1);
                     break;
-                case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Setlist:
+                case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Setlist && !SetlistEmpty:
                     CycleSort();
                     break;
                 case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Explore:
@@ -750,7 +799,7 @@ public partial class Main
             return;
         }
 
-        if (_phase == Phase.Setlist)
+        if (_phase == Phase.Setlist && !SetlistEmpty)
         {
             if (_filtered.Count == 0)
             {
@@ -803,7 +852,7 @@ public partial class Main
     {
         switch (_phase)
         {
-            case Phase.Setlist:
+            case Phase.Setlist when !SetlistEmpty:
                 PlaySelected();
                 return;
             case Phase.Part:

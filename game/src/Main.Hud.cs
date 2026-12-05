@@ -250,6 +250,7 @@ public partial class Main
         {
             Phase.Menu => guitar ? "Strum ▲▼ choose · Green select" : "↑↓ choose · Enter select · F11 fullscreen",
             Phase.Studio => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
+            Phase.Setlist when SetlistEmpty => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
             Phase.Setlist => guitar ? "Strum ▲▼ choose · Green play · Red back · Orange sort · Start auto chart · Select forget" : "↑↓ choose · Enter play · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
             Phase.Part => _partStep == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
@@ -316,6 +317,9 @@ public partial class Main
                 ? new[] { P("strum", "Choose"), P("green", "Select") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen") },
             Phase.Studio => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
+            Phase.Setlist when SetlistEmpty => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Setlist => guitar
@@ -396,6 +400,7 @@ public partial class Main
         m.SetlistTop = _setTop;
         m.SetlistIndex = _setIndex;
         m.SetlistTotal = _filtered.Count;
+        m.SetlistEmpty = SetlistEmpty;
         m.SetlistQuery = _query;
         m.SetlistSort = _sort switch { SortMode.Title => "A–Z", SortMode.Artist => "ARTIST", _ => "RECENT" };
         m.ForgetArmed = _forgetArmed.Length > 0 && _setIndex < _filtered.Count && _filtered[_setIndex].TrackKey == _forgetArmed;

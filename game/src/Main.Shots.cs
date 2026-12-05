@@ -171,6 +171,10 @@ public partial class Main
             case "setlist" or "setlist-long":
                 EnterSetlist();
                 break;
+            case "setlist-empty":
+                _shotEmptySetlist = true;
+                EnterSetlist();
+                break;
             case "explore":
                 EnterExplore();
                 break;

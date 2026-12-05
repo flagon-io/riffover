@@ -202,6 +202,9 @@ public sealed class HudModel
     public IReadOnlyList<SetlistRow> Setlist = Array.Empty<SetlistRow>();
     public int SetlistIndex;
     public int SetlistTotal;
+
+    /// <summary>PLAY has no songs: the page shows its ways in (Menu) instead of a list.</summary>
+    public bool SetlistEmpty;
     public SongDetail? Detail;
     public bool ForgetArmed;
     public string SetlistQuery = "";
@@ -408,6 +411,9 @@ public partial class Hud : CanvasLayer
     // Setlist
     private Control _setlist = null!;
     private Label _setCount = null!, _setEmpty = null!, _searchText = null!, _sortText = null!;
+    private Control _setTools = null!, _emptyBox = null!, _emptyCard = null!;
+    private MenuView _emptyList = null!;
+    private Label _emptyLede = null!, _emptyEyebrow = null!, _emptyTitle = null!, _emptyHint = null!;
     private Control _setClip = null!, _setRowsHost = null!, _detail = null!;
     private FocusBand _setBand = null!;
     private readonly List<(Control Row, Marquee Title, Label Sub, Label Best, Label Tag)> _rowPool = new();
@@ -876,6 +882,7 @@ public partial class Hud : CanvasLayer
         Clickable(sort, () => Emit(UiKind.Sort));
         tools.AddChild(sort);
         Place(_setlist, tools, Control.LayoutPreset.TopRight, new Vector2(-Margin, 66), growLeft: true);
+        _setTools = tools;
 
         // The list: rows of big type, the focused one on the amber band that runs off the left edge.
         _setClip = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(SetListWidth + 40, SetlistVisible * SetRowHeight) };
@@ -915,6 +922,30 @@ public partial class Hud : CanvasLayer
 
         _setEmpty = Wrap(Brand.Text("", Brand.Sans, 20, Brand.Dim), 560);
         Place(_setlist, _setEmpty, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 10));
+
+        // No songs at all: a line of welcome, then the ways in as a menu, and a card on the right for the one selected.
+        _emptyBox = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _emptyBox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _setlist.AddChild(_emptyBox);
+        _emptyLede = Wrap(Brand.Text("Nothing to play yet. Every song you chart, download or import lands here, ready to pick a part and go. Get your first one:", Brand.Sans, 20, Brand.Dim), 600);
+        Place(_emptyBox, _emptyLede, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 4));
+        _emptyList = new MenuView(MenuView.Look.Big, 600, Margin);
+        WireMenu(_emptyList);
+        Place(_emptyBox, _emptyList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 84));
+        var (card, cardCol) = Fixed(ColumnWidth, 300, 4);
+        _emptyCard = card;
+        _emptyEyebrow = Brand.Eyebrow("Your first song");
+        cardCol.AddChild(_emptyEyebrow);
+        cardCol.AddChild(Gap(2));
+        _emptyTitle = Ellipsis(Brand.Text("", Brand.Display, 48), ColumnWidth);
+        Brand.Shadow(_emptyTitle, 8);
+        cardCol.AddChild(_emptyTitle);
+        cardCol.AddChild(Gap(10));
+        cardCol.AddChild(Hairline(ColumnWidth));
+        cardCol.AddChild(Gap(8));
+        _emptyHint = Lines(Brand.Text("", Brand.Sans, 17, Brand.Dim), ColumnWidth, 6);
+        cardCol.AddChild(_emptyHint);
+        Place(_emptyBox, card, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);
 
         // The selected song: a fixed column on the right. Long titles scroll; nothing resizes.
         var (box, d) = Fixed(ColumnWidth, 518, 2);
@@ -1061,6 +1092,21 @@ public partial class Hud : CanvasLayer
     private void ApplySetlist(double delta)
     {
         var m = _m;
+        _emptyBox.Visible = m.SetlistEmpty;
+        _setTools.Visible = !m.SetlistEmpty;
+        if (m.SetlistEmpty)
+        {
+            _setCount.Text = "·  NO SONGS YET";
+            _setClip.Visible = _setScroll.Visible = _setEmpty.Visible = _detail.Visible = false;
+            _setBand.Show(null);
+            _emptyList.Apply(m.Menu, m.MenuIndex);
+            var pick = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
+            _emptyEyebrow.Text = pick == null ? "YOUR FIRST SONG" : pick.Value is "STUDIO" or "EXPLORE" or "SETTINGS" ? $"YOUR FIRST SONG  ·  IN {pick.Value}" : "YOUR FIRST SONG  ·  FROM THIS PC";
+            _emptyTitle.Text = pick?.Label ?? "";
+            _emptyHint.Text = pick?.Hint ?? "";
+            return;
+        }
+
         var noSongs = m.SetlistTotal == 0 && m.SetlistQuery.Length == 0;
         var empty = m.SetlistTotal == 0;
         _setCount.Text = noSongs ? "" : $"·  {m.SetlistTotal} SONG{(m.SetlistTotal == 1 ? "" : "S")}{(m.SetlistQuery.Length > 0 ? " MATCH" : "")}";
