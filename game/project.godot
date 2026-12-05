@@ -13,6 +13,8 @@ run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 run/max_fps=240
 config/icon="res://icon.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.0235, 0.0157, 0.0392, 1)
 
 [display]
 

@@ -127,6 +127,8 @@ jobs:
           foreach ($f in "Riffover.exe", "Riffover.pck", "data_Riffover_windows_x86_64") {
             if (-not (Test-Path "build/Riffover/$f")) { throw "export produced no $f" }
           }
+          # Godot is MIT: its license and its bundled components' notices ship with the game.
+          Copy-Item game/THIRD_PARTY_NOTICES.txt build/Riffover/
           Get-ChildItem build/Riffover | Format-Table Name, Length
           # The icon and version details are written into the exe at export; check they took.
           $vi = (Get-Item build/Riffover/Riffover.exe).VersionInfo
