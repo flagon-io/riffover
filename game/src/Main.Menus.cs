@@ -94,26 +94,27 @@ public partial class Main
         if (PinnedMissing)
         {
             // First entry, so it's selected: one press of Enter (or green, or a click) un-pins.
-            list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP", "AUTO",
+            list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP", "",
                 $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
         // PLAY, STUDIO, DISCOVER: songs Riffover knows, songs it doesn't know yet, and charts other people made.
         // The main menu never shows what the music app is playing: that's STUDIO's business, entered on purpose.
         var count = _library.Count;
-        list.Add(new MenuEntry("setlist", new MenuItem("PLAY", count == 0 ? "NO SONGS YET" : $"{count} song{(count == 1 ? "" : "s")}",
-            count == 0
+        list.Add(new MenuEntry("setlist", new MenuItem("PLAY", Badge: count == 0 ? "NO SONGS YET" : $"{count} SONG{(count == 1 ? "" : "S")}",
+            Hint: count == 0
                 ? "No songs yet. Chart one in STUDIO, or grab free songs from DISCOVER."
                 : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
-        list.Add(new MenuEntry("studio", new MenuItem("STUDIO", "NEW CHARTS",
+        list.Add(new MenuEntry("studio", new MenuItem("STUDIO", "",
             "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."), EnterStudioMenu));
 
-        list.Add(new MenuEntry("market", new MenuItem("DISCOVER", "SONGS & CHARTS",
+        list.Add(new MenuEntry("market", new MenuItem("DISCOVER", "",
             "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."),
             EnterMarket));
         if (UpdateEntry() is { } update)
         {
-            list.Add(update);
+            // The main menu keeps its rows to labels: the build number or progress rides in the badge.
+            list.Add(update with { Item = update.Item with { Value = "", Badge = update.Item.Value } });
         }
 
         list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", "Timing, audio offset, music app, guitar, sound."), EnterSettings));
@@ -142,7 +143,7 @@ public partial class Main
         var list = new List<MenuEntry>();
         if (PinnedMissing)
         {
-            list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP", "AUTO",
+            list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP", "",
                 $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
