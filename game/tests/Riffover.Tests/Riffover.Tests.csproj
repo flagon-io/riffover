@@ -37,6 +37,10 @@
     <Compile Include="../../src/Platform/UrlProtocol.cs" Link="Linked/UrlProtocol.cs" />
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
     <Compile Include="../../src/Game/Health.cs" Link="Linked/Health.cs" />
+    <!-- Verified scores: the canonical judge chart (fingerprint), replays and the replay runner. Shared fixtures in tools/fixtures/judge-replays.json. -->
+    <Compile Include="../../src/Online/JudgeChart.cs" Link="Linked/Online/JudgeChart.cs" />
+    <Compile Include="../../src/Online/Replay.cs" Link="Linked/Online/Replay.cs" />
+    <Compile Include="../../src/Online/ReplayRunner.cs" Link="Linked/Online/ReplayRunner.cs" />
     <!-- The C# learn pass (port of tools/learn), engine-free by design. -->
     <Compile Include="../../src/Charts/Learn/*.cs" Link="Linked/Learn/%(Filename)%(Extension)" />
   </ItemGroup>
