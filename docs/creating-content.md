@@ -131,7 +131,7 @@ Your files go straight to storage, and then each one is read back and checked: t
 
 ### Review
 
-A checked upload is **pending** until a reviewer approves or rejects it. Your [account page](https://www.riffover.com/account) lists your uploads and their status, with the reviewer's note if one was rejected. You can have up to five packages waiting at a time. Approved packages are listed on Riffover's listings with their full credits and downloads. The [content policy](https://www.riffover.com/content-policy) says what's accepted and how takedowns work.
+A checked upload is **pending** until a reviewer approves or rejects it. Your [uploads page](https://www.riffover.com/settings/uploads) lists your uploads and their status, with the reviewer's note if one was rejected. You can have up to five packages waiting at a time. Approved packages are listed on Riffover's listings with their full credits and downloads. The [content policy](https://www.riffover.com/content-policy) says what's accepted and how takedowns work.
 
 Approved uploads show in the game's Discover through Riffover's own source, next to the free songs from Riffover's catalog ([catalog sources](catalog-sources.md)).
 

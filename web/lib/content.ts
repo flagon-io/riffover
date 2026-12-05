@@ -34,7 +34,7 @@ export const features = [
   {
     color: lanes.green,
     title: "Discover",
-    body: "Browse free songs that play right inside Riffover, and charts other players shared. Playing something already? GET CHART on the main menu finds charts made for that exact recording, no typing needed, so it works with just a guitar in your hands.",
+    body: "Browse free songs with hand-made charts that play right inside Riffover, and charts other players shared, from every source you've added. Playing something already? GET CHART on the main menu finds charts made for that exact recording, no typing needed, so it works with just a guitar in your hands.",
   },
   {
     color: lanes.yellow,
@@ -45,6 +45,21 @@ export const features = [
     color: lanes.red,
     title: "Yours to keep",
     body: "No account needed to play, and nothing that expires. Your charts, songs and scores are plain files on your PC, and the game is open source. If our servers ever go away, Riffover keeps working, and says plainly what it can't reach.",
+  },
+  {
+    color: lanes.blue,
+    title: "A stage that plays along",
+    body: "A low-poly crowd bounces to the beat, and a band on the deck (guitar, vocals, bass and drums) plays the song with you. Both erupt at your streaks, your Surge and a strong finish. The crowd you hear is real recordings, and the applause at the end follows how you played.",
+  },
+  {
+    color: lanes.orange,
+    title: "Runs on a laptop",
+    body: "Settings has LOW, MEDIUM and HIGH graphics, and AUTO picks one for your PC. LOW holds 60 fps at 1080p on the graphics built into ordinary laptops. Your timing never depends on the frame rate: Riffover reads your controller 240 times a second.",
+  },
+  {
+    color: "#ff2e88",
+    title: "Scores that count",
+    body: "Accounts are optional. Sign the game in with a code and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile, an avatar and friends to follow. Signed out, your scores stay on your PC as always.",
   },
 ];
 
@@ -85,7 +100,7 @@ export const steps = [
 ];
 
 export const stepsNote =
-  "Pre-alpha: charts are generated, not hand-made. They nail the rhythm and follow the melody, but in a busy mix they don't always pick out the guitar part. They get better every build, and Riffover offers a re-learn when a newer version can chart a song better.";
+  "Pre-alpha: charts Riffover learns are generated, not hand-made. They nail the rhythm and follow the melody, but in a busy mix they don't always pick out the guitar part. They get better every build, and Riffover offers a re-learn when a newer version can chart a song better.";
 
 export const worksWith = [
   { label: "Any music on your PC", sub: "Whatever's playing in Windows' media controls", icon: "disc" },
@@ -138,7 +153,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Do I need an account?",
-    a: "Not to play. Learning songs, playing them and keeping your scores all work without signing in. An account on riffover.com is only for sharing songs and charts on Discover; getting songs and charts in the game needs none. We're planning online extras like leaderboards and multiplayer, and those will need an account when they arrive. They'll be optional, and the game will keep working without them.",
+    a: "Not to play. Learning songs, playing them, getting songs and charts from Discover and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends to follow, verified scores on the leaderboards, and sharing songs and charts on Discover. To put your runs on the boards, sign the game in with a code in Settings, under ACCOUNT. It uploads a replay of each run, and our server judges it again. There's no multiplayer yet.",
   },
   {
     q: "Why does it pause my song?",
@@ -174,11 +189,11 @@ export const faqs: Faq[] = [
   },
   {
     q: "What happens if Riffover's servers go down?",
-    a: "You keep playing. No account is needed to play and there's no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Online parts like Discover say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
+    a: "You keep playing. No account is needed to play and there's no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Replays for the leaderboards wait on your PC and upload later. Online parts like Discover say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
   },
   {
     q: "Can I fail a song?",
-    a: "Yes. The crowd meter fills as you hit notes and drains when you miss; let it empty and the crowd gives up on you. Turn on NO FAIL in Settings to play every song to the end while you learn it.",
+    a: "Yes. The crowd meter on the highway's rail fills as you hit notes and drains when you miss; let it empty and the crowd gives up on you. Turn on NO FAIL in Settings to play every song to the end while you learn it.",
   },
   {
     q: "Where are my songs and scores saved?",
@@ -186,6 +201,6 @@ export const faqs: Faq[] = [
   },
   {
     q: "Mac? Linux? Phones?",
-    a: "Windows is the only build today. macOS and Linux are planned, and phones and tablets may follow one day. Playing community charts and Discover songs is the portable part: the game itself already runs anywhere Godot does. Learning a song from whatever's playing is the part that needs each system's media controls and audio capture, and today that's built for Windows only.",
+    a: "Windows is the only build today. The aim is every system: macOS and Linux are planned, and phones and tablets after them. Playing community charts and Discover songs is the portable part: the game itself already runs anywhere Godot does. Learning a song from whatever's playing is the part that needs each system's media controls and audio capture, and today that's built for Windows only.",
   },
 ];

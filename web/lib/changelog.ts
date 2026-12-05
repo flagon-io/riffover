@@ -31,6 +31,7 @@ export const releases: Release[] = [
           "Drums on four pads and a kick, on the keyboard (D F J K and Space).",
           "Guitar on the keyboard (A S D F G) in tap mode or with a strum.",
           "A count-in at the song's tempo, and pause and resume that pick up right where the highway stopped.",
+          "The crowd and Surge meters ride the highway's rails beside the strike line, with the multiplier next to them.",
         ],
       },
       {
@@ -40,6 +41,23 @@ export const releases: Release[] = [
           "Drum parts from the mix: kick, snare, hi-hat, toms and cymbals.",
           "Every chart records which charter version and game build made it, so older charts are offered a re-learn.",
           "Re-learn or forget any song from the setlist; your scores stay.",
+        ],
+      },
+      {
+        area: "Stage",
+        items: [
+          "A low-poly concert crowd that bounces at the knees to the beat, and erupts at streaks, Surge, solos and the ending.",
+          "A band on the deck (guitar, vocals, bass, and drums on a riser) that plays to the beat and reacts to how you play.",
+          "Real crowd recordings, freely licensed and credited: a murmur, cheers, a roar, and end-of-set applause that follows how you played.",
+          "Settings → GRAPHICS: LOW, MEDIUM and HIGH presets, and AUTO, which picks one for your PC. LOW holds 60 fps at 1080p on laptop integrated graphics.",
+          "Your controller is read 240 times a second whatever the frame rate, so timing is judged the same at 30 fps as at 144.",
+        ],
+      },
+      {
+        area: "Menus",
+        items: [
+          "A new look: buttons, cards and the HUD share Riffover's cut corners.",
+          "Long menus scroll, following your focus, so Settings never runs under the footer.",
         ],
       },
       {
@@ -71,6 +89,8 @@ export const releases: Release[] = [
           "GET CHART on the main menu: charts made for the song playing in your music app, no typing.",
           "Add any song source in Settings → Sources, or with a riffover://add-source link. The source protocol is open.",
           "Search that forgives typos, and browsing with just a guitar.",
+          "Riffover's free songs all come with hand-made charts, and only charts that play as charted are listed.",
+          "Share songs and charts on riffover.com; they're listed once they're reviewed.",
           "Says plainly when a source can't be reached; everything you already have keeps working.",
         ],
       },
@@ -80,6 +100,16 @@ export const releases: Release[] = [
           "Charts from your community songs folder (song.ini with notes.chart or notes.mid, and .sng) join your setlist.",
           "Songs, charts, scores and settings live in %APPDATA%\\Riffover, as plain files.",
           "The crowd meter: miss too much and the song fails. NO FAIL in Settings plays every song through.",
+          "Community drum charts with pro cymbals, accents, ghost notes, fills, rolls and Expert+ (double kick).",
+        ],
+      },
+      {
+        area: "Accounts",
+        items: [
+          "Optional accounts on riffover.com: a profile, an avatar, and friends to follow.",
+          "Sign the game in with a code (Settings → ACCOUNT), from your browser or a QR code on your phone. No password in the game.",
+          "Signed in, each run uploads as a replay in the background and the server judges it again, for verified scores on every song's leaderboard.",
+          "Offline, replays wait on your PC and upload later. Signed out, nothing changes: your scores stay on your PC.",
         ],
       },
       {

@@ -10,7 +10,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/docs",
   title: "Docs",
-  description: "Make songs and charts for Riffover, import community charts, run your own source, and see how the game works.",
+  description: "Get started with Riffover, make songs and charts, import community charts, run your own source, and see how the game works.",
 });
 
 const sectionBlurbs: Record<string, string> = {

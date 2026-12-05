@@ -24,7 +24,7 @@ Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or 
 
 ## Install
 
-1. Download it from [riffover.com/download](https://www.riffover.com/download).
+1. Download it from [riffover.com/download](https://www.riffover.com/download). It's pay what you want, $0 included. Paying unlocks nothing: it's the same open-source game at any price.
 2. Pick the installer (**RiffoverSetup.exe**) or the portable zip:
    - The installer needs no admin rights and updates itself. When a newer build is out, the main menu shows **UPDATE**.
    - The portable zip runs from wherever you unzip it. It tells you about new builds but doesn't install them.

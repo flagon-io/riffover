@@ -40,7 +40,7 @@ export function OpenInRiffover({ item }: { item: MarketItem }) {
         <Link href="/download" className="text-amber underline underline-offset-4 hover:decoration-2">
           Download it
         </Link>
-        : it&apos;s free, on Windows for now. Nothing happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the
+        : pay what you want, even nothing, on Windows for now. Nothing happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the
         app.
       </p>
     </div>

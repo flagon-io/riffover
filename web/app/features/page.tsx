@@ -8,7 +8,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/features",
   title: "Features",
-  description: "Guitar or drums on any song, four difficulties, Surge, real guitar controllers, and a setlist that is your own library.",
+  description: "Guitar or drums on any song, four difficulties, Surge, real guitar controllers, a stage that reacts to you, optional leaderboards, and a setlist that is your own library.",
 });
 
 export default function FeaturesPage() {

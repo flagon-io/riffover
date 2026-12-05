@@ -35,7 +35,7 @@ export const site = {
     builds: "https://github.com/flagon-io/riffover/releases/tag/dev",
   },
   description:
-    "Riffover turns whatever's playing in your music app into a rhythm game. It learns a song in one listen, then puts you on stage with a crowd, a count-in and a note highway. Play on your keyboard or a controller.",
+    "Riffover turns whatever's playing in your music app into a rhythm game. It learns a song in one listen, then puts you on stage with a band, a crowd, a count-in and a note highway. Play on your keyboard or a controller.",
 };
 
 /** The main pages, for the top bar, the 404 page and the sitemap. (The footer groups its own links.) */

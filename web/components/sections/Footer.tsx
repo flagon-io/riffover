@@ -124,31 +124,30 @@ export default async function Footer() {
         </nav>
       </div>
 
-      <div className="mx-auto mt-14 max-w-[76rem] border-t border-white/10 pt-6 text-xs text-white/60">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="whitespace-nowrap">
+      {/* One quiet row: the disclaimer on the left, the company and legal links on the right; stacked on phones. */}
+      <div className="mx-auto mt-14 flex max-w-[76rem] flex-col gap-4 border-t border-white/10 pt-6 text-xs leading-relaxed text-white/60 lg:flex-row lg:items-baseline lg:justify-between lg:gap-10">
+        <p className="max-w-3xl lg:max-w-none">
+          Riffover is an independent game, not affiliated with, endorsed or sponsored by any music service or game publisher. Trademarks belong to
+          their owners.
+        </p>
+        <ul aria-label="Legal" className="flex shrink-0 items-baseline gap-6 whitespace-nowrap">
+          <li>
             © {await year()}{" "}
             <a href={site.company.url} rel="noopener" className="transition-colors hover:text-white">
               Flagon, Inc.
             </a>
-          </p>
-          <ul aria-label="Legal" className="flex gap-6">
-            <li>
-              <Link href="/privacy" className="transition-colors hover:text-white">
-                Privacy
-              </Link>
-            </li>
-            <li>
-              <Link href="/terms" className="transition-colors hover:text-white">
-                Terms
-              </Link>
-            </li>
-          </ul>
-        </div>
-        <p className="mt-4 max-w-2xl leading-relaxed">
-          Riffover is an independent game by Flagon, Inc., not affiliated with, endorsed or sponsored by any music service or game publisher.
-          Trademarks belong to their owners.
-        </p>
+          </li>
+          <li>
+            <Link href="/privacy" className="transition-colors hover:text-white">
+              Privacy
+            </Link>
+          </li>
+          <li>
+            <Link href="/terms" className="transition-colors hover:text-white">
+              Terms
+            </Link>
+          </li>
+        </ul>
       </div>
     </footer>
   );

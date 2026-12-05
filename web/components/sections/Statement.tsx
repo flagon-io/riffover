@@ -20,7 +20,7 @@ export function Statement() {
           <strong className="text-white">four difficulties</strong>.
         </p>
         <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em] text-white">
-          Free &amp; open source · On Windows now, more to come · Pre-alpha
+          Open source · Pay what you want · On Windows now, more to come · Pre-alpha
         </p>
         <Button href="/download" className="mt-6">
           Get Riffover

@@ -11,7 +11,7 @@ order: 4
 
 - **Windows 10 or 11** today. macOS and Linux are planned.
 - **A graphics chip with Vulkan or Direct3D 12 support.** Riffover's stage is built to run on the graphics built into ordinary laptops, not only on gaming cards.
-- **A keyboard or a guitar controller**, and music playing in an app that shows up in Windows' media controls (see the [FAQ](https://www.riffover.com/#faq)).
+- **A keyboard or a guitar controller**, and music playing in an app that shows up in Windows' media controls (see the [FAQ](https://www.riffover.com/faq)).
 
 ### What we've measured
 

@@ -37,7 +37,7 @@ export default function ListingSkeleton() {
             </div>
             <p className="mt-4 max-w-xl text-sm">
               <SkeletonText>
-                The game opens the song and asks before it downloads anything (00.0 MB). Don&apos;t have Riffover? Download it: it&apos;s free, on Windows for now. Nothing
+                The game opens the song and asks before it downloads anything (00.0 MB). Don&apos;t have Riffover? Download it: pay what you want, even nothing, on Windows for now. Nothing
                 happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the app.
               </SkeletonText>
             </p>

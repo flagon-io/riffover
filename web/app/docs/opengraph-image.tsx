@@ -5,5 +5,5 @@ export const size = ogSize;
 export const contentType = ogContentType;
 
 export default function Image() {
-  return ogImage({ title: "Docs", line: "Make songs and charts, import community charts, run your own source." });
+  return ogImage({ title: "Docs", line: "Get started, make songs and charts, import community charts, run your own source." });
 }
