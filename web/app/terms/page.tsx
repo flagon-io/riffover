@@ -3,7 +3,7 @@ import { pageMetadata } from "@/lib/meta";
 
 export const ensureStatic = "navigation";
 
-export const metadata = { ...pageMetadata({ path: "/terms", title: "Terms of Service (draft)", description: "Draft Terms of Service for Riffover accounts and Discover, pending legal review." }), robots: { index: false } };
+export const metadata = { ...pageMetadata({ path: "/terms", title: "Terms of Service (draft)", description: "Draft Terms of Service for Riffover accounts and Discover, pending legal review.", image: "/opengraph-image" }), robots: { index: false } };
 
 export default function Terms() {
   return (

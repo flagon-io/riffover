@@ -8,6 +8,7 @@ export const metadata = pageMetadata({
   path: "/fair-play",
   title: "Fair play",
   description: "The rules for Riffover leaderboards: play it yourself, on the controller you name. How runs are checked, what gets a run held for review, and how to appeal.",
+  image: "/opengraph-image",
 });
 
 const sections = [

@@ -3,7 +3,7 @@ import { pageMetadata } from "@/lib/meta";
 
 export const ensureStatic = "navigation";
 
-export const metadata = { ...pageMetadata({ path: "/privacy", title: "Privacy Statement (draft)", description: "Draft Privacy Statement for Riffover accounts, pending legal review." }), robots: { index: false } };
+export const metadata = { ...pageMetadata({ path: "/privacy", title: "Privacy Statement (draft)", description: "Draft Privacy Statement for Riffover accounts, pending legal review.", image: "/opengraph-image" }), robots: { index: false } };
 
 export default function Privacy() {
   return (

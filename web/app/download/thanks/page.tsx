@@ -6,7 +6,7 @@ import { paidCheckout } from "@/lib/server/payments";
 import { formatDollars } from "@/lib/support";
 
 export const metadata = {
-  ...pageMetadata({ path: "/download/thanks", title: "Thanks", description: "Thanks for supporting Riffover. Your download is here." }),
+  ...pageMetadata({ path: "/download/thanks", title: "Thanks", description: "Thanks for supporting Riffover. Your download is here.", image: "/download/opengraph-image" }),
   robots: { index: false },
 };
 
