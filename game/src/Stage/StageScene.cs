@@ -108,6 +108,7 @@ public partial class StageScene : Node3D
     public override void _Ready()
     {
         _demo.Hit += lane => Hit(lane);
+        _demo.HitOpen += HitOpen;
 
         BuildEnvironment();
         BuildCamera();
@@ -193,7 +194,7 @@ public partial class StageScene : Node3D
             {
                 if (n.T > _time || n.T + n.Len > _time)
                 {
-                    _gems.Add(new GemView(n.T, n.Lane, n.Len, false, n.T <= _time && _demo.IsHeld(n.Lane)));
+                    _gems.Add(new GemView(n.T, n.Lane, n.Len, false, n.T <= _time && _demo.IsHeld(n.Lane), Open: n.Open, Tap: n.Tap));
                 }
             }
 

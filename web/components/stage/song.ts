@@ -54,7 +54,7 @@ export class Song {
       const base = loop * LOOP;
       for (const n of chart) {
         const t = base + n.t;
-        if (t > prev && t <= now) this.hit(n.lane, t + n.len);
+        if (t > prev && t <= now) this.hit(n.lane, t + n.len, n.open);
       }
     }
 
@@ -65,12 +65,15 @@ export class Song {
     this.energy *= Math.exp(-dt * 2.5);
   }
 
-  private hit(lane: number, holdUntil: number) {
-    this.flash[lane] = 1;
+  /** An open note flashes every fret, a little softer, like the game. */
+  private hit(lane: number, holdUntil: number, open = false) {
     this.holdUntil[lane] = holdUntil;
     this.energy = Math.min(1, this.energy + 0.18);
     this.streak += 1;
     this.score += 50 * Math.min(4, 1 + Math.floor(this.streak / 10));
-    for (const fn of this.listeners) fn(lane);
+    for (const l of open ? [0, 1, 2, 3, 4] : [lane]) {
+      this.flash[l] = Math.max(this.flash[l], open ? 0.7 : 1);
+      for (const fn of this.listeners) fn(l);
+    }
   }
 }

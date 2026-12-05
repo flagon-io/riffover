@@ -8,7 +8,8 @@ export const BEAT = 60 / BPM;
 const LOOP_BEATS = 32;
 export const LOOP = LOOP_BEATS * BEAT;
 
-export type Note = { t: number; lane: number; len: number };
+/** Open notes sit on the centre lane and are drawn across the board; taps are the later notes of a run. */
+export type Note = { t: number; lane: number; len: number; open?: boolean; tap?: boolean };
 
 function mulberry32(seed: number) {
   return () => {
@@ -26,6 +27,7 @@ function buildChart(seed: number): Note[] {
   let lane = 2;
   // Start one beat in so the loop seam never stacks notes.
   let beat = 1;
+  let lastOpen = 0;
   while (beat < LOOP_BEATS - 1) {
     const barPos = beat % 4;
     const roll = rand();
@@ -46,11 +48,14 @@ function buildChart(seed: number): Note[] {
       // Sixteenth run, walking one direction.
       const dir = lane > 2 ? -1 : 1;
       for (let i = 0; i < 4; i++) {
-        notes.push({ t: (beat + i * 0.25) * BEAT, lane: Math.max(0, Math.min(4, lane + dir * i)), len: 0 });
+        notes.push({ t: (beat + i * 0.25) * BEAT, lane: Math.max(0, Math.min(4, lane + dir * i)), len: 0, tap: i > 0 });
       }
       beat += 1;
     } else {
-      notes.push({ t: beat * BEAT, lane, len: 0 });
+      // A lone note at least two bars after the last open note is an open note.
+      const open = beat - lastOpen >= 8;
+      if (open) lastOpen = beat;
+      notes.push(open ? { t: beat * BEAT, lane: 2, len: 0, open } : { t: beat * BEAT, lane, len: 0 });
       beat += rand() < 0.65 ? 0.5 : 1;
     }
   }

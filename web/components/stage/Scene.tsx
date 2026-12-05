@@ -44,6 +44,7 @@ const WARM = new THREE.Color(3.2, 2.1, 1.1);
 const CAP = new THREE.Color(0.92, 0.92, 0.95);
 const SKIRT = new THREE.Color(0.012, 0.01, 0.016);
 const DARK = new THREE.Color("#0b0a10");
+const OPEN = new THREE.Color("#8b5cf6");
 
 /**
  * Lit plastic for gems and frets (frets matte: gloss 0, so the middle one doesn't mirror the key
@@ -583,17 +584,22 @@ function Frets({ song }: { song: Song }) {
 
 const MAX_GEMS = 96;
 const MAX_TAILS = 24;
+const MAX_OPENS = 8;
 
 function Gems({ song }: { song: Song }) {
   const skirt = useRef<THREE.InstancedMesh>(null);
   const base = useRef<THREE.InstancedMesh>(null);
   const cap = useRef<THREE.InstancedMesh>(null);
   const tails = useRef<THREE.InstancedMesh>(null);
+  const opens = useRef<THREE.InstancedMesh>(null);
+  const tapCaps = useRef<THREE.InstancedMesh>(null);
   const mats = useMemo(
     () => ({
       skirt: plastic({ emissive: 0, rim: 0.15, roughness: 0.4 }),
       base: plastic({ emissive: 0.28, rim: 0.55, roughness: 0.2 }),
       cap: plastic({ emissive: 0.35, rim: 0.3, roughness: 0.12 }),
+      // The cap material glows on its own, so a tap's dark cap needs one that doesn't.
+      tapCap: plastic({ emissive: 0, rim: 0.4, roughness: 0.18 }),
     }),
     [],
   );
@@ -603,11 +609,16 @@ function Gems({ song }: { song: Song }) {
     const b = base.current;
     const c = cap.current;
     const tl = tails.current;
-    if (!s || !b || !c || !tl) return;
+    const op = opens.current;
+    const tc = tapCaps.current;
+    if (!s || !b || !c || !tl || !op || !tc) return;
     const now = song.time;
     const k = Math.floor(now / LOOP);
     let gi = 0;
     let ti = 0;
+    let oi = 0;
+    let ci = 0;
+    let tci = 0;
 
     for (let loop = k - 1; loop <= k + 1; loop++) {
       for (const n of chart) {
@@ -630,9 +641,24 @@ function Gems({ song }: { song: Song }) {
             _o.updateMatrix();
             tl.setMatrixAt(ti, _o.matrix);
             const held = song.isHeld(n.lane) && headZ >= STRIKE_Z;
-            tl.setColorAt(ti, _col.copy(LANE_COLORS[n.lane]).multiplyScalar(held ? 2.2 : 0.8));
+            tl.setColorAt(ti, _col.copy(n.open ? OPEN : LANE_COLORS[n.lane]).multiplyScalar(held ? 2.2 : 0.8));
             ti++;
           }
+        }
+
+        if (n.open) {
+          // An open note (strum with no frets held) is one violet bar across every lane.
+          if (t > now && oi < MAX_OPENS) {
+            const f = Math.max(0.001, fadeIn);
+            _o.position.set(0, DECK_Y + 0.07, headZ);
+            _o.quaternion.identity();
+            _o.scale.set(f, f, f);
+            _o.updateMatrix();
+            op.setMatrixAt(oi, _o.matrix);
+            op.setColorAt(oi, OPEN);
+            oi++;
+          }
+          continue;
         }
 
         if (t > now && gi < MAX_GEMS) {
@@ -646,11 +672,21 @@ function Gems({ song }: { song: Song }) {
           _o.position.y = DECK_Y + 0.085;
           _o.updateMatrix();
           b.setMatrixAt(gi, _o.matrix);
-          b.setColorAt(gi, LANE_COLORS[n.lane]);
+          // A tap (played by fretting alone) swaps the white cap for a wide dark one over a brighter base.
+          b.setColorAt(gi, n.tap ? _col.copy(LANE_COLORS[n.lane]).multiplyScalar(1.6) : LANE_COLORS[n.lane]);
           _o.position.y = DECK_Y + 0.155;
-          _o.updateMatrix();
-          c.setMatrixAt(gi, _o.matrix);
-          c.setColorAt(gi, CAP);
+          if (n.tap) {
+            _o.scale.set(_o.scale.x * 1.45, _o.scale.y, _o.scale.z * 1.45);
+            _o.updateMatrix();
+            tc.setMatrixAt(tci, _o.matrix);
+            tc.setColorAt(tci, DARK);
+            tci++;
+          } else {
+            _o.updateMatrix();
+            c.setMatrixAt(ci, _o.matrix);
+            c.setColorAt(ci, CAP);
+            ci++;
+          }
           gi++;
         }
       }
@@ -658,9 +694,11 @@ function Gems({ song }: { song: Song }) {
 
     s.count = gi;
     b.count = gi;
-    c.count = gi;
+    c.count = ci;
+    tc.count = tci;
     tl.count = ti;
-    for (const m of [s, b, c, tl]) {
+    op.count = oi;
+    for (const m of [s, b, c, tc, tl, op]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
@@ -676,6 +714,12 @@ function Gems({ song }: { song: Song }) {
       </instancedMesh>
       <instancedMesh ref={cap} args={[undefined, mats.cap, MAX_GEMS]} frustumCulled={false}>
         <cylinderGeometry args={[0.11, 0.15, 0.05, 28]} />
+      </instancedMesh>
+      <instancedMesh ref={tapCaps} args={[undefined, mats.tapCap, MAX_GEMS]} frustumCulled={false}>
+        <cylinderGeometry args={[0.11, 0.15, 0.05, 28]} />
+      </instancedMesh>
+      <instancedMesh ref={opens} args={[undefined, mats.base, MAX_OPENS]} frustumCulled={false}>
+        <boxGeometry args={[LANE_W * 5 - 0.12, 0.1, 0.26]} />
       </instancedMesh>
       <instancedMesh ref={tails} args={[undefined, undefined, MAX_TAILS]} frustumCulled={false}>
         <boxGeometry args={[0.09, 0.02, 1]} />

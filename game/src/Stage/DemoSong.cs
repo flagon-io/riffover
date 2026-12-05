@@ -14,7 +14,8 @@ public sealed class DemoSong
     private const int LoopBeats = 32;
     public const double Loop = LoopBeats * Beat;
 
-    public readonly record struct DemoNote(double T, int Lane, double Len);
+    /// <summary>A demo note. Open notes sit on the centre lane; taps are the later notes of a run.</summary>
+    public readonly record struct DemoNote(double T, int Lane, double Len, bool Open = false, bool Tap = false);
 
     public static readonly IReadOnlyList<DemoNote> Chart = BuildChart(7);
 
@@ -24,6 +25,9 @@ public sealed class DemoSong
     public double BeatPhase => (Time / Beat) % 1.0;
 
     public event Action<int>? Hit;
+
+    /// <summary>An open note was played.</summary>
+    public event Action? HitOpen;
 
     private readonly double[] _holdUntil = new double[5];
 
@@ -47,7 +51,14 @@ public sealed class DemoSong
                 if (t > prev && t <= now)
                 {
                     _holdUntil[n.Lane] = t + n.Len;
-                    Hit?.Invoke(n.Lane);
+                    if (n.Open)
+                    {
+                        HitOpen?.Invoke();
+                    }
+                    else
+                    {
+                        Hit?.Invoke(n.Lane);
+                    }
                 }
             }
         }
@@ -72,6 +83,7 @@ public sealed class DemoSong
         var notes = new List<DemoNote>();
         var lane = 2;
         double beat = 1;
+        double lastOpen = 0;
         int[] steps = { -1, 0, 1, 1, -1, 2, -2 };
         while (beat < LoopBeats - 1)
         {
@@ -98,14 +110,21 @@ public sealed class DemoSong
                 var dir = lane > 2 ? -1 : 1;
                 for (var i = 0; i < 4; i++)
                 {
-                    notes.Add(new DemoNote((beat + i * 0.25) * Beat, Math.Clamp(lane + dir * i, 0, 4), 0));
+                    notes.Add(new DemoNote((beat + i * 0.25) * Beat, Math.Clamp(lane + dir * i, 0, 4), 0, Tap: i > 0));
                 }
 
                 beat += 1;
             }
             else
             {
-                notes.Add(new DemoNote(beat * Beat, lane, 0));
+                // A lone note at least two bars after the last open note is an open note.
+                var open = beat - lastOpen >= 8;
+                if (open)
+                {
+                    lastOpen = beat;
+                }
+
+                notes.Add(new DemoNote(beat * Beat, open ? 2 : lane, 0, Open: open));
                 beat += rand() < 0.65 ? 0.5 : 1;
             }
         }
