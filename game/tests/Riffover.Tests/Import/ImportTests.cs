@@ -152,12 +152,12 @@ public sealed class ImportTests : IDisposable
             ("VENUE", new (long, long, int)[] { (0, 10, 40) }));
         var dir = Folder("Band - Everything", ("notes.mid", mid), Ini("[song]\nname = Everything\nartist = Band\nlyrics = 1"),
             ("notes.chart.bak", new byte[] { 7 }), ("song.ogg", new byte[] { 1, 2, 3 }));
-        var before = Directory.GetFiles(dir).ToDictionary(Path.GetFileName, f => (File.ReadAllBytes(f), File.GetLastWriteTimeUtc(f)));
+        var before = Directory.GetFiles(dir).ToDictionary(f => Path.GetFileName(f)!, f => (File.ReadAllBytes(f), File.GetLastWriteTimeUtc(f)));
 
         ImportScanner.Scan(new[] { Songs }, Cache);
         ImportScanner.Scan(new[] { Songs }, Cache);
 
-        var after = Directory.GetFiles(dir).ToDictionary(Path.GetFileName, f => (File.ReadAllBytes(f), File.GetLastWriteTimeUtc(f)));
+        var after = Directory.GetFiles(dir).ToDictionary(f => Path.GetFileName(f)!, f => (File.ReadAllBytes(f), File.GetLastWriteTimeUtc(f)));
         Assert.Equal(before.Keys.OrderBy(k => k), after.Keys.OrderBy(k => k));
         foreach (var (name, (bytes, time)) in before)
         {
