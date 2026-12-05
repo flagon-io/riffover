@@ -65,10 +65,26 @@ export const releases: Release[] = [
         ],
       },
       {
-        area: "Coming",
+        area: "Discover",
         items: [
-          "Drum kit controllers, vocals, and the chart marketplace (there's a preview in the game's menu).",
+          "Free, openly licensed songs that play inside Riffover, with their credits, plus charts other players shared.",
+          "GET CHART on the main menu: charts made for the song playing in your music app, no typing.",
+          "Add any song source in Settings → Sources, or with a riffover://add-source link. The source protocol is open.",
+          "Search that forgives typos, and browsing with just a guitar.",
+          "Says plainly when a source can't be reached; everything you already have keeps working.",
         ],
+      },
+      {
+        area: "Your stuff",
+        items: [
+          "Charts from your community songs folder (song.ini with notes.chart or notes.mid, and .sng) join your setlist.",
+          "Songs, charts, scores and settings live in %APPDATA%\\Riffover, as plain files.",
+          "The crowd meter: miss too much and the song fails. NO FAIL in Settings plays every song through.",
+        ],
+      },
+      {
+        area: "Coming",
+        items: ["Drum kit controllers and vocals."],
       },
     ],
   },

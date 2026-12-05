@@ -31,6 +31,21 @@ export const features = [
     title: "Your audio stays home",
     body: "Learning and playing songs needs no account and no API keys. Riffover reads what Windows already knows about your music and analyzes the audio on your PC. That audio is never saved or uploaded, and it's gone the moment the chart is built.",
   },
+  {
+    color: lanes.green,
+    title: "Discover",
+    body: "Browse free songs that play right inside Riffover, and charts other players shared. Playing something already? GET CHART on the main menu finds charts made for that exact recording, no typing needed, so it works with just a guitar in your hands.",
+  },
+  {
+    color: lanes.yellow,
+    title: "Bring your charts",
+    body: "Already have community charts? Point Riffover at your songs folder (song.ini with notes.chart or notes.mid, or .sng files) and they join your setlist. Add any song source you like to Discover: the protocol is open, and Riffover doesn't pick for you.",
+  },
+  {
+    color: lanes.red,
+    title: "Yours to keep",
+    body: "No login to play, and nothing that expires. Your charts, songs and scores are plain files on your PC, and the game is open source. If our servers ever go away, Riffover keeps working, and says plainly what it can't reach.",
+  },
 ];
 
 /** How it works, in the order it happens. Each step sits under its visual in Steps.tsx. */
@@ -114,7 +129,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Do I need an account?",
-    a: "Not to play. Learning songs, playing them and keeping your scores all work without signing in. An account on riffover.com is only for sharing songs and charts on Discover. We're planning online extras like leaderboards and multiplayer, and those will need an account when they arrive. They'll be optional, and the game will keep working without them.",
+    a: "Not to play. Learning songs, playing them and keeping your scores all work without signing in. An account on riffover.com is only for sharing songs and charts on Discover; getting songs and charts in the game needs none. We're planning online extras like leaderboards and multiplayer, and those will need an account when they arrive. They'll be optional, and the game will keep working without them.",
   },
   {
     q: "Why does it pause my song?",
@@ -134,7 +149,31 @@ export const faqs: Faq[] = [
   },
   {
     q: "Are the charts as good as hand-made ones?",
-    a: "Not yet, and we'd rather be upfront about it. Generated charts nail the rhythm and follow the melody's shape, but they don't always pick out the guitar part in a dense mix. They get better every build, and every chart records which version of the charter made it, so Riffover can tell you when re-learning a song would give you a better one. You can already share charts on Discover at riffover.com, where every upload is reviewed before it's listed. Getting shared charts straight into the game is planned, so you'll be able to grab one someone else made (or hand-tuned) instead of generating your own.",
+    a: "Not yet, and we'd rather be upfront about it. Generated charts nail the rhythm and follow the melody's shape, but they don't always pick out the guitar part in a dense mix. They get better every build, and every chart records which version of the charter made it, so Riffover can tell you when re-learning a song would give you a better one. You don't have to generate your own, either: GET CHART and Discover in the game find charts other players shared or hand-tuned, and community charts from your songs folder play too.",
+  },
+  {
+    q: "Can I get a chart without learning the song?",
+    a: "Yes. While a song plays in your music app, the main menu shows GET CHART when any of your sources has a chart for that exact recording: pick it and play. DISCOVER browses everything your sources list, with the guitar alone (no typing). Charts other players share on riffover.com show up there once they're reviewed.",
+  },
+  {
+    q: "Can I use charts I already have?",
+    a: "Yes. Riffover reads the song folders the rhythm-game charting community already uses: song.ini with notes.chart or notes.mid, and .sng files. Choose Settings, then Songs folder, and point it at yours. They join your setlist, and you play along with the same song in your music app. The originals stay where they are. See importing charts in the docs.",
+  },
+  {
+    q: "Can I add other song sources?",
+    a: "Yes. Riffover's own listings are just one source. Add others in Settings, under Sources, or by opening a riffover://add-source link (the game asks first). Anyone can run a source with the open source protocol in our docs. Riffover doesn't vet or limit which sources you add; each one shows its name and license on every result, and openly licensed songs are marked free to download and keep.",
+  },
+  {
+    q: "What happens if Riffover's servers go down?",
+    a: "You keep playing. There's no login and no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Online parts like Discover say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
+  },
+  {
+    q: "Can I fail a song?",
+    a: "Yes. The crowd meter fills as you hit notes and drains when you miss; let it empty and the crowd gives up on you. Turn on NO FAIL in Settings to play every song to the end while you learn it.",
+  },
+  {
+    q: "Where are my songs and scores saved?",
+    a: "In a plain folder on your PC: %APPDATA%\\Riffover on Windows. Charts, downloaded songs, scores and settings all live there and survive updates and uninstalls. Back it up or copy it to another PC whenever you like.",
   },
   {
     q: "Mac? Linux?",
