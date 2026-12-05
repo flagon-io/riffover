@@ -5,7 +5,7 @@ import { howChapters } from "@/lib/content";
 import { lanes } from "@/lib/site";
 
 /*
- * How it works, past the first song: STUDIO's versions, EXPLORE, scores and ratings, and what stays yours. Each
+ * How it works, past the first song: STUDIO's versions, RECORD and the chart editor, EXPLORE, scores and ratings, and what stays yours. Each
  * chapter sits beside a small mock of the game's own screen (the game's menus: Anton labels, an amber band on the
  * selected row, tracked-caps badges), so the page shows what the player will actually see. Copy: lib/content.ts.
  */
@@ -81,6 +81,56 @@ function Pill({ children, on = false }: { children: ReactNode; on?: boolean }) {
   );
 }
 
+/** Lane colors in fret order, for the editor's mini highway. */
+const fretColors = [lanes.green, lanes.red, lanes.yellow, lanes.blue, lanes.orange];
+
+/** The editor's highway from above: gems coming down toward the strike line (the cursor), where two sit lit. */
+const editorNotes: { lane: number; y: number; len?: number; at?: boolean; hopo?: boolean }[] = [
+  { lane: 1, y: 82, at: true },
+  { lane: 2, y: 82, at: true },
+  { lane: 0, y: 66 },
+  { lane: 1, y: 52, hopo: true },
+  { lane: 2, y: 40, len: 18 },
+  { lane: 3, y: 26 },
+  { lane: 1, y: 14 },
+  { lane: 4, y: 6 },
+];
+
+function EditorHighway() {
+  return (
+    <div className="relative mx-auto h-56 max-w-72 overflow-hidden border-x border-white/15 bg-[linear-gradient(to_bottom,transparent,rgb(255_255_255/0.05))]">
+      {[1, 2, 3, 4].map((i) => (
+        <span key={i} className="absolute inset-y-0 w-px bg-white/8" style={{ left: `${i * 20}%` }} />
+      ))}
+      {[10, 30, 50, 70].map((y) => (
+        <span key={y} className="absolute inset-x-0 h-px bg-white/12" style={{ top: `${y}%` }} />
+      ))}
+      {editorNotes.map((n) => (
+        <span key={`${n.lane}-${n.y}`}>
+          {n.len && (
+            <span
+              className="absolute w-1.5 -translate-x-1/2 rounded-full opacity-70"
+              style={{ left: `${n.lane * 20 + 10}%`, top: `${n.y - n.len}%`, height: `${n.len}%`, background: fretColors[n.lane] }}
+            />
+          )}
+          <span
+            className={`absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full ${n.hopo ? "ring-4 ring-inset ring-white/80" : ""} ${n.at ? "shadow-[0_0_0_3px_white,0_0_18px_4px_rgb(255_255_255/0.6)]" : ""}`}
+            style={{ left: `${n.lane * 20 + 10}%`, top: `${n.y}%`, background: fretColors[n.lane] }}
+          />
+        </span>
+      ))}
+      <span className="absolute inset-x-0 h-0.5 bg-white/70" style={{ top: "82%" }} />
+      {fretColors.map((c, i) => (
+        <span
+          key={c + i}
+          className="absolute size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px]"
+          style={{ left: `${i * 20 + 10}%`, top: "82%", borderColor: c }}
+        />
+      ))}
+    </div>
+  );
+}
+
 const screens: Record<(typeof howChapters)[number]["screen"], ReactNode> = {
   versions: (
     <Screen eyebrow="Studio · Your charts" title="Escape from Chaosland" footer="↑↓ Choose · Enter Select · Esc Back">
@@ -89,6 +139,17 @@ const screens: Record<(typeof howChapters)[number]["screen"], ReactNode> = {
       <Row label="Version 1" value="Hand-made · 19 KB" />
       <Row label="Back" />
       <p className="mt-4 text-sm leading-snug text-white/60">Your best on the song: 182,400 · 96% Expert, on version 2.</p>
+    </Screen>
+  ),
+  editor: (
+    <Screen eyebrow="Studio · Chart editor" title="Escape from Chaosland" footer="↑↓ Step · A S D F G Toggle · Space Play · T Test · Esc Menu">
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Pill on>Snap 1/16</Pill>
+        <Pill>Bar 29.2</Pill>
+        <Pill>Guitar expert</Pill>
+        <Pill>Unsaved</Pill>
+      </div>
+      <EditorHighway />
     </Screen>
   ),
   explore: (

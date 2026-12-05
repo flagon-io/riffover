@@ -20,7 +20,7 @@ A song needs audio you're allowed to give away, which in practice means an open 
 
 ## Making a chart
 
-### Start from LEARN
+### Start from AUTO CHART, RECORD, or both
 
 The quickest start is to let Riffover write a first draft:
 
@@ -28,7 +28,9 @@ The quickest start is to let Riffover write a first draft:
 2. It charts guitar and drums at four difficulties (easy, medium, hard, expert) on your PC, and the song shows up on your setlist.
 3. The chart is a community song folder (`song.ini` + `notes.mid`) in the game's data folder, under `charts/`. On Windows that's `%APPDATA%\Riffover\charts\`.
 
-A generated chart is a draft: it's good at timing, and hit-or-miss at choosing frets the way a person would. To refine it, export it (**EXPORT CHART**, <kbd>F6</kbd> on the setlist) and open the copy in a charting editor such as [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor). Learning the song again (<kbd>F5</kbd> on the setlist) overwrites the original, never your copy. When you're done:
+Or choose **RECORD** instead and play the part yourself: the take you save is a chart, with Hard, Medium and Easy made from your Expert ([Getting started](getting-started.md) has the details).
+
+A generated chart or a take is a draft. Fix it in the game with **EDIT IT** on the song's pages: the chart editor steps through the song on the highway, toggles notes with your keyboard or guitar, and tests from any spot, and every save is a new version. For a charting editor's full toolset, export it (**EXPORT CHART**, <kbd>F6</kbd> on the setlist) and open the copy in a charting editor such as [Moonscraper Chart Editor](https://github.com/FireFox2000000/Moonscraper-Chart-Editor). Charting the song again (<kbd>F5</kbd> on the setlist) makes a new version in the game and never touches your copy. When you're done:
 
 - Set `charter` in `song.ini` to your name, and `riffover_origin` to `authored` (or remove it). Hand-made charts are never flagged as "old" or offered a re-learn when the charter improves.
 - Put the folder in your songs folder (**Settings → Songs folder**) to play it. Riffover matches it to your music app's song by artist, title and length.

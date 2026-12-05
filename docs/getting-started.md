@@ -49,7 +49,27 @@ If a source on EXPLORE already has a chart for that exact recording, CREATE also
 
 To clear space, open EXPLORE's **ON THIS PC** tab: everything Riffover keeps, biggest first, with its size. Select a song and press **Delete** (`Del`, or Select on a guitar or controller) twice. Your scores stay.
 
-The rows marked COMING SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart) and **EDIT A CHART**. Select one to read what it will do.
+**RECORD** (on CREATE, and **RECORD OVER IT** on a song's pages) lets you riff over a song from the top. Nothing is judged: everything you play is written down (strums, chords, holds, hammer-ons and pull-offs, or every drum hit) and rises up the highway behind the strike line, with the song's own chart as a dimmed guide if it has one. When the song ends, or you choose **STOP TAKE** from the pause menu, the TAKE page offers **SAVE AS A VERSION** (Hard, Medium and Easy are made from your Expert; **LINE UP NOTES** snaps them to the beat, gently or tightly, if you ask), **TRY AGAIN**, and every take of the sitting to pick from.
+
+**EDIT IT** (on a song's pages, or **EDIT A CHART** in STUDIO) opens the chart editor on the highway. The strike line is the cursor:
+
+| Key | Does |
+| --- | --- |
+| <kbd>↑</kbd> <kbd>↓</kbd>, or the strum bar | Step along the beat grid at the snap |
+| <kbd>←</kbd> <kbd>→</kbd> | Coarser or finer snap (1/4 to 1/32) |
+| <kbd>PgUp</kbd> <kbd>PgDn</kbd>, <kbd>Home</kbd> <kbd>End</kbd> | A bar back or forward, the start or the end |
+| <kbd>Ctrl</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> | Jump to the next or previous note |
+| <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> (or <kbd>1</kbd>–<kbd>5</kbd>, or the frets) | Toggle a gem at the cursor |
+| <kbd>O</kbd> | Open note |
+| <kbd>H</kbd> | Hammer-on (no strum needed) |
+| <kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> | Longer or shorter sustain |
+| <kbd>Del</kbd> | Delete what's at the cursor |
+| <kbd>Space</kbd> | Play from the cursor (frets place notes as it plays) |
+| <kbd>T</kbd> | Test from here: play it for real, from four beats back, without failing |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>Ctrl</kbd>+<kbd>S</kbd> | Undo, redo, save |
+| <kbd>Esc</kbd> | The editor's menu: save, test, snap, the beat grid (halve, double, nudge), lower difficulties, leave |
+
+The editor edits the chart, never the music. A song with its own audio (from Explore, or imported) plays that; anything else plays in your music app, so play the song there first, and the editor jumps around in it and pauses it. Saving keeps the edit as a new version; the lower difficulties are kept as they are or made from your Expert, as you choose.
 
 ### From EXPLORE
 

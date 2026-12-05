@@ -9,7 +9,12 @@ export const features = [
   {
     color: lanes.red,
     title: "Studio learns in one listen",
-    body: "Open STUDIO with a song playing, open CREATE and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. Or choose RECORD, riff over the song, and what you played becomes your own chart.",
+    body: "Open STUDIO with a song playing, open CREATE and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it.",
+  },
+  {
+    color: lanes.orange,
+    title: "Riff over it. Fix it.",
+    body: "RECORD any song and play whatever you like: every strum, chord, hold, hammer-on and drum hit is written down, and the take you keep becomes your own chart, with Hard, Medium and Easy made from it. The chart editor fixes any chart right on the highway: step through the song, toggle notes with your keyboard or guitar, and test from any spot. It edits the chart, never the music.",
   },
   {
     color: lanes.yellow,
@@ -34,17 +39,12 @@ export const features = [
   {
     color: lanes.green,
     title: "Explore",
-    body: "Browse free songs with hand-made charts that play right inside Riffover, and charts other players shared, from every source you've added, rated by the players who finished them. Playing something already? GET CHART in STUDIO finds charts made for that exact recording, best rated first, no typing needed. ON THIS PC shows everything Riffover keeps, biggest first, so clearing space is one list.",
-  },
-  {
-    color: lanes.yellow,
-    title: "Bring your charts",
-    body: "Already have community charts? Point Riffover at your songs folder (song.ini with notes.chart or notes.mid, or .sng files) and they join your setlist. Add any song source you like to Explore: the protocol is open, and Riffover doesn't pick for you.",
+    body: "Browse free songs with hand-made charts that play right inside Riffover, and charts other players shared, from every source you've added, rated by the players who finished them. Playing something already? GET CHART in STUDIO finds charts made for that exact recording, best rated first, no typing needed. Add any song source you like: the protocol is open. ON THIS PC shows everything Riffover keeps, biggest first, so clearing space is one list.",
   },
   {
     color: lanes.red,
     title: "Yours to keep",
-    body: "No account needed to play, and nothing that expires. Your charts, songs and scores are plain files on your PC, and the game is open source. If our servers ever go away, Riffover keeps working, and says plainly what it can't reach.",
+    body: "No account needed to play, and nothing that expires. Your charts, songs and scores are plain files on your PC, and the game is open source. Already have community charts? Point Riffover at your songs folder (song.ini with notes.chart or notes.mid, or .sng files) and they join your setlist. If our servers ever go away, Riffover keeps working, and says plainly what it can't reach.",
   },
   {
     color: lanes.blue,
@@ -59,7 +59,7 @@ export const features = [
   {
     color: "#ff2e88",
     title: "Scores that count",
-    body: "Accounts are optional. Sign the game in with a code and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile, an avatar and friends to follow. Signed out, your scores stay on your PC as always.",
+    body: "Accounts are optional. Choose SIGN IN on the main menu, confirm the code in your browser, and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile, an avatar and friends to follow. Signed out, your scores stay on your PC as always.",
   },
 ];
 
@@ -120,7 +120,23 @@ export const howChapters = [
       "RECORD a take over the song and save it as a version too",
       "GET CHART instead, when a source already has a chart for that recording",
     ],
-    soon: "The chart editor fixes any chart on the highway with your keyboard or guitar. Coming next: PUBLISH (share a version on Explore, signed in).",
+    soon: "Coming next: PUBLISH (share a version on Explore, signed in).",
+    link: { href: "/docs/getting-started", label: "Getting started" },
+  },
+  {
+    id: "record",
+    screen: "editor",
+    color: lanes.orange,
+    eyebrow: "Studio · Record & edit",
+    title: "Riff over any song. Then fix every note.",
+    body: "RECORD plays a song from the top and writes down everything you play: strums, chords, holds, hammer-ons and pull-offs, or every drum hit. Nothing is judged, so try again as often as you like and keep the take you love as a version. Then EDIT IT opens any chart on the highway itself, with the strike line as your cursor: step through the song, toggle gems with your frets, and test from any spot.",
+    points: [
+      "Hard, Medium and Easy are made from your Expert, and notes line up to the beat only if you ask",
+      "Snap from quarter notes to 1/32, sustains, open notes and hammer-ons, and undo for everything",
+      "TEST FROM HERE plays the spot for real, without failing",
+      "It edits the chart, never the music: the song plays from its own audio or your music app",
+    ],
+    soon: null,
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {
@@ -227,7 +243,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Do I need an account?",
-    a: "Not to play. Learning songs, playing them, getting songs and charts from Explore and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends to follow, verified scores on the leaderboards, and sharing songs and charts on Explore. To put your runs on the boards, sign the game in with a code in Settings, under ACCOUNT. It uploads a replay of each run, and our server judges it again. There's no multiplayer yet.",
+    a: "Not to play. Learning songs, playing them, getting songs and charts from Explore and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends to follow, verified scores on the leaderboards, and sharing songs and charts on Explore. To put your runs on the boards, choose SIGN IN on the game's main menu (or in Settings, under ACCOUNT) and confirm the code in your browser. It uploads a replay of each run, and our server judges it again. There's no multiplayer yet.",
   },
   {
     q: "Why does it pause my song?",
@@ -247,11 +263,15 @@ export const faqs: Faq[] = [
   },
   {
     q: "Are the charts as good as hand-made ones?",
-    a: "Not yet, and we'd rather be upfront about it. Generated charts nail the rhythm and follow the melody's shape, but they don't always pick out the guitar part in a dense mix. They get better every build, and every chart records which version of the charter made it, so Riffover can tell you when re-learning a song would give you a better one. You don't have to generate your own, either: GET CHART and Explore in the game find charts other players shared or hand-tuned, and community charts from your songs folder play too.",
+    a: "Not yet, and we'd rather be upfront about it. Generated charts nail the rhythm and follow the melody's shape, but they don't always pick out the guitar part in a dense mix. They get better every build, and every chart records which version of the charter made it, so Riffover can tell you when re-learning a song would give you a better one. And you can fix one yourself: EDIT IT opens any chart in the editor, right on the highway, or RECORD the part as you play it and keep that as your chart. You don't have to generate your own, either: GET CHART and Explore in the game find charts other players shared or hand-tuned, and community charts from your songs folder play too.",
   },
   {
     q: "Can I get a chart without learning the song?",
     a: "Yes. While a song plays in your music app, STUDIO shows GET CHART when any of your sources has a chart for that exact recording: pick it and play. EXPLORE browses everything your sources list, with the guitar alone (no typing). Charts other players share on riffover.com show up there once they're reviewed.",
+  },
+  {
+    q: "Can I make or fix a chart myself?",
+    a: "Yes, inside the game. RECORD (in STUDIO's CREATE, or RECORD OVER IT on a song's pages) plays the song and writes down everything you play, judged by nobody: keep the take you like as a version, with Hard, Medium and Easy made from it. EDIT IT opens any chart in the editor on the highway: step through the song at the snap you pick, toggle notes with your keyboard or guitar, add sustains, open notes and hammer-ons, undo anything, and TEST FROM HERE. The editor changes the chart, never the music: songs with their own audio play it, and anything else plays in your music app. Every save is a new version, so the chart you had is never lost.",
   },
   {
     q: "Can I use charts I already have?",

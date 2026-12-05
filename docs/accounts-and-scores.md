@@ -24,7 +24,7 @@ This page is for players who want to know what's going on, and for contributors 
 
 The game signs in with a code, never a password (the OAuth 2.0 *device flow*):
 
-1. Settings → ACCOUNT → SIGN IN. The game shows a code like `BCDF-GHJK`, the address `riffover.com/link`, and a QR code for your phone. It also opens `riffover.com/link?code=BCDF-GHJK` in your browser.
+1. **SIGN IN** on the main menu (or Settings → ACCOUNT → SIGN IN). The game shows a code like `BCDF-GHJK`, the address `riffover.com/link`, and a QR code for your phone. It also opens `riffover.com/link?code=BCDF-GHJK` in your browser.
 2. On that page, signed in to riffover.com, you see which device is asking ("Riffover on Windows") and confirm it explicitly.
 3. The game notices within a few seconds and shows your name.
 
