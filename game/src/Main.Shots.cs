@@ -117,6 +117,12 @@ public partial class Main
                 // Checks that input is read at FramePacer.InputHz while the frame rate is capped at 30.
                 _shotTiming = double.Parse(arg["--timing=".Length..], System.Globalization.CultureInfo.InvariantCulture);
             }
+            else if (arg.StartsWith("--scale=", StringComparison.Ordinal))
+            {
+                // Render scale (percent) for this run, after --graphics.
+                _graphics = _graphics with { RenderScale = int.Parse(arg["--scale=".Length..]) };
+                ApplyGraphics(save: false);
+            }
             else if (arg == "--burst")
             {
                 _shotBurst = true;
@@ -487,8 +493,8 @@ public partial class Main
                 var gpu = _shotTimes.Skip(5).OrderBy(t => t).ToList();
                 var draws = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
                 var prims = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame);
-                GD.Print($"[perf] {_graphics.Preset} {GetViewport().GetVisibleRect().Size} scale {_graphics.RenderScale}% crowd {_stage.CrowdCount} people, "
-                    + $"{_stage.CrowdFigureTriangles} tris/figure; GPU median {gpu[gpu.Count / 2]:0.00} ms, p95 {gpu[(int)(gpu.Count * 0.95)]:0.00} ms; "
+                GD.Print($"[perf] {_graphics.Preset} {DisplayServer.WindowGetSize()} on {RenderingServer.GetVideoAdapterName()}, scale {_graphics.RenderScale}% crowd {_stage.CrowdCount} people, "
+                    + $"{_stage.CrowdFigureTriangles} tris/figure, band {_stage.BandTriangles.Member} tris/member + {_stage.BandTriangles.Props} gear; GPU median {gpu[gpu.Count / 2]:0.00} ms, p95 {gpu[(int)(gpu.Count * 0.95)]:0.00} ms; "
                     + $"fps {Engine.GetFramesPerSecond():0}; draws {draws}, primitives {prims}");
                 GetTree().Quit();
             }
