@@ -1,6 +1,7 @@
 import type { Listing } from "@/lib/server/submissions";
 import { CATALOG_ID, type CatalogSong, catalogFileUrl, type ChartOrigin } from "./catalog";
-import { type ChartParts, type ChartSummary, DIFFICULTIES, type Difficulty, difficultiesOf, type Instrument } from "./chart-stats";
+import { type ChartFormat, type ChartParts, type ChartSummary, chartFormatOf, DIFFICULTIES, type Difficulty, difficultiesOf, type Instrument, type SongContents, type SongFormat } from "./chart-stats";
+import { STEM_ORDER } from "./formats/folder";
 import { fileRoles, type FileRole } from "./package";
 
 /**
@@ -53,6 +54,12 @@ export type MarketItem = {
   instruments: Instrument[];
   /** Tempo from the chart, when it says. */
   bpm: number | null;
+  /** The album, from the song.ini, when there is one. */
+  album: string | null;
+  /** How it's delivered, in the source protocol's terms: a song folder with notes.mid or notes.chart, or a .sng or .zip package. */
+  format: SongFormat | null;
+  /** What the download holds (chart, stems, extras), from the files themselves; null when a package hasn't been read. */
+  contents: SongContents | null;
   sharedBy: string | null;
   /** What a download holds; url is a public link to the file (catalog) or this site's file route (uploads). */
   files: { role: string; label: string; size: number; sha256: string | null; url: string | null }[];
@@ -90,6 +97,8 @@ export function freeToKeep(licenseId: string): "cc" | "pd" | null {
 export const keepBadgeText = (kind: "cc" | "pd") => (kind === "pd" ? "Public domain: free to download and keep" : "Creative Commons: free to download and keep");
 
 const catalogLabels: Record<string, string> = {
+  ini: "song.ini",
+  package: "Song package",
   song: "Backing track",
   guitar: "Guitar stem",
   chart: "Chart",
@@ -98,11 +107,37 @@ const catalogLabels: Record<string, string> = {
   readme: "Readme",
 };
 
-const ROLE_ORDER = ["chart", "song", "guitar", "cover", "license", "readme"];
+const ROLE_ORDER = ["package", "chart", "ini", "song", "guitar", "cover", "license", "readme"];
 const rank = (role: string) => (ROLE_ORDER.includes(role) ? ROLE_ORDER.indexOf(role) : ROLE_ORDER.length);
 const byRole = (a: { role: string }, b: { role: string }) => rank(a.role) - rank(b.role);
 
 const instrumentsOf = (parts: ChartParts | null): Instrument[] => (parts ? (Object.keys(parts) as Instrument[]) : []);
+
+/** A catalog song's files with their formats. */
+const catalogFiles = (song: CatalogSong) => Object.entries(song.files).map(([role, f]) => ({ role, format: f.path.slice(f.path.lastIndexOf(".") + 1).toLowerCase() }));
+
+/** Audio stems among a listing's loose files (song.ogg, guitar.ogg…), in the game's order. */
+const looseStems = (roles: string[]) => STEM_ORDER.filter((s) => roles.includes(s));
+
+/**
+ * What a listing's files hold, from the files themselves: loose files by their roles and formats; a
+ * package by what the server read inside it (null until it has).
+ */
+export function contentsOf(files: { role: string; format: string }[], summary: ChartSummary | null): SongContents | null {
+  const pkg = files.find((f) => f.role === "package");
+  if (pkg) return summary?.contents ?? null;
+  const chart = files.find((f) => f.role === "chart");
+  const format = chart ? (chartFormatOf(`x.${chart.format}`) as ChartFormat | null) : null;
+  if (!format) return null;
+  const roles = files.map((f) => f.role);
+  return { format, chart: format, stems: looseStems(roles), ini: roles.includes("ini"), cover: roles.includes("cover") };
+}
+
+/** Whether an upload has audio the game can play: loose stems, or a package with stems in it. */
+export const communityHasAudio = (l: Pick<Listing, "files">, summary: ChartSummary | null) => {
+  const c = contentsOf(l.files, summary);
+  return c ? c.stems.length > 0 : l.files.some((f) => f.role === "package");
+};
 
 export function fromCatalog(song: CatalogSong, base: string, summary: ChartSummary | null = null, listedAt: string | null = null): MarketItem {
   const parts = summary?.parts ?? null;
@@ -129,6 +164,9 @@ export function fromCatalog(song: CatalogSong, base: string, summary: ChartSumma
     // Catalog charts are Frets on Fire guitar charts unless the chart says otherwise.
     instruments: parts ? instrumentsOf(parts) : ["guitar"],
     bpm: summary?.bpm ?? null,
+    album: summary?.album ?? null,
+    format: contentsOf(catalogFiles(song), summary)?.format ?? null,
+    contents: contentsOf(catalogFiles(song), summary),
     sharedBy: null,
     files,
     totalSize: files.reduce((n, f) => n + f.size, 0),
@@ -147,10 +185,14 @@ export function fromCommunity(l: Listing, summary: ChartSummary | null = null): 
     sha256: f.sha256 ?? null,
     url: `/discover/${l.id}/files/${f.role}`,
   }));
-  const playable = l.files.some((f) => f.role === "chart") && l.files.some((f) => f.role === "song");
+  const contents = contentsOf(l.files, summary);
+  const pkg = l.files.find((f) => f.role === "package");
+  const hasAudio = contents ? contents.stems.length > 0 : false;
+  // The game opens links to loose notes.mid + song.ogg uploads (game/src/Catalog/SourceSong.cs); everything else installs from Discover in the game.
+  const playable = l.files.some((f) => f.role === "chart" && f.format === "mid") && l.files.some((f) => f.role === "song");
   return {
     source: "community",
-    kind: l.files.some((f) => f.role === "song") ? "song" : "chart",
+    kind: hasAudio ? "song" : "chart",
     id: l.id,
     href: `/discover/${l.id}`,
     title: l.title,
@@ -168,13 +210,32 @@ export function fromCommunity(l: Listing, summary: ChartSummary | null = null): 
     parts,
     instruments: instrumentsOf(parts),
     bpm: summary?.bpm ?? null,
+    album: summary?.album ?? null,
+    format: contents?.format ?? ((pkg?.format as SongFormat | undefined) || null),
+    contents,
     sharedBy: l.uploader,
     files,
     totalSize: files.reduce((n, f) => n + f.size, 0),
-    hasAudio: l.files.some((f) => fileRoles[f.role as FileRole]?.audio),
+    hasAudio,
     deepLink: playable ? deepLink("community", l.id) : null,
     listedAt: (l.reviewedAt ?? l.submittedAt)?.toISOString() ?? null,
   };
+}
+
+/** How a listing is delivered, as its listing page says it: "Song folder (notes.mid)", "notes.chart", ".sng package", "Song folder (zip)". */
+export const formatLabel: Record<SongFormat, string> = {
+  mid: "Song folder (notes.mid)",
+  chart: "notes.chart",
+  sng: ".sng package",
+  zip: "Song folder (zip)",
+};
+
+/** The same, short, for cards and the line above the results. */
+export const formatShort: Record<SongFormat, string> = { mid: "notes.mid", chart: "notes.chart", sng: ".sng", zip: "Zip" };
+
+/** "Chart only", or "Chart + audio stems: song, guitar, drums". */
+export function contentsLine(c: SongContents) {
+  return c.stems.length ? `Chart + audio stems: ${c.stems.join(", ")}` : "Chart only";
 }
 
 export type MarketSort = "new" | "title" | "artist";

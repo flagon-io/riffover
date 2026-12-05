@@ -53,7 +53,7 @@ export async function findCatalogItem(id: string): Promise<MarketItem | null> {
 
 /** An approved upload as a listing, with its chart's parts and note counts. */
 export async function communityItem(l: Listing): Promise<MarketItem> {
-  const sha = l.files.find((f) => f.role === "chart")?.sha256;
+  const sha = l.files.find((f) => f.role === "chart" || f.role === "package")?.sha256;
   return fromCommunity(l, sha && l.status === "approved" ? await communityChartParts(l.id, sha) : null);
 }
 

@@ -87,7 +87,7 @@ async function approvedUpload(title: string, artist: string, durationSec: number
   });
   const files = [{ role: "chart", filename: "notes.mid", contentType: "audio/midi", size: 9000 }];
   if (withAudio) files.push({ role: "song", filename: "song.ogg", contentType: "audio/ogg", size: 4_000_000 });
-  await db.insert(submissionFile).values(files.map((f) => ({ id: randomUUID(), submissionId: id, storageKey: `submissions/${id}/${f.role}`, sha256: sha, ...f })));
+  await db.insert(submissionFile).values(files.map((f) => ({ id: randomUUID(), submissionId: id, storageKey: `submissions/${id}/${f.filename}`, sha256: sha, ...f })));
   return id;
 }
 

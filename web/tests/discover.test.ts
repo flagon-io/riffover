@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "@/lib/discover/catalog";
 import { chartStats, difficultiesOf } from "@/lib/discover/chart-stats";
-import { deepLink, freeToKeep, fromCatalog, fromCommunity, mergeListings, sortListings } from "@/lib/discover/listings";
-import { makeChartJson, makeMidi } from "./fixtures";
+import { contentsLine, deepLink, formatLabel, freeToKeep, fromCatalog, fromCommunity, mergeListings, sortListings } from "@/lib/discover/listings";
+import { makeDotChart, makeMidi } from "./fixtures";
 import { activeChips, applyState, clearAll, optionCount, parseState, toggle, toParams, emptyState } from "@/lib/discover/filters";
 import { catalogSourceSong, spdxId } from "@/lib/discover/source-song";
 import type { Listing } from "@/lib/server/submissions";
@@ -49,8 +49,8 @@ function listing(id: string, extra: Partial<Listing> = {}): Listing {
     audioRightsConfirmed: true,
     chartOrigin: "authored",
     files: [
-      { role: "chart", filename: "notes.mid", size: 9000, sha256: sha, contentType: "audio/midi" },
-      { role: "song", filename: "song.ogg", size: 4_000_000, sha256: sha, contentType: "audio/ogg" },
+      { role: "chart", filename: "notes.mid", size: 9000, sha256: sha, contentType: "audio/midi", format: "mid" },
+      { role: "song", filename: "song.ogg", size: 4_000_000, sha256: sha, contentType: "audio/ogg", format: "ogg" },
     ],
     ...extra,
   };
@@ -140,7 +140,7 @@ describe("discover listings", () => {
     expect(withParts.difficulties).toEqual(["easy", "expert"]);
     expect(filterListings([withParts], { difficulty: ["hard"] })).toHaveLength(0);
     expect(filterListings([withParts], { difficulty: ["expert", "hard"], instrument: ["guitar"] })).toHaveLength(1);
-    expect(chartStats(makeChartJson(), "json")).toEqual({ guitar: { expert: 1 } });
+    expect(chartStats(makeDotChart(), "chart")).toEqual({ guitar: { expert: 4 } });
     expect(chartStats(new Uint8Array([1, 2, 3]), "mid")).toBeNull();
     expect(difficultiesOf({ guitar: { hard: 3 }, drums: { easy: 1 } })).toEqual(["easy", "hard"]);
   });
@@ -195,6 +195,25 @@ describe("discover listings", () => {
     expect(chartOnly.deepLink).toBeNull();
     expect(chartOnly.kind).toBe("chart");
     expect(chartOnly.hasAudio).toBe(false);
+  });
+
+  it("says each upload's format from its files, and what a package holds from the package", () => {
+    const loose = fromCommunity(listing("55555555-5555-4555-8555-555555555555"));
+    expect(loose.format).toBe("mid");
+    expect(loose.contents).toEqual({ format: "mid", chart: "mid", stems: ["song"], ini: false, cover: false });
+    expect(contentsLine(loose.contents!)).toBe("Chart + audio stems: song");
+    const dot = fromCommunity(listing("66666666-6666-4666-8666-666666666666", { files: [{ role: "chart", filename: "notes.chart", size: 900, sha256: sha, contentType: "text/plain", format: "chart" }] }));
+    expect([dot.format, dot.kind, dot.deepLink, formatLabel[dot.format!]]).toEqual(["chart", "chart", null, "notes.chart"]);
+    const pkgFiles = [{ role: "package" as const, filename: "Feelings.sng", size: 90_000, sha256: sha, contentType: "application/octet-stream", format: "sng" }];
+    const unread = fromCommunity(listing("77777777-7777-4777-8777-777777777777", { files: pkgFiles }));
+    expect([unread.format, unread.contents]).toEqual(["sng", null]);
+    const read = fromCommunity(listing("77777777-7777-4777-8777-777777777777", { files: pkgFiles }), {
+      parts: { drums: { expert: 300, expert_plus: 340 } },
+      bpm: 100,
+      contents: { format: "sng", chart: "chart", stems: ["song", "drums"], ini: true, cover: true },
+    });
+    expect([read.kind, read.hasAudio, read.deepLink, read.difficulties]).toEqual(["song", true, null, ["expert", "expert_plus"]]);
+    expect(formatLabel.sng).toBe(".sng package");
   });
 });
 

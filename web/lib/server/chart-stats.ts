@@ -1,7 +1,8 @@
 import { cacheLife } from "next/cache";
-import { sha256Hex } from "@/lib/discover/validate";
-import { type ChartSummary, chartSummary } from "@/lib/discover/chart-stats";
-import { approvedChartBytes } from "./submissions";
+import { type ChartSummary, chartFormatOf, chartSummary } from "@/lib/discover/chart-stats";
+import { songSummary } from "@/lib/discover/song-summary";
+import { serverInflate, sha256Hex } from "@/lib/discover/validate";
+import { approvedSongFiles } from "./submissions";
 
 /** Charts never change under the same sha256, so their summaries are cached for as long as the cache keeps them. */
 const MAX_CHART_BYTES = 2 * 1024 * 1024;
@@ -15,21 +16,23 @@ export async function catalogChartParts(url: string, sha256: string): Promise<Ch
     if (!res.ok) return null;
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length > MAX_CHART_BYTES || sha256Hex(bytes) !== sha256.toLowerCase()) return null;
-    return chartSummary(bytes, url.toLowerCase().endsWith(".json") ? "json" : "mid");
+    return chartSummary(bytes, chartFormatOf(new URL(url).pathname) ?? "mid");
   } catch {
     return null;
   }
 }
 
-/** The same for an approved community upload (keyed by its chart's sha256, so a new chart is read again). */
+/**
+ * The same for an approved community upload: its chart (and song.ini), or its package, read. Keyed by the
+ * sha256 of the chart or package, so a new file is read again.
+ */
 export async function communityChartParts(id: string, sha256: string): Promise<ChartSummary | null> {
   "use cache";
   cacheLife("max");
   void sha256;
   try {
-    const chart = await approvedChartBytes(id);
-    if (!chart || chart.bytes.length > MAX_CHART_BYTES) return null;
-    return chartSummary(chart.bytes, chart.ext === "json" ? "json" : "mid");
+    const files = await approvedSongFiles(id);
+    return files ? await songSummary(files, serverInflate) : null;
   } catch {
     return null;
   }

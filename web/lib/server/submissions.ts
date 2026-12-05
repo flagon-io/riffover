@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
-import { fileKind, fileRoles, type FileRole, issuesToErrors, licenseById, storedName, uploadRequestSchema } from "@/lib/discover/package";
+import { audioIssues, fileKind, fileRoles, type FileRole, issuesToErrors, licenseById, storedName, uploadRequestSchema } from "@/lib/discover/package";
 import { checkFile, sha256Hex } from "@/lib/discover/validate";
 import { getDb } from "./db";
 import { submission, submissionFile, user } from "./db/schema";
@@ -81,6 +81,13 @@ export async function startUpload(uploader: CurrentUser, body: unknown): Promise
 
 export type FinalizedUpload = { id: string; status: "pending"; files: { role: FileRole; size: number; sha256: string; summary: string }[] };
 
+/** A stored file's extension, which is its protocol format (mid, chart, ini, sng, zip, ogg, png, jpg, txt). */
+export const formatOfKey = (key: string) => {
+  const name = key.slice(key.lastIndexOf("/") + 1);
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+};
+
 /**
  * Step 2, once the browser has put every file: read each file back from storage, check its size, type and
  * contents, and record its sha256. Any failure deletes the whole upload, so nothing half-checked lingers.
@@ -96,6 +103,9 @@ export async function finalizeUpload(uploader: CurrentUser, id: string): Promise
   const errors: Record<string, string[]> = {};
   const checked: FinalizedUpload["files"] = [];
   let durationSec: number | null = null;
+  let iniLength: number | null = null;
+  let packageAudio = false;
+  let packageLicense = false;
   for (const f of files) {
     const role = f.role as FileRole;
     const label = fileRoles[role].label;
@@ -113,14 +123,26 @@ export async function finalizeUpload(uploader: CurrentUser, id: string): Promise
       errors[`files.${role}`] = [`${label} couldn't be read back.`];
       continue;
     }
-    const ext = f.storageKey.slice(f.storageKey.lastIndexOf(".") + 1);
-    const result = checkFile(role, ext, bytes);
+    const result = await checkFile(role, formatOfKey(f.storageKey), bytes);
     if (!result.ok) {
       errors[`files.${role}`] = [result.error];
       continue;
     }
     if (role === "song" || (role === "guitar" && durationSec === null)) durationSec = result.durationSec ?? durationSec;
+    if (role === "package") {
+      packageAudio = !!result.hasAudio;
+      packageLicense = !!result.hasLicenseFile;
+      durationSec = result.durationSec ?? durationSec;
+    }
+    if (role === "ini") iniLength = result.durationSec ?? null;
     checked.push({ role, size: bytes.length, sha256: sha256Hex(bytes), summary: result.summary });
+  }
+
+  // A package with audio in it is an upload with audio: the same rules as loose stems, now that the server has seen inside.
+  if (packageAudio && !Object.keys(errors).length) {
+    for (const issue of audioIssues(sub.licenseId, sub.audioRightsConfirmed, packageLicense || files.some((f) => f.role === "license"))) {
+      (errors[issue.path.join(".")] ??= []).push(issue.message);
+    }
   }
 
   if (Object.keys(errors).length > 0) {
@@ -135,6 +157,8 @@ export async function finalizeUpload(uploader: CurrentUser, id: string): Promise
       .where(and(eq(submissionFile.submissionId, id), eq(submissionFile.role, c.role)));
   }
   const now = new Date();
+  // Chart only: the length song.ini gives, if any.
+  durationSec ??= iniLength;
   await db.update(submission).set({ status: "pending", durationSec, submittedAt: now, updatedAt: now }).where(eq(submission.id, id));
   return { ok: true, value: { id, status: "pending", files: checked } };
 }
@@ -181,7 +205,8 @@ export type Listing = {
   audioRightsConfirmed: boolean;
   /** "generated": the chart came from Riffover's LEARN; "authored": made by hand. */
   chartOrigin: "authored" | "generated";
-  files: { role: FileRole; filename: string; size: number; sha256: string | null; contentType: string }[];
+  /** format: the stored file's extension, which is the source protocol's format (mid, chart, ini, sng, zip, ogg…). */
+  files: { role: FileRole; filename: string; size: number; sha256: string | null; contentType: string; format: string }[];
 };
 
 async function loadListings(where: SQL | undefined, order: "newest" | "oldest", limit = 200): Promise<Listing[]> {
@@ -225,7 +250,7 @@ async function loadListings(where: SQL | undefined, order: "newest" | "oldest", 
       files: files
         .filter((f) => f.submissionId === s.id)
         .sort((a, b) => order_.indexOf(a.role) - order_.indexOf(b.role))
-        .map((f) => ({ role: f.role as FileRole, filename: f.filename, size: f.size, sha256: f.sha256, contentType: f.contentType })),
+        .map((f) => ({ role: f.role as FileRole, filename: f.filename, size: f.size, sha256: f.sha256, contentType: f.contentType, format: formatOfKey(f.storageKey) })),
     };
   });
 }
@@ -267,8 +292,8 @@ export async function downloadUrl(id: string, role: FileRole, approved: boolean)
   if (!f) return null;
   const publicBase = env.publicContentBaseUrl();
   if (approved && publicBase) return `${publicBase}/${f.storageKey}`;
-  const ext = f.storageKey.slice(f.storageKey.lastIndexOf("."));
-  return getStorage().presignGet(f.storageKey, `${role}${ext}`);
+  // Downloads keep their community names: notes.mid, song.ini, song.sng…
+  return getStorage().presignGet(f.storageKey, f.storageKey.slice(f.storageKey.lastIndexOf("/") + 1));
 }
 
 /* ---------- Review ---------- */
@@ -290,16 +315,22 @@ export async function review(admin: CurrentUser, id: string, action: "approve" |
   return { ok: true, value: { id, status } };
 }
 
-/** The bytes of an approved package's chart, for its listing's part and difficulty summary. Null for anything else. */
-export async function approvedChartBytes(id: string): Promise<{ bytes: Uint8Array; ext: string } | null> {
+/**
+ * The bytes of an approved upload's chart and song.ini, or of its package, for its listing's summary
+ * (parts, difficulties, what's inside). Null for anything not approved.
+ */
+export async function approvedSongFiles(id: string): Promise<{ role: "chart" | "ini" | "package"; format: string; bytes: Uint8Array }[] | null> {
   const db = await getDb();
-  const [row] = await db
-    .select({ key: submissionFile.storageKey, status: submission.status })
+  const rows = await db
+    .select({ key: submissionFile.storageKey, role: submissionFile.role, status: submission.status })
     .from(submissionFile)
     .innerJoin(submission, eq(submission.id, submissionFile.submissionId))
-    .where(and(eq(submissionFile.submissionId, id), eq(submissionFile.role, "chart")))
-    .limit(1);
-  if (!row || row.status !== "approved") return null;
-  const bytes = await getStorage().get(row.key);
-  return bytes ? { bytes, ext: row.key.slice(row.key.lastIndexOf(".") + 1) } : null;
+    .where(and(eq(submissionFile.submissionId, id), inArray(submissionFile.role, ["chart", "ini", "package"])));
+  if (!rows.length || rows[0].status !== "approved") return null;
+  const out: { role: "chart" | "ini" | "package"; format: string; bytes: Uint8Array }[] = [];
+  for (const r of rows) {
+    const bytes = await getStorage().get(r.key);
+    if (bytes) out.push({ role: r.role as "chart" | "ini" | "package", format: formatOfKey(r.key), bytes });
+  }
+  return out;
 }

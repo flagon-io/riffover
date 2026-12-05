@@ -1,13 +1,15 @@
 import { DIFFICULTIES, type Difficulty, difficultyLabel, INSTRUMENTS } from "./chart-stats";
-import type { MarketItem } from "./listings";
+import { formatLabel, formatShort, type MarketItem } from "./listings";
 
 /**
- * What almost every listing in view has in common: its kind, parts, difficulties and chart origin.
+ * What almost every listing in view has in common: its kind, format, parts, difficulties and chart origin.
  * Discover states these once above the results, and a card only mentions where it differs, so 67
  * cards don't all repeat "GUITAR · DRUMS" and the same four difficulty bars.
  */
 export type Norms = {
   kind: MarketItem["kind"] | null;
+  /** How it's delivered (a notes.mid song folder, a notes.chart, a .sng, a zip): the protocol's file formats. */
+  format: MarketItem["format"];
   instruments: string | null;
   difficulties: string | null;
   origin: MarketItem["chartOrigin"];
@@ -31,6 +33,7 @@ function mode<T>(values: T[]): T | null {
 export function listingNorms(items: MarketItem[]): Norms {
   return {
     kind: mode(items.map((i) => i.kind)),
+    format: mode(items.map((i) => i.format ?? null)),
     instruments: mode(items.map((i) => setKey(i.instruments))),
     difficulties: mode(items.map((i) => setKey(i.difficulties))),
     origin: mode(items.map((i) => i.chartOrigin)),
@@ -58,6 +61,7 @@ export function normLine(norms: Norms): string[] {
   const out: string[] = [];
   if (norms.instruments) out.push(instrumentsLine(norms.instruments.split(",")));
   if (norms.difficulties) out.push(difficultyRange(norms.difficulties.split(",") as Difficulty[]));
+  if (norms.format) out.push(formatLabel[norms.format]);
   return out.filter(Boolean);
 }
 
@@ -67,5 +71,6 @@ export function differences(item: MarketItem, norms: Norms, originLabel: (i: Mar
   if (setKey(item.instruments) !== norms.instruments && item.instruments.length) out.push(instrumentsLine(item.instruments));
   if (setKey(item.difficulties) !== norms.difficulties && item.difficulties.length) out.push(difficultyRange(item.difficulties));
   if (item.chartOrigin !== norms.origin && item.chartOrigin) out.push(originLabel(item));
+  if (item.format && item.format !== norms.format) out.push(formatShort[item.format]);
   return out;
 }

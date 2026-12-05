@@ -31,24 +31,16 @@ export function spdxId(id: string) {
   return /^cc-[a-z-]+-\d\.\d$/.test(id) ? id.toUpperCase() : id;
 }
 
-/** The protocol's format for a community file, from the content type the server stored it under. */
-export function formatOfType(contentType: string) {
-  const t = contentType.split(";")[0].trim().toLowerCase();
-  const map: Record<string, string> = { "audio/midi": "mid", "application/json": "riffover", "audio/ogg": "ogg", "image/png": "png", "image/jpeg": "jpg", "text/plain": "txt" };
-  return map[t] ?? t;
-}
-
-/** The protocol's format for a catalog file, from its name. */
-export function formatOf(role: string, name: string) {
+/** The protocol's format for a catalog file, from its name: mid, chart, ini, sng, zip, ogg, png, jpg, txt. */
+export function formatOf(name: string) {
   const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  if (role === "chart") return ext === "json" ? "riffover" : ext === "midi" ? "mid" : ext;
-  return ext === "jpeg" ? "jpg" : ext;
+  return ext === "midi" ? "mid" : ext === "jpeg" ? "jpg" : ext;
 }
 
 export function catalogSourceSong(song: CatalogSong, base: string): SourceSong {
   const files = Object.entries(song.files).map(([role, f]) => ({
     role,
-    format: formatOf(role, f.path),
+    format: formatOf(f.path),
     url: catalogFileUrl(base, f),
     size: f.size,
     sha256: f.sha256,
@@ -76,7 +68,7 @@ export function communitySourceSong(l: Listing, pageUrl: string, urls: Record<st
   for (const f of l.files) {
     const url = urls[f.role];
     if (!url || !f.sha256) continue;
-    files.push({ role: f.role, format: formatOfType(f.contentType), url, size: f.size, sha256: f.sha256 });
+    files.push({ role: f.role, format: f.format, url, size: f.size, sha256: f.sha256 });
   }
   return {
     id: l.id,

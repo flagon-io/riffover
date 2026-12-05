@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { uploadRequestSchema } from "@/lib/discover/package";
-import { checkChartJson, checkImage, checkMidiChart, checkOggVorbis, checkText, sha256Hex } from "@/lib/discover/validate";
-import { makeChartJson, makeMidi, makeOgg, makePng, text } from "./fixtures";
+import { checkChart, checkImage, checkOggVorbis, checkText, sha256Hex } from "@/lib/discover/validate";
+import { makeMidi, makeOgg, makePng, text } from "./fixtures";
 
 describe("Ogg Vorbis check", () => {
   it("accepts a Vorbis stream and reads its length", () => {
@@ -38,39 +38,17 @@ describe("Ogg Vorbis check", () => {
 });
 
 describe("MIDI chart check", () => {
-  it("accepts a Frets on Fire chart and names its difficulties", () => {
-    const r = checkMidiChart(makeMidi([96, 97, 60]));
+  it("accepts a notes.mid and names its parts and difficulties", () => {
+    const r = checkChart(makeMidi([96, 97, 60]), "mid");
     expect(r).toMatchObject({ ok: true });
-    if (r.ok) expect(r.summary).toContain("expert");
+    if (r.ok) expect(r.summary).toBe("notes.mid: guitar (Easy, Expert)");
   });
 
-  it("rejects a MIDI file with no notes in the guitar layout", () => {
-    expect(checkMidiChart(makeMidi([30, 31])).ok).toBe(false);
-  });
-
-  it("rejects a file that isn't MIDI", () => {
-    expect(checkMidiChart(text("not midi")).ok).toBe(false);
-  });
-
-  it("rejects a truncated MIDI file", () => {
+  it("rejects a MIDI file with no notes in any part, a file that isn't MIDI, and a truncated one", () => {
+    expect(checkChart(makeMidi([30, 31]), "mid").ok).toBe(false);
+    expect(checkChart(text("not midi"), "mid").ok).toBe(false);
     const bytes = makeMidi();
-    expect(checkMidiChart(bytes.subarray(0, bytes.length - 6)).ok).toBe(false);
-  });
-});
-
-describe("chart JSON check", () => {
-  it("accepts a version 2 chart", () => {
-    expect(checkChartJson(makeChartJson()).ok).toBe(true);
-  });
-
-  it("accepts a version 1 chart (difficulties at the top)", () => {
-    expect(checkChartJson(text(JSON.stringify({ version: 1, difficulties: { easy: [{ t: 0.5, lane: 0, len: 0 }] } }))).ok).toBe(true);
-  });
-
-  it("rejects an empty chart, bad lanes and invalid JSON", () => {
-    expect(checkChartJson(text(JSON.stringify({ version: 2, parts: {} }))).ok).toBe(false);
-    expect(checkChartJson(text(JSON.stringify({ version: 2, parts: { guitar: { easy: [{ t: 1, lane: 7 }] } } }))).ok).toBe(false);
-    expect(checkChartJson(text("{nope"))).toMatchObject({ ok: false });
+    expect(checkChart(bytes.subarray(0, bytes.length - 6), "mid").ok).toBe(false);
   });
 });
 
@@ -115,9 +93,35 @@ describe("upload request", () => {
     expect(uploadRequestSchema.safeParse(base).success).toBe(true);
   });
 
-  it("accepts a chart-only package without the audio confirmation", () => {
-    const r = uploadRequestSchema.safeParse({ ...base, license: "chart-only", audioRightsConfirmed: false, files: [{ role: "chart", name: "chart.json", size: 500 }] });
-    expect(r.success).toBe(true);
+  it("accepts a chart-only upload without the audio confirmation: notes.mid or notes.chart, with or without song.ini", () => {
+    for (const files of [[{ role: "chart", name: "notes.chart", size: 500 }], [{ role: "chart", name: "Notes.MIDI", size: 500 }, { role: "ini", name: "song.ini", size: 200 }]]) {
+      expect(uploadRequestSchema.safeParse({ ...base, license: "chart-only", audioRightsConfirmed: false, files }).success).toBe(true);
+    }
+  });
+
+  it("no longer takes chart .json files", () => {
+    expect(uploadRequestSchema.safeParse({ ...base, license: "chart-only", audioRightsConfirmed: false, files: [{ role: "chart", name: "chart.json", size: 500 }] }).success).toBe(false);
+  });
+
+  it("takes a .sng or .zip on its own, and holds one with audio to the audio rules", () => {
+    const chartOnly = { ...base, license: "chart-only", audioRightsConfirmed: false };
+    expect(uploadRequestSchema.safeParse({ ...chartOnly, files: [{ role: "package", name: "Feelings.sng", size: 5000 }] }).success).toBe(true);
+    expect(uploadRequestSchema.safeParse({ ...chartOnly, files: [{ role: "package", name: "Feelings.zip", size: 5000 }, { role: "cover", name: "a.png", size: 100 }] }).success).toBe(true);
+    expect(uploadRequestSchema.safeParse({ ...chartOnly, files: [{ role: "package", name: "Feelings.rar", size: 5000 }] }).success).toBe(false);
+    // With audio inside: an open license, the audio confirmation and a license file.
+    expect(uploadRequestSchema.safeParse({ ...chartOnly, packageHasAudio: true, files: [{ role: "package", name: "Feelings.zip", size: 5000 }] }).success).toBe(false);
+    expect(
+      uploadRequestSchema.safeParse({ ...base, packageHasAudio: true, files: [{ role: "package", name: "Feelings.zip", size: 5000 }, { role: "license", name: "license.txt", size: 100 }] }).success,
+    ).toBe(true);
+    // The license file may be inside the package; the server checks once it has read it.
+    expect(uploadRequestSchema.safeParse({ ...base, packageHasAudio: true, files: [{ role: "package", name: "Feelings.zip", size: 5000 }] }).success).toBe(true);
+    expect(uploadRequestSchema.safeParse({ ...base, packageHasAudio: true, audioRightsConfirmed: false, files: [{ role: "package", name: "Feelings.zip", size: 5000 }] }).success).toBe(false);
+  });
+
+  it("refuses a package together with loose chart or audio files", () => {
+    const r = uploadRequestSchema.safeParse({ ...base, files: [{ role: "package", name: "a.sng", size: 5000 }, ...base.files] });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues.some((i) => /already holds/.test(i.message))).toBe(true);
   });
 
   it("refuses audio under the chart-only license", () => {

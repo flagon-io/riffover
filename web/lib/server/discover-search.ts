@@ -17,6 +17,7 @@ import { catalogChartParts, communityChartParts } from "./chart-stats";
 import { getDb } from "./db";
 import { discoverIndexState, discoverSong } from "./db/schema";
 import { listApproved } from "./submissions";
+import { communityHasAudio } from "@/lib/discover/listings";
 
 /**
  * Search for Riffover's official source (the API at api.riffover.com/discover and the website's Discover
@@ -61,13 +62,13 @@ async function communityPart(): Promise<Part | null> {
   if (!listings) return null;
   const docs = await Promise.all(
     listings.map(async (l) => {
-      const sha = l.files.find((f) => f.role === "chart")?.sha256;
+      const sha = l.files.find((f) => f.role === "chart" || f.role === "package")?.sha256;
       const summary = sha ? await communityChartParts(l.id, sha) : null;
       const song = communityProtocolSong(l, summary);
-      return searchDoc("community", song, { listedAt: l.reviewedAt ?? l.submittedAt, licenseId: l.license.id });
+      return searchDoc("community", song, { album: summary?.album, listedAt: l.reviewedAt ?? l.submittedAt, licenseId: l.license.id, hasAudio: communityHasAudio(l, summary) });
     }),
   );
-  return { source: "community", docs: docs.filter((d) => d.song.files.some((f) => f.role === "chart")) };
+  return { source: "community", docs: docs.filter((d) => d.song.files.some((f) => f.role === "chart" || f.role === "package")) };
 }
 
 const fingerprint = (docs: SearchDoc[]) =>

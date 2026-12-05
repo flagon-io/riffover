@@ -2,7 +2,7 @@ import type { Listing } from "@/lib/server/submissions";
 import { type CatalogSong, catalogFileUrl } from "./catalog";
 import { type ChartSummary, DIFFICULTIES, type Difficulty, INSTRUMENTS } from "./chart-stats";
 import { freeToKeep } from "./listings";
-import { formatOf, formatOfType, spdxId } from "./source-song";
+import { formatOf, spdxId } from "./source-song";
 import { fold, normalizeArtist, normalizeTitle } from "./track-keys";
 
 /**
@@ -73,7 +73,7 @@ export function catalogProtocolSong(song: CatalogSong, base: string, summary: Ch
     license: { id: spdxId(song.license.id), name: song.license.name, url: song.license.url ?? "", credit: song.credit },
     ...(song.files.cover ? { cover: catalogFileUrl(base, song.files.cover) } : {}),
     ...(updated ? { updatedAt: updated } : {}),
-    files: Object.entries(song.files).map(([role, f]) => ({ role, format: formatOf(role, f.path), url: catalogFileUrl(base, f), size: f.size, sha256: f.sha256 })),
+    files: Object.entries(song.files).map(([role, f]) => ({ role, format: formatOf(f.path), url: catalogFileUrl(base, f), size: f.size, sha256: f.sha256 })),
   };
 }
 
@@ -84,12 +84,13 @@ export function communityProtocolSong(l: Listing, summary: ChartSummary | null):
   const files: ProtocolFile[] = [];
   for (const f of l.files) {
     if (!f.sha256) continue; // never checked: the game would refuse it anyway
-    files.push({ role: f.role, format: formatOfType(f.contentType), url: communityFilePath(l.id, f.role), size: f.size, sha256: f.sha256 });
+    files.push({ role: f.role, format: f.format, url: communityFilePath(l.id, f.role), size: f.size, sha256: f.sha256 });
   }
   return {
     id: l.id,
     title: l.title,
     artist: l.artist,
+    ...(summary?.album ? { album: summary.album } : {}),
     durationSec: l.durationSec ?? 0,
     recording: `/discover/${l.id}`,
     charter: l.chartAuthor,
@@ -138,7 +139,11 @@ export type SearchDoc = {
 
 const AUDIO_ROLES = new Set(["song", "guitar", "bass", "drums", "vocals", "keys", "rhythm"]);
 
-export function searchDoc(source: "official" | "community", song: ProtocolSong, extra: { album?: string; credit?: string; listedAt: string | Date | null; licenseId: string }): SearchDoc {
+export function searchDoc(
+  source: "official" | "community",
+  song: ProtocolSong,
+  extra: { album?: string; credit?: string; listedAt: string | Date | null; licenseId: string; hasAudio?: boolean },
+): SearchDoc {
   const titleFold = fold(song.title);
   const artistFold = fold(song.artist);
   const extraFold = fold([extra.album, song.charter].filter(Boolean).join(" "));
@@ -161,7 +166,8 @@ export function searchDoc(source: "official" | "community", song: ProtocolSong, 
     chartOrigin: song.chartOrigin ?? null,
     licenseId: extra.licenseId,
     isOpen: !!freeToKeep(extra.licenseId),
-    hasAudio: song.files.some((f) => AUDIO_ROLES.has(f.role) || f.role === "package"),
+    // A package counts as audio unless it's known to be chart only.
+    hasAudio: extra.hasAudio ?? song.files.some((f) => AUDIO_ROLES.has(f.role) || f.role === "package"),
     instruments,
     difficulties,
     listedAt: listedAt && !Number.isNaN(listedAt.getTime()) ? listedAt : null,

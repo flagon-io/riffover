@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui";
-import { formatLength, formatSize, freeToKeep, kindCopy, type MarketItem } from "@/lib/discover/listings";
+import { contentsLine, formatLabel, formatLength, formatSize, freeToKeep, kindCopy, type MarketItem } from "@/lib/discover/listings";
 import { chartLine, Cover, DifficultyTable, KeepBadge, KindTag, sourceLabel, StatRow } from "./Bits";
 import CopyButton from "./CopyButton";
 
@@ -137,7 +137,19 @@ export function Credits({ item }: { item: MarketItem }) {
             </span>
           )}
         </Row>
+        {item.album && <Row label="Album">{item.album}</Row>}
         <Row label="Chart">{chartLine(item)}</Row>
+        {item.format && (
+          <Row label="Format">
+            {formatLabel[item.format]}
+            {item.contents && (
+              <span className="mt-1 block text-sm text-white/55">
+                {item.contents.format === "sng" || item.contents.format === "zip" ? `${item.contents.chart === "mid" ? "notes.mid" : "notes.chart"}${item.contents.ini ? ", song.ini" : ""}. ` : item.contents.ini ? "With song.ini. " : ""}
+                {contentsLine(item.contents)}
+              </span>
+            )}
+          </Row>
+        )}
         {item.charter && item.chartOrigin !== "generated" && !/pack$/i.test(item.charter) && <Row label="Charter">{item.charter}</Row>}
         {item.sourceText && <Row label="Source">{item.sourceText}</Row>}
         {item.sourceUrl && (

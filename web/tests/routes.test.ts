@@ -12,7 +12,7 @@ import { sha256Hex } from "@/lib/discover/validate";
 import { getDb } from "@/lib/server/db";
 import { submission, user } from "@/lib/server/db/schema";
 import { listApproved, listPending } from "@/lib/server/submissions";
-import { makeMidi, makeOgg, text } from "./fixtures";
+import { makeDotChart, makeMidi, makeOgg, makeSng, makeSongIni, makeZip, songFolder, text } from "./fixtures";
 import { authCall, Jar, request, sentEmails, signUp, totp } from "./helpers";
 
 let dir: string;
@@ -49,8 +49,8 @@ function uploadBody(files: { role: string; name: string; bytes: Uint8Array }[], 
 }
 
 /** Starts an upload, PUTs each file to its presigned URL like the browser does, and finalizes it. */
-async function uploadPackage(jar: Jar, files: { role: string; name: string; bytes: Uint8Array }[]) {
-  const res = await start(request("/uploads", { body: uploadBody(files), jar }));
+async function uploadPackage(jar: Jar, files: { role: string; name: string; bytes: Uint8Array }[], extra: Record<string, unknown> = {}) {
+  const res = await start(request("/uploads", { body: uploadBody(files, extra), jar }));
   expect(res.status).toBe(201);
   const started = (await res.json()) as { id: string; uploads: { role: string; url: string; headers: Record<string, string> }[] };
   for (const u of started.uploads) {
@@ -218,6 +218,61 @@ describe("uploads", () => {
     expect(body.errors["files.song"][0]).toMatch(/Vorbis/);
     const db = await getDb();
     expect(await db.select().from(submission).where(eq(submission.id, id))).toHaveLength(0);
+  });
+
+  it("takes a notes.chart with its song.ini, stored under the community names", async () => {
+    const { jar } = await signUp("kim-chart");
+    const { id, res } = await uploadPackage(jar, [{ role: "chart", name: "My Chart.chart", bytes: makeDotChart() }, { role: "ini", name: "song.ini", bytes: makeSongIni() }], { license: "chart-only", audioRightsConfirmed: false });
+    expect(res.status).toBe(200);
+    const l = (await listPending()).find((x) => x.id === id)!;
+    expect(l.files.map((f) => [f.role, f.format])).toEqual([["chart", "chart"], ["ini", "ini"]]);
+    // Chart only: the length comes from song.ini.
+    expect(l.durationSec).toBe(184);
+    const own = await download(request(`/discover/${id}/files/chart`, { jar, origin: null }), params({ id, role: "chart" }));
+    // The download keeps the community name.
+    const token = new URL(own.headers.get("location")!, "http://localhost").searchParams.get("token")!;
+    expect(Buffer.from(token.split(".")[0], "base64url").toString()).toContain('"f":"notes.chart"');
+  });
+
+  it("takes a chart-only .sng, and a zipped song folder with audio under the audio rules", async () => {
+    const { jar } = await signUp("lee-pkg");
+    const sng = makeSng([["name", "Feelings"], ["artist", "Sectoid"]], [{ name: "notes.mid", data: makeMidi() }]);
+    const chartOnly = await uploadPackage(jar, [{ role: "package", name: "Feelings.sng", bytes: sng }], { license: "chart-only", audioRightsConfirmed: false });
+    expect(chartOnly.res.status).toBe(200);
+
+    const zip = makeZip(songFolder({ audio: true }).map((f) => ({ path: `Feelings/${f.name}`, data: f.data, deflate: true })));
+    const withAudio = await uploadPackage(jar, [{ role: "package", name: "Feelings.zip", bytes: zip }], { packageHasAudio: true });
+    expect(withAudio.res.status).toBe(200);
+    expect((await listPending()).find((x) => x.id === withAudio.id)?.durationSec).toBe(184);
+  });
+
+  it("finds audio in a package even when the form said there was none, and holds it to the audio rules", async () => {
+    const { jar } = await signUp("max-sneaky");
+    const zip = makeZip(songFolder({ audio: true }).map((f) => ({ path: f.name, data: f.data })));
+    const { id, res } = await uploadPackage(jar, [{ role: "package", name: "song.zip", bytes: zip }], { license: "chart-only", audioRightsConfirmed: false, packageHasAudio: false });
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { errors: Record<string, string[]> };
+    expect(Object.keys(body.errors)).toEqual(expect.arrayContaining(["license", "audioRightsConfirmed"]));
+    const db = await getDb();
+    expect(await db.select().from(submission).where(eq(submission.id, id))).toHaveLength(0);
+  });
+
+  it("needs a license file with a package's audio, inside the package or next to it", async () => {
+    const { jar } = await signUp("ola-nolicense");
+    const zip = makeZip(songFolder({ audio: true }).filter((f) => f.name !== "license.txt").map((f) => ({ path: f.name, data: f.data })));
+    const missing = await uploadPackage(jar, [{ role: "package", name: "song.zip", bytes: zip }], { packageHasAudio: true });
+    expect(missing.res.status).toBe(422);
+    expect(((await missing.res.json()) as { errors: Record<string, string[]> }).errors.files[0]).toMatch(/license file/);
+    const beside = await uploadPackage(jar, [{ role: "package", name: "song.zip", bytes: zip }, { role: "license", name: "license.txt", bytes: license }], { packageHasAudio: true });
+    expect(beside.res.status).toBe(200);
+  });
+
+  it("rejects a zip with a program in it", async () => {
+    const { jar } = await signUp("ned-exe");
+    const zip = makeZip([{ path: "notes.mid", data: makeMidi() }, { path: "setup.exe", data: text("MZ") }]);
+    const { res } = await uploadPackage(jar, [{ role: "package", name: "song.zip", bytes: zip }], { license: "chart-only", audioRightsConfirmed: false });
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { errors: Record<string, string[]> }).errors["files.package"][0]).toMatch(/program/);
   });
 
   it("refuses a file whose size doesn't match its upload link", async () => {
