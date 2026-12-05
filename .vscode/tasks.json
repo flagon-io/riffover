@@ -1,0 +1,27 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/game/Riffover.csproj", "-c", "Debug"],
+      "problemMatcher": "$msCompile",
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "learn: setup python venv (Windows)",
+      "type": "shell",
+      "command": "py -3.15 -m venv tools/learn/.venv; tools/learn/.venv/Scripts/python -m pip install -r tools/learn/requirements.txt",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "learn: run tests",
+      "type": "shell",
+      "command": "${workspaceFolder}/tools/learn/.venv/Scripts/python -m unittest discover -s tools/learn -p 'test_*.py'",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,235 @@
+using System;
+using System.Linq;
+using Godot;
+using Riffover.Bridge;
+using Riffover.Charts;
+using Riffover.Game;
+using Riffover.UI;
+
+namespace Riffover;
+
+/// <summary>
+/// Screenshot harness for checking the look of each screen without playing:
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|market|market-installed|part|part-difficulty|part-soon|intro|playing|results --out=C:/path/shot.png
+/// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
+/// </summary>
+public partial class Main
+{
+    private string? _shot;
+    private string _shotOut = "";
+    private int _shotFrames;
+    private string _shotHide = "";
+
+    private void InitShot()
+    {
+        foreach (var arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg.StartsWith("--shot=", StringComparison.Ordinal))
+            {
+                _shot = arg["--shot=".Length..];
+            }
+            else if (arg.StartsWith("--out=", StringComparison.Ordinal))
+            {
+                _shotOut = arg["--out=".Length..];
+            }
+            else if (arg.StartsWith("--hide=", StringComparison.Ordinal))
+            {
+                _shotHide = arg["--hide=".Length..];
+            }
+        }
+
+        if (_shot == null)
+        {
+            return;
+        }
+
+        RefreshLibrary();
+        var song = _library.FirstOrDefault();
+        var key = song?.TrackKey ?? TrackKeys.Make("Demo Artist", "Demo Song", 200);
+        _songKey = key;
+        // No app id: screenshots show the generic "your music app" wording.
+        _songSnap = new MediaSnapshot("", song?.Title ?? "Demo Song", song?.Artist ?? "Demo Artist", "",
+            PlaybackState.Playing, 64, song?.DurationSec ?? 200, DateTimeOffset.UtcNow, true);
+
+        switch (_shot)
+        {
+            case "cueing":
+                _phase = Phase.Learning;
+                _learnStage = LearnStage.Rewinding;
+                break;
+            case "learning":
+                _phase = Phase.Learning;
+                _learnStage = LearnStage.Listening;
+                break;
+            case "analyzing":
+                _phase = Phase.Analyzing;
+                break;
+            case "setlist":
+                EnterSetlist();
+                break;
+            case "market":
+                EnterMarket();
+                break;
+            case "market-installed":
+                // FREE SONGS with the first downloaded song selected (download one first).
+                EnterMarket();
+                MarketNav(Math.Max(0, FreeSongs.FindIndex(s => _catalog.Installed.ContainsKey(s.Id))));
+                break;
+            case "part" or "part-difficulty" or "part-soon" when song != null:
+                EnterPartSelect(song, Phase.Setlist);
+                _partStep = _shot == "part-difficulty" ? 1 : 0;
+                _partInstrument = _shot == "part-soon" ? 1 : 0;
+                break;
+            case "settings":
+                _phase = Phase.Settings;
+                break;
+            case "cue":
+                if (song != null)
+                {
+                    _cueSong = song;
+                }
+
+                _phase = Phase.Cue;
+                break;
+            case "intro" or "playing" or "surge" or "paused" or "results" or "drums":
+                _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
+                if (_shot == "drums" && _chart != null)
+                {
+                    Player1.Part = new Part(Instrument.Drums, Difficulty.Expert);
+                    if (!_chart.Has(Instrument.Drums))
+                    {
+                        _chart.Parts[Chart.Key(Instrument.Drums)] = new() { ["expert"] = FakeDrums(_chart) };
+                    }
+                }
+
+                if (_chart != null)
+                {
+                    _judge.Load(_chart.NotesFor(MyPart.Instrument, MyPart.Difficulty), 0, _chart.BeatLengthAt);
+                    // The Surge shot looks at the first Surge phrase as it comes in.
+                    var phrase = _judge.Notes.FirstOrDefault(n => n.SurgePhrase >= 0);
+                    var at = _shot == "surge" && phrase != null ? phrase.T - 0.6 : 40;
+                    _clock.Set(at, Now, running: _shot != "paused");
+                }
+
+                _phase = _shot switch { "intro" => Phase.Intro, "paused" => Phase.Paused, _ => Phase.Playing };
+                _clicksPlayed = 3;
+                if (_shot == "results")
+                {
+                    _phase = Phase.Results;
+                    _timingFixMs = 35;
+                    _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, "Encore!", 4, 184_250, 91, 412, 452, 87, 301,
+                        "New best! (was 160,900)", true, false, "YOU HIT 34 MS LATE ON AVERAGE");
+                }
+
+                break;
+            default:
+                _phase = Phase.Menu;
+                Toast($"Learned “{_songSnap.Title}”!", "It's in your setlist on all four difficulties. Choose PLAY to rock it.");
+                break;
+        }
+    }
+
+    /// <summary>A plain rock beat on the chart's beat grid, for screenshots of charts learned before drums.</summary>
+    private static System.Collections.Generic.List<Note> FakeDrums(Chart chart)
+    {
+        var notes = new System.Collections.Generic.List<Note>();
+        for (var i = 0; i + 1 < chart.Beats.Count; i++)
+        {
+            var t = chart.Beats[i];
+            var half = (chart.Beats[i + 1] - t) / 2;
+            notes.Add(new Note { T = t, Lane = i % 2 == 0 ? 0 : 1 });
+            notes.Add(new Note { T = t, Lane = i % 8 == 0 ? 4 : 2 });
+            notes.Add(new Note { T = t + half, Lane = i % 4 == 3 ? 3 : 2 });
+        }
+
+        return notes;
+    }
+
+    /// <summary>True while a screenshot is being taken: skips the real game logic.</summary>
+    private bool TickShot()
+    {
+        if (_shot == null)
+        {
+            return false;
+        }
+
+        _shotFrames++;
+        if (_shotFrames == 2 && _shotHide.Length > 0)
+        {
+            // Debug: --hide=a-b hides stage children a..b (by index) to bisect rendering issues.
+            var hidden = new System.Collections.Generic.HashSet<int>();
+            foreach (var range in _shotHide.Split(','))
+            {
+                var parts = range.Split('-');
+                for (var k = int.Parse(parts[0]); k <= int.Parse(parts[^1]); k++)
+                {
+                    hidden.Add(k);
+                }
+            }
+
+            var kids = _stage.GetChildren();
+            for (var i = 0; i < kids.Count; i++)
+            {
+                if (kids[i] is Node3D n3)
+                {
+                    GD.Print($"[shot] child {i}: {n3.GetType().Name} {n3.Position} {(hidden.Contains(i) ? "HIDDEN" : "")}");
+                    if (hidden.Contains(i))
+                    {
+                        n3.Visible = false;
+                    }
+                }
+            }
+        }
+        if (_shot == "surge" && _shotFrames == 5)
+        {
+            _judge.DebugSetSurge(0.4f, false);
+        }
+
+        if (_shot is "playing" or "surge" or "drums" && _shotFrames == 70)
+        {
+            // Fake a hot streak so the HUD and stage show it.
+            for (var i = 0; i < 3; i++)
+            {
+                _stage.Hit(i * 2);
+            }
+
+            ShowJudgement("PERFECT", "", Riffover.UI.Brand.AmberHot);
+            Banner("50 NOTE STREAK!");
+        }
+
+        if (_shotFrames == 90)
+        {
+            var img = GetViewport().GetTexture().GetImage();
+            img.SavePng(_shotOut.Length > 0 ? _shotOut : "user://shot.png");
+            GetTree().Quit();
+        }
+
+        return true;
+    }
+
+    private void ShotOverrides(HudModel m)
+    {
+        if (_shot == null)
+        {
+            return;
+        }
+
+        m.HasTrack = true;
+        m.Title = _songSnap.Title;
+        m.Artist = _songSnap.Artist;
+        m.PlayerPlaying = true;
+        if (_shot is "title" or "menu")
+        {
+            m.Learned = _learnedKeys.Contains(_songKey);
+        }
+
+        m.LearnThrough = 64;
+        m.LearnDuration = _songSnap.DurationSec;
+        m.Level = 0.3f + 0.5f * MathF.Abs(MathF.Sin(_shotFrames * 0.4f));
+        m.Score = 48_350;
+        m.Streak = 27;
+        m.Multiplier = 3;
+        m.AccuracyPct = 94;
+        m.SongProgress = 0.32;
+    }
+}

@@ -1,0 +1,1031 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+
+namespace Riffover.Stage;
+
+/// <summary>A gem on the runway, in song time.</summary>
+/// <param name="Surge">Part of a Surge phrase that can still pay out.</param>
+/// <param name="Wobble">A held sustain with the whammy down: the tail waves.</param>
+public readonly record struct GemView(double T, int Lane, double Len, bool Missed, bool Sustaining, bool Hopo = false, bool Surge = false, bool Wobble = false);
+
+/// <summary>
+/// The arena: a port of the website's three.js stage (web/components/stage/Scene.tsx) with the
+/// same world layout, colors and shaders. The highway is a raised runway that leaves the stage
+/// and runs out over the crowd.
+///
+/// Two drivers: <see cref="Demo"/> plays the site's procedural riff by itself (menus), otherwise
+/// Main feeds the real song each frame through <see cref="SetSong"/> and <see cref="Hit"/>.
+/// </summary>
+public partial class StageScene : Node3D
+{
+    // World layout (same numbers as the web scene).
+    public const float LaneW = 0.56f;
+    public const float BoardW = LaneW * 5 + 0.5f;
+    public const float DeckY = 0.9f;
+    public const float StrikeZ = 3.0f;
+    public const float NearZ = 14f;
+    public const float FarZ = -24f;
+    public const float Speed = 10f;
+    public const float StageFrontZ = -15f;
+    private const float ConeLen = 15f;
+
+    private static readonly string[] LaneHex = { "3ddc84", "ff4d5e", "ffd43b", "4dabf7", "ff922b" };
+    private static readonly string[] SpotHex = { "ff2e88", "8b5cf6", "ffb22e", "4dd8ff", "8b5cf6", "ff2e88" };
+    public static readonly Color[] LaneColors = Array.ConvertAll(LaneHex, h => new Color(h));
+    private static readonly Color[] LaneLinear = Array.ConvertAll(LaneHex, h => new Color(h).SrgbToLinear());
+
+    /// <summary>Surge's electric blue-white (linear).</summary>
+    private static readonly Color SurgeLinear = new Color("bfe9ff").SrgbToLinear();
+
+    private static readonly Color FogColor = new("0c0814");
+    private const float FogDensity = 0.028f;
+
+    public static float LaneX(int lane) => (lane - 2) * LaneW;
+
+    /// <summary>When true the stage plays the built-in demo riff and ignores SetSong.</summary>
+    public bool Demo { get; set; } = true;
+
+    /// <summary>
+    /// Camera framing: false = the website hero shot (wide, crowd and stage), true = the website's
+    /// feature shot centered on the runway, for playing. The camera eases between them.
+    /// </summary>
+    public bool PlayView { get; set; }
+
+    private float _view;
+
+    // three.js gl_PointSize = size * 220 / depth pixels; as a world-space quad at fov 48 that's
+    // about 0.22 world units per unit of size.
+    private const float PointScale = 0.22f;
+
+    private readonly DemoSong _demo = new();
+
+    // Song state for this frame.
+    private double _time;
+    private double _beatLen = DemoSong.Beat;
+    private double _beatOrigin;
+    private float _energy;
+    private float _meter;
+    private float _surgeMeter;
+    private bool _surgeOn;
+    private float _surgeGlow; // eased 0..1 while Surge is on
+    private MultiMesh _gemHalo = null!;
+    private int _multiplier = 1;
+    private readonly float[] _flash = new float[5];
+    private readonly bool[] _held = new bool[5];
+    private readonly List<GemView> _gems = new();
+
+    private Camera3D _camera = null!;
+    private ShaderMaterial _board = null!;
+    private ShaderMaterial _crowdMat = null!;
+    private readonly List<ShaderMaterial> _led = new();
+    private readonly List<(Node3D Group, ShaderMaterial Cone)> _spots = new();
+    private readonly List<(MeshInstance3D Inner, ShaderMaterial InnerMat, ShaderMaterial RingMat)> _frets = new();
+    private readonly List<ShaderMaterial> _flames = new();
+    private MultiMesh _gemBase = null!, _gemCap = null!, _gemRim = null!, _tails = null!;
+
+    // Render layer lit by the key light: gems and frets only, so the venue keeps its moody lighting.
+    private const uint PlayLayer = 2;
+    private MultiMesh _bulbs = null!;
+    private Vector3[] _bulbPos = Array.Empty<Vector3>();
+    private Node3D _dust = null!;
+    private SparkPool _sparks = null!;
+    private double _clock;
+
+    private const int MaxGems = 128;
+    private const int MaxTails = 32;
+
+
+    public override void _Ready()
+    {
+        _demo.Hit += lane => Hit(lane);
+
+        BuildEnvironment();
+        BuildCamera();
+        BuildVenue();
+        BuildLedWall();
+        BuildTruss();
+        BuildSpotlights();
+        BuildRunway();
+        BuildFrets();
+        BuildGems();
+        BuildFlames();
+        BuildDrums();
+        _sparks = new SparkPool(this);
+        BuildCrowd();
+        BuildDust();
+    }
+
+    // --- Driving -------------------------------------------------------------
+
+    /// <summary>Feed the real song for this frame (ignored while Demo is on).</summary>
+    public void SetSong(double songTime, double beatLen, double beatOrigin, IEnumerable<GemView> gems, bool[] held, float meter, int multiplier,
+        float surgeMeter = 0, bool surgeActive = false)
+    {
+        _surgeMeter = surgeMeter;
+        _surgeOn = surgeActive;
+        _time = songTime;
+        _beatLen = Math.Clamp(beatLen, 0.25, 1.5);
+        _beatOrigin = beatOrigin;
+        _meter = meter;
+        _multiplier = multiplier;
+        Array.Copy(held, _held, 5);
+        _gems.Clear();
+        _gems.AddRange(gems);
+    }
+
+    /// <summary>A note was hit on this lane: flash the fret, burst sparks, lift the crowd.</summary>
+    public void Hit(int lane)
+    {
+        _flash[lane] = 1;
+        _energy = Math.Min(1, _energy + 0.18f);
+        if (Drums && lane == DrumKickLane)
+        {
+            for (var p = 1; p <= 4; p++)
+            {
+                _sparks.Burst(X(p), _laneLin[lane], 5);
+            }
+        }
+        else
+        {
+            _sparks.Burst(X(lane), _laneLin[lane]);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        var dt = (float)delta;
+        _clock += delta;
+
+        if (Demo)
+        {
+            _demo.Advance(delta);
+            _time = _demo.Time;
+            _beatLen = DemoSong.Beat;
+            _beatOrigin = 0;
+            _multiplier = Math.Min(4, 1 + (int)(_demo.Time / 8) % 4);
+            _meter = (float)((_demo.Time * 0.12) % 1.0);
+            _gems.Clear();
+            foreach (var n in _demo.NotesNear())
+            {
+                if (n.T > _time || n.T + n.Len > _time)
+                {
+                    _gems.Add(new GemView(n.T, n.Lane, n.Len, false, n.T <= _time && _demo.IsHeld(n.Lane)));
+                }
+            }
+
+            for (var l = 0; l < 5; l++)
+            {
+                _held[l] = _demo.IsHeld(l);
+            }
+        }
+
+        var decay = MathF.Exp(-dt * 7);
+        for (var l = 0; l < 5; l++)
+        {
+            var sustaining = false;
+            foreach (var g in _gems)
+            {
+                if (g.Lane == l && g.Sustaining)
+                {
+                    sustaining = true;
+                    break;
+                }
+            }
+
+            _flash[l] = sustaining ? Math.Max(_flash[l] * decay, 0.4f) : _flash[l] * decay;
+        }
+
+        _energy *= MathF.Exp(-dt * 2.5f);
+        var beatPhase = (float)(((_time - _beatOrigin) / _beatLen % 1.0 + 1.0) % 1.0);
+
+        UpdateCamera();
+        UpdateLed(beatPhase);
+        UpdateBulbs();
+        UpdateSpots(beatPhase);
+        _surgeGlow = Mathf.MoveToward(_surgeGlow, !Demo && _surgeOn ? 1f : 0f, dt * 3f);
+        UpdateRunway();
+        UpdateFrets();
+        UpdateKickBar();
+        UpdateGems();
+        UpdateFlames();
+        _sparks.Update(dt);
+        UpdateCrowd(beatPhase);
+        _dust.Position = new Vector3(0, MathF.Sin((float)_clock * 0.1f) * 0.4f, 0);
+        _dust.Rotation = new Vector3(0, MathF.Sin((float)_clock * 0.05f) * 0.05f, 0);
+    }
+
+    // --- Environment and camera ----------------------------------------------
+
+    private void BuildEnvironment()
+    {
+        var env = new Godot.Environment
+        {
+            BackgroundMode = Godot.Environment.BGMode.Color,
+            BackgroundColor = new Color("06040a"),
+            AmbientLightSource = Godot.Environment.AmbientSource.Color,
+            AmbientLightColor = new Color("8a6cff"),
+            AmbientLightEnergy = 0.25f,
+            TonemapMode = Godot.Environment.ToneMapper.Aces,
+            TonemapExposure = 1.0f,
+            GlowEnabled = true,
+            GlowIntensity = 0.65f,
+            GlowStrength = 1.0f,
+            GlowBloom = 0.0f,
+            GlowHdrThreshold = 1.0f,
+            GlowHdrScale = 1.5f,
+            GlowHdrLuminanceCap = 6f,
+            GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
+            FogEnabled = true,
+            FogLightColor = FogColor,
+            FogDensity = 0.02f,
+        };
+        env.SetGlowLevel(0, 0f);
+        env.SetGlowLevel(1, 0.5f);
+        env.SetGlowLevel(2, 0.7f);
+        env.SetGlowLevel(3, 0.7f);
+        env.SetGlowLevel(4, 0.45f);
+        env.SetGlowLevel(5, 0.25f);
+        AddChild(new WorldEnvironment { Environment = env });
+
+        AddChild(new OmniLight3D { Position = new Vector3(-6, 7, -12), LightColor = new Color("ff2e88"), LightEnergy = 6f, OmniRange = 30f, OmniAttenuation = 1.2f });
+        AddChild(new OmniLight3D { Position = new Vector3(6, 7, -12), LightColor = new Color("ffb22e"), LightEnergy = 6f, OmniRange = 30f, OmniAttenuation = 1.2f });
+        // Soft fill over the front of the stage. Not on the playfield (notes and frets have their
+        // own key and fill below): it sits right above the middle lane, and lit the yellow notes
+        // there past the bloom threshold, so they flared as they came in.
+        AddChild(new OmniLight3D { Position = new Vector3(0, 4, 2), LightColor = new Color("b9a8ff"), LightEnergy = 1.5f, LightSpecular = 0f, OmniRange = 14f, LightCullMask = ~PlayLayer });
+
+        // Key light for the playfield: from above and behind the camera, so gems and fret rings
+        // get a top highlight and shaded sides. Only lights PlayLayer.
+        var key = new DirectionalLight3D
+        {
+            LightColor = new Color("fff1e0"),
+            LightEnergy = 1.1f,
+            LightCullMask = PlayLayer,
+            // Half strength: at full, a note reaching the middle fret (square to the camera)
+            // mirrored it straight into the lens and bloomed into a flare.
+            LightSpecular = 0.5f,
+        };
+        AddChild(key);
+        key.Rotation = new Vector3(Mathf.DegToRad(-58), Mathf.DegToRad(12), 0);
+
+        // Cool fill from the stage side, for a two-tone edge.
+        // No specular: it shines from the far end toward the camera, so on notes in the middle
+        // lane its reflection went straight into the lens and bloomed into a purple-white flare.
+        var fill = new DirectionalLight3D { LightColor = new Color("8a6cff"), LightEnergy = 0.45f, LightCullMask = PlayLayer, LightSpecular = 0f };
+        AddChild(fill);
+        fill.Rotation = new Vector3(Mathf.DegToRad(-20), Mathf.DegToRad(180), 0);
+    }
+
+    private void BuildCamera()
+    {
+        _camera = new Camera3D { Fov = 48, Near = 0.1f, Far = 90f, Current = true };
+        AddChild(_camera);
+        _camera.Position = new Vector3(0, 4.6f, 10.5f);
+    }
+
+    private void UpdateCamera()
+    {
+        var t = (float)_clock;
+        var size = GetViewport().GetVisibleRect().Size;
+        var portrait = size.X / Math.Max(1, size.Y) < 1;
+        _view += ((PlayView ? 1f : 0f) - _view) * 0.035f;
+        var v = _view * _view * (3 - 2 * _view);
+
+        // Hero (web "hero" variant) and play (web "feature" variant, centered) framings.
+        var heroPos = portrait ? new Vector3(0, 4.9f, 10.8f) : new Vector3(0, 4.6f, 10.5f);
+        var heroLook = new Vector3(0, portrait ? -3.4f : -1.5f, -14);
+        var playPos = portrait ? new Vector3(0, 4.2f, 12f) : new Vector3(0, 3.4f, 9.5f);
+        var playLook = new Vector3(0, portrait ? -0.6f : 0.2f, -6);
+        _camera.Fov = Mathf.Lerp(portrait ? 68 : 48, portrait ? 64 : 40, v);
+
+        var sway = new Vector3(MathF.Sin(t * 0.17f) * Mathf.Lerp(0.35f, 0.12f, v), MathF.Sin(t * 0.23f) * Mathf.Lerp(0.12f, 0.05f, v), 0);
+        var target = heroPos.Lerp(playPos, v) + sway;
+        var p = _camera.Position;
+        _camera.Position = new Vector3(p.X + (target.X - p.X) * 0.04f, p.Y + (target.Y - p.Y) * 0.04f, target.Z);
+        _camera.LookAt(heroLook.Lerp(playLook, v), Vector3.Up);
+    }
+
+    // --- Venue ---------------------------------------------------------------
+
+    private void BuildVenue()
+    {
+        AddMesh(new PlaneMesh { Size = new Vector2(80, 60) }, new Vector3(0, 0, -10),
+            new StandardMaterial3D { AlbedoColor = new Color("0a0810"), Roughness = 0.55f, Metallic = 0.3f });
+
+        AddMesh(new BoxMesh { Size = new Vector3(26, DeckY, 16) }, new Vector3(0, DeckY / 2, StageFrontZ - 8),
+            new StandardMaterial3D { AlbedoColor = new Color("121018"), Roughness = 0.4f, Metallic = 0.5f });
+
+        AddMesh(new BoxMesh { Size = new Vector3(26, 0.06f, 0.02f) }, new Vector3(0, DeckY - 0.05f, StageFrontZ + 0.01f),
+            Glow(new Color(2.4f, 1.2f, 2.2f)));
+
+        AddMesh(new BoxMesh { Size = new Vector3(BoardW + 0.1f, DeckY, NearZ - StageFrontZ) }, new Vector3(0, DeckY / 2, (NearZ + StageFrontZ) / 2),
+            new StandardMaterial3D { AlbedoColor = new Color("0d0b12"), Roughness = 0.35f, Metallic = 0.6f });
+
+        foreach (var s in new[] { -1, 1 })
+        {
+            AddMesh(new BoxMesh { Size = new Vector3(0.03f, 0.03f, NearZ - StageFrontZ) },
+                new Vector3(s * (BoardW / 2 + 0.06f), 0.06f, (NearZ + StageFrontZ) / 2),
+                Glow(s < 0 ? new Color(2.2f, 0.4f, 1.2f) : new Color(0.4f, 1.4f, 2.4f)));
+        }
+    }
+
+    // --- LED wall --------------------------------------------------------------
+
+    private void BuildLedWall()
+    {
+        var shader = GD.Load<Shader>("res://assets/shaders/led.gdshader");
+        (Vector3 Pos, float RotY, Vector2 Size, Vector2 Grid)[] walls =
+        {
+            (new Vector3(0, DeckY + 6.2f, -29), 0, new Vector2(30, 11.2f), new Vector2(150, 56)),
+            (new Vector3(-13.5f, DeckY + 5, -21), 0.55f, new Vector2(7, 8.3f), new Vector2(44, 52)),
+            (new Vector3(13.5f, DeckY + 5, -21), -0.55f, new Vector2(7, 8.3f), new Vector2(44, 52)),
+        };
+        for (var i = 0; i < walls.Length; i++)
+        {
+            var w = walls[i];
+            var mat = new ShaderMaterial { Shader = shader };
+            mat.SetShaderParameter("grid", w.Grid);
+            mat.SetShaderParameter("seed", i * 13.7f);
+            _led.Add(mat);
+            var mesh = AddMesh(new QuadMesh { Size = w.Size }, w.Pos, mat);
+            mesh.Rotation = new Vector3(0, w.RotY, 0);
+        }
+    }
+
+    private void UpdateLed(float beatPhase)
+    {
+        foreach (var m in _led)
+        {
+            m.SetShaderParameter("song_time", (float)_clock);
+            m.SetShaderParameter("beat", beatPhase);
+            m.SetShaderParameter("energy", _energy);
+        }
+    }
+
+    // --- Truss and marquee bulbs ----------------------------------------------
+
+    private static void Tower(List<(Vector3, Vector3)> segs, float x, float z, float h, float w = 0.6f)
+    {
+        (float, float)[] corners = { (-w / 2, -w / 2), (w / 2, -w / 2), (w / 2, w / 2), (-w / 2, w / 2) };
+        foreach (var (cx, cz) in corners)
+        {
+            segs.Add((new Vector3(x + cx, 0, z + cz), new Vector3(x + cx, h, z + cz)));
+        }
+
+        const float step = 0.7f;
+        for (var y = 0f; y < h - step; y += step)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                var (ax, az) = corners[i];
+                var (bx, bz) = corners[(i + 1) % 4];
+                segs.Add((new Vector3(x + ax, y, z + az), new Vector3(x + bx, y + step, z + bz)));
+            }
+        }
+    }
+
+    private static void Beam(List<(Vector3, Vector3)> segs, float x0, float x1, float y, float z, float w = 0.6f)
+    {
+        (float, float)[] rails = { (-w / 2, -w / 2), (w / 2, -w / 2), (w / 2, w / 2), (-w / 2, w / 2) };
+        foreach (var (dy, dz) in rails)
+        {
+            segs.Add((new Vector3(x0, y + dy, z + dz), new Vector3(x1, y + dy, z + dz)));
+        }
+
+        const float step = 0.7f;
+        for (var x = x0; x < x1 - step; x += step)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                var (ay, az) = rails[i];
+                var (by, bz) = rails[(i + 1) % 4];
+                segs.Add((new Vector3(x, y + ay, z + az), new Vector3(x + step, y + by, z + bz)));
+            }
+        }
+    }
+
+    private void BuildTruss()
+    {
+        const float top = 10.5f;
+        var segs = new List<(Vector3, Vector3)>();
+        Tower(segs, -10, StageFrontZ - 1, top);
+        Tower(segs, 10, StageFrontZ - 1, top);
+        Tower(segs, -14.5f, -7, 8.5f);
+        Tower(segs, 14.5f, -7, 8.5f);
+        Beam(segs, -10, 10, top, StageFrontZ - 1);
+
+        var truss = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            Mesh = new CylinderMesh { TopRadius = 0.035f, BottomRadius = 0.035f, Height = 1, RadialSegments = 5, Rings = 1 },
+            InstanceCount = segs.Count,
+        };
+        for (var i = 0; i < segs.Count; i++)
+        {
+            var (a, b) = segs[i];
+            var dir = b - a;
+            var len = dir.Length();
+            var basis = BasisFromUp(dir / len).Scaled(new Vector3(1, len, 1));
+            truss.SetInstanceTransform(i, new Transform3D(basis, a + dir * 0.5f));
+        }
+
+        AddChild(new MultiMeshInstance3D
+        {
+            Multimesh = truss,
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("5b5866"), Metallic = 0.9f, Roughness = 0.35f },
+        });
+
+        var bulbs = new List<Vector3>();
+        foreach (var (x, z, h) in new[] { (-10f, StageFrontZ - 0.6f, top), (10f, StageFrontZ - 0.6f, top), (-14.5f, -6.6f, 8.5f), (14.5f, -6.6f, 8.5f) })
+        {
+            for (var y = 0.6f; y < h; y += 0.42f)
+            {
+                bulbs.Add(new Vector3(x - 0.36f, y, z));
+                bulbs.Add(new Vector3(x + 0.36f, y, z));
+            }
+        }
+
+        for (var x = -9.4f; x <= 9.4f; x += 0.42f)
+        {
+            bulbs.Add(new Vector3(x, top - 0.42f, StageFrontZ - 0.6f));
+        }
+
+        _bulbPos = bulbs.ToArray();
+        _bulbs = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = new SphereMesh { Radius = 0.07f, Height = 0.14f, RadialSegments = 10, Rings = 6 },
+            InstanceCount = _bulbPos.Length,
+        };
+        for (var i = 0; i < _bulbPos.Length; i++)
+        {
+            _bulbs.SetInstanceTransform(i, new Transform3D(Basis.Identity, _bulbPos[i]));
+        }
+
+        AddChild(new MultiMeshInstance3D { Multimesh = _bulbs, MaterialOverride = GlowInstanced() });
+    }
+
+    private void UpdateBulbs()
+    {
+        // Chase that speeds up with crowd energy, plus a full flash on each bar's downbeat.
+        var t = (float)_time;
+        var barPos = (float)((((_time - _beatOrigin) / _beatLen) % 4 + 4) % 4);
+        var bar = 1 - barPos / 0.5f;
+        var warm = new Color(3.2f, 2.1f, 1.1f);
+        for (var i = 0; i < _bulbPos.Length; i++)
+        {
+            var chase = 0.25f + 0.75f * MathF.Pow(0.5f + 0.5f * MathF.Sin(i * 0.9f - t * 9), 6);
+            var k = Math.Max(chase, bar > 0 ? bar : 0) * (0.65f + _energy * 0.5f);
+            _bulbs.SetInstanceColor(i, new Color(warm.R * k, warm.G * k, warm.B * k));
+        }
+    }
+
+    // --- Moving-head light cones ----------------------------------------------
+
+    private void BuildSpotlights()
+    {
+        var shader = GD.Load<Shader>("res://assets/shaders/cone.gdshader");
+        var cone = new CylinderMesh { TopRadius = 0, BottomRadius = 2.3f, Height = ConeLen, RadialSegments = 40, Rings = 1, CapTop = false, CapBottom = false };
+        for (var i = 0; i < SpotHex.Length; i++)
+        {
+            var color = new Color(SpotHex[i]);
+            var group = new Node3D { Position = new Vector3(-8 + i * 3.2f, 10.1f, StageFrontZ - 0.4f), RotationOrder = EulerOrder.Xyz };
+            AddChild(group);
+            var mat = new ShaderMaterial { Shader = shader };
+            mat.SetShaderParameter("color", color);
+            mat.SetShaderParameter("half_len", ConeLen / 2);
+            group.AddChild(new MeshInstance3D { Mesh = cone, MaterialOverride = mat, Position = new Vector3(0, -ConeLen / 2, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            var lin = color.SrgbToLinear();
+            group.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.18f, Height = 0.36f, RadialSegments = 12, Rings = 8 },
+                MaterialOverride = Glow(new Color(lin.R * 4, lin.G * 4, lin.B * 4)),
+            });
+            _spots.Add((group, mat));
+        }
+    }
+
+    private void UpdateSpots(float beatPhase)
+    {
+        var t = (float)_clock;
+        for (var i = 0; i < _spots.Count; i++)
+        {
+            var (g, mat) = _spots[i];
+            var dir = i < 3 ? 1 : -1;
+            g.Rotation = new Vector3(-0.45f - MathF.Sin(t * 0.5f + i * 0.8f) * 0.3f, 0, dir * (0.25f + MathF.Sin(t * 0.35f + i * 1.7f) * 0.4f));
+            mat.SetShaderParameter("intensity", 0.75f + _energy * 0.4f + (1 - beatPhase) * 0.12f);
+        }
+    }
+
+    // --- Runway ----------------------------------------------------------------
+
+    private void BuildRunway()
+    {
+        _board = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/board.gdshader") };
+        _board.SetShaderParameter("speed", Speed);
+        _board.SetShaderParameter("lane_w", Drums ? PadW : LaneW);
+        _board.SetShaderParameter("lanes", Drums ? 4f : 5f);
+        _board.SetShaderParameter("strike_z", StrikeZ);
+        _board.SetShaderParameter("far_z", FarZ);
+        _board.SetShaderParameter("fog_color", FogColor.SrgbToLinear());
+        _board.SetShaderParameter("fog_density", FogDensity);
+        var len = NearZ - FarZ;
+        AddMesh(new PlaneMesh { Size = new Vector2(BoardW, len) }, new Vector3(0, DeckY + 0.01f, (NearZ + FarZ) / 2), _board);
+    }
+
+    private void UpdateRunway()
+    {
+        _board.SetShaderParameter("song_time", (float)_time);
+        _board.SetShaderParameter("beat_len", (float)(Speed * _beatLen));
+        _board.SetShaderParameter("beat_origin", (float)_beatOrigin);
+        _board.SetShaderParameter("energy", _energy);
+        _board.SetShaderParameter("meter", _meter);
+        _board.SetShaderParameter("multiplier", (float)_multiplier);
+        _board.SetShaderParameter("surge_meter", Demo ? 0f : _surgeMeter);
+        _board.SetShaderParameter("surge", _surgeGlow);
+    }
+
+    // --- Frets ---------------------------------------------------------------
+
+    private void BuildFrets()
+    {
+        // Frets are matte: the middle one sits square to the camera under the key light, and a
+        // glossy finish mirrored that light straight into the lens as a big white flare.
+        var metal = new StandardMaterial3D { AlbedoColor = new Color("2a2833"), Metallic = 0.9f, Roughness = 0.6f };
+        for (var l = 0; l < 5; l++)
+        {
+            var group = new Node3D { Position = new Vector3(LaneX(l), 0, StrikeZ) };
+            AddChild(group);
+            group.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.27f, BottomRadius = 0.29f, Height = 0.05f, RadialSegments = 40, Rings = 1 },
+                MaterialOverride = metal,
+                Position = new Vector3(0, DeckY + 0.03f, 0),
+            });
+            var innerMat = Plastic(new Color("0b0a10").SrgbToLinear(), emission: 0f, rim: 0.2f);
+            var inner = new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.2f, Height = 0.03f, RadialSegments = 40, Rings = 1 },
+                MaterialOverride = innerMat,
+                Position = new Vector3(0, DeckY + 0.05f, 0),
+                Layers = 1 | PlayLayer,
+            };
+            group.AddChild(inner);
+            var ringMat = Plastic(LaneLinear[l], emission: 0.25f, rim: 0.5f);
+            group.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.2f, OuterRadius = 0.28f, Rings = 48, RingSegments = 16 },
+                MaterialOverride = ringMat,
+                Position = new Vector3(0, DeckY + 0.065f, 0),
+                Layers = 1 | PlayLayer,
+            });
+            _frets.Add((inner, innerMat, ringMat));
+            _fretGroups.Add(group);
+        }
+    }
+
+    private void UpdateFrets()
+    {
+        var dark = new Color("0b0a10").SrgbToLinear();
+        for (var l = 0; l < 5; l++)
+        {
+            var (inner, innerMat, ringMat) = _frets[l];
+            var f = Math.Max(_flash[l], _held[l] ? 0.35f : 0f);
+            var c = dark.Lerp(_laneLin[l], Math.Min(1, f * 1.2f));
+            innerMat.SetShaderParameter("tint", new Vector3(c.R, c.G, c.B));
+            innerMat.SetShaderParameter("emission", f * 2.2f);
+            inner.Position = new Vector3(0, DeckY + 0.05f - f * 0.02f, 0);
+            ringMat.SetShaderParameter("emission", 0.25f + f * 1.6f);
+        }
+    }
+
+    // --- Gems and sustain tails ------------------------------------------------
+
+    private void BuildGems()
+    {
+        // A near-black skirt under each gem separates it from the board like a drop shadow.
+        _gemRim = Instanced(new CylinderMesh { TopRadius = 0.265f, BottomRadius = 0.275f, Height = 0.05f, RadialSegments = 36, Rings = 1 }, MaxGems,
+            PlasticInstanced(0f, 0.15f, 0.4f));
+        _gemBase = Instanced(new CylinderMesh { TopRadius = 0.215f, BottomRadius = 0.25f, Height = 0.1f, RadialSegments = 36, Rings = 2 }, MaxGems,
+            PlasticInstanced(0.28f, 0.55f, 0.2f));
+        _gemCap = Instanced(new CylinderMesh { TopRadius = 0.11f, BottomRadius = 0.15f, Height = 0.05f, RadialSegments = 28, Rings = 1 }, MaxGems,
+            PlasticInstanced(0.35f, 0.3f, 0.12f));
+        // Surge notes wear a glowing ring so they read at a glance.
+        _gemHalo = InstancedGlow(new TorusMesh { InnerRadius = 0.31f, OuterRadius = 0.37f, Rings = 48, RingSegments = 8 }, MaxGems);
+        _tails = InstancedTails(new BoxMesh { Size = new Vector3(0.09f, 0.02f, 1), SubdivideDepth = 48 }, MaxTails);
+    }
+
+    private MultiMesh Instanced(Mesh mesh, int count, Material material)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = mesh,
+            InstanceCount = count,
+            VisibleInstanceCount = 0,
+        };
+        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = material, Layers = 1 | PlayLayer });
+        return mm;
+    }
+
+    private static ShaderMaterial Plastic(Color linear, float emission, float rim)
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/gem.gdshader") };
+        m.SetShaderParameter("use_instance_color", false);
+        m.SetShaderParameter("tint", new Vector3(linear.R, linear.G, linear.B));
+        m.SetShaderParameter("emission", emission);
+        m.SetShaderParameter("rim", rim);
+        m.SetShaderParameter("gloss", 0f);
+        m.SetShaderParameter("roughness_v", 0.6f);
+        return m;
+    }
+
+    private static ShaderMaterial PlasticInstanced(float emission, float rim, float roughness)
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/gem.gdshader") };
+        m.SetShaderParameter("use_instance_color", true);
+        m.SetShaderParameter("emission", emission);
+        m.SetShaderParameter("rim", rim);
+        m.SetShaderParameter("roughness_v", roughness);
+        return m;
+    }
+
+    /// <summary>Sustain tails: glow plus a wave along their length (custom data: amplitude, length).</summary>
+    private MultiMesh InstancedTails(Mesh mesh, int count)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            Mesh = mesh,
+            InstanceCount = count,
+            VisibleInstanceCount = 0,
+        };
+        var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/tail.gdshader") };
+        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
+        return mm;
+    }
+
+    private MultiMesh InstancedGlow(Mesh mesh, int count)
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = mesh,
+            InstanceCount = count,
+            VisibleInstanceCount = 0,
+        };
+        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = GlowInstanced() });
+        return mm;
+    }
+
+    private void UpdateGems()
+    {
+        var gi = 0;
+        var ti = 0;
+        var hi = 0;
+        var ki = 0;
+        var haloPulse = 0.75f + 0.25f * MathF.Sin((float)_clock * 9f);
+        var missed = new Color(0.08f, 0.08f, 0.1f);
+        foreach (var n in _gems)
+        {
+            var end = n.T + n.Len;
+            var headZ = StrikeZ - (float)((n.T - _time) * Speed);
+            var endZ = StrikeZ - (float)((end - _time) * Speed);
+            if (headZ < FarZ + 1 || endZ > StrikeZ + (n.Missed ? 4f : 0.2f))
+            {
+                continue;
+            }
+
+            var x = X(n.Lane);
+            var fadeIn = Smoothstep(FarZ + 1, FarZ + 7, headZ);
+            var lane = n.Missed ? missed : _laneLin[n.Lane];
+            if (Drums && n.Lane == DrumKickLane)
+            {
+                if ((n.T > _time || n.Missed) && headZ <= StrikeZ + 4f)
+                {
+                    AddKickGem(ref ki, headZ, fadeIn, n.Missed ? missed : lane, n.Surge && !n.Missed);
+                }
+
+                continue;
+            }
+
+            if (n.Len > 0 && ti < MaxTails)
+            {
+                var z0 = n.Missed ? headZ : Math.Min(headZ, StrikeZ);
+                var len = z0 - endZ;
+                if (len > 0.05f)
+                {
+                    var k = n.Sustaining ? (n.Wobble ? 2.8f : 2.2f) : 0.8f;
+                    var tail = n.Surge && !n.Missed ? SurgeLinear.Lerp(lane, 0.35f) : lane;
+                    _tails.SetInstanceTransform(ti, new Transform3D(Basis.Identity.Scaled(new Vector3(1, 1, len)), new Vector3(x, DeckY + 0.04f, (z0 + endZ) / 2)));
+                    _tails.SetInstanceColor(ti, new Color(tail.R * k, tail.G * k, tail.B * k));
+                    _tails.SetInstanceCustomData(ti, new Color(n.Wobble ? 0.07f : 0f, len, n.Lane, 0));
+                    ti++;
+                }
+            }
+
+            var ahead = n.T > _time || n.Missed;
+            if (ahead && headZ <= StrikeZ + 4f && gi < MaxGems)
+            {
+                var s = Math.Max(0.001f, fadeIn) * (Drums ? 1.15f : 1f);
+                var basis = Basis.Identity.Scaled(new Vector3(s, s, s));
+                _gemRim.SetInstanceTransform(gi, new Transform3D(basis, new Vector3(x, DeckY + 0.035f, headZ)));
+                _gemRim.SetInstanceColor(gi, new Color(0.012f, 0.01f, 0.016f));
+                _gemBase.SetInstanceTransform(gi, new Transform3D(basis, new Vector3(x, DeckY + 0.085f, headZ)));
+                // Surge notes: an electric pearl body with a hint of the lane color, glowing.
+                var surge = n.Surge && !n.Missed;
+                _gemBase.SetInstanceColor(gi, surge ? SurgeLinear.Lerp(lane, 0.15f) * 2.2f : lane);
+                if (surge && hi < MaxGems)
+                {
+                    var hs = s * (1f + 0.08f * haloPulse);
+                    _gemHalo.SetInstanceTransform(hi, new Transform3D(Basis.Identity.Scaled(new Vector3(hs, s, hs)), new Vector3(x, DeckY + 0.06f, headZ)));
+                    var k = 2.2f * haloPulse * fadeIn;
+                    _gemHalo.SetInstanceColor(hi, new Color(0.25f * k, 0.75f * k, 1.0f * k));
+                    hi++;
+                }
+                // HOPOs get a big white-hot cap so they read as "no strum needed".
+                var capScale = n.Hopo && !n.Missed ? 1.55f : 1f;
+                _gemCap.SetInstanceTransform(gi, new Transform3D(Basis.Identity.Scaled(new Vector3(s * capScale, s, s * capScale)), new Vector3(x, DeckY + 0.155f, headZ)));
+                _gemCap.SetInstanceColor(gi, n.Missed ? missed : n.Hopo ? new Color(1.25f, 1.25f, 1.3f) : surge ? lane * 2.2f : new Color(0.92f, 0.92f, 0.95f));
+                gi++;
+            }
+        }
+
+        _gemRim.VisibleInstanceCount = gi;
+        _gemBase.VisibleInstanceCount = gi;
+        _gemCap.VisibleInstanceCount = gi;
+        _tails.VisibleInstanceCount = ti;
+        _gemHalo.VisibleInstanceCount = hi;
+        _kickGems.VisibleInstanceCount = ki;
+    }
+
+    // --- Hit flames ------------------------------------------------------------
+
+    private void BuildFlames()
+    {
+        var shader = GD.Load<Shader>("res://assets/shaders/flame.gdshader");
+        for (var l = 0; l < 5; l++)
+        {
+            var mat = new ShaderMaterial { Shader = shader };
+            mat.SetShaderParameter("color", LaneColors[l]);
+            _flames.Add(mat);
+            _flameMeshes.Add(AddMesh(new QuadMesh { Size = new Vector2(0.8f, 1.0f), CenterOffset = new Vector3(0, 0.5f, 0) }, new Vector3(LaneX(l), DeckY + 0.04f, StrikeZ), mat));
+        }
+    }
+
+    private void UpdateFlames()
+    {
+        for (var l = 0; l < 5; l++)
+        {
+            // The kick has its own bar flash instead of a flame in the middle of the pads.
+            _flames[l].SetShaderParameter("flash", Drums && l == DrumKickLane ? 0f : _flash[l]);
+            _flames[l].SetShaderParameter("flame_time", (float)_clock + l * 3.1f);
+        }
+    }
+
+    // --- Crowd -----------------------------------------------------------------
+
+    /// <summary>
+    /// Same seeded layout as the web crowd (positions, sizes, who's arms-up). Per-person motion
+    /// (hop, sway, fist pumps, head nods) runs in the vertex shader from per-instance data, so
+    /// the crowd costs two uniform writes a frame instead of re-uploading every transform.
+    /// </summary>
+    private void BuildCrowd()
+    {
+        _crowdMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/crowd.gdshader") };
+        _crowdMat.SetShaderParameter("rim_a", new Color("ff2e88"));
+        _crowdMat.SetShaderParameter("rim_b", new Color("8b5cf6"));
+        _crowdMat.SetShaderParameter("fog_color", FogColor.SrgbToLinear());
+        _crowdMat.SetShaderParameter("fog_density", FogDensity);
+
+        var poses = Enum.GetValues<CrowdFigures.Pose>();
+        var groups = new List<(Transform3D Xf, Color Custom)>[poses.Length];
+        for (var g = 0; g < groups.Length; g++)
+        {
+            groups[g] = new();
+        }
+
+        var rand = Seeded(42);
+        for (var i = 0; i < 560; i++)
+        {
+            var side = i % 2 == 1 ? 1 : -1;
+            var x = side * (BoardW / 2 + 0.7f + rand() * 13.5f);
+            var z = -13 + MathF.Pow(rand(), 1.15f) * 18;
+            var scale = 0.9f + rand() * 0.25f;
+            var phase = rand() * MathF.Tau;
+            var rot = (rand() - 0.5f) * 0.6f;
+            var jump = rand();
+            var armsUp = rand() < 0.3f;
+
+            // Extra variety from a hash, so the shared PRNG sequence (and layout) stays the web's.
+            var h1 = Hash01(i * 2 + 1);
+            var h2 = Hash01(i * 2 + 2);
+            var pose = !armsUp ? CrowdFigures.Pose.ArmsDown
+                : h1 < 0.18f ? CrowdFigures.Pose.Phone
+                : h1 < 0.5f ? CrowdFigures.Pose.OneFist
+                : CrowdFigures.Pose.BothFists;
+            var width = 0.9f + h2 * 0.22f;
+            var basis = new Basis(Vector3.Up, rot).Scaled(new Vector3(scale * width, scale, scale * width));
+            var sway = armsUp ? (pose == CrowdFigures.Pose.Phone ? 0.4f : 1f) : 0f;
+            groups[(int)pose].Add((new Transform3D(basis, new Vector3(x, 0, z)), new Color(phase / MathF.Tau, jump, sway, Hash01(i + 7919))));
+        }
+
+        for (var g = 0; g < groups.Length; g++)
+        {
+            var mm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseCustomData = true,
+                Mesh = CrowdFigures.Build(poses[g]),
+                InstanceCount = groups[g].Count,
+            };
+            for (var i = 0; i < groups[g].Count; i++)
+            {
+                mm.SetInstanceTransform(i, groups[g][i].Xf);
+                mm.SetInstanceCustomData(i, groups[g][i].Custom);
+            }
+
+            // Hops and raised fists move vertices above the mesh's own bounds.
+            mm.CustomAabb = new Aabb(new Vector3(-20, -0.5f, -16), new Vector3(40, 3.5f, 24));
+            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _crowdMat });
+        }
+    }
+
+    /// <summary>Integer hash to [0, 1). Bit-exact with hash01 in the web scene, so both crowds match.</summary>
+    private static float Hash01(int n)
+    {
+        var x = (uint)n;
+        x ^= x >> 16;
+        x *= 0x7feb352d;
+        x ^= x >> 15;
+        x *= 0x846ca68b;
+        x ^= x >> 16;
+        return (x >> 8) / 16777216f;
+    }
+
+    private void UpdateCrowd(float beatPhase)
+    {
+        _crowdMat.SetShaderParameter("bounce", MathF.Pow(1 - beatPhase, 3));
+        _crowdMat.SetShaderParameter("rim_mix", 0.5f + 0.5f * MathF.Sin((float)_clock * 0.3f));
+        _crowdMat.SetShaderParameter("energy", _energy);
+        _crowdMat.SetShaderParameter("crowd_time", (float)_clock);
+    }
+
+    // --- Haze dust -------------------------------------------------------------
+
+    private void BuildDust()
+    {
+        const int count = 600;
+        var rand = Seeded(7);
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            Mesh = new QuadMesh { Size = Vector2.One },
+            InstanceCount = count,
+        };
+        for (var i = 0; i < count; i++)
+        {
+            var pos = new Vector3((rand() - 0.5f) * 30, rand() * 11, -26 + rand() * 22);
+            var warm = rand();
+            mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, pos));
+            mm.SetInstanceColor(i, new Color(0.9f, 0.7f + warm * 0.2f, 0.9f - warm * 0.3f));
+            mm.SetInstanceCustomData(i, new Color((0.15f + rand() * 0.35f) * PointScale, 0.15f + rand() * 0.35f, 0, 0));
+        }
+
+        _dust = new Node3D();
+        AddChild(_dust);
+        _dust.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = Points() });
+    }
+
+    // --- Sparks ------------------------------------------------------------------
+
+    /// <summary>A fixed pool of additive points: each hit recycles the oldest sparks.</summary>
+    private sealed class SparkPool
+    {
+        private const int Size = 420;
+        private readonly MultiMesh _mm;
+        private readonly Vector3[] _pos = new Vector3[Size];
+        private readonly Vector3[] _vel = new Vector3[Size];
+        private readonly float[] _life = new float[Size];
+        private readonly float[] _size = new float[Size];
+        private int _next;
+
+        public SparkPool(StageScene stage)
+        {
+            _mm = new MultiMesh
+            {
+                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+                UseColors = true,
+                UseCustomData = true,
+                Mesh = new QuadMesh { Size = Vector2.One },
+                InstanceCount = Size,
+            };
+            for (var i = 0; i < Size; i++)
+            {
+                _mm.SetInstanceCustomData(i, new Color(0, 0, 0, 0));
+            }
+
+            stage.AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = Points() });
+        }
+
+        public void Burst(float x, Color c, int count = 16)
+        {
+            var rng = Random.Shared;
+            for (var n = 0; n < count; n++)
+            {
+                var i = _next;
+                _next = (_next + 1) % Size;
+                _pos[i] = new Vector3(x + ((float)rng.NextDouble() - 0.5f) * 0.3f, DeckY + 0.1f, StrikeZ + ((float)rng.NextDouble() - 0.5f) * 0.2f);
+                var a = (float)rng.NextDouble() * MathF.Tau;
+                var s = 1 + (float)rng.NextDouble() * 2.2f;
+                _vel[i] = new Vector3(MathF.Cos(a) * s * 0.6f, 2.5f + (float)rng.NextDouble() * 3.5f, MathF.Sin(a) * s * 0.6f + 0.8f);
+                var w = rng.NextDouble() < 0.35 ? 1f : 0f;
+                _mm.SetInstanceColor(i, new Color((c.R + w) * 2.2f, (c.G + w) * 2.2f, (c.B + w) * 2.2f));
+                _size[i] = (0.18f + (float)rng.NextDouble() * 0.32f) * PointScale;
+                _life[i] = 0.5f + (float)rng.NextDouble() * 0.5f;
+            }
+        }
+
+        public void Update(float dt)
+        {
+            var step = Math.Min(dt, 1f / 20);
+            for (var i = 0; i < Size; i++)
+            {
+                if (_life[i] <= 0)
+                {
+                    continue;
+                }
+
+                _life[i] -= step;
+                _vel[i].Y -= 9 * step;
+                _pos[i] += _vel[i] * step;
+                var alpha = Math.Clamp(_life[i] * 2, 0, 1);
+                _mm.SetInstanceTransform(i, new Transform3D(Basis.Identity, _pos[i]));
+                _mm.SetInstanceCustomData(i, new Color(_size[i], alpha, 0, 0));
+            }
+        }
+    }
+
+    // --- Helpers -------------------------------------------------------------
+
+    private MeshInstance3D AddMesh(Mesh mesh, Vector3 position, Material material)
+    {
+        var mi = new MeshInstance3D { Mesh = mesh, Position = position, MaterialOverride = material };
+        AddChild(mi);
+        return mi;
+    }
+
+    private static ShaderMaterial Glow(Color linear)
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/glow.gdshader") };
+        m.SetShaderParameter("use_instance_color", false);
+        m.SetShaderParameter("tint", new Vector3(linear.R, linear.G, linear.B));
+        return m;
+    }
+
+    private static ShaderMaterial GlowInstanced()
+    {
+        var m = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/glow.gdshader") };
+        m.SetShaderParameter("use_instance_color", true);
+        return m;
+    }
+
+    private static ShaderMaterial Points() => new() { Shader = GD.Load<Shader>("res://assets/shaders/points.gdshader") };
+
+    private static Basis BasisFromUp(Vector3 dir)
+    {
+        var up = Vector3.Up;
+        var axis = up.Cross(dir);
+        var dot = Math.Clamp(up.Dot(dir), -1f, 1f);
+        if (axis.LengthSquared() < 1e-8f)
+        {
+            return dot > 0 ? Basis.Identity : new Basis(Vector3.Right, MathF.PI);
+        }
+
+        return new Basis(axis.Normalized(), MathF.Acos(dot));
+    }
+
+    private static float Smoothstep(float e0, float e1, float x)
+    {
+        var t = Math.Clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    /// <summary>Same seeded PRNG as the web scene, so the crowd and dust lay out identically.</summary>
+    private static Func<float> Seeded(long seed)
+    {
+        return () =>
+        {
+            seed = seed * 16807 % 2147483647;
+            return (seed - 1) / 2147483646f;
+        };
+    }
+}

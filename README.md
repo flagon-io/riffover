@@ -1,0 +1,260 @@
+# Riffover
+
+Play along to any song on your PC.
+
+Riffover is a rhythm game that plays along with whatever music is playing on your Windows PC. Whatever app you play it in is the song picker and the sound: start any track like you normally would, choose **Learn**, and Riffover listens to it once and charts it for guitar and drums at four difficulties. Choose **Play**, pick your part (instrument, then difficulty), and it pauses your app, counts you in, and resumes on the beat with the note highway rolling.
+
+No music app? The marketplace's **Free songs** tab has free, openly licensed songs with hand-made charts: download one and it plays inside Riffover.
+
+No music-service APIs, no logins. On Windows, Riffover reads the "now playing" state that apps publish to the system media controls (SMTC), the same thing the media flyout shows, and listens to that app's audio locally for analysis. The audio is deleted as soon as the chart is built.
+
+> **Status:** development builds only, earlier than early access. Windows only. Works with apps that report to Windows' media controls with a song position; desktop players work best, browser players are hit or miss. See [First-run checklist](#first-run-checklist).
+
+Riffover is an independent game by Flagon, Inc. It isn't affiliated with or endorsed by any music service or app.
+
+## Playing
+
+1. **Check Windows' sound output.** Play the music through the speakers or headphones you'll use (Settings → System → Sound → Output). Riffover listens to the app that's playing, or to that output if it can't single the app out.
+2. **Play a song in any app** that shows up in Windows' media controls (the panel that pops up when you press a media or volume key).
+3. **Open Riffover and choose LEARN.** Let the song play to the end; Riffover charts it and pauses your app.
+4. **Choose PLAY**, then your part and difficulty. Riffover rewinds the song, counts you in, and you play along.
+
+## Download
+
+Pre-alpha dev builds for Windows are cut by hand from `main` when there's something worth trying: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev).
+
+- **RiffoverSetup.exe** installs for your user (no admin) to `%LOCALAPPDATA%\Programs\Riffover` and updates itself: when a newer build is out, the main menu shows **UPDATE**.
+- **Riffover-windows-portable.zip**: unzip and run. It tells you when there's a newer build but doesn't install it.
+
+They're unsigned and untested by hand, so expect SmartScreen to warn you (More info, then Run anyway) and expect bugs. Learned songs, scores and settings live in `%APPDATA%\Godot\app_userdata\Riffover` and survive updates and uninstalls. The update check is one request to GitHub for the release's `latest.json`, at launch and every four hours; nothing is sent.
+
+## Repo layout
+
+```
+game/            Godot 4 (.NET / C#) game
+  src/Bridge/    Media bridge: picks a media session, reads it, sends play/pause/skip (Windows SMTC); the in-game player for downloaded songs
+  src/Catalog/   The free song catalog: fetch, download (SHA-256 checked), install, decode for charting
+  src/Audio/     Learn-pass audio capture (per-app WASAPI loopback), crowd audio, placeholder sounds
+  src/Charts/    Chart model, track keys, song library, the learn pass (Charts/Learn: audio -> chart)
+  src/Game/      Song clock, input (keyboard + guitar), judging/scoring, settings, scores
+  src/Stage/     The 3D stage (highway, gems, crowd, lights)
+  src/UI/        HUD and menus
+  src/Update/    Build info and the dev-build updater
+  src/Main*.cs   The show runner (state machine), menus, part select, marketplace, downloaded songs, HUD model
+  tests/         xUnit tests: chart loading, the learn pass (and its C# vs Python comparison), Surge, session helpers
+tools/learn/     The original Python learn pass (librosa): the reference the C# port is tested against
+tools/installer/ Inno Setup script for RiffoverSetup.exe
+tools/eval/      Scores the charter against hand-made charts (see tools/eval/README.md)
+tools/catalog/   The free song catalog on content.riffover.com and its publish script
+web/             Marketing site (Next.js App Router), deploys to Vercel
+docs/            Chart format and architecture notes
+```
+
+## Prerequisites
+
+| Tool | Version | Notes |
+| --- | --- | --- |
+| Windows | 10 (2004+) or 11 | The media bridge and audio capture are Windows-only for now |
+| Music playing on your PC | | Any app that shows up in Windows' media controls with a song position |
+| [Godot .NET](https://godotengine.org/download) | **4.7.x** | Must be the **.NET** build. See [Godot version](#godot-version) |
+| [.NET SDK](https://dotnet.microsoft.com/download/dotnet/11.0) | 11.0 | `winget install Microsoft.DotNet.SDK.11` |
+| [Python](https://www.python.org/downloads/) | 3.15 | Optional: only for the Python reference and the comparison tests |
+| [VS Code](https://code.visualstudio.com/) | | Optional, but the repo is set up for it |
+
+## Getting it running
+
+### 1. Clone and build
+
+```powershell
+git clone https://github.com/flagon-io/riffover
+cd riffover
+dotnet build game/Riffover.csproj
+dotnet test game/tests/Riffover.Tests
+```
+
+The game charts songs itself, in C# (`game/src/Charts/Learn/`), so playing needs no Python. The Python learn pass in `tools/learn/` is the reference implementation. To run the tests that compare the two, set up its venv; the tests find it on their own (or set `RIFFOVER_PYTHON` to an interpreter):
+
+```powershell
+py -3.15 -m venv tools\learn\.venv
+tools\learn\.venv\Scripts\python -m pip install -r tools\learn\requirements.txt
+tools\learn\.venv\Scripts\python -m unittest discover -s tools/learn -p "test_*.py"
+```
+
+### 2. Open in VS Code
+
+```powershell
+code .
+```
+
+Install the recommended extensions when prompted (C#, C# Dev Kit, godot-tools, Python).
+
+To launch the game from VS Code, point the `GODOT4` environment variable at your Godot .NET executable, then restart VS Code so it picks it up:
+
+```powershell
+setx GODOT4 "C:\Tools\Godot\Godot_v4.7.2-stable_mono_win64.exe"
+```
+
+Then:
+
+- **F5 → "Play (Godot .NET)"** builds the C# project and runs the game with the debugger attached. Breakpoints work.
+- **"Open Godot editor"** opens the project in the editor.
+- **Ctrl+Shift+B** runs `dotnet build` only.
+
+### 3. Or open it in the Godot editor
+
+Run Godot (.NET), click **Import**, select `game/project.godot`, then press **Build** (hammer icon, top right) and **Run** (F5).
+
+### 4. Play
+
+1. Start a song in your music app. The main menu shows it, with the app's name, under **Now playing**.
+2. Choose **LEARN**. Riffover rewinds the song to the top and listens to it once; let it play to the end without pausing. A few seconds later it's in your setlist, charted for guitar and drums on all four difficulties.
+3. Choose **PLAY** (or pick the song from **SETLIST**), then your part: an instrument (guitar or drums; vocals are coming), then a difficulty. Your last pick is offered first. Riffover pauses the app, rewinds the song to the top, the count-in clicks, and the song resumes with notes on the highway.
+4. After the song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks another. If your hits ran consistently early or late, **FIX MY TIMING** adjusts the audio offset to match. Songs charted by an older version of the charter are marked in the setlist: **RE-LEARN** (or `F5`) charts them again, keeping your scores.
+
+**Free songs:** **MARKETPLACE → FREE SONGS** lists free, openly licensed songs with hand-made charts. `Enter` downloads one (a few MB); once it's done it's in your setlist, and picking it plays it in Riffover's own player, no music app involved. The guitar stem drops out while you miss. `F5` swaps its hand-made chart for one Riffover's charter makes from the song's audio (and back), `Delete` twice removes it. Each song's credit line and license are on its listing and on the intro and results screens.
+
+By default Riffover follows whatever session Windows considers current. To stick to one app, set **Settings → Music app** to it; if that app isn't open, the main menu offers **USE ANY APP**. If an app doesn't report a usable song position (common with browser players), Riffover says so and won't learn or play from it.
+
+## Controls
+
+Menus work with the mouse, the keyboard or a guitar.
+
+| Action | Keyboard | Guitar |
+| --- | --- | --- |
+| Frets | `A` `S` `D` `F` `G` | Green, red, yellow, blue, orange |
+| Strum | `Enter` / `Space` / `↑` / `↓` | Strum bar |
+| Drums: pads / kick | `D` `F` `J` `K` / `Space` | |
+| Surge | `Shift` | Tilt the neck up, or Select |
+| Whammy (Surge sustains) | | Whammy bar |
+| Menu: move / select / back | `↑` `↓` / `Enter` / `Esc` | Strum / green / red |
+| Part select: instrument | `◀` `▶` | Strum or yellow / blue |
+| Setlist: search / sort / re-learn / forget | Type / `Tab` / `F5` / `Delete` twice | — / orange / Start / Select |
+| Marketplace: search / tab / scroll | Type / `◀` `▶` / mouse wheel | — / yellow, blue / strum |
+| Free songs: download or play / switch chart / delete | `Enter` / `F5` / `Delete` twice | Green / Start / Select |
+| Bind a guitar | `B` (main menu), or Settings → Bind guitar | Follow the prompts |
+| Audio offset | `[` / `]` (hold `Shift` for ±25ms) | |
+| Pause | `Esc` | |
+| Fullscreen / debug line | `F11` / `F3` | |
+
+By default the keyboard uses **tap mode**: pressing the right fret as the note crosses the line counts as a hit (switch in Settings). Guitars always need a strum, with Guitar Hero rules: hold the note's fret and nothing higher (holding lower frets is fine).
+
+The menus show a controller pill: what's connected (`NO CONTROLLER · KEYBOARD READY` when nothing is), lit up while it's sending input, so you can tell a guitar that's connected from one that's working. Plugging in or pulling out a controller shows a toast.
+
+Guitar defaults match Xbox 360 guitars (XInput). Xbox One and Series guitars (tested: PDP Riffmaster, Xbox & PC edition, through its dongle) are read through Windows.Gaming.Input with no setup, and their tilt and whammy through GameInput. Windows only sends those to the focused window, so click into the game first. For anything else, bind each fret plus strum. Axis-based strum bars and frets work too.
+
+**Drums** are a tap part: every pad press is a hit, no strum, no sustains. Drum kit controllers aren't supported yet.
+
+**Surge:** some phrases glow blue. Hit every note in one to charge a quarter of the meter (the whammy on their sustains adds more). With half a meter or more, tilt up, press Select or `Shift` to double your multiplier until it drains.
+
+## How it works
+
+```mermaid
+flowchart LR
+    App["Music app"]
+    Bridge["WindowsMediaBridge"]
+    Main["Main (state machine)"]
+    Clock["SongClock: smoothed position"]
+    Judge["Judge: hit windows, score"]
+    Stage["StageScene: rendering"]
+    Crowd["Crowd: audience, count-in"]
+    Rec["WasapiLoopbackRecorder: in memory"]
+    Gen["ChartGenerator (C#)"]
+    Chart[("chart.json in user://charts")]
+
+    App <-->|"SMTC: now playing, play / pause / skip / seek"| Bridge
+    Bridge -->|snapshots| Main
+    Main --> Clock
+    Main --> Judge
+    Main --> Stage
+    Main --> Crowd
+    App -->|"app audio, WASAPI process loopback"| Rec
+    Rec --> Gen
+    Gen -->|"audio discarded"| Chart
+    Chart --> Main
+```
+
+- **Media bridge:** picks one media session: the app the game is locked onto mid-song, else the app pinned in Settings, else Windows' current session, else the first playing session, else any. It flags sessions whose timeline can't be followed (no length, or a position that doesn't move) and asks Windows what each app is called (a packaged app's display name, or an exe's product name).
+- **Learn pass:** choosing LEARN rewinds the song and starts `WasapiLoopbackRecorder`, which captures only the now-playing app's process tree into memory (falling back to the whole system mix if that fails). When the song ends, `LearnRunner` hands the audio to `ChartGenerator`, a C# port of the Python learn pass: beat tracking, onset detection and contour-based lane assignment for guitar, plus `DrumCharter` (kick, snare, hi-hat, tom and cymbal hits from band-filtered energy) for drums, all four difficulties in a second or two. The chart records which charter version and game build made it, so older charts can be offered a re-learn. Nothing but the chart is written to disk.
+- **Play pass:** choosing PLAY pauses the app through SMTC, reads the paused position, plays the crowd and a four-beat count-in at the song's tempo, then sends play, early by the app's start delay (`PlayLatencyMs`, adjustable per app). The song clock runs before the app resumes, so notes are already scrolling during the count-in.
+- **Sync:** SMTC reports "position P as of time T", and only occasionally. `SongClock` runs a local monotonic clock and slews toward each fresh reading, snapping only on big jumps. `AudioOffsetMs` handles output latency (Bluetooth and so on).
+- **Free songs:** `SongCatalog` reads `catalog.json` from content.riffover.com (the last good copy is kept for offline use) and downloads a song's files into `user://songs/<id>/`, checking each against its listed size and SHA-256. Its `chart.mid` becomes a normal library chart (`MidiChart`). Playing it switches the media bridge to `LocalAudioBridge`, which plays the backing track and guitar stem in sync inside Godot and reports position like a music app would.
+- **Songs, not apps:** charts and scores are keyed by normalized artist + title + length, so a song learned from one app plays from another.
+
+Data lives in Godot's user directory: `%APPDATA%\Godot\app_userdata\Riffover\` (`charts\`, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). The project used to be called Overdub: on first launch, Riffover copies those from `app_userdata\Overdub\` if its own folder has none, and leaves the old folder as it is. Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
+
+Details, including updates and controller detection: [docs/architecture.md](docs/architecture.md) and [docs/chart-format.md](docs/chart-format.md). The site's REST API (no resources yet) is described in [docs/api.md](docs/api.md).
+
+## First-run checklist
+
+These are the parts most likely to need adjustment the first time this runs against real hardware or a new music app:
+
+1. **The bridge sees your app.** Press `F3`: the debug line should say `Windows media controls` with no error and show the app id. If nothing shows up, play something once so the app registers a media session.
+2. **Pause, skip and play work.** The app must honor `TryPauseAsync` / `TryPlayAsync`. Seek is optional: if it's unsupported or ignored, restarting falls back to Previous (and Next, if Previous went back a track).
+3. **The WinRT projection loads inside Godot.** The `.csproj` targets `net11.0-windows10.0.19041.0` on Windows. If the editor complains about `Microsoft.Windows.SDK.NET` or `WinRT.Runtime`, check that both DLLs end up in `game/.godot/mono/temp/bin/Debug/`.
+4. **Timing.** Expect to tune the audio offset with `[` `]` and the app's start delay in Settings once. The debug line shows SMTC position, clock position and the last drift correction.
+5. **Charts look right.** If chart building fails, the Godot output panel shows why. To debug the chart generator on a real song, set the dev flag `"keepRecordings": true` in `settings.json` (it isn't in the settings menu): each pass's audio is also saved to `%TEMP%\Riffover\recordings\`, and you can run the Python reference on it to compare:
+
+   ```powershell
+   tools\learn\.venv\Scripts\python tools\learn\learn.py --in path\to\song.wav --out out\chart.json
+   ```
+
+## Godot version
+
+`game/Riffover.csproj` pins `Godot.NET.Sdk/4.7.2`. The SDK version has to match your editor's version exactly. If you're on a different 4.x .NET build, edit that line to match. The game targets .NET 11 (`net11.0`), which Godot 4.7+ loads fine: the engine uses whatever runtime the project's build asks for.
+
+## License
+
+The code is [MIT](LICENSE). The Riffover name, logo and brand art are not covered by the license: forks and modified builds need their own name and logo. See [TRADEMARKS.md](TRADEMARKS.md). The bundled fonts in `game/assets/fonts/` (Anton, Instrument Sans, Geist Mono) are under the SIL Open Font License; each has its `OFL-*.txt` next to it.
+
+## Website
+
+The marketing site is a standard Next.js App Router app in `web/`.
+
+```bash
+cd web
+npm install
+npm run dev     # http://localhost:3000
+npm run lint
+npm run build
+```
+
+- Copy (features, steps, FAQ, requirements) lives in `web/lib/content.ts`, the changelog in `web/lib/changelog.ts`, and the shop's gear list in `web/lib/shop.ts`.
+- The download page reads the newest development build's `latest.json` from GitHub (`web/lib/builds.ts`, cached for a minute), so new builds show up without a deploy. Until a build exists it shows "builds on the way". The Steam link lives in `web/lib/site.ts` under `downloads`; while it's `null` the site shows "coming soon".
+- The hero and gameplay scenes are a real-time three.js stage in `web/components/stage/`. It loads after the page is interactive, pauses when it's offscreen, and shows a single still frame for visitors who prefer reduced motion.
+
+**Deploys:** the site's Vercel project (team `flagon`) builds `web/` on every push. Pushes to `main` go to production at [www.riffover.com](https://www.riffover.com) (the bare riffover.com and the riftover.com typo domain redirect there; the typo redirect is a Cloudflare rule, not Vercel); other branches get preview URLs, which sit behind Vercel Authentication. DNS is in Cloudflare: keep the records pointing at Vercel DNS-only (grey cloud) so Vercel can issue and renew the certificate.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
+
+- **game:** `dotnet build` and the xUnit tests on Windows. Godot's SDK restores from NuGet, so the C# compiles without the editor. The tests also run the C# learn pass and the pinned Python one on the same synthesized songs and check that they agree (tempo, beats, notes, lanes, sustains).
+- **learn:** installs librosa and runs the Python tests, including an end-to-end chart from a synthesized WAV.
+- **web:** `npm ci`, ESLint, then `next build`.
+
+`.github/workflows/dev-build.yml` cuts a dev build, only when started by hand (Actions → Dev build → Run workflow, or `gh workflow run dev-build.yml -f notes="what changed"`):
+
+1. Downloads Godot .NET and the Windows export templates (cached) and runs the tests.
+2. Writes `game/build_info.json` (version, `dev` channel, the run number as the build number, commit) so the game knows which build it is.
+3. Exports with the `Windows Desktop` preset in `game/export_presets.cfg`.
+4. Packages a portable zip and an Inno Setup installer (`tools/installer/riffover.iss`).
+5. Updates the `dev` pre-release in place: new title and notes, then the installer and zip, then `latest.json` (build number, each file's URL, size and SHA-256) last, so it never points at a file that's still uploading. The game's updater and the site both read that manifest; the links stay the same from build to build. The `dev` release and tag were created once by hand; the workflow fails if they're missing.
+
+## Roadmap
+
+- [ ] First real-hardware runs: tune timing defaults and verify SMTC behavior across music apps (desktop players and browsers)
+- [ ] Capture only the now-playing app's process (per-process WASAPI loopback), so other apps can't pollute the learn audio. Implemented; needs testing with more apps, especially Store apps
+- [ ] Use the stored onset envelope to cross-correlate live audio and lock sync without trusting SMTC
+- [ ] Better notes: Basic Pitch for transcription, Demucs to isolate guitar
+- [x] Surge (the power-up), tilt and whammy on Xbox One/Series guitars
+- [x] Drums: charted from the mix, playable on the keyboard
+- [ ] Drum kit controllers
+- [ ] Vocals (microphone, scored on pitch)
+- [x] Free songs: download freely licensed songs with hand-made charts in-game, and play them without a music app
+- [ ] Chart marketplace: share and download vetted charts for songs you play in your own app (charts only, never audio). Those tabs are a preview for now
+- [ ] Online: accounts, leaderboards, multiplayer (the game is built around per-player slots for this)
+- [ ] Results screen with per-section accuracy
+- [ ] macOS bridge (the system now-playing info, plus ScreenCaptureKit to capture the now-playing app's audio), Linux (MPRIS for any player, plus a PipeWire monitor)
+- [x] Packaged dev builds: an installer that updates itself from the main menu, plus a portable zip (no Python needed)
+- [ ] Signed builds and a stable release channel
+- [ ] Real crowd and count-in samples in `game/assets/audio/` (the procedural placeholders are just placeholders)

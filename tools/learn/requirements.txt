@@ -1,0 +1,11 @@
+# Pinned: the learn pass is also the reference the C# port (game/src/Charts/Learn) is tested
+# against in CI, so the numbers it produces must not drift with upstream releases.
+# Bump these together, then re-run `dotnet test game/tests/Riffover.Tests` with
+# RIFFOVER_REQUIRE_PYTHON_REFERENCE=1 to see whether the port still agrees.
+librosa==1.0.1
+numpy==2.5.5
+scipy==1.18.1
+soxr==1.2.0
+numba==0.68.1
+llvmlite==0.50.0
+soundfile==0.14.0

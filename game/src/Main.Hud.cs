@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Riffover.Bridge;
+using Riffover.Charts;
+using Riffover.Stage;
+using Riffover.UI;
+
+namespace Riffover;
+
+/// <summary>Feeds the 3D stage and builds the HUD model each frame.</summary>
+public partial class Main
+{
+    private readonly List<GemView> _gemViews = new();
+    private readonly HudModel _model = new();
+
+    /// <summary>
+    /// The stage plays its demo loop behind menus. From the moment a song is picked it shows only
+    /// that song's chart (an empty highway while the music app is being cued), never leftovers.
+    /// </summary>
+    private void DriveStage(double now)
+    {
+        var live = _phase is Phase.Intro or Phase.Playing or Phase.Paused;
+        _stage.Demo = !live;
+        _stage.PlayView = live;
+        _stage.Drums = OnDrums;
+        _controls.DrumMode = live && OnDrums; // keys become kick and pads
+        if (!live)
+        {
+            return;
+        }
+
+        var t = SongTimeAt(now);
+        _gemViews.Clear();
+        foreach (var n in _judge.Notes)
+        {
+            if (n.Skipped || n.End < t - 1.0 || n.T > t + 4.0)
+            {
+                continue;
+            }
+
+            if (n.Hit && !n.SustainActive)
+            {
+                continue; // hit gems vanish; sustains keep their tail burning
+            }
+
+            var sustaining = n.Hit && n.SustainActive;
+            _gemViews.Add(new GemView(n.T, n.Lane, n.Note.Len, n.Missed, sustaining, n.Hopo,
+                Surge: n.SurgePhrase >= 0 && !n.SurgeLost, Wobble: sustaining && _judge.Whammy));
+        }
+
+        var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
+        var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;
+        var meter = _judge.BaseMultiplier >= 4 ? 1f : _judge.Streak % 10 / 10f;
+        _stage.SetSong(t, beatLen, origin, _gemViews, _controls.HeldSnapshot(), meter, _judge.BaseMultiplier, _judge.SurgeMeter, _judge.SurgeActive);
+    }
+
+    private void UpdateHud(MediaSnapshot snap)
+    {
+        var m = _model;
+        var now = Now;
+        var learned = snap.HasTrack && _learnedKeys.Contains(KeyOf(snap));
+        BuildControllerStatus(m, now);
+        m.BuildBadge = BuildBadge;
+        m.Screen = _phase switch
+        {
+            Phase.Setlist => Screen.Setlist,
+            Phase.Part => Screen.Part,
+            Phase.Market => Screen.Market,
+            Phase.Settings => Screen.Settings,
+            Phase.Cue => Screen.Cue,
+            Phase.Learning => _learnStage == LearnStage.Rewinding ? Screen.Cueing : Screen.Learning,
+            Phase.Analyzing => Screen.Analyzing,
+            Phase.Intro => Screen.Intro,
+            Phase.Playing => Screen.Playing,
+            Phase.Paused => Screen.Paused,
+            Phase.Results => Screen.Results,
+            Phase.Binding => Screen.Binding,
+            _ => Screen.Menu,
+        };
+
+        // Menus show the app's live track; in-song screens show the song being played.
+        var song = _phase switch
+        {
+            Phase.Menu => snap,
+            Phase.Cue when _cueSong != null => snap with { Title = _cueSong.Title, Artist = _cueSong.Artist },
+            _ => _songSnap,
+        };
+        m.HasTrack = song.HasTrack;
+        m.Title = song.Title;
+        m.Artist = song.Artist;
+        m.AppName = PlayingLocal ? "" : song.AppName;
+        m.LocalPlayer = PlayingLocal;
+        m.Credit = _phase is Phase.Intro or Phase.Playing or Phase.Paused or Phase.Results ? CreditFor(_songKey) : "";
+        m.PlayerPlaying = snap.State == PlaybackState.Playing;
+        m.TimelineOk = snap.TimelineOk;
+        m.PinnedMissing = PinnedMissing ? PinnedName : "";
+        m.Learned = learned;
+        var top = learned ? _scores.Top(KeyOf(snap)) : null;
+        m.BestLine = top == null ? "" : $"BEST {top.Value.Best.Score:N0} · {top.Value.Best.AccuracyPct}% {top.Value.Difficulty.ToString().ToUpperInvariant()}";
+
+        m.Message = _toast;
+        m.MessageSub = _toastSub;
+        m.MessageAge = now - _toastAt;
+
+        _entries = BuildEntries(snap);
+        m.Menu = _entries.Select(e => e.Item).ToList();
+        m.MenuIndex = SelectedIndex(_entries);
+
+        if (_phase == Phase.Setlist)
+        {
+            BuildSetlist(snap, m);
+        }
+        else if (_phase == Phase.Part)
+        {
+            BuildPart(m);
+        }
+        else if (_phase == Phase.Market)
+        {
+            BuildMarket(m);
+        }
+
+        m.CueStatus = _phase == Phase.Cue ? CueStatus(snap) : "";
+        var cueApp = _settings.PinnedPlayerAppId ?? snap.AppId;
+        m.CueApp = _phase == Phase.Cue ? _cueApp : PlayerApps.DisplayName(cueApp);
+
+        m.LearnThrough = _learnStage == LearnStage.Listening ? LearnedThroughSec : 0;
+        m.LearnDuration = _songSnap.DurationSec;
+        m.Level = _phase == Phase.Learning ? _recorder.Level : 0;
+        m.ListeningSource = _recorder.Source;
+
+        m.CountIn = _phase == Phase.Intro ? _clicksPlayed : 0;
+        m.Resuming = _resuming;
+        m.Score = _judge.Score;
+        m.Streak = _judge.Streak;
+        m.Multiplier = _judge.Multiplier;
+        m.SurgeMeter = _judge.SurgeMeter;
+        m.SurgeActive = _judge.SurgeActive;
+        m.AccuracyPct = (int)Math.Round(_judge.Accuracy * 100);
+        m.SongTime = Math.Max(0, SongTimeAt(now));
+        m.SongDuration = _songSnap.DurationSec;
+        m.SongProgress = _songSnap.DurationSec > 0 ? m.SongTime / _songSnap.DurationSec : 0;
+        m.JudgeText = _judgeText;
+        m.JudgeSub = _judgeSub;
+        m.JudgeColor = _judgeColor;
+        m.JudgeSerial = _judgeSerial;
+        m.BannerText = _bannerText;
+        m.BannerSerial = _bannerSerial;
+        m.Results = _results;
+
+        m.BindPrompt = _controls.BindingPrompt;
+        m.BindLane = _controls.BindingLane;
+
+        var guitar = _controls.LastInputWasGuitar;
+        m.Help = _phase switch
+        {
+            Phase.Menu => guitar ? "Strum ▲▼ choose · Green select" : "↑↓ choose · Enter select · F11 fullscreen",
+            Phase.Setlist => guitar ? "Strum ▲▼ choose · Green play · Red back · Orange sort · Start re-learn · Select forget" : "↑↓ choose · Enter play · type to search · Tab sort · F5 re-learn · Del forget · Esc back",
+            Phase.Part => _partStep == 0
+                ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
+                : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
+            Phase.Market when _marketTab == MarketFree => guitar
+                ? "Strum ▲▼ choose · Green download / play · Yellow/Blue tab · Start switch chart · Select delete · Red back"
+                : "↑↓ choose · ◀ ▶ tab · Enter download / play · F5 switch chart · Del delete · type to search · Esc back",
+            Phase.Market => guitar ? "Strum ▲▼ choose · Yellow/Blue tab · Red back" : "↑↓ choose · ◀ ▶ tab · type to search · Esc back",
+            Phase.Settings => guitar ? "Strum ▲▼ choose · Yellow/Blue change · Red back" : "↑↓ choose · ◀ ▶ change · Esc back",
+            Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
+            Phase.Results => "↑↓ choose · Enter select · Esc menu",
+            Phase.Paused => "Esc resume",
+            Phase.Playing or Phase.Intro when OnDrums => "Pads D F J K · kick Space · Shift Surge · Esc pause",
+            Phase.Playing or Phase.Intro => guitar
+                ? "Hit the glowing phrases to charge Surge · tilt up or Select to unleash it · whammy sustains for more"
+                : _controls.TapMode
+                    ? "Tap A S D F G as notes cross the line · Shift Surge · Esc pause"
+                    : "Hold A S D F G + strum Enter/Space/↑/↓ · Shift Surge · Esc pause",
+            Phase.Learning or Phase.Analyzing => "Esc cancels",
+            _ => "",
+        };
+
+        var mode = guitar ? "guitar (strum)" : _settings.KeyboardTapMode ? "keyboard (tap)" : "keyboard (strum)";
+        var bridge = _bridge.IsAvailable ? _bridge.Name : $"{_bridge.Name}: {_bridge.LastError}";
+        if (_bridge.IsAvailable && _bridge.LastError != null)
+        {
+            bridge += $" ({_bridge.LastError})";
+        }
+
+        m.Debug = !_showDebug ? "" :
+            $"{bridge} · app: {(snap.AppId.Length > 0 ? snap.AppId : "none")}{(snap.TimelineOk ? "" : " (no timeline)")} · learn audio: {_recorder.Source}\n" +
+            $"input {mode}{(_guitars.Connected.Count > 0 ? $" ({string.Join(", ", _guitars.Connected)})" : "")} · offset {_settings.AudioOffsetMs:+0;-0;0}ms · start delay {_settings.PlayLatencyFor(PlayerApps.Key(snap.AppId)):0}ms · window ±{_judge.HitWindow * 1000:0}ms\n" +
+            $"pos {snap.PositionSec:0.00}/{snap.DurationSec:0.0}s · clock {SongTimeAt(now):0.00}s · drift {_clock.LastDriftSec * 1000:+0;-0;0}ms";
+
+        ShotOverrides(m);
+        _hud.Apply(m);
+    }
+
+    /// <summary>"CHARTER 1.0.0 · GAME 0.1.0 · <APP>": who made a chart, for the setlist detail.</summary>
+    private static string ChartSource(SongEntry s)
+    {
+        var p = s.Provenance;
+        if (p == null)
+        {
+            return "CHARTER: OLDER, UNVERSIONED";
+        }
+
+        if (p.Origin == ChartOrigin.Authored)
+        {
+            return p.Author is { Length: > 0 } author ? $"CHARTED BY {author}".ToUpperInvariant() : "HAND-CHARTED";
+        }
+
+        var parts = new List<string>();
+        if (p.Generator is { } g)
+        {
+            parts.Add($"CHARTER {g.Version}");
+            if (g.Game.Length > 0)
+            {
+                parts.Add($"GAME {g.Game}");
+            }
+        }
+
+        if (p.Source.App.Length > 0)
+        {
+            parts.Add(p.Source.App.ToUpperInvariant());
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    private void BuildSetlist(MediaSnapshot snap, HudModel m)
+    {
+        var rows = new List<SetlistRow>();
+        for (var i = _setTop; i < Math.Min(_filtered.Count, _setTop + SetlistVisible); i++)
+        {
+            var s = _filtered[i];
+            var top = _scores.Top(s.TrackKey);
+            var best = top == null ? "NEW" : $"{top.Value.Best.AccuracyPct}% {top.Value.Difficulty.ToString().ToUpperInvariant()}";
+            rows.Add(new SetlistRow(s.Title, s.Artist, $"{s.Bpm:0} BPM · {FormatTime(s.DurationSec)}", best,
+                snap.HasTrack && KeyOf(snap) == s.TrackKey));
+        }
+
+        m.Setlist = rows;
+        m.SetlistTop = _setTop;
+        m.SetlistIndex = _setIndex;
+        m.SetlistTotal = _filtered.Count;
+        m.SetlistQuery = _query;
+        m.SetlistSort = _sort switch { SortMode.Title => "A–Z", SortMode.Artist => "ARTIST", _ => "RECENT" };
+        m.ForgetArmed = _forgetArmed.Length > 0 && _setIndex < _filtered.Count && _filtered[_setIndex].TrackKey == _forgetArmed;
+
+        if (_setIndex < _filtered.Count)
+        {
+            var s = _filtered[_setIndex];
+            var bests = new string[4];
+            foreach (var d in Enum.GetValues<Difficulty>())
+            {
+                var b = _scores.Get(s.TrackKey, MyPart.Instrument, d);
+                bests[(int)d] = b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%";
+            }
+
+            var downloaded = CatalogSongFor(s.TrackKey);
+            var meta = downloaded != null
+                ? $"{s.Bpm:0} BPM  ·  {FormatTime(s.DurationSec)}  ·  FREE SONG  ·  {downloaded.License.Name}"
+                : $"{s.Bpm:0} BPM  ·  {FormatTime(s.DurationSec)}  ·  LEARNED {s.LearnedAt.ToLocalTime():MMM d}{(s.NewerFormat ? "  ·  MADE BY A NEWER RIFFOVER" : s.OldChart ? "  ·  OLD CHART, RE-LEARN FOR A BETTER ONE" : "")}";
+            m.Detail = new SongDetail(s.Title, s.Artist, meta.ToUpperInvariant(),
+                s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null);
+        }
+        else
+        {
+            m.Detail = null;
+        }
+    }
+}

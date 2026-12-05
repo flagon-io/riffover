@@ -1,0 +1,41 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Play (Godot .NET)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${env:GODOT4}",
+      "args": ["--path", "${workspaceFolder}/game"],
+      "cwd": "${workspaceFolder}/game",
+      "stopAtEntry": false,
+      "console": "internalConsole"
+    },
+    {
+      "name": "Open Godot editor",
+      "type": "coreclr",
+      "request": "launch",
+      "program": "${env:GODOT4}",
+      "args": ["--path", "${workspaceFolder}/game", "--editor"],
+      "cwd": "${workspaceFolder}/game",
+      "stopAtEntry": false,
+      "console": "internalConsole"
+    },
+    {
+      "name": "Learn pass on a WAV",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tools/learn/learn.py",
+      "args": ["--in", "${input:wavPath}", "--out", "${workspaceFolder}/out/chart.json", "--title", "Test", "--artist", "Test"],
+      "console": "integratedTerminal"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "wavPath",
+      "type": "promptString",
+      "description": "Path to a WAV file to chart"
+    }
+  ]
+}

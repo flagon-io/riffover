@@ -1,0 +1,416 @@
+using System.Globalization;
+using System.Text.Json;
+using NVorbis;
+using Riffover.Charts.Learn;
+using Riffover.Eval;
+
+// Usage: dotnet run --project tools/eval -- <songs folder> [--fresh] [--song=name] [--diff=expert] [--detail]
+//
+// A songs folder holds one folder per song with notes.mid (the hand-made chart) and its audio as
+// .ogg files (song.ogg, guitar.ogg, rhythm.ogg... all mixed, the way a player hears it). The
+// analysis (the slow, listening half) is cached next to the binary per song, so changing the
+// charting rules and re-running takes seconds. --fresh ignores the cache.
+
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+var root = args.FirstOrDefault(a => !a.StartsWith("--"));
+if (root is null || !Directory.Exists(root))
+{
+    Console.Error.WriteLine("usage: eval <songs folder> [--fresh] [--song=name] [--diff=expert] [--detail]");
+    return 2;
+}
+
+bool fresh = args.Contains("--fresh");
+// Tuning knobs for experiments: --pct=0.98 --delta=0.07 (onset peak picking). Implies --fresh.
+foreach (var a in args)
+{
+    if (a.StartsWith("--pct=")) { Spectral.NormPercentile = double.Parse(a[6..], CultureInfo.InvariantCulture); fresh = true; }
+    // --spec=easy:1:30:0.9:0.26:3 (name:maxLevel:minStrengthPct:minGapBeats:minGapSec:lanes); repeatable.
+    if (a.StartsWith("--spec="))
+    {
+        var f = a[7..].Split(':');
+        var spec = new ChartRules.DifficultySpec(f[0], int.Parse(f[1]), double.Parse(f[2], CultureInfo.InvariantCulture),
+            double.Parse(f[3], CultureInfo.InvariantCulture), double.Parse(f[4], CultureInfo.InvariantCulture), int.Parse(f[5]));
+        ChartRules.Difficulties = ChartRules.Difficulties.Select(d => d.Name == spec.Name ? spec : d).ToArray();
+    }
+
+    if (a.StartsWith("--delta=")) { Spectral.PeakDelta = double.Parse(a[8..], CultureInfo.InvariantCulture); fresh = true; }
+}
+bool detail = args.Contains("--detail");
+bool pitchDiag = args.Contains("--pitch");
+bool stats = args.Contains("--stats");
+string? only = args.FirstOrDefault(a => a.StartsWith("--song="))?[7..];
+string? onlyDiff = args.FirstOrDefault(a => a.StartsWith("--diff="))?[7..];
+// --stem=guitar analyzes one stem alone (an upper bound: what a perfectly separated part would give).
+string? stems = args.FirstOrDefault(a => a.StartsWith("--stem="))?[7..];
+var JsonOpts = new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
+string cacheDir = Path.Combine(AppContext.BaseDirectory, "analysis-cache");
+Directory.CreateDirectory(cacheDir);
+
+var songs = Directory.EnumerateFiles(root, "notes.mid", SearchOption.AllDirectories)
+    .Select(Path.GetDirectoryName).OfType<string>()
+    .Where(d => only is null || Path.GetFileName(d).Contains(only, StringComparison.OrdinalIgnoreCase))
+    .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase).ToList();
+
+var all = new List<Score>();
+foreach (var dir in songs)
+{
+    string name = Path.GetFileName(dir);
+    var reference = Midi.Read(Path.Combine(dir, "notes.mid"));
+    var analysis = LoadOrAnalyze(dir, name);
+    var chart = ChartGenerator.BuildChart(analysis, name, "", analysis.Duration, 0);
+
+    if (stats)
+    {
+        RefStats(name, reference, chart);
+    }
+
+    if (pitchDiag && reference.Difficulties.TryGetValue("expert", out var ex))
+    {
+        PitchDiagnostic(ex, analysis);
+    }
+
+    Console.WriteLine();
+    Console.WriteLine($"== {name}  ({analysis.Onsets.Length} onsets, {analysis.Onsets.Length / analysis.Duration:0.0}/s; ref {reference.Bpm:0.0} BPM, ours {chart.Bpm:0.0} BPM{BpmNote(reference.Bpm, chart.Bpm)})");
+    Console.WriteLine($"   {"diff",-7}{"ref",6}{"ours",6}{"dens",6}{"P",6}{"R",6}{"F1",6}{"F1*",6}{"off ms",8}{"lane",6}{"contour",8}{"chord r/o",11}{"sus r/o",9}");
+    foreach (var (diff, _) in Midi.Difficulties)
+    {
+        if (onlyDiff is not null && diff != onlyDiff)
+        {
+            continue;
+        }
+
+        if (!reference.Difficulties.TryGetValue(diff, out var refNotes))
+        {
+            continue;
+        }
+
+        var ours = chart.Difficulties.TryGetValue(diff, out var o) ? o : new List<ChartJsonNote>();
+        var s = Score.Compute(name, diff, refNotes, ours);
+        all.Add(s);
+        Console.WriteLine($"   {diff,-7}{s.RefCount,6}{s.OurCount,6}{s.Density,6:0.00}{s.Precision,6:0.00}{s.Recall,6:0.00}{s.F1,6:0.00}{s.F1Loose,6:0.00}{s.MedianOffsetMs,8:0}{s.LaneExact,6:0.00}{s.Contour,8:0.00}{s.RefChords,6:0.00}/{s.OurChords,-4:0.00}{s.RefSustain,5:0.00}/{s.OurSustain,-4:0.00}");
+        if (detail)
+        {
+            PrintDetail(refNotes, ours);
+        }
+    }
+}
+
+if (all.Count > 0)
+{
+    Console.WriteLine();
+    Console.WriteLine("== Mean over songs");
+    foreach (var g in all.GroupBy(s => s.Difficulty))
+    {
+        Console.WriteLine($"   {g.Key,-7} dens {g.Average(s => s.Density):0.00}  P {g.Average(s => s.Precision):0.00}  R {g.Average(s => s.Recall):0.00}  F1 {g.Average(s => s.F1):0.00}  F1* {g.Average(s => s.F1Loose):0.00}  contour {g.Average(s => s.Contour):0.00}  lane {g.Average(s => s.LaneExact):0.00}");
+    }
+
+    Console.WriteLine($"   overall F1 {all.Average(s => s.F1):0.000}  F1* {all.Average(s => s.F1Loose):0.000}  contour {all.Average(s => s.Contour):0.000}");
+    Console.WriteLine();
+    Console.WriteLine("   P/R/F1: notes within ±60 ms of a reference note. F1*: within ±120 ms. dens: ours/ref note count.");
+    Console.WriteLine("   off: median (ours - ref) of matched notes. lane: same lane. contour: matched consecutive pairs moving the same way (up/down/same).");
+}
+
+return 0;
+
+LearnAnalysis LoadOrAnalyze(string dir, string name)
+{
+    var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase))
+        .Where(f => stems is null || Path.GetFileNameWithoutExtension(f).Equals(stems, StringComparison.OrdinalIgnoreCase)).OrderBy(f => f).ToArray();
+    long stamp = oggs.Sum(f => new FileInfo(f).Length);
+    string cache = Path.Combine(cacheDir, $"{string.Concat(name.Split(Path.GetInvalidFileNameChars()))}-{stems ?? "mix"}-{stamp}.json");
+    if (!fresh && File.Exists(cache))
+    {
+        var c = JsonSerializer.Deserialize<CachedAnalysis>(File.ReadAllText(cache), JsonOpts)!;
+        return c.ToAnalysis();
+    }
+
+    Console.Error.Write($"analyzing {name} ({string.Join(" + ", oggs.Select(Path.GetFileName))})... ");
+    var started = DateTime.UtcNow;
+    var (mono, rate) = Mix(oggs);
+    var a = ChartGenerator.Analyze(mono, rate);
+    Console.Error.WriteLine($"{(DateTime.UtcNow - started).TotalSeconds:0.0}s");
+    File.WriteAllText(cache, JsonSerializer.Serialize(CachedAnalysis.From(a), JsonOpts));
+    return a;
+}
+
+static (float[] Mono, int Rate) Mix(string[] files)
+{
+    float[]? mix = null;
+    int rate = 0;
+    foreach (var f in files)
+    {
+        using var r = new VorbisReader(f);
+        if (rate == 0)
+        {
+            rate = r.SampleRate;
+        }
+        else if (r.SampleRate != rate)
+        {
+            throw new InvalidDataException($"{f}: {r.SampleRate} Hz, expected {rate} Hz like the other stems");
+        }
+
+        int ch = r.Channels;
+        var buf = new float[rate * ch];
+        var mono = new List<float>((int)Math.Min(int.MaxValue, r.TotalSamples));
+        int n;
+        while ((n = r.ReadSamples(buf, 0, buf.Length)) > 0)
+        {
+            for (int i = 0; i + ch <= n; i += ch)
+            {
+                float s = 0;
+                for (int c = 0; c < ch; c++)
+                {
+                    s += buf[i + c];
+                }
+
+                mono.Add(s / ch);
+            }
+        }
+
+        if (mix is null)
+        {
+            mix = mono.ToArray();
+        }
+        else
+        {
+            if (mono.Count > mix.Length)
+            {
+                Array.Resize(ref mix, mono.Count);
+            }
+
+            for (int i = 0; i < mono.Count; i++)
+            {
+                mix[i] += mono[i];
+            }
+        }
+    }
+
+    if (mix is null)
+    {
+        throw new InvalidDataException("no audio");
+    }
+
+    float peak = mix.Length == 0 ? 0 : mix.Max(MathF.Abs);
+    if (peak > 1)
+    {
+        for (int i = 0; i < mix.Length; i++)
+        {
+            mix[i] /= peak;
+        }
+    }
+
+    return (mix, rate);
+}
+
+static string BpmNote(double reference, double ours)
+{
+    if (Math.Abs(ours - reference) / reference < 0.03)
+    {
+        return "";
+    }
+
+    foreach (var (k, label) in new[] { (2.0, "x2"), (0.5, "x1/2"), (1.5, "x3/2"), (2.0 / 3, "x2/3") })
+    {
+        if (Math.Abs(ours - reference * k) / (reference * k) < 0.03)
+        {
+            return $", {label} of ref";
+        }
+    }
+
+    return ", off";
+}
+
+// Spacing of notes in beats (from the reference tempo), reference vs ours, and sustain share.
+static void RefStats(string name, Midi.Chart reference, ChartJson chart)
+{
+    double beat = 60 / reference.Bpm;
+    string Hist(IEnumerable<double> ts)
+    {
+        var t = ts.Distinct().OrderBy(x => x).ToArray();
+        var gaps = t.Zip(t.Skip(1), (a, b) => (b - a) / beat).ToArray();
+        if (gaps.Length == 0) return "-";
+        double Share(double lo, double hi) => gaps.Count(g => g >= lo && g < hi) / (double)gaps.Length;
+        double span = t[^1] - t[0];
+        return $"nps {t.Length / span,4:0.0}  1/4:{Share(0, .37),4:0.00} 1/2:{Share(.37, .75),4:0.00} 1:{Share(.75, 1.5),4:0.00} 2:{Share(1.5, 3),4:0.00} 4+:{Share(3, 1e9),4:0.00}";
+    }
+    Console.WriteLine($"   stats {name}");
+    foreach (var (d, _) in Midi.Difficulties)
+    {
+        if (!reference.Difficulties.TryGetValue(d, out var r)) continue;
+        var o = chart.Difficulties.TryGetValue(d, out var oo) ? oo : new();
+        Console.WriteLine($"     {d,-7} ref  {Hist(r.Select(n => Math.Round(n.T, 2)))}  sus {r.Count(n => n.Len > beat * 0.9) / (double)r.Count:0.00} lanes {string.Join("", Enumerable.Range(0, 5).Select(l => r.Count(n => n.Lane == l) * 9 / Math.Max(1, r.Count)))}");
+        Console.WriteLine($"     {"",-7} ours {Hist(o.Select(n => Math.Round(n.T, 2)))}  sus {o.Count(n => n.Len > beat * 0.9) / (double)Math.Max(1, o.Count):0.00} lanes {string.Join("", Enumerable.Range(0, 5).Select(l => o.Count(n => n.Lane == l) * 9 / Math.Max(1, o.Count)))}");
+    }
+}
+
+// Does the analysis' pitch move with the hand-made chart's lanes? For each reference note, take the
+// pitch of the nearest onset (within 60 ms); then for consecutive reference notes that change lane,
+// check whether that pitch moves the same direction. 0.5 = no information.
+static void PitchDiagnostic(List<RefNote> refNotes, LearnAnalysis a)
+{
+    var on = a.Onsets;
+    double? PitchAt(double t)
+    {
+        int j = Array.BinarySearch(on, t);
+        if (j < 0) j = ~j;
+        int best = -1; double bd = 0.06;
+        foreach (int k in new[] { j - 1, j })
+        {
+            if (k >= 0 && k < on.Length && Math.Abs(on[k] - t) <= bd && !double.IsNaN(a.Pitches[k])) { best = k; bd = Math.Abs(on[k] - t); }
+        }
+        return best < 0 ? null : a.Pitches[best];
+    }
+    var singles = refNotes.GroupBy(n => Math.Round(n.T * 100)).Select(g => g.OrderBy(n => n.Lane).First()).ToList();
+    int agree = 0, total = 0, havePitch = 0;
+    for (int i = 1; i < singles.Count; i++)
+    {
+        var p0 = PitchAt(singles[i - 1].T); var p1 = PitchAt(singles[i].T);
+        if (p1 is not null) havePitch++;
+        int dl = Math.Sign(singles[i].Lane - singles[i - 1].Lane);
+        if (dl == 0 || p0 is null || p1 is null || Math.Abs(p1.Value - p0.Value) < 0.5) continue;
+        total++;
+        if (Math.Sign(p1.Value - p0.Value) == dl) agree++;
+    }
+    Console.WriteLine($"   pitch diag: {havePitch}/{singles.Count} ref notes have a pitched onset; direction agrees {agree}/{total} = {(total == 0 ? 0 : (double)agree / total):0.00}");
+}
+
+static void PrintDetail(List<RefNote> refNotes, List<ChartJsonNote> ours)
+{
+    // A timeline of the first 40 seconds: reference vs ours, lanes as GRYBO.
+    const string L = "GRYBO";
+    var events = refNotes.Where(n => n.T < 40).Select(n => (n.T, Who: "ref ", n.Lane, n.Len))
+        .Concat(ours.Where(n => n.T < 40).Select(n => (n.T, Who: "ours", n.Lane, n.Len)))
+        .OrderBy(e => e.T).ThenBy(e => e.Who);
+    foreach (var e in events)
+    {
+        Console.WriteLine($"      {e.T,8:0.000}  {e.Who}  {(e.Who == "ref " ? "" : "            ")}{L[e.Lane]}{(e.Len > 0.05 ? $" ~{e.Len:0.00}" : "")}");
+    }
+}
+
+/// <summary>How a generated chart compares to the hand-made one for one difficulty.</summary>
+sealed record Score(
+    string Song, string Difficulty, int RefCount, int OurCount, double Density,
+    double Precision, double Recall, double F1, double F1Loose, double MedianOffsetMs,
+    double LaneExact, double Contour, double RefChords, double OurChords, double RefSustain, double OurSustain)
+{
+    public const double Window = 0.060;
+
+    public static Score Compute(string song, string diff, List<RefNote> refAll, List<ChartJsonNote> oursAll)
+    {
+        // Compare chords as one event each (the time a strum happens), carrying their lowest lane.
+        var r = Events(refAll.Select(n => (n.T, n.Lane, n.Len)));
+        var o = Events(oursAll.Select(n => (n.T, n.Lane, n.Len)));
+        var matches = Match(r, o, Window);
+        var loose = Match(r, o, Window * 2);
+        double p = o.Count == 0 ? 0 : (double)matches.Count / o.Count;
+        double rc = r.Count == 0 ? 0 : (double)matches.Count / r.Count;
+        double pl = o.Count == 0 ? 0 : (double)loose.Count / o.Count;
+        double rl = r.Count == 0 ? 0 : (double)loose.Count / r.Count;
+        var offsets = matches.Select(m => (o[m.O].T - r[m.R].T) * 1000).OrderBy(x => x).ToList();
+        double lane = matches.Count == 0 ? 0 : matches.Count(m => o[m.O].Lane == r[m.R].Lane) / (double)matches.Count;
+
+        // Contour: for consecutive matched pairs, does ours move the same direction as the reference?
+        int same = 0, pairs = 0;
+        for (int k = 1; k < matches.Count; k++)
+        {
+            var (r0, o0) = (r[matches[k - 1].R], o[matches[k - 1].O]);
+            var (r1, o1) = (r[matches[k].R], o[matches[k].O]);
+            pairs++;
+            if (Math.Sign(r1.Lane - r0.Lane) == Math.Sign(o1.Lane - o0.Lane))
+            {
+                same++;
+            }
+        }
+
+        return new Score(song, diff, r.Count, o.Count, r.Count == 0 ? 0 : (double)o.Count / r.Count,
+            p, rc, F(p, rc), F(pl, rl), offsets.Count == 0 ? 0 : offsets[offsets.Count / 2],
+            lane, pairs == 0 ? 0 : (double)same / pairs,
+            r.Count == 0 ? 0 : r.Average(e => e.Size > 1 ? 1.0 : 0),
+            o.Count == 0 ? 0 : o.Average(e => e.Size > 1 ? 1.0 : 0),
+            r.Count == 0 ? 0 : r.Average(e => e.Len > 0.2 ? 1.0 : 0),
+            o.Count == 0 ? 0 : o.Average(e => e.Len > 0.2 ? 1.0 : 0));
+    }
+
+    static double F(double p, double r) => p + r == 0 ? 0 : 2 * p * r / (p + r);
+
+    readonly record struct Ev(double T, int Lane, int Size, double Len);
+
+    static List<Ev> Events(IEnumerable<(double T, int Lane, double Len)> notes)
+    {
+        var list = new List<Ev>();
+        foreach (var g in notes.OrderBy(n => n.T).GroupBy(n => Math.Round(n.T * 100)))
+        {
+            list.Add(new Ev(g.First().T, g.Min(n => n.Lane), g.Count(), g.Max(n => n.Len)));
+        }
+
+        return list;
+    }
+
+    /// <summary>Greedy one-to-one matching by closest time within the window.</summary>
+    static List<(int R, int O)> Match(List<Ev> r, List<Ev> o, double window)
+    {
+        var cands = new List<(double D, int R, int O)>();
+        int j0 = 0;
+        for (int i = 0; i < r.Count; i++)
+        {
+            while (j0 < o.Count && o[j0].T < r[i].T - window)
+            {
+                j0++;
+            }
+
+            for (int j = j0; j < o.Count && o[j].T <= r[i].T + window; j++)
+            {
+                cands.Add((Math.Abs(o[j].T - r[i].T), i, j));
+            }
+        }
+
+        var usedR = new HashSet<int>();
+        var usedO = new HashSet<int>();
+        var result = new List<(int R, int O)>();
+        foreach (var c in cands.OrderBy(c => c.D))
+        {
+            if (usedR.Add(c.R))
+            {
+                if (usedO.Add(c.O))
+                {
+                    result.Add((c.R, c.O));
+                }
+                else
+                {
+                    usedR.Remove(c.R);
+                }
+            }
+        }
+
+        result.Sort((a, b) => a.R.CompareTo(b.R));
+        return result;
+    }
+}
+
+/// <summary>The analysis, as stored in the cache.</summary>
+sealed class CachedAnalysis
+{
+    public double Duration { get; set; }
+    public double Bpm { get; set; }
+    public double[] Beats { get; set; } = [];
+    public double[] Onsets { get; set; } = [];
+    public double[] Strengths { get; set; } = [];
+    public double[] Pitches { get; set; } = [];
+    public double[] Envelope { get; set; } = [];
+    public double EnvelopeRate { get; set; }
+    public List<DrumHit> DrumHits { get; set; } = [];
+
+    public static CachedAnalysis From(LearnAnalysis a) => new()
+    {
+        Duration = a.Duration, Bpm = a.Bpm, Beats = a.Beats, Onsets = a.Onsets, Strengths = a.Strengths,
+        Pitches = a.Pitches, Envelope = a.Envelope, EnvelopeRate = a.EnvelopeRate, DrumHits = a.DrumHits.ToList(),
+    };
+
+    public LearnAnalysis ToAnalysis() => new()
+    {
+        Duration = Duration, Bpm = Bpm, Beats = Beats, Onsets = Onsets, Strengths = Strengths,
+        Pitches = Pitches, Envelope = Envelope, EnvelopeRate = EnvelopeRate, DrumHits = DrumHits,
+    };
+}

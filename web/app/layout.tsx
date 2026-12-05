@@ -1,0 +1,55 @@
+import type { Metadata, Viewport } from "next";
+import { Anton, Geist_Mono, Instrument_Sans } from "next/font/google";
+import Link from "next/link";
+import Nav from "@/components/Nav";
+import Footer from "@/components/sections/Footer";
+import { site } from "@/lib/site";
+import "./globals.css";
+
+const sans = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument", axes: ["wdth"] });
+const display = Anton({ weight: "400", subsets: ["latin"], variable: "--font-anton" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+
+export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
+  title: { default: site.title, template: `%s · ${site.name}` },
+  description: site.description,
+  openGraph: {
+    title: { default: site.title, template: `%s · ${site.name}` },
+    description: "Your library is the setlist. Riffover learns a song in one listen, then you play it.",
+    url: site.url,
+    siteName: site.name,
+    type: "website",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: site.title,
+    description: "Your library is the setlist. Riffover learns a song in one listen, then you play it.",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#06040a",
+  colorScheme: "dark",
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" data-scroll-behavior="smooth" className={`${sans.variable} ${display.variable} ${mono.variable} scroll-smooth antialiased`}>
+      <body className="bg-ink font-sans text-white">
+        <div id="top" className="relative z-[60] bg-amber text-black">
+          <p className="mx-auto flex h-9 max-w-7xl items-center justify-center gap-2 px-5 text-center text-[11px] font-bold uppercase tracking-[0.14em] sm:text-xs">
+            <span className="hidden sm:inline">Pre-alpha: unstable dev builds, not even early access yet ·</span>
+            <Link href="/download" className="underline underline-offset-4 hover:no-underline">
+              Try a dev build →
+            </Link>
+          </p>
+        </div>
+        <Nav />
+        <main>{children}</main>
+        <Footer />
+      </body>
+    </html>
+  );
+}

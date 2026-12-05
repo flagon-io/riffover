@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.cs text eol=lf
+*.py text eol=lf
+*.sln text eol=crlf
+*.png binary
+*.ogg binary
+*.wav binary

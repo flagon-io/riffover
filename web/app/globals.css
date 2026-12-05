@@ -1,0 +1,363 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-ink: #06040a;
+  --color-night: #0d0a14;
+  --color-panel: #15111d;
+  --color-paper: #f2f0ec;
+  --color-amber: #ffb22e;
+  --color-amber-hot: #ffc85c;
+  --color-hot: #ff2e88;
+  --color-lane-green: #3ddc84;
+  --color-lane-red: #ff4d5e;
+  --color-lane-yellow: #ffd43b;
+  --color-lane-blue: #4dabf7;
+  --color-lane-orange: #ff922b;
+
+  --animate-marquee-up: marquee-up 60s linear infinite;
+  --animate-marquee-down: marquee-down 60s linear infinite;
+
+  @keyframes marquee-up {
+    to {
+      transform: translateY(-50%);
+    }
+  }
+  @keyframes marquee-down {
+    from {
+      transform: translateY(-50%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+}
+
+@layer base {
+  ::selection {
+    background: var(--color-hot);
+    color: white;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 3px;
+  }
+  html {
+    scroll-padding-top: 5rem;
+  }
+  @media (max-width: 640px) {
+    :root {
+      --reveal-y: 24px;
+    }
+  }
+}
+
+/* ---------- Hero poster: what you see before (or instead of) WebGL ---------- */
+
+.stage-poster {
+  background:
+    radial-gradient(60% 45% at 50% 12%, rgb(139 92 246 / 0.35), transparent 70%),
+    radial-gradient(35% 30% at 20% 30%, rgb(255 46 136 / 0.28), transparent 70%),
+    radial-gradient(35% 30% at 80% 30%, rgb(255 178 46 / 0.22), transparent 70%),
+    linear-gradient(180deg, #120a1e 0%, #06040a 70%);
+}
+
+/* ---------- Chrome wordmark ---------- */
+
+.chrome {
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #e9ebef 28%,
+    #a7acb6 47%,
+    #5d626c 52%,
+    #c9cdd4 60%,
+    #f4f5f7 78%,
+    #9aa0aa 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 #4a4f58) drop-shadow(0 5px 0 #1d2026) drop-shadow(0 22px 34px rgb(0 0 0 / 0.75));
+}
+
+.gold {
+  background: linear-gradient(180deg, #fff1c2 0%, #ffd068 35%, #e8961c 60%, #ffcb57 82%, #b86a0c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.text-glow {
+  text-shadow:
+    0 0 24px rgb(255 178 46 / 0.35),
+    0 0 80px rgb(255 46 136 / 0.25);
+}
+
+/* ---------- Scroll reveal (progressive: content is visible without support) ---------- */
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(var(--reveal-y, 40px)) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Step visuals ---------- */
+
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* "Play it again" card (Steps): a 6s loop. Paused until 73% (4.4s), the downbeat, then playing.
+   Each 100% frame is the playing state, which is what reduced motion shows. */
+@keyframes ci-paused {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  73%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ci-playing {
+  0%,
+  72% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  75%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* scaleX on a full-width bar (origin left), not width, so the bar doesn't re-run layout every frame. */
+@keyframes ci-progress {
+  0%,
+  73% {
+    transform: scaleX(0.38);
+  }
+  100% {
+    transform: scaleX(0.52);
+  }
+}
+
+@keyframes ci-crowd {
+  0%,
+  8% {
+    opacity: 0.15;
+  }
+  68% {
+    opacity: 0.55;
+  }
+  74% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.45;
+  }
+}
+
+/* Clicks at 2.4s + 0.5s each (with the per-dot delay); all four light on the downbeat. */
+@keyframes ci-click {
+  0%,
+  39% {
+    opacity: 0.25;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.2);
+    box-shadow: 0 0 24px 6px rgb(255 176 32 / 0.7);
+  }
+  46% {
+    opacity: 0.9;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+@keyframes fall {
+  from {
+    transform: translateY(-40px) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(210px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-ring {
+  0%,
+  70% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  75% {
+    box-shadow: 0 0 22px 6px currentColor;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes beam {
+  0%,
+  100% {
+    transform: rotate(var(--from));
+  }
+  50% {
+    transform: rotate(var(--to));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* ---------- FAQ disclosure ---------- */
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details[open] .faq-icon {
+  transform: rotate(45deg);
+}
+@supports (interpolate-size: allow-keywords) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition:
+      block-size 0.35s ease,
+      content-visibility 0.35s allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* ---------- Wordmark ---------- */
+
+.wordmark-sheen {
+  animation: sheen 6.5s cubic-bezier(0.4, 0, 0.2, 1) 1.2s infinite;
+  transform: skewX(-20deg) translateX(-260px);
+}
+@keyframes sheen {
+  0% {
+    transform: skewX(-20deg) translateX(-260px);
+  }
+  28%,
+  100% {
+    transform: skewX(-20deg) translateX(1100px);
+  }
+}
+
+.wordmark-glint {
+  animation: glint 4.8s ease-in-out infinite;
+  transform: scale(0);
+}
+@keyframes glint {
+  0%,
+  70%,
+  100% {
+    transform: scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  80% {
+    transform: scale(1) rotate(45deg);
+    opacity: 1;
+  }
+  90% {
+    transform: scale(0.2) rotate(90deg);
+    opacity: 0;
+  }
+}
+
+/* The light sweep and glints sit in their own SVG (see Wordmark.tsx); a layer of their own keeps their
+   frames from repainting the heavily filtered logo underneath. */
+.wordmark-fx {
+  will-change: transform;
+}
+
+/* Opacity and transform only, so the compositor runs it even while the page is still busy loading
+   (three.js, hydration). A blur() in here made phones re-filter the whole logo every frame. */
+@keyframes logo-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.logo-in {
+  animation: logo-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  will-change: opacity, transform;
+}
+
+/* ---------- Phones and touch devices: drop effects that cost a lot per frame ---------- */
+
+@media (max-width: 640px), (hover: none) {
+  /* Closer beams: a blend mode reads back what's behind every frame, and a big blur on a moving layer
+     is re-run every frame. A smaller blur keeps the soft edge. */
+  .beam {
+    mix-blend-mode: normal;
+    filter: blur(10px);
+  }
+}

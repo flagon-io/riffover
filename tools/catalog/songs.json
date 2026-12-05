@@ -1,0 +1,95 @@
+{
+  "$comment": "Songs in the Riffover catalog (content.riffover.com). publish.py reads this with a folder of song files, builds catalog.json and uploads both. Every song must be freely licensed for redistribution; keep its license and credit files in 'files'.",
+  "licenses": {
+    "cc-by-sa-3.0": {
+      "name": "CC BY-SA 3.0",
+      "url": "https://creativecommons.org/licenses/by-sa/3.0/"
+    },
+    "mit": {
+      "name": "MIT",
+      "url": "https://opensource.org/license/mit"
+    }
+  },
+  "songs": [
+    {
+      "id": "muldjord-armygeddon",
+      "folder": "fretsonfire-songs-muldjord-2.dfsg/armygeddon",
+      "title": "Armygeddon",
+      "artist": "Muldjord",
+      "license": "cc-by-sa-3.0",
+      "credit": "\"Armygeddon\" composed by El Senator of Muldjord (www.muldjord.com). CC BY-SA 3.0. Hand-made chart from the same pack.",
+      "source": "Frets on Fire song pack by Muldjord (Debian: fretsonfire-songs-muldjord)",
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "label.png", "license": "license.txt", "readme": "readme.txt" }
+    },
+    {
+      "id": "muldjord-chaos-god",
+      "folder": "fretsonfire-songs-muldjord-2.dfsg/chaos_god",
+      "title": "Chaos God",
+      "artist": "Muldjord",
+      "license": "cc-by-sa-3.0",
+      "credit": "\"Chaos God\" composed by El Senator of Muldjord (www.muldjord.com). CC BY-SA 3.0. Hand-made chart from the same pack.",
+      "source": "Frets on Fire song pack by Muldjord (Debian: fretsonfire-songs-muldjord)",
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "label.png", "license": "license.txt", "readme": "readme.txt" }
+    },
+    {
+      "id": "muldjord-internal-degeneration",
+      "folder": "fretsonfire-songs-muldjord-2.dfsg/internal_degeneration",
+      "title": "Internal Degeneration",
+      "artist": "Muldjord",
+      "license": "cc-by-sa-3.0",
+      "credit": "\"Internal Degeneration\" composed by El Senator of Muldjord (www.muldjord.com). CC BY-SA 3.0. Hand-made chart from the same pack.",
+      "source": "Frets on Fire song pack by Muldjord (Debian: fretsonfire-songs-muldjord)",
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "label.png", "license": "license.txt", "readme": "readme.txt" }
+    },
+    {
+      "id": "muldjord-mutilated-mime",
+      "folder": "fretsonfire-songs-muldjord-2.dfsg/mutilated_mime",
+      "title": "Mutilated Mime",
+      "artist": "Muldjord",
+      "license": "cc-by-sa-3.0",
+      "credit": "\"Mutilated Mime\" composed by El Senator of Muldjord (www.muldjord.com). CC BY-SA 3.0. Hand-made chart from the same pack.",
+      "source": "Frets on Fire song pack by Muldjord (Debian: fretsonfire-songs-muldjord)",
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "cover": "label.png", "license": "license.txt", "readme": "readme.txt" }
+    },
+    {
+      "id": "sectoid-escape-from-chaosland",
+      "folder": "fretsonfire-songs-sectoid-1.dfsg/Escape from chaosland",
+      "title": "Escape from Chaosland",
+      "artist": "Sectoid",
+      "license": "mit",
+      "credit": "\"Escape from Chaosland\" composed and performed by Sectoid. Copyright (c) 2007 Sectoid, MIT License.",
+      "source": "Frets on Fire song pack by Sectoid (Debian: fretsonfire-songs-sectoid)",
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "license": "License.txt" }
+    },
+    {
+      "id": "sectoid-feelings",
+      "folder": "fretsonfire-songs-sectoid-1.dfsg/Feelings",
+      "title": "Feelings",
+      "artist": "Sectoid",
+      "license": "mit",
+      "credit": "\"Feelings\" composed and performed by Sectoid. Copyright (c) 2007 Sectoid, MIT License.",
+      "source": "Frets on Fire song pack by Sectoid (Debian: fretsonfire-songs-sectoid)",
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "license": "License.txt" }
+    },
+    {
+      "id": "sectoid-metal-madness",
+      "folder": "fretsonfire-songs-sectoid-1.dfsg/Metal madness",
+      "title": "Metal Madness",
+      "artist": "Sectoid",
+      "license": "mit",
+      "credit": "\"Metal Madness\" composed and performed by Sectoid. Copyright (c) 2007 Sectoid, MIT License.",
+      "source": "Frets on Fire song pack by Sectoid (Debian: fretsonfire-songs-sectoid)",
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "license": "License.txt" }
+    },
+    {
+      "id": "sectoid-war-of-freedom",
+      "folder": "fretsonfire-songs-sectoid-1.dfsg/War of freedom",
+      "title": "War of Freedom",
+      "artist": "Sectoid",
+      "license": "mit",
+      "credit": "\"War of Freedom\" composed and performed by Sectoid. Copyright (c) 2007 Sectoid, MIT License.",
+      "source": "Frets on Fire song pack by Sectoid (Debian: fretsonfire-songs-sectoid)",
+      "files": { "song": "song.ogg", "guitar": "guitar.ogg", "chart": "notes.mid", "license": "License.txt" }
+    }
+  ]
+}

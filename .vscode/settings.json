@@ -1,0 +1,9 @@
+{
+  "dotnet.defaultSolution": "game/Riffover.sln",
+  "python.defaultInterpreterPath": "${workspaceFolder}/tools/learn/.venv/Scripts/python.exe",
+  "files.exclude": {
+    "**/.godot": true,
+    "**/bin": true,
+    "**/obj": true
+  }
+}

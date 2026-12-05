@@ -1,0 +1,196 @@
+using System;
+using System.Linq;
+using Godot;
+using Riffover.Charts;
+using Riffover.Game;
+using Riffover.UI;
+
+namespace Riffover;
+
+/// <summary>
+/// Part select, between picking a song and playing it: an instrument, then a difficulty. Each
+/// song can be played on any part; the last pick is offered first next time. It's per player
+/// (<see cref="PlayerSlot"/>), so more seats can each pick their own later.
+/// </summary>
+public partial class Main
+{
+    private SongEntry? _partSong;
+    private Phase _partReturn = Phase.Setlist;
+    private int _partStep; // 0 instrument, 1 difficulty
+    private int _partInstrument;
+    private int _partDifficulty;
+
+    /// <summary>Ask player 1 for their part in a song, then start it. Back returns to <paramref name="from"/>.</summary>
+    private void EnterPartSelect(SongEntry song, Phase from)
+    {
+        _partSong = song;
+        _partReturn = from;
+        _partStep = 0;
+        _partInstrument = (int)MyPart.Instrument;
+        _partDifficulty = (int)MyPart.Difficulty;
+        _phase = Phase.Part;
+        GD.Print($"[flow] part select for {song.TrackKey} (last {MyPart})");
+    }
+
+    private void PartNav(int delta)
+    {
+        if (_partStep == 0)
+        {
+            var next = Math.Clamp(_partInstrument + Math.Sign(delta), 0, Instruments.All.Count - 1);
+            if (next != _partInstrument)
+            {
+                _partInstrument = next;
+                _crowd.MenuMove();
+            }
+        }
+        else
+        {
+            var next = Math.Clamp(_partDifficulty + Math.Sign(delta), 0, 3);
+            if (next != _partDifficulty)
+            {
+                _partDifficulty = next;
+                _crowd.MenuMove();
+            }
+        }
+    }
+
+    private void PartConfirm()
+    {
+        if (_partSong == null)
+        {
+            return;
+        }
+
+        var info = Instruments.All[_partInstrument];
+        if (_partStep == 0)
+        {
+            var state = Instruments.StateOf(_partSong, info.Instrument);
+            if (state != PartState.Ready)
+            {
+                _crowd.MenuBack();
+                var (title, why) = Instruments.Explain(state, info);
+                Toast($"{info.Name}: {title.ToLowerInvariant()}", why);
+                return;
+            }
+
+            _crowd.MenuConfirm();
+            _partStep = 1;
+            _partDifficulty = info.Instrument == MyPart.Instrument
+                ? (int)MyPart.Difficulty
+                : (int)_settings.DifficultyOf(info.Instrument);
+            return;
+        }
+
+        _crowd.MenuConfirm();
+        SetPart(new Part(info.Instrument, (Difficulty)_partDifficulty));
+        var song = _partSong;
+        _partSong = null;
+        StartSong(song);
+    }
+
+    private void PartBack()
+    {
+        _crowd.MenuBack();
+        if (_partStep == 1)
+        {
+            _partStep = 0;
+            return;
+        }
+
+        _partSong = null;
+        _phase = _partReturn;
+    }
+
+    /// <summary>Mouse on part select: hovering a choice selects it, clicking picks it.</summary>
+    private void PartPointer(UiEvent e)
+    {
+        var row = e.Index >= 100;
+        if (row != (_partStep == 1))
+        {
+            // The one instrument card shown beside the difficulties: clicking it goes back to change it.
+            if (e.Kind == UiKind.PartActivate && !row)
+            {
+                PartBack();
+            }
+
+            return;
+        }
+
+        var i = row ? e.Index - 100 : e.Index;
+        var current = row ? _partDifficulty : _partInstrument;
+        if (i != current)
+        {
+            PartNav(i - current);
+            if (row)
+            {
+                _partDifficulty = i;
+            }
+            else
+            {
+                _partInstrument = i;
+            }
+        }
+
+        if (e.Kind == UiKind.PartActivate)
+        {
+            PartConfirm();
+        }
+    }
+
+    /// <summary>
+    /// A downloaded song plays in the game's own player, straight away. Anything else plays now if
+    /// the music app is on it, else it's cued there first.
+    /// </summary>
+    private void StartSong(SongEntry song)
+    {
+        if (CatalogSongFor(song.TrackKey) is { } downloaded)
+        {
+            if (ActivateLocal(downloaded))
+            {
+                BeginIntro(_bridge.Current);
+            }
+
+            return;
+        }
+
+        DeactivateLocal();
+        var snap = _bridge.Current;
+        if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == song.TrackKey && Settled)
+        {
+            BeginIntro(snap);
+        }
+        else
+        {
+            BeginCue(song);
+        }
+    }
+
+    private void BuildPart(HudModel m)
+    {
+        var song = _partSong;
+        m.PartPlayer = Player1.Label;
+        m.PartStep = _partStep;
+        m.PartIndex = _partInstrument;
+        m.PartDifficulty = _partDifficulty;
+        m.Title = song?.Title ?? "";
+        m.Artist = song?.Artist ?? "";
+        m.PartCards = Instruments.All.Select(info =>
+        {
+            var state = song == null ? PartState.NotInChart : Instruments.StateOf(song, info.Instrument);
+            var (ribbon, why) = Instruments.Explain(state, info);
+            var best = state == PartState.Ready ? _scores.Top(song!.TrackKey, info.Instrument) : null;
+            var line = state != PartState.Ready ? ""
+                : best == null ? "NOT PLAYED YET"
+                : $"BEST {best.Value.Best.Score:N0} · {best.Value.Best.AccuracyPct}% ON {best.Value.Difficulty.ToString().ToUpperInvariant()}";
+            return new PartCard(info.Name, info.Blurb, state == PartState.Ready, why, line, ribbon, state == PartState.ComingSoon);
+        }).ToList();
+
+        var instrument = Instruments.All[_partInstrument].Instrument;
+        var counts = song?.NotesFor(instrument) ?? new int[4];
+        m.PartRows = Enum.GetValues<Difficulty>().Select(d =>
+        {
+            var b = song == null ? null : _scores.Get(song.TrackKey, instrument, d);
+            return new PartRow(d.ToString(), counts[(int)d], b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%");
+        }).ToList();
+    }
+}

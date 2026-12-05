@@ -1,0 +1,58 @@
+# Godot: github/gitignore Godot.gitignore, plus our extras. Commit *.import and *.uid files
+# (since Godot 4.4, .uid files keep resource references stable). export_presets.cfg is safe to
+# commit on Godot 4.1+: credentials go to the ignored export_credentials.cfg.
+
+# Godot 4.2+ specific ignores
+~*.dll
+
+# Godot 4+ specific ignores
+.godot/
+.nomedia
+
+# Godot-specific ignores
+.import/
+export.cfg
+export_credentials.cfg
+*.tmp
+
+# Imported translations (automatically generated from CSV files)
+*.translation
+
+# Mono-specific ignores
+.mono/
+data_*/
+mono_crash.*.json
+
+# Export outputs
+*.exe
+# Uncomment if your project does not version PCK files as runtime dependencies.
+# *.pck
+
+/game/android/
+/build/
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local test audio / generated charts (game assets in game/assets/ are fine to commit)
+tools/learn/*.wav
+/out/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+
+# Dev builds (CI writes build_info.json; exports and installers land in build/)
+/build/
+game/build_info.json

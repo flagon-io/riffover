@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using Riffover.Charts;
+
+namespace Riffover.Game;
+
+/// <summary>What one player plays in a song: an instrument at a difficulty.</summary>
+public readonly record struct Part(Instrument Instrument, Difficulty Difficulty)
+{
+    public override string ToString() => $"{Instrument} {Difficulty}";
+}
+
+/// <summary>How an instrument shows up in the game.</summary>
+/// <param name="Playable">The game can chart and play it today.</param>
+/// <param name="Soon">Shown, but locked behind a "coming soon" ribbon with this line.</param>
+/// <param name="ChartedSince">
+/// The charter version (<see cref="Charts.GeneratorInfo.Version"/>) that first wrote this part.
+/// Generated charts from before it can't have it, so the part is offered as a re-learn instead.
+/// </param>
+public sealed record InstrumentInfo(Instrument Instrument, string Name, string Blurb, bool Playable = true, string? Soon = null, string ChartedSince = "1.0.0");
+
+/// <summary>Whether a song's chart can be played on an instrument, and if not, why.</summary>
+public enum PartState
+{
+    /// <summary>The chart has notes for it.</summary>
+    Ready,
+
+    /// <summary>The game can't play this instrument yet.</summary>
+    ComingSoon,
+
+    /// <summary>The chart was generated before the charter wrote this part: re-learning adds it.</summary>
+    ChartTooOld,
+
+    /// <summary>A current chart without it (nothing was heard for it, or a hand-made chart left it out).</summary>
+    NotInChart,
+}
+
+public static class Instruments
+{
+    public static readonly IReadOnlyList<InstrumentInfo> All = new[]
+    {
+        new InstrumentInfo(Instrument.Guitar, "Guitar", "Frets and strum, on a guitar controller or the keyboard."),
+        new InstrumentInfo(Instrument.Drums, "Drums", "Four pads and a kick. On the keyboard: D F J K and Space. Drum kits are coming.", ChartedSince: "1.1.0"),
+        new InstrumentInfo(Instrument.Vocals, "Vocals", "Sing along on a microphone, scored on pitch.", Playable: false,
+            Soon: "Microphones are coming."),
+    };
+
+    public static InstrumentInfo Info(Instrument instrument) => All[(int)instrument];
+
+    /// <summary>
+    /// Can this song be played on this instrument? The one check every path into a song goes
+    /// through (part select, play again, the intro), so a chart missing a part never starts with
+    /// an empty highway, whatever version of the game or charter made it.
+    /// </summary>
+    public static PartState StateOf(Charts.SongEntry song, Instrument instrument)
+    {
+        var info = Info(instrument);
+        if (!info.Playable)
+        {
+            return PartState.ComingSoon;
+        }
+
+        if (song.Has(instrument))
+        {
+            return PartState.Ready;
+        }
+
+        var p = song.Provenance;
+        if (p == null)
+        {
+            return PartState.ChartTooOld; // from before charts recorded their charter: generated, and old
+        }
+
+        if (p.Origin == Charts.ChartOrigin.Generated && p.Generator is { } g
+            && (!System.Version.TryParse(g.Version, out var made) || !System.Version.TryParse(info.ChartedSince, out var since) || made < since))
+        {
+            return PartState.ChartTooOld;
+        }
+
+        return PartState.NotInChart;
+    }
+
+    /// <summary>What to tell the player about a part they can't play on this song.</summary>
+    public static (string Short, string Long) Explain(PartState state, InstrumentInfo info) => state switch
+    {
+        PartState.ComingSoon => ("COMING SOON", info.Soon ?? $"{info.Name} is coming."),
+        PartState.ChartTooOld => ("RE-LEARN TO ADD", $"This song was charted before Riffover charted {info.Name.ToLowerInvariant()}. Re-learn it (F5 in the setlist) to add the part; your scores stay."),
+        PartState.NotInChart => ("NOT IN THIS CHART", $"This chart has no {info.Name.ToLowerInvariant()} part."),
+        _ => ("", ""),
+    };
+}
+
+/// <summary>
+/// One seat in a session: who's playing which part. A session has one today, but everything
+/// per-player (part, judge, input, score) hangs off a slot, so local or online multiplayer can
+/// add more without reworking the song flow.
+/// </summary>
+public sealed class PlayerSlot
+{
+    public PlayerSlot(int index, Part part)
+    {
+        Index = index;
+        Part = part;
+    }
+
+    public int Index { get; }
+
+    public Part Part { get; set; }
+
+    public string Label => $"Player {Index + 1}";
+}

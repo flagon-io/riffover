@@ -1,0 +1,50 @@
+export const site = {
+  name: "Riffover",
+  url: "https://www.riffover.com",
+  /**
+   * Where the site links to the REST API. Production: api.riffover.com, which next.config.ts rewrites to this
+   * app's /api. Anywhere else (localhost, Vercel previews) the same app answers at /api.
+   */
+  api: process.env.VERCEL_ENV === "production" ? "https://api.riffover.com" : "/api",
+  repo: "https://github.com/flagon-io/riffover",
+  title: "Riffover: play along to any song on your PC",
+  tagline: "Play along to any song on your PC.",
+  /**
+   * Where players get the game. The Windows downloads come from the rolling development build, which
+   * .github/workflows/dev-build.yml republishes whenever a build is cut by hand; the download page reads its
+   * manifest (lib/builds.ts) for the links, build number and date. Steam: null until the store page
+   * is live, and the site shows "coming soon".
+   */
+  downloads: {
+    manifest: "https://github.com/flagon-io/riffover/releases/download/dev/latest.json",
+    builds: "https://github.com/flagon-io/riffover/releases/tag/dev",
+    steam: null as string | null,
+  },
+  description:
+    "Riffover turns whatever's playing in your music app into a rhythm game. It learns a song in one listen, then puts you on stage with a crowd, a count-in and a note highway. Play on your keyboard or a controller.",
+};
+
+/** Every page, for the footer and the sitemap. */
+export const pages = [
+  { href: "/how-it-works", label: "How it works" },
+  { href: "/features", label: "Features" },
+  { href: "/shop", label: "Shop" },
+  { href: "/faq", label: "FAQ" },
+  { href: "/download", label: "Download" },
+  { href: "/changelog", label: "Changelog" },
+] as const;
+
+/** The top bar's links, in the order a visitor decides: what it is, what it does, what to play it with,
+ * what's left to ask. Download isn't here: it's the bar's gold button. The changelog is linked from the download page and footer. */
+export const navPages = pages.filter((p) => p.href !== "/download" && p.href !== "/changelog");
+
+/** Fret colors, shared by the 3D stage, the logo and the UI accents. Order is lane 0 → 4. */
+export const lanes = {
+  green: "#3ddc84",
+  red: "#ff4d5e",
+  yellow: "#ffd43b",
+  blue: "#4dabf7",
+  orange: "#ff922b",
+} as const;
+
+export const laneColors = [lanes.green, lanes.red, lanes.yellow, lanes.blue, lanes.orange] as const;

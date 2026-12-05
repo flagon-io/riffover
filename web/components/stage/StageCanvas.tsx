@@ -1,0 +1,122 @@
+"use client";
+
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Bloom, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { BlendFunction, ToneMappingMode } from "postprocessing";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Scene, { type Variant } from "./Scene";
+import { useMediaQuery } from "./useMediaQuery";
+import { Song } from "./song";
+
+export type StageCanvasProps = {
+  variant: Variant;
+  /** Receives the song so an HTML overlay (the HUD) can read score and streak. */
+  onSong?: (song: Song) => void;
+  onReady?: () => void;
+};
+
+/** A moment in the loop with plenty happening, used as the still frame for reduced motion. */
+const STILL_AT = 9.35;
+
+export default function StageCanvas({ variant, onSong, onReady }: StageCanvasProps) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [song] = useState(() => new Song(variant === "hero" ? 0 : 4));
+  const [visible, setVisible] = useState(false);
+  // three.js builds the scene and compiles its shaders on mount, which holds the main thread for a
+  // while on a phone. Mount only once the stage is near the viewport, and then when the browser is
+  // idle, so it doesn't land on top of the hero's intro or a scroll.
+  const [mounted, setMounted] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const onSlow = useCallback(() => setSlow(true), []);
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const small = useMediaQuery("(max-width: 768px), (pointer: coarse)");
+  // The in-card game view is small: a lighter crowd and resolution keep it cheap next to the hero.
+  const lite = small || variant === "game";
+
+  useEffect(() => {
+    onSong?.(song);
+  }, [onSong, song]);
+
+  useEffect(() => {
+    if (reduced) song.seek(STILL_AT);
+  }, [reduced, song]);
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: "100px" });
+    io.observe(el);
+    let idle = 0;
+    const near = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        near.disconnect();
+        const mount = () => setMounted(true);
+        idle = typeof requestIdleCallback === "function" ? requestIdleCallback(mount, { timeout: 1200 }) : window.setTimeout(mount, 200);
+      },
+      { rootMargin: "75% 0px" },
+    );
+    near.observe(el);
+    const onVis = () => {
+      const r = el.getBoundingClientRect();
+      setVisible(!document.hidden && r.bottom > 0 && r.top < window.innerHeight);
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      io.disconnect();
+      near.disconnect();
+      if (typeof cancelIdleCallback === "function") cancelIdleCallback(idle);
+      else window.clearTimeout(idle);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
+  return (
+    <div ref={wrap} className="absolute inset-0" aria-hidden="true">
+      {mounted && (
+      <Canvas
+        frameloop={reduced ? "demand" : visible ? "always" : "never"}
+        dpr={lite ? (slow ? 1 : [1, 1.25]) : [1, 1.75]}
+        gl={{ antialias: false, powerPreference: "high-performance", alpha: false, stencil: false }}
+        camera={{ position: [0, 4.3, 8.2], fov: 48, near: 0.1, far: 80 }}
+      >
+        <Scene song={song} variant={variant} lite={lite} />
+        {/* Fade in once frames are actually coming (shaders compiled), not when the context is created. */}
+        <ReadyAfter frames={reduced ? 1 : 3} onReady={onReady} />
+        {lite && !slow && <FrameRateWatch onSlow={onSlow} />}
+        {/* No MSAA: mipmap bloom on a multisampled half-float target renders black on some GPUs. SMAA instead. */}
+        <EffectComposer multisampling={0}>
+          <Bloom mipmapBlur intensity={0.75} luminanceThreshold={1.0} luminanceSmoothing={0.2} radius={0.65} />
+          <Vignette offset={0.22} darkness={0.85} />
+          <Noise opacity={0.05} blendFunction={BlendFunction.OVERLAY} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          <SMAA />
+        </EffectComposer>
+      </Canvas>
+      )}
+    </div>
+  );
+}
+
+function ReadyAfter({ frames, onReady }: { frames: number; onReady?: () => void }) {
+  const n = useRef(0);
+  useFrame(() => {
+    if (++n.current === frames) onReady?.();
+  });
+  return null;
+}
+
+/** Phones: if the stage can't hold ~40fps at its pixel ratio, StageCanvas drops it to 1x. */
+function FrameRateWatch({ onSlow }: { onSlow: () => void }) {
+  const t = useRef({ frames: 0, sum: 0, done: false });
+  useFrame((_, dt) => {
+    const s = t.current;
+    if (s.done || dt > 0.25) return; // skip the first frame after a pause
+    if (++s.frames <= 30) return; // let shader compilation and warm-up pass
+    s.sum += dt;
+    if (s.frames < 150) return;
+    s.done = true;
+    if (s.sum / (s.frames - 30) > 1 / 40) onSlow();
+  });
+  return null;
+}

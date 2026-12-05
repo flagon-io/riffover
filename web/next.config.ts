@@ -1,0 +1,50 @@
+import path from "node:path";
+import type { NextConfig } from "next";
+
+/** api.riffover.com (and api.localhost in dev) is this same app, rooted at /api. */
+const apiHost = [{ type: "host" as const, value: "api\..+" }];
+/** The site's own hosts, where /api redirects to the API host so it has one address. */
+const siteHost = [{ type: "host" as const, value: "(www\.)?riffover\.com" }];
+
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+  reactCompiler: true,
+  poweredByHeader: false,
+  // Next's own trailing-slash redirect answers with a text body. The API must only ever answer JSON (a
+  // trailing slash there is a JSON 404, per "no trailing slash"), so the site's redirect is a rule below.
+  skipTrailingSlashRedirect: true,
+  async rewrites() {
+    return {
+      beforeFiles: [
+        // Rules apply in turn to the rewritten path, so the catch-all goes first: after it, "/api/…"
+        // can't match "/" again (and the other order would turn "/" into "/api/api").
+        { source: "/:path+", has: apiHost, destination: "/api/:path+" },
+        { source: "/", has: apiHost, destination: "/api" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
+  async redirects() {
+    return [
+      { source: "/:path+/", missing: apiHost, destination: "/:path+", permanent: true },
+      { source: "/api", has: siteHost, destination: "https://api.riffover.com", permanent: true },
+      { source: "/api/:path+", has: siteHost, destination: "https://api.riffover.com/:path+", permanent: true },
+    ];
+  },
+  turbopack: {
+    // Pin the workspace root to this app. Without it, Next walks up looking for lockfiles and
+    // warns about any it finds above the repo. (After changing root, delete .next: a stale
+    // Turbopack cache from the old root breaks prerendering with "useContext of null".)
+    root: path.join(__dirname),
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;

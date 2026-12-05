@@ -1,0 +1,88 @@
+# Chart evaluation
+
+Scores the game's charter against songs that come with **hand-made charts**, so changes to how notes are placed can be measured instead of eyeballed.
+
+It compiles in the charter sources from `game/src/Charts/Learn` (the same code the game ships), so it measures exactly what players get.
+
+## What it does
+
+For each song folder it:
+
+1. Mixes every `.ogg` stem (song, guitar, rhythm and so on) to mono, the way a player hears the song.
+2. Runs `ChartGenerator.Analyze` and `BuildChart`.
+3. Reads the hand-made `notes.mid`.
+4. Compares the two, per difficulty.
+
+The analysis (the slow, listening half) is cached per song in `bin/.../analysis-cache`. Changing the charting rules and running again takes a few seconds; `--fresh` re-analyzes.
+
+## Songs
+
+Any folder of songs in the Frets on Fire / Guitar Hero layout works: one folder per song, with `notes.mid` and `.ogg` audio. `notes.mid` notes 60–64 are Easy, 72–76 Medium, 84–88 Hard and 96–100 Expert, green to orange.
+
+We use the two freely licensed Frets on Fire song packs from Debian:
+
+| Pack | Songs | License |
+| --- | --- | --- |
+| `fretsonfire-songs-muldjord` | Armygeddon, Chaos God, Internal Degeneration, Mutilated Mime | CC BY-SA 3.0, by Muldjord |
+| `fretsonfire-songs-sectoid` | Escape from Chaosland, Feelings, Metal Madness, War of Freedom | MIT (Expat), © 2007 Sectoid |
+
+Download the `.orig.tar.gz` sources from [packages.debian.org](https://packages.debian.org/source/sid/fretsonfire-songs-muldjord) (and the `-sectoid` equivalent), and unpack them anywhere outside the repository. The songs aren't committed here.
+
+## Run
+
+```sh
+dotnet run --project tools/eval -c Release -- <songs folder>
+```
+
+| Option | What it does |
+| --- | --- |
+| `--song=name` | Only songs whose folder name contains this |
+| `--diff=expert` | Only one difficulty |
+| `--stats` | Note spacing in beats, notes per second, sustain share and lane spread: hand-made vs ours |
+| `--detail` | Timeline of the first 40 s, hand-made vs ours, lanes as GRYBO |
+| `--pitch` | Whether the analysis' pitch moves with the hand-made lanes |
+| `--stem=guitar` | Analyze one stem alone (an upper bound: a perfectly separated part) |
+| `--fresh` | Ignore the analysis cache |
+| `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
+| `--spec=easy:0:0:0.9:0.26:3` | Override one difficulty: `name:maxLevel:minStrengthPct:minGapBeats:minGapSec:lanes` |
+
+## The numbers
+
+| Column | Meaning |
+| --- | --- |
+| `ref`, `ours` | Note events (a chord counts once) |
+| `dens` | ours ÷ hand-made count |
+| `P`, `R`, `F1` | Precision, recall and F1 of our notes within ±60 ms of a hand-made note |
+| `F1*` | The same within ±120 ms |
+| `off ms` | Median timing of matched notes, ours minus hand-made |
+| `lane` | Matched notes on the same lane (0.2 is chance) |
+| `contour` | Consecutive matched notes moving the same way, up, down or same (about 0.33 is chance) |
+| `chord r/o`, `sus r/o` | Share of chords and sustains, hand-made / ours |
+
+Hand-made charts are one charter's taste, not ground truth. Use the numbers to catch regressions and find what's systematically off, not to chase a perfect score.
+
+## Where it stands (generator 1.2.0)
+
+Mean over the 8 songs:
+
+| | Before (1.1.0) | 1.2.0 |
+| --- | --- | --- |
+| Overall F1 (±60 ms) | 0.37 | 0.50 |
+| Overall F1* (±120 ms) | 0.45 | 0.60 |
+| Tempo right (not half) | 6 of 8 | 8 of 8 |
+| Easy density | 0.28× | 0.57× |
+| Expert density | 0.64× | 1.23× |
+
+What changed, found with this harness:
+
+- **Tempo octave.** Fast songs were heard at half tempo. When the off-beats are as busy and loud as the beats, or there are more than about 3 onsets per slow beat, the beat grid is doubled.
+- **Missed notes.** Onset peaks were scaled by the single loudest frame, so in a dense mix most notes fell under the threshold. They're now scaled by the 98th percentile.
+- **Late notes.** Notes landed 20–45 ms late. The onset envelope peaks after the attack, so 30 ms is now subtracted before snapping to the grid.
+- **Spacing in beats.** Minimum gaps were in seconds, which banned quarter notes on easy in any song over 133 BPM. They're now in beats, with a floor in seconds.
+- **Layered difficulties.** Each difficulty keeps the easier one's notes and adds to them.
+
+Still weak, and the next things to work on:
+
+- **Lanes are close to chance.** The pitch we read at each onset barely follows the guitar. It's mostly the bass or a held chord. Even the isolated guitar stem agrees with the hand-made lanes only about 60% of the time. Better pitch (source separation, or tracking the lead line) is the big open problem.
+- **No chords.** Hand-made charts use them on accents. We never place them.
+- **Precision on easy and medium.** We pick the strongest onsets, but those are often drums, not the guitar part.

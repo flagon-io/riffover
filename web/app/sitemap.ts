@@ -1,0 +1,11 @@
+import type { MetadataRoute } from "next";
+import { categories } from "@/lib/shop";
+import { pages, site } from "@/lib/site";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
+    { url: site.url, changeFrequency: "weekly", priority: 1 },
+    ...pages.map((p) => ({ url: `${site.url}${p.href}`, changeFrequency: "monthly" as const, priority: 0.7 })),
+    ...categories.map((c) => ({ url: `${site.url}${c.href}`, changeFrequency: "weekly" as const, priority: 0.6 })),
+  ];
+}

@@ -1,0 +1,210 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Godot;
+using Riffover.Charts;
+
+namespace Riffover.Game;
+
+public enum BindingKind
+{
+    Button,
+    Axis,
+}
+
+/// <summary>A joypad input: a button index, or an axis pushed past a threshold in one direction.</summary>
+public sealed class JoyBinding
+{
+    public BindingKind Kind { get; set; }
+    public int Index { get; set; }
+
+    /// <summary>For axes: +1 or -1.</summary>
+    public int Sign { get; set; } = 1;
+
+    public static JoyBinding Button(int index) => new() { Kind = BindingKind.Button, Index = index };
+
+    public static JoyBinding Axis(int index, int sign) => new() { Kind = BindingKind.Axis, Index = index, Sign = sign };
+
+    public override string ToString() => Kind == BindingKind.Button ? $"btn {Index}" : $"axis {Index}{(Sign > 0 ? "+" : "-")}";
+}
+
+public sealed class GuitarBindings
+{
+    /// <summary>
+    /// Defaults match Xbox 360-style guitars through XInput:
+    /// green=A, red=B, yellow=Y, blue=X, orange=LB, strum=d-pad up/down.
+    /// Anything else: press B on the title screen to run the binding wizard.
+    /// </summary>
+    public List<JoyBinding> Frets { get; set; } = new()
+    {
+        JoyBinding.Button((int)JoyButton.A),
+        JoyBinding.Button((int)JoyButton.B),
+        JoyBinding.Button((int)JoyButton.Y),
+        JoyBinding.Button((int)JoyButton.X),
+        JoyBinding.Button((int)JoyButton.LeftShoulder),
+    };
+
+    public List<JoyBinding> Strum { get; set; } = new()
+    {
+        JoyBinding.Button((int)JoyButton.DpadUp),
+        JoyBinding.Button((int)JoyButton.DpadDown),
+    };
+}
+
+/// <summary>Persisted to user://settings.json.</summary>
+public sealed class Settings
+{
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    private static string FilePath => ProjectSettings.GlobalizePath("user://settings.json");
+
+    /// <summary>
+    /// How late the audio reaches your ears relative to the position your music app reports,
+    /// in ms. Raise it if notes feel early (Bluetooth headphones: try 150-250).
+    /// </summary>
+    public double AudioOffsetMs { get; set; }
+
+    /// <summary>
+    /// How long a music app takes to actually start audio after we tell it to play. The default
+    /// for any app without its own value in <see cref="PlayLatencyByApp"/>.
+    /// </summary>
+    public double PlayLatencyMs { get; set; } = 150;
+
+    /// <summary>Per-app start delays, keyed by <see cref="Bridge.PlayerApps.Key"/> (the app's exe or package name, lowercased).</summary>
+    public Dictionary<string, double> PlayLatencyByApp { get; set; } = new();
+
+    /// <summary>
+    /// Follow only this app's media session (its SourceAppUserModelId), or null to follow
+    /// whatever Windows considers the current session.
+    /// </summary>
+    public string? PinnedPlayerAppId { get; set; }
+
+    /// <summary>The last guitar difficulty picked (the default the next time).</summary>
+    public Difficulty Difficulty { get; set; } = Difficulty.Medium;
+
+    /// <summary>
+    /// The last instrument picked, by its chart key ("drums"). Kept as text so a settings file
+    /// from a newer build, naming an instrument this one doesn't know, still loads.
+    /// </summary>
+    [JsonPropertyName("instrument")]
+    public string InstrumentKey { get; set; } = Chart.Key(Instrument.Guitar);
+
+    [JsonIgnore]
+    public Instrument Instrument
+    {
+        get => Enum.TryParse<Instrument>(InstrumentKey, ignoreCase: true, out var i) ? i : Instrument.Guitar;
+        set => InstrumentKey = Chart.Key(value);
+    }
+
+    /// <summary>The last difficulty picked on each instrument other than guitar, by chart key (unknown keys are kept).</summary>
+    public Dictionary<string, Difficulty> PartDifficulty { get; set; } = new();
+
+    public Difficulty DifficultyOf(Instrument instrument) =>
+        instrument == Instrument.Guitar ? Difficulty : PartDifficulty.GetValueOrDefault(Chart.Key(instrument), Difficulty.Medium);
+
+    /// <summary>The part offered first: the last one played.</summary>
+    public Part LastPart => new(Instrument, DifficultyOf(Instrument));
+
+    /// <summary>Remember a pick as the default for next time, and save.</summary>
+    public void Remember(Part part)
+    {
+        Instrument = part.Instrument;
+        if (part.Instrument == Instrument.Guitar)
+        {
+            Difficulty = part.Difficulty;
+        }
+        else
+        {
+            PartDifficulty[Chart.Key(part.Instrument)] = part.Difficulty;
+        }
+
+        Save();
+    }
+
+    public float CrowdVolumeDb { get; set; } = -4f;
+
+    /// <summary>
+    /// DEV FLAG, not shown in the settings menu. Off (the default): the learn pass's audio stays
+    /// in memory and is discarded; nothing is written. On: each pass's audio is also saved as a
+    /// WAV under %TEMP%\Riffover\recordings (local only), for debugging the chart generator. Set "keepRecordings": true in
+    /// user://settings.json by hand.
+    /// </summary>
+    public bool KeepRecordings { get; set; }
+
+    /// <summary>
+    /// Keyboard default: pressing a fret key hits the note (no strum needed).
+    /// Guitars always require a strum. Toggle with T.
+    /// </summary>
+    public bool KeyboardTapMode { get; set; } = true;
+
+    public GuitarBindings Guitar { get; set; } = new();
+
+    public Leniency Leniency { get; set; } = Leniency.Standard;
+
+    /// <summary>Short click/clunk sounds on misses and overstrums.</summary>
+    public bool MissSounds { get; set; } = true;
+
+    /// <summary>The start delay for an app (by <see cref="Bridge.PlayerApps.Key"/>), or the default.</summary>
+    public double PlayLatencyFor(string appKey) =>
+        appKey.Length > 0 && PlayLatencyByApp.TryGetValue(appKey, out var ms) ? ms : PlayLatencyMs;
+
+    /// <summary>Sets the start delay for one app, or the default when no app is known.</summary>
+    public void SetPlayLatency(string appKey, double ms)
+    {
+        if (appKey.Length == 0)
+        {
+            PlayLatencyMs = ms;
+        }
+        else
+        {
+            PlayLatencyByApp[appKey] = ms;
+        }
+    }
+
+    public static Settings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+            {
+                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Keep the unreadable file (guitar bindings and all) instead of overwriting it on the next save.
+            var backup = $"{FilePath}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}";
+            try
+            {
+                File.Copy(FilePath, backup, overwrite: false);
+            }
+            catch
+            {
+                // best effort
+            }
+
+            GD.PrintErr($"Settings unreadable, using defaults (old file kept as {Path.GetFileName(backup)}): {ex.Message}");
+        }
+
+        return new Settings();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"Couldn't save settings: {ex.Message}");
+        }
+    }
+}

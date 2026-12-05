@@ -1,0 +1,981 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Riffover.Bridge;
+using Riffover.Charts;
+using Riffover.Game;
+using Riffover.UI;
+
+namespace Riffover;
+
+/// <summary>
+/// Menus: main, setlist, settings, waiting for the music app, pause and results.
+///
+/// The same actions from every input: keyboard (arrows, Enter, Esc), guitar (strum up/down to
+/// move, green to pick, red to go back, yellow/blue to change a value) and mouse (hover, click,
+/// wheel). Selection is kept per screen by entry id, so it survives the list changing.
+/// </summary>
+public partial class Main
+{
+    private sealed record MenuEntry(string Id, MenuItem Item, Action? Activate = null, Action<int>? Adjust = null);
+
+    private readonly Dictionary<Phase, string> _menuSel = new();
+    private List<MenuEntry> _entries = new();
+    private bool _showDebug;
+    private int _timingFixMs;
+
+    // Setlist
+    private enum SortMode
+    {
+        Recent,
+        Title,
+        Artist,
+    }
+
+    private List<SongEntry> _filtered = new();
+    private int _setIndex;
+    private int _setTop;
+    private string _query = "";
+    private SortMode _sort = SortMode.Recent;
+    private string _forgetArmed = "";
+    private const int SetlistVisible = 7;
+
+    // Cue (waiting for the music app to play the picked song)
+    private SongEntry? _cueSong;
+    private bool _cueRelearn;
+    private string _cueApp = "";
+
+    // Hit feedback
+    private string _judgeText = "", _judgeSub = "";
+    private Color _judgeColor = Colors.White;
+    private int _judgeSerial;
+    private string _bannerText = "";
+    private int _bannerSerial;
+
+    private void ShowJudgement(string text, string sub, Color color)
+    {
+        _judgeText = text;
+        _judgeSub = sub;
+        _judgeColor = color;
+        _judgeSerial++;
+    }
+
+    /// <summary>A song or artist name cut to fit in a sentence: streams and bootlegs can have very long ones.</summary>
+    private static string Short(string s, int max = 30) => s.Length <= max ? s : s[..(max - 1)].TrimEnd() + "…";
+
+    private void Banner(string text)
+    {
+        _bannerText = text;
+        _bannerSerial++;
+    }
+
+    // --- Entries -------------------------------------------------------------
+
+    private List<MenuEntry> BuildEntries(MediaSnapshot snap) => _phase switch
+    {
+        Phase.Menu => MainMenu(snap),
+        Phase.Settings => SettingsMenu(),
+        Phase.Paused => PauseMenu(),
+        Phase.Results => ResultsMenu(),
+        _ => new List<MenuEntry>(),
+    };
+
+    private List<MenuEntry> MainMenu(MediaSnapshot snap)
+    {
+        var list = new List<MenuEntry>();
+        if (PinnedMissing)
+        {
+            // First entry, so it's selected: one press of Enter (or green, or a click) un-pins.
+            list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP", "AUTO",
+                $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
+        }
+
+        if (snap.HasTrack)
+        {
+            var learned = _learnedKeys.Contains(KeyOf(snap));
+            var song = $"{snap.Title} · {snap.Artist}";
+            var app = AppLabel(snap);
+            if (!snap.TimelineOk)
+            {
+                list.Add(new MenuEntry(learned ? "play" : "learn",
+                    new MenuItem(learned ? "PLAY" : "LEARN", song, $"{NoTimelineTitle(snap)}. {NoTimelineHint}", Enabled: false)));
+            }
+            else
+            {
+                list.Add(learned
+                    ? new MenuEntry("play", new MenuItem("PLAY", song, $"Pick your part, then Riffover pauses {app}, rewinds “{Short(snap.Title)}” to the top and counts you in."), () => PlayCurrent(snap))
+                    : new MenuEntry("learn", new MenuItem("LEARN", song, $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {app}'s audio), then charts it."), () => LearnCurrent(snap)));
+                if (learned)
+                {
+                    list.Add(RelearnEntry(snap));
+                }
+            }
+        }
+
+        var count = _library.Count;
+        list.Add(new MenuEntry("setlist", new MenuItem("SETLIST", count == 0 ? "empty" : $"{count} song{(count == 1 ? "" : "s")}",
+            count == 0 ? "Songs you learn or download show up here." : "Pick any song you've learned or downloaded. Learned songs start in your music app; downloaded ones play right here."), EnterSetlist));
+        list.Add(new MenuEntry("market", new MenuItem("MARKETPLACE", "FREE SONGS",
+            "Free, openly licensed songs with hand-made charts: download one and play it right here, no music app needed. Charts shared by players are coming soon."),
+            EnterMarket));
+        if (UpdateEntry() is { } update)
+        {
+            list.Add(update);
+        }
+
+        list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", "Timing, audio offset, music app, guitar, sound."), EnterSettings));
+        list.Add(new MenuEntry("quit", new MenuItem("QUIT", "", "See you at the next show."), () => GetTree().Quit()));
+        return list;
+    }
+
+    private static readonly (string Label, float Db)[] CrowdLevels =
+    {
+        ("OFF", -80f), ("25%", -16f), ("50%", -10f), ("75%", -6f), ("100%", -2f),
+    };
+
+    private int CrowdLevel()
+    {
+        var best = 0;
+        for (var i = 1; i < CrowdLevels.Length; i++)
+        {
+            if (Math.Abs(CrowdLevels[i].Db - _settings.CrowdVolumeDb) < Math.Abs(CrowdLevels[best].Db - _settings.CrowdVolumeDb))
+            {
+                best = i;
+            }
+        }
+
+        return best;
+    }
+
+    private List<MenuEntry> SettingsMenu()
+    {
+        var s = _settings;
+        void Save() => s.Save();
+        return new List<MenuEntry>
+        {
+            new("timing", new MenuItem("TIMING WINDOW", s.Leniency.ToString().ToUpperInvariant(),
+                    s.Leniency switch
+                    {
+                        Leniency.Relaxed => "±130 ms to hit a note. Forgiving: great for learning a song or laggy setups.",
+                        Leniency.Strict => "±75 ms. For when you want every note to count.",
+                        _ => "±100 ms, about like the classic guitar games.",
+                    }, Adjustable: true),
+                Adjust: d =>
+                {
+                    s.Leniency = (Leniency)Math.Clamp((int)s.Leniency + d, 0, 2);
+                    _judge.SetLeniency(s.Leniency);
+                    Save();
+                }),
+            new("offset", new MenuItem("AUDIO OFFSET", $"{s.AudioOffsetMs:+0;-0;0} MS",
+                    "Notes feel early? Raise it. Late? Lower it. Bluetooth headphones usually need 150 to 250 ms. After a song, results offer an automatic fix.", Adjustable: true),
+                Adjust: d =>
+                {
+                    s.AudioOffsetMs += d * 5;
+                    Save();
+                }),
+            new("player", new MenuItem("MUSIC APP", PlayerLabel(),
+                    "AUTO follows whatever Windows' media controls show. Pick an app to follow only that one (apps appear here once they've played something).", Adjustable: true),
+                () => CyclePlayer(1), CyclePlayer),
+            new("latency", new MenuItem(LatencyApp().Length > 0 ? $"START DELAY · {LatencyAppName().ToUpperInvariant()}" : "START DELAY",
+                    $"{s.PlayLatencyFor(LatencyApp()):0} MS",
+                    "How long your music app takes to start playing after the count-in. Raise it if the song comes in late after \"4\". Each app keeps its own value.", Adjustable: true),
+                Adjust: d =>
+                {
+                    var app = LatencyApp();
+                    s.SetPlayLatency(app, Math.Clamp(s.PlayLatencyFor(app) + d * 10, 0, 1000));
+                    Save();
+                }),
+            new("keyboard", new MenuItem("KEYBOARD PLAY", s.KeyboardTapMode ? "TAP FRETS" : "FRETS + STRUM",
+                    s.KeyboardTapMode ? "Keyboard: press A S D F G as notes arrive. Guitars always strum." : "Keyboard: hold A S D F G and strum with Enter, Space or the arrow keys, like a guitar.", Adjustable: true),
+                () => ToggleTap(), _ => ToggleTap()),
+            new("crowd", new MenuItem("CROWD", CrowdLevels[CrowdLevel()].Label, "How loud the audience is. During songs it always sits well under the music.", Adjustable: true),
+                Adjust: d =>
+                {
+                    var i = Math.Clamp(CrowdLevel() + d, 0, CrowdLevels.Length - 1);
+                    s.CrowdVolumeDb = CrowdLevels[i].Db;
+                    _crowd.VolumeDb = s.CrowdVolumeDb;
+                    Save();
+                    _crowd.Cheer();
+                }),
+            new("misses", new MenuItem("MISS SOUNDS", s.MissSounds ? "ON" : "OFF", "A soft clunk when you miss or overstrum.", Adjustable: true),
+                () => ToggleMiss(), _ => ToggleMiss()),
+            new("bind", new MenuItem("BIND GUITAR", _controls.LastInputWasGuitar ? "CONNECTED" : "", "Map your guitar's frets and strum bar. Xbox-style guitars work without this."), () =>
+            {
+                _phase = Phase.Binding;
+                _controls.BeginBinding();
+            }),
+            new("back", new MenuItem("BACK"), () => Back()),
+        };
+
+        // Start delay applies to the pinned app, else the one currently showing.
+        string LatencyApp() => PlayerApps.Key(s.PinnedPlayerAppId ?? _bridge.Current.AppId);
+        string LatencyAppName() => PlayerApps.DisplayName(s.PinnedPlayerAppId ?? _bridge.Current.AppId);
+
+        void ToggleTap()
+        {
+            s.KeyboardTapMode = !s.KeyboardTapMode;
+            Save();
+        }
+
+        void ToggleMiss()
+        {
+            s.MissSounds = !s.MissSounds;
+            Save();
+            if (s.MissSounds)
+            {
+                _crowd.Miss();
+            }
+        }
+    }
+
+    private List<MenuEntry> PauseMenu() => new()
+    {
+        new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
+        new("restart", new MenuItem("RESTART", "", "From the top."), RestartSong),
+        new("quit", new MenuItem("QUIT TO MENU", "", "Leave the stage (no score)."), () => EnterMenu("Left the stage", "")),
+    };
+
+    private List<MenuEntry> ResultsMenu()
+    {
+        var list = new List<MenuEntry>();
+        if (_timingFixMs != 0)
+        {
+            list.Add(new MenuEntry("fix", new MenuItem("FIX MY TIMING", $"{_timingFixMs:+0;-0} MS", ""), () =>
+            {
+                _settings.AudioOffsetMs += _timingFixMs;
+                _settings.Save();
+                Toast($"Audio offset now {_settings.AudioOffsetMs:+0;-0;0} ms", "Notes are shifted to match how you play.");
+                _timingFixMs = 0;
+                _menuSel[Phase.Results] = "again";
+            }));
+        }
+
+        list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", $"{MyPart.Instrument} {MyPart.Difficulty}".ToUpperInvariant()), RestartSong));
+        if (_library.FirstOrDefault(s => s.TrackKey == _songKey) is { } played)
+        {
+            list.Add(new MenuEntry("part", new MenuItem("CHANGE PART", "", "Same song, another instrument or difficulty."),
+                () => EnterPartSelect(played, Phase.Results)));
+        }
+        var snap = _bridge.Current;
+        if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == _songKey)
+        {
+            list.Add(RelearnEntry(snap));
+        }
+
+        list.Add(new MenuEntry("setlist", new MenuItem("SETLIST"), EnterSetlist));
+        list.Add(new MenuEntry("menu", new MenuItem("MAIN MENU"), () => EnterMenu("", "")));
+        return list;
+    }
+
+    private int SelectedIndex(List<MenuEntry> entries)
+    {
+        if (entries.Count == 0)
+        {
+            return -1;
+        }
+
+        if (_menuSel.TryGetValue(_phase, out var id))
+        {
+            var i = entries.FindIndex(e => e.Id == id);
+            if (i >= 0)
+            {
+                return i;
+            }
+        }
+
+        var first = Math.Max(0, entries.FindIndex(e => e.Item.Enabled));
+        if (_phase == Phase.Results)
+        {
+            first = Math.Max(0, entries.FindIndex(e => e.Id == "again"));
+        }
+
+        _menuSel[_phase] = entries[first].Id;
+        return first;
+    }
+
+    // --- Input ---------------------------------------------------------------
+
+    private bool HandleMenuKey(InputEventKey key)
+    {
+        var echo = key.Echo;
+        switch (key.PhysicalKeycode)
+        {
+            case Key.Up:
+                Nav(-1);
+                return true;
+            case Key.Down:
+                Nav(1);
+                return true;
+            case Key.Pageup:
+                Nav(-SetlistVisible);
+                return true;
+            case Key.Pagedown:
+                Nav(SetlistVisible);
+                return true;
+            case Key.Home when _phase == Phase.Setlist:
+                Nav(-100000);
+                return true;
+            case Key.End when _phase == Phase.Setlist:
+                Nav(100000);
+                return true;
+            case Key.Left:
+                Adjust(-1);
+                return true;
+            case Key.Right:
+                Adjust(1);
+                return true;
+            case Key.Enter or Key.KpEnter when !echo:
+                Confirm();
+                return true;
+            case Key.Space when !echo && _phase != Phase.Setlist:
+                Confirm();
+                return true;
+            case Key.Escape when !echo:
+                Back();
+                return true;
+            case Key.Backspace when _phase == Phase.Setlist && _query.Length > 0:
+                SetQuery(_query[..^1]);
+                return true;
+            case Key.Backspace when _phase == Phase.Market && _marketQuery.Length > 0:
+                MarketSetQuery(_marketQuery[..^1]);
+                return true;
+            case Key.Backspace when !echo:
+                Back();
+                return true;
+            case Key.Delete when !echo && _phase == Phase.Setlist:
+                Forget();
+                return true;
+            case Key.F5 when !echo && _phase == Phase.Setlist:
+                RelearnSelected();
+                return true;
+            case Key.Tab when !echo && _phase == Phase.Setlist:
+                CycleSort();
+                return true;
+            case Key.Delete when !echo && _phase == Phase.Market:
+                MarketAction(MarketActionDelete);
+                return true;
+            case Key.F5 when !echo && _phase == Phase.Market:
+                MarketAction(MarketActionChart);
+                return true;
+        }
+
+        // Typing searches the setlist and the marketplace.
+        if (_phase is Phase.Setlist or Phase.Market && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
+        {
+            var c = char.ConvertFromUtf32((int)key.Unicode);
+            if (_phase == Phase.Setlist)
+            {
+                SetQuery(_query + c);
+            }
+            else
+            {
+                MarketSetQuery(_marketQuery + c);
+            }
+
+            return true;
+        }
+
+        if (!echo && _phase == Phase.Menu && key.PhysicalKeycode == Key.B)
+        {
+            _phase = Phase.Binding;
+            _controls.BeginBinding();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Guitar in menus: strum up/down moves, green picks, red backs out, yellow/blue adjust.</summary>
+    private void DrainMenuInputs()
+    {
+        while (_controls.TryDequeue(out var input))
+        {
+            if (!input.FromGuitar)
+            {
+                continue;
+            }
+
+            switch (input.Kind)
+            {
+                case PlayInputKind.Strum:
+                    Nav(input.Lane < 0 ? -1 : 1);
+                    break;
+                case PlayInputKind.FretDown when input.Lane == 0:
+                    Confirm();
+                    break;
+                case PlayInputKind.FretDown when input.Lane == 1:
+                    Back();
+                    break;
+                case PlayInputKind.FretDown when input.Lane is 2 or 3:
+                    Adjust(input.Lane == 2 ? -1 : 1);
+                    break;
+                case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Setlist:
+                    CycleSort();
+                    break;
+            }
+        }
+    }
+
+    private void OnUi(UiEvent e)
+    {
+        if (!IsMenuPhase)
+        {
+            return;
+        }
+
+        switch (e.Kind)
+        {
+            case UiKind.Hover when e.Index < _entries.Count && _entries[e.Index].Item.Enabled:
+                if (_menuSel.GetValueOrDefault(_phase) != _entries[e.Index].Id)
+                {
+                    _menuSel[_phase] = _entries[e.Index].Id;
+                    _crowd.MenuMove();
+                }
+
+                break;
+            case UiKind.Activate when e.Index < _entries.Count:
+                _menuSel[_phase] = _entries[e.Index].Id;
+                var entry = _entries[e.Index];
+                if (entry.Activate == null && entry.Adjust != null)
+                {
+                    entry.Adjust(1);
+                    _crowd.MenuMove();
+                }
+                else
+                {
+                    Confirm();
+                }
+
+                break;
+            case UiKind.Adjust when e.Index < _entries.Count:
+                _menuSel[_phase] = _entries[e.Index].Id;
+                Adjust(e.Dir);
+                break;
+            case UiKind.SongHover when e.Index < _filtered.Count && e.Index != _setIndex:
+                _setIndex = e.Index;
+                _forgetArmed = "";
+                _crowd.MenuMove();
+                break;
+            case UiKind.SongActivate when e.Index < _filtered.Count:
+                if (e.Index == _setIndex)
+                {
+                    Confirm();
+                }
+                else
+                {
+                    _setIndex = e.Index;
+                    _crowd.MenuMove();
+                }
+
+                break;
+            case UiKind.Scroll when _phase == Phase.Market:
+                MarketScroll(e.Dir);
+                break;
+            case UiKind.Scroll when _phase == Phase.Setlist:
+                _setTop = Math.Clamp(_setTop + e.Dir, 0, Math.Max(0, _filtered.Count - SetlistVisible));
+                _setIndex = Math.Clamp(_setIndex, _setTop, Math.Min(_filtered.Count - 1, _setTop + SetlistVisible - 1));
+                break;
+            case UiKind.Back:
+                Back();
+                break;
+            case UiKind.Play:
+                Confirm();
+                break;
+            case UiKind.Sort:
+                CycleSort();
+                break;
+            case UiKind.PartHover or UiKind.PartActivate when _phase == Phase.Part:
+                PartPointer(e);
+                break;
+            case UiKind.MarketTab or UiKind.MarketHover or UiKind.MarketActivate when _phase == Phase.Market:
+                MarketPointer(e);
+                break;
+        }
+    }
+
+    private void Nav(int delta)
+    {
+        if (_phase == Phase.Part)
+        {
+            PartNav(delta);
+            return;
+        }
+
+        if (_phase == Phase.Market)
+        {
+            MarketNav(delta);
+            return;
+        }
+
+        if (_phase == Phase.Setlist)
+        {
+            if (_filtered.Count == 0)
+            {
+                return;
+            }
+
+            var next = Math.Clamp(_setIndex + delta, 0, _filtered.Count - 1);
+            if (next != _setIndex)
+            {
+                _setIndex = next;
+                _forgetArmed = "";
+                KeepSelectionVisible();
+                _crowd.MenuMove();
+            }
+
+            return;
+        }
+
+        var entries = _entries;
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        var i = SelectedIndex(entries);
+        var step = Math.Sign(delta);
+        for (var n = 0; n < entries.Count; n++)
+        {
+            i = (i + step + entries.Count) % entries.Count;
+            if (entries[i].Item.Enabled)
+            {
+                break;
+            }
+        }
+
+        if (_menuSel.GetValueOrDefault(_phase) != entries[i].Id)
+        {
+            _menuSel[_phase] = entries[i].Id;
+            _crowd.MenuMove();
+        }
+    }
+
+    private void Confirm()
+    {
+        switch (_phase)
+        {
+            case Phase.Setlist:
+                PlaySelected();
+                return;
+            case Phase.Part:
+                PartConfirm();
+                return;
+            case Phase.Market:
+                MarketConfirm();
+                return;
+            case Phase.Cue:
+                if (PinnedMissing)
+                {
+                    _crowd.MenuConfirm();
+                    UseAnyApp();
+                    _cueApp = "";
+                }
+
+                return;
+        }
+
+        var i = SelectedIndex(_entries);
+        if (i < 0)
+        {
+            return;
+        }
+
+        var entry = _entries[i];
+        if (entry.Activate != null)
+        {
+            _crowd.MenuConfirm();
+            entry.Activate();
+        }
+        else if (entry.Adjust != null)
+        {
+            entry.Adjust(1);
+            _crowd.MenuMove();
+        }
+    }
+
+    private void Adjust(int dir)
+    {
+        if (_phase == Phase.Part)
+        {
+            PartNav(dir);
+            return;
+        }
+
+        if (_phase == Phase.Market)
+        {
+            MarketSetTab(_marketTab + dir);
+            return;
+        }
+
+        if (_phase is Phase.Settings or Phase.Results)
+        {
+            var i = SelectedIndex(_entries);
+            if (i >= 0 && _entries[i].Adjust is { } adjust)
+            {
+                adjust(dir);
+                _crowd.MenuMove();
+            }
+
+            return;
+        }
+    }
+
+    private void Back()
+    {
+        switch (_phase)
+        {
+            case Phase.Setlist when _query.Length > 0:
+                SetQuery("");
+                break;
+            case Phase.Market when _marketQuery.Length > 0:
+                MarketSetQuery("");
+                break;
+            case Phase.Part:
+                PartBack();
+                break;
+            case Phase.Setlist or Phase.Settings or Phase.Market:
+                _crowd.MenuBack();
+                _phase = Phase.Menu;
+                break;
+            case Phase.Cue:
+                _crowd.MenuBack();
+                _cueSong = null;
+                _phase = Phase.Setlist;
+                break;
+            case Phase.Paused:
+                _crowd.MenuConfirm();
+                BeginResume();
+                break;
+            case Phase.Results:
+                _crowd.MenuBack();
+                EnterMenu("", "");
+                break;
+        }
+    }
+
+    // --- Main menu actions ---------------------------------------------------
+
+    private void PlayCurrent(MediaSnapshot snap)
+    {
+        if (!Settled)
+        {
+            return; // track info still settling; ignore rather than act on a stale title
+        }
+
+        var song = _library.FirstOrDefault(s => s.TrackKey == KeyOf(snap));
+        if (song != null)
+        {
+            EnterPartSelect(song, Phase.Menu);
+        }
+        else
+        {
+            BeginIntro(snap);
+        }
+    }
+
+    private void LearnCurrent(MediaSnapshot snap)
+    {
+        if (!Settled)
+        {
+            return;
+        }
+
+        BeginLearning(snap);
+    }
+
+    /// <summary>The pinned app has no media session (not open, or hasn't played anything yet).</summary>
+    private bool PinnedMissing =>
+        _settings.PinnedPlayerAppId is { } pinned
+        && !_bridge.SessionAppIds.Any(id => string.Equals(id, pinned, StringComparison.OrdinalIgnoreCase));
+
+    private string PinnedName => PlayerApps.DisplayName(_settings.PinnedPlayerAppId);
+
+    /// <summary>Back to AUTO: follow whatever Windows considers the current session.</summary>
+    private void UseAnyApp()
+    {
+        var was = PinnedName;
+        _settings.PinnedPlayerAppId = null;
+        _bridge.PinnedAppId = null;
+        _settings.Save();
+        _menuSel.Remove(Phase.Menu);
+        Toast("Following any app", $"No longer waiting for {was}. Settings → Music app is back on AUTO.");
+    }
+
+    /// <summary>"AUTO (&lt;APP&gt;)" or the pinned app's name.</summary>
+    private string PlayerLabel()
+    {
+        var pinned = _settings.PinnedPlayerAppId;
+        if (pinned != null)
+        {
+            return PlayerApps.DisplayName(pinned).ToUpperInvariant();
+        }
+
+        var current = _bridge.Current.AppName;
+        return current.Length > 0 ? $"AUTO ({current.ToUpperInvariant()})" : "AUTO";
+    }
+
+    /// <summary>Steps AUTO → each app with a media session → AUTO. A pinned app that closed stays listed.</summary>
+    private void CyclePlayer(int dir)
+    {
+        var options = new List<string?> { null };
+        options.AddRange(_bridge.SessionAppIds);
+        if (_settings.PinnedPlayerAppId is { } pinned && !options.Contains(pinned))
+        {
+            options.Add(pinned);
+        }
+
+        var i = options.IndexOf(_settings.PinnedPlayerAppId);
+        var next = options[((i + dir) % options.Count + options.Count) % options.Count];
+        _settings.PinnedPlayerAppId = next;
+        _bridge.PinnedAppId = next;
+        _settings.Save();
+    }
+
+    private void RestartSong()
+    {
+        var snap = _bridge.Current;
+        if (snap.HasTrack && KeyOf(snap) == _songKey)
+        {
+            BeginIntro(snap);
+            return;
+        }
+
+        // The app moved on: cue the song again.
+        var song = _library.FirstOrDefault(s => s.TrackKey == _songKey);
+        if (song != null)
+        {
+            BeginCue(song);
+        }
+        else
+        {
+            EnterMenu($"Song changed in {AppLabel(_songSnap)}", "");
+        }
+    }
+
+    // --- Settings ------------------------------------------------------------
+
+    private void EnterSettings()
+    {
+        _phase = Phase.Settings;
+    }
+
+    // --- Setlist -------------------------------------------------------------
+
+    private void EnterSetlist()
+    {
+        DeactivateLocal();
+        _phase = Phase.Setlist;
+        _forgetArmed = "";
+        RefilterSetlist();
+
+        // Start on the song that's playing now, if it's in the list.
+        var snap = _bridge.Current;
+        var key = KeyOf(snap);
+        var i = _filtered.FindIndex(s => s.TrackKey == key);
+        if (i >= 0)
+        {
+            _setIndex = i;
+        }
+
+        KeepSelectionVisible();
+    }
+
+    private void RefilterSetlist()
+    {
+        var selectedKey = _setIndex < _filtered.Count ? _filtered[_setIndex].TrackKey : null;
+        IEnumerable<SongEntry> songs = _library;
+        if (_query.Length > 0)
+        {
+            var words = _query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            songs = songs.Where(s => words.All(w =>
+                s.Title.Contains(w, StringComparison.OrdinalIgnoreCase) || s.Artist.Contains(w, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        songs = _sort switch
+        {
+            SortMode.Title => songs.OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
+            SortMode.Artist => songs.OrderBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
+            _ => songs.OrderByDescending(s => s.LearnedAt),
+        };
+        _filtered = songs.ToList();
+
+        var keep = selectedKey == null ? -1 : _filtered.FindIndex(s => s.TrackKey == selectedKey);
+        _setIndex = keep >= 0 ? keep : Math.Clamp(_setIndex, 0, Math.Max(0, _filtered.Count - 1));
+        KeepSelectionVisible();
+    }
+
+    private void KeepSelectionVisible()
+    {
+        if (_setIndex < _setTop)
+        {
+            _setTop = _setIndex;
+        }
+        else if (_setIndex >= _setTop + SetlistVisible)
+        {
+            _setTop = _setIndex - SetlistVisible + 1;
+        }
+
+        _setTop = Math.Clamp(_setTop, 0, Math.Max(0, _filtered.Count - SetlistVisible));
+    }
+
+    private void SetQuery(string q)
+    {
+        _query = q;
+        _setIndex = 0;
+        _setTop = 0;
+        RefilterSetlist();
+        _setIndex = 0;
+        KeepSelectionVisible();
+    }
+
+    private void CycleSort()
+    {
+        _sort = (SortMode)(((int)_sort + 1) % 3);
+        RefilterSetlist();
+        _crowd.MenuMove();
+    }
+
+    private void Forget()
+    {
+        if (_setIndex >= _filtered.Count)
+        {
+            return;
+        }
+
+        var song = _filtered[_setIndex];
+        if (CatalogSongFor(song.TrackKey) != null)
+        {
+            _crowd.MenuBack();
+            Toast($"“{Short(song.Title)}” is a downloaded song", "Delete it from the marketplace's FREE SONGS tab, where you can also switch its chart.");
+            return;
+        }
+
+        if (_forgetArmed != song.TrackKey)
+        {
+            _forgetArmed = song.TrackKey;
+            _crowd.MenuBack();
+            return;
+        }
+
+        ChartLibrary.Delete(song.Path);
+        _forgetArmed = "";
+        Toast($"Forgot “{Short(song.Title)}”", "Learn it again any time from the main menu.");
+        RefreshLibrary();
+    }
+
+    /// <summary>
+    /// Learn the selected song again: the new chart replaces the old one (scores stay). It has to
+    /// play in the music app for that, so it's cued like playing it.
+    /// </summary>
+    private void RelearnSelected()
+    {
+        if (_setIndex >= _filtered.Count)
+        {
+            return;
+        }
+
+        var song = _filtered[_setIndex];
+        _forgetArmed = "";
+        _crowd.MenuConfirm();
+        if (CatalogSongFor(song.TrackKey) is { } downloaded)
+        {
+            GenerateLocalChart(downloaded);
+            return;
+        }
+
+        var snap = _bridge.Current;
+        if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == song.TrackKey && Settled)
+        {
+            BeginLearning(snap);
+        }
+        else
+        {
+            BeginCue(song, relearn: true);
+        }
+    }
+
+    private MenuEntry RelearnEntry(MediaSnapshot snap)
+    {
+        if (CatalogSongFor(KeyOf(snap)) != null)
+        {
+            return new MenuEntry("relearn", new MenuItem("GENERATE CHART", "",
+                $"Chart “{Short(snap.Title)}” with Riffover's own charter, from its audio, in place of the hand-made chart. Your scores stay; the marketplace can put the hand-made chart back."),
+                () => LearnCurrent(snap));
+        }
+
+        var old = _library.FirstOrDefault(s => s.TrackKey == KeyOf(snap))?.OldChart == true;
+        return new MenuEntry("relearn", new MenuItem("RE-LEARN", old ? "NEWER CHARTER" : "",
+            (old ? "This chart came from an older version of the charter. " : "")
+            + $"Listen to “{Short(snap.Title)}” again and replace its chart. Your scores stay."), () => LearnCurrent(snap));
+    }
+
+    private void PlaySelected()
+    {
+        if (_setIndex >= _filtered.Count)
+        {
+            return;
+        }
+
+        _crowd.MenuConfirm();
+        EnterPartSelect(_filtered[_setIndex], Phase.Setlist);
+    }
+
+    // --- Cue: get the music app onto the picked song --------------------------
+
+    /// <summary>
+    /// The media controls can play, pause and skip, but can't choose a track. So ask the player
+    /// to start the song in their music app, and begin the show as soon as any app reports it.
+    /// </summary>
+    private void BeginCue(SongEntry song, bool relearn = false)
+    {
+        _cueSong = song;
+        _cueRelearn = relearn;
+        _phase = Phase.Cue;
+        var app = _settings.PinnedPlayerAppId ?? _bridge.Current.AppId;
+        _cueApp = PlayerApps.DisplayName(app);
+        GD.Print($"[flow] cue {song.TrackKey} in {(_cueApp.Length > 0 ? _cueApp : "any app")}");
+    }
+
+    private void TickCue(MediaSnapshot snap, double now)
+    {
+        if (_cueSong != null && snap.HasTrack && snap.TimelineOk && KeyOf(snap) == _cueSong.TrackKey && Settled)
+        {
+            _cueSong = null;
+            if (_cueRelearn)
+            {
+                _cueRelearn = false;
+                BeginLearning(snap);
+            }
+            else
+            {
+                BeginIntro(snap);
+            }
+        }
+    }
+
+    private string CueStatus(MediaSnapshot snap)
+    {
+        if (!_bridge.IsAvailable)
+        {
+            return $"Can't see your music app: {_bridge.LastError}";
+        }
+
+        if (PinnedMissing)
+        {
+            return $"{PinnedName} isn't open. Open it and play the song, or press Enter to follow any app instead.";
+        }
+
+        if (!snap.HasTrack)
+        {
+            return _bridge.LastError ?? "Nothing is playing yet.";
+        }
+
+        if (KeyOf(snap) == _cueSong?.TrackKey)
+        {
+            return snap.TimelineOk ? "Got it. Starting…" : $"{NoTimelineTitle(snap)}. {NoTimelineHint}";
+        }
+
+        return $"{AppLabel(snap, capital: true)} is on “{Short(snap.Title)}” by {Short(snap.Artist, 30)}. Waiting for the right song.";
+    }
+}

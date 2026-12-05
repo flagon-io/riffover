@@ -1,0 +1,193 @@
+name: Dev build
+
+# Cuts a new pre-alpha dev build, on purpose: run it from the Actions tab (Dev build → Run workflow)
+# or with `gh workflow run dev-build.yml` (optionally `-f notes="what changed"`). It exports main
+# with Godot, packages an installer and a portable zip, and replaces the rolling "dev" pre-release
+# with them. The game's updater and the download page read latest.json from it.
+#
+# Stable download links (what the site and the updater use):
+#   https://github.com/flagon-io/riffover/releases/download/dev/RiffoverSetup.exe
+#   https://github.com/flagon-io/riffover/releases/download/dev/Riffover-windows-portable.zip
+#   https://github.com/flagon-io/riffover/releases/download/dev/latest.json
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: What's new in this build (shown on the release and to players)
+        required: false
+        default: ""
+
+# Starting another build replaces one still in progress.
+concurrency:
+  group: dev-build
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_TAG: 4.7.2-stable
+
+jobs:
+  windows:
+    name: Windows dev build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/godot
+            ${{ runner.temp }}/templates
+          key: godot-${{ env.GODOT_TAG }}-mono-win64-v1
+
+      - name: Download Godot (.NET) and the Windows export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $base = "https://github.com/godotengine/godot-builds/releases/download/$env:GODOT_TAG"
+          $dl = Join-Path $env:RUNNER_TEMP dl
+          New-Item -ItemType Directory -Force $dl | Out-Null
+          Invoke-WebRequest "$base/Godot_v$env:GODOT_TAG`_mono_win64.zip" -OutFile "$dl/godot.zip"
+          Expand-Archive "$dl/godot.zip" -DestinationPath "$env:RUNNER_TEMP/godot"
+          Invoke-WebRequest "$base/Godot_v$env:GODOT_TAG`_mono_export_templates.tpz" -OutFile "$dl/templates.tpz"
+          # Keep only what a Windows export needs; the full set is over a gigabyte.
+          python -c @"
+          import sys, zipfile, os
+          out = os.path.join(os.environ['RUNNER_TEMP'], 'templates')
+          os.makedirs(out, exist_ok=True)
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for n in z.namelist():
+                  base = n.split('/', 1)[-1]
+                  if base.startswith('windows_') or base == 'version.txt':
+                      with z.open(n) as src, open(os.path.join(out, base), 'wb') as dst:
+                          dst.write(src.read())
+          print(sorted(os.listdir(out)))
+          "@ "$dl/templates.tpz"
+          Remove-Item -Recurse -Force $dl
+
+      - name: Install export templates
+        run: |
+          $dest = Join-Path $env:APPDATA "Godot/export_templates/$env:GODOT_VERSION.stable.mono"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/templates/*" $dest
+          $exe = Get-ChildItem "$env:RUNNER_TEMP/godot" -Recurse -Filter "*_console.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Godot console executable not found" }
+          "GODOT=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: dotnet test game/tests/Riffover.Tests -c Release
+
+      - name: Stamp the build
+        id: stamp
+        run: |
+          $version = (Select-String -Path game/project.godot -Pattern '^config/version="(.+)"').Matches[0].Groups[1].Value
+          $build = [int]$env:GITHUB_RUN_NUMBER
+          $commit = $env:GITHUB_SHA.Substring(0, 7)
+          $date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          @{ version = $version; channel = "dev"; build = $build; commit = $commit; date = $date } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM game/build_info.json
+          Get-Content game/build_info.json
+          # The exe's file and product version: 0.1.0.<build>, written into its resources at export.
+          (Get-Content game/export_presets.cfg) `
+            -replace '^application/file_version=.*', "application/file_version=`"$version.$build`"" `
+            -replace '^application/product_version=.*', "application/product_version=`"$version.$build`"" |
+            Set-Content -Encoding utf8NoBOM game/export_presets.cfg
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "build=$build" >> $env:GITHUB_OUTPUT
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+          "date=$date" >> $env:GITHUB_OUTPUT
+
+      - name: Export with Godot
+        run: |
+          New-Item -ItemType Directory -Force build/Riffover | Out-Null
+          # Import assets first (the .godot cache isn't in git), then export the release build.
+          & $env:GODOT --headless --path game --import
+          # The export finishes in well under a minute, but headless Godot can hang on the way out after
+          # writing everything; give it five minutes, then stop it and check the files are all there.
+          $p = Start-Process -FilePath $env:GODOT -NoNewWindow -PassThru `
+            -ArgumentList '--headless --path game --export-release "Windows Desktop" ../build/Riffover/Riffover.exe'
+          if (-not $p.WaitForExit(300000)) {
+            Write-Warning "Godot didn't exit after exporting; stopping it"
+            $p.Kill($true)
+          }
+          foreach ($f in "Riffover.exe", "Riffover.pck", "data_Riffover_windows_x86_64") {
+            if (-not (Test-Path "build/Riffover/$f")) { throw "export produced no $f" }
+          }
+          Get-ChildItem build/Riffover | Format-Table Name, Length
+          # The icon and version details are written into the exe at export; check they took.
+          $vi = (Get-Item build/Riffover/Riffover.exe).VersionInfo
+          $vi | Format-List CompanyName, ProductName, FileDescription, FileVersion, ProductVersion, LegalCopyright
+          $expected = "${{ steps.stamp.outputs.version }}.${{ steps.stamp.outputs.build }}"
+          if ($vi.CompanyName -ne "Flagon, Inc." -or $vi.FileVersion -notlike "$expected*") {
+            throw "Riffover.exe resources weren't set (company '$($vi.CompanyName)', version '$($vi.FileVersion)')"
+          }
+
+      - name: Portable zip
+        run: Compress-Archive -Path build/Riffover/* -DestinationPath build/Riffover-windows-portable.zip
+
+      - name: Installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Qp "/DAppVersion=${{ steps.stamp.outputs.version }}" "/DBuild=${{ steps.stamp.outputs.build }}" "/DSourceDir=$PWD\build\Riffover" "/DOutputDir=$PWD\build" tools/installer/riffover.iss
+          if (-not (Test-Path build/RiffoverSetup.exe)) { throw "no installer" }
+
+      - name: Manifest and notes
+        env:
+          BUILD_NOTES: ${{ inputs.notes }}
+        run: |
+          $base = "https://github.com/${{ github.repository }}/releases/download/dev"
+          function Asset($name) {
+            $f = Get-Item "build/$name"
+            @{ name = $name; url = "$base/$name"; sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(); size = $f.Length }
+          }
+          @{
+            channel = "dev"
+            version = "${{ steps.stamp.outputs.version }}"
+            build = [int]"${{ steps.stamp.outputs.build }}"
+            commit = "${{ steps.stamp.outputs.commit }}"
+            date = "${{ steps.stamp.outputs.date }}"
+            installer = (Asset "RiffoverSetup.exe")
+            portable = (Asset "Riffover-windows-portable.zip")
+          } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM build/latest.json
+          Get-Content build/latest.json
+          $notes = $env:BUILD_NOTES.Trim()
+          if (-not $notes) { $notes = "Built from the latest changes on main." }
+          @"
+          **Pre-alpha dev build #${{ steps.stamp.outputs.build }}. Unstable.** Not a release, not even early access: built from ``${{ steps.stamp.outputs.commit }}`` with no manual testing. Expect bugs and breaking changes between builds.
+
+          - **RiffoverSetup.exe**: installs for your user (no admin) and updates itself from the main menu.
+          - **Riffover-windows-portable.zip**: unzip and run; doesn't update itself.
+
+          Unsigned: Windows SmartScreen may warn about an unrecognized app. Choose *More info*, then *Run anyway*. Learned songs, scores and settings stay in your user folder across updates and uninstalls.
+
+          **What's new:** $notes
+          "@ | Set-Content -Encoding utf8NoBOM build/notes.md
+
+      - name: Publish the dev release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The "dev" release and its tag are made once, by hand (Actions' token isn't allowed to create a
+          # tag on commits that touch workflows). Each build updates that release in place: same tag,
+          # same download links. latest.json goes up last, so it never points at a file still uploading.
+          $title = "Pre-alpha dev build #${{ steps.stamp.outputs.build }}"
+          gh release view dev *> $null
+          if ($LASTEXITCODE -ne 0) { throw "No 'dev' release yet: create it once with: gh release create dev --prerelease --title dev --notes dev" }
+          gh release edit dev --prerelease --title $title --notes-file build/notes.md
+          gh release upload dev build/RiffoverSetup.exe build/Riffover-windows-portable.zip --clobber
+          gh release upload dev build/latest.json --clobber

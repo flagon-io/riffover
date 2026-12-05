@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Chart evaluation: runs the game's charter on songs that come with hand-made charts and scores
+    how close the generated notes are. See tools/eval/README.md. The charter sources are compiled
+    in by link, like the tests, so this measures exactly what the game ships.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Riffover.Eval</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../game/src/Charts/Learn/*.cs" Link="Linked/Learn/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Ogg Vorbis decoding (MIT). -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+</Project>

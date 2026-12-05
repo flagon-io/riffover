@@ -1,0 +1,34 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <!--
+    The Sdk version above must match your Godot editor version exactly.
+    If you're on a different 4.x .NET build, change it (e.g. Godot.NET.Sdk/4.7.1).
+    Targets .NET 11. NAudio.Wasapi 3.x needs net9.0 or newer.
+  -->
+  <PropertyGroup>
+    <!-- Cross-platform fallback: builds anywhere, media bridge is a no-op. -->
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- On Windows, target a Windows SDK TFM so WinRT (Windows.Media.Control) is available.
+         This also defines the WINDOWS preprocessor symbol used to guard platform code. -->
+    <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net11.0-windows10.0.19041.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Riffover</RootNamespace>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The xUnit project lives under tests/ and builds on its own. -->
+    <Compile Remove="tests/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Ogg Vorbis decoding (MIT), to chart downloaded songs straight from their files. -->
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <!-- WASAPI loopback capture for the learn pass. -->
+    <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+  </ItemGroup>
+</Project>

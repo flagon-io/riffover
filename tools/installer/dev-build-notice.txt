@@ -1,0 +1,19 @@
+RIFFOVER PRE-ALPHA DEV BUILD: UNSTABLE
+
+This is not a release. It's not even early access: it's before that.
+
+Pre-alpha dev builds are cut straight from the work in progress. Nobody tests them by hand first. Expect bugs, rough edges, missing features and changes that break things from one build to the next.
+
+What to know before you install:
+
+- Unsigned. Windows SmartScreen may warn you about an unrecognized app. If you trust this download (it came from riffover.com or github.com/flagon-io/riffover), choose "More info", then "Run anyway".
+
+- It updates itself. When a newer build is out, the main menu shows UPDATE. Choosing it downloads the new build from GitHub, installs it and restarts the game. The only thing the game sends to check is a request for the latest build's details; nothing about you or your music.
+
+- Your stuff stays. Learned songs, charts, scores and settings are kept in your user folder (%APPDATA%\Godot\app_userdata\Riffover). Updating or uninstalling doesn't touch them.
+
+- Windows 10 or 11, music playing on your PC (any app in Windows' media controls), and a keyboard or a guitar controller.
+
+Found a bug? Tell us at github.com/flagon-io/riffover/issues.
+
+Riffover is free and open source (MIT License).

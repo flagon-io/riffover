@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.28" stop-color="#e9ebef"/>
+      <stop offset="0.47" stop-color="#a7acb6"/>
+      <stop offset="0.52" stop-color="#5d626c"/>
+      <stop offset="0.60" stop-color="#c9cdd4"/>
+      <stop offset="0.78" stop-color="#f4f5f7"/>
+      <stop offset="1" stop-color="#9aa0aa"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#341a63"/>
+      <stop offset="0.5" stop-color="#140b24"/>
+      <stop offset="1" stop-color="#06040a"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="64" cy="10" r="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff2e88" stop-opacity="0.9"/>
+      <stop offset="0.4" stop-color="#8b5cf6" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="road" x1="0" y1="18" x2="0" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0d0818" stop-opacity="0.15"/>
+      <stop offset="1" stop-color="#0d0818" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="rail" x1="0" y1="18" x2="0" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb22e" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffc85c"/>
+    </linearGradient>
+    <clipPath id="pick">
+      <path d="M64 122 C52 112 14 76 12 42 C10 18 34 6 64 6 C94 6 118 18 116 42 C114 76 76 112 64 122 Z"/>
+    </clipPath>
+  </defs>
+
+  <path d="M64 122 C52 112 14 76 12 42 C10 18 34 6 64 6 C94 6 118 18 116 42 C114 76 76 112 64 122 Z" fill="url(#body)"/>
+  <g clip-path="url(#pick)">
+    <rect x="0" y="0" width="128" height="128" fill="url(#spot)"/>
+    <!-- highway, converging up toward the spotlight (filled shapes, not strokes: ThorVG-safe) -->
+    <path d="M24 104 L104 104 L69 18 L59 18 Z" fill="url(#road)"/>
+    <path d="M22 104 L27 104 L60.2 18 L58.6 18 Z" fill="url(#rail)"/>
+    <path d="M101 104 L106 104 L69.4 18 L67.8 18 Z" fill="url(#rail)"/>
+    <g fill="#ffffff" fill-opacity="0.13">
+      <path d="M39.5 104 L41 104 L61.3 18 L60.9 18 Z"/>
+      <path d="M55.5 104 L57 104 L63.3 18 L62.9 18 Z"/>
+      <path d="M71 104 L72.5 104 L65.1 18 L64.7 18 Z"/>
+      <path d="M87 104 L88.5 104 L67.1 18 L66.7 18 Z"/>
+    </g>
+    <!-- gems coming down the highway -->
+    <ellipse cx="61.8" cy="36" rx="2.6" ry="1.5" fill="#ff4d5e"/>
+    <ellipse cx="67.4" cy="49" rx="3.4" ry="2" fill="#4dabf7"/>
+    <ellipse cx="58.8" cy="63" rx="4.2" ry="2.5" fill="#3ddc84"/>
+    <!-- strike row: five frets, yellow lit -->
+    <path d="M30 79.4 L98 79.4 L98 80.6 L30 80.6 Z" fill="#ffffff" fill-opacity="0.3"/>
+    <g fill="#06040a" stroke-width="3">
+      <ellipse cx="37.5" cy="80" rx="5.6" ry="3.6" stroke="#3ddc84"/>
+      <ellipse cx="50.75" cy="80" rx="5.6" ry="3.6" stroke="#ff4d5e"/>
+      <ellipse cx="77.25" cy="80" rx="5.6" ry="3.6" stroke="#4dabf7"/>
+      <ellipse cx="90.5" cy="80" rx="5.6" ry="3.6" stroke="#ff922b"/>
+    </g>
+    <ellipse cx="64" cy="80" rx="11" ry="6.5" fill="#ffd43b" fill-opacity="0.25"/>
+    <ellipse cx="64" cy="80" rx="7" ry="4.3" fill="#ffd43b"/>
+    <ellipse cx="64" cy="78.7" rx="3.8" ry="1.7" fill="#ffffff" fill-opacity="0.6"/>
+  </g>
+  <path d="M64 122 C52 112 14 76 12 42 C10 18 34 6 64 6 C94 6 118 18 116 42 C114 76 76 112 64 122 Z" fill="none" stroke="url(#chrome)" stroke-width="5.5"/>
+</svg>

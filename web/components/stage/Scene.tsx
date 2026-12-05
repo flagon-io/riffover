@@ -1,0 +1,1080 @@
+"use client";
+
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { laneColors } from "@/lib/site";
+import { BEAT, LOOP, chart } from "./chart";
+import {
+  FOG_COLOR,
+  FOG_DENSITY,
+  boardFragment,
+  boardVertex,
+  coneFragment,
+  coneVertex,
+  crowdFragment,
+  crowdVertex,
+  flameFragment,
+  flameVertex,
+  ledFragment,
+  ledVertex,
+  pointsFragment,
+  pointsVertex,
+} from "./shaders";
+import type { Song } from "./song";
+
+/* World layout. The highway is a raised runway that leaves the stage and runs out over the crowd. */
+const LANE_W = 0.56;
+const BOARD_W = LANE_W * 5 + 0.5;
+const DECK_Y = 0.9;
+const STRIKE_Z = 3.0;
+const NEAR_Z = 14;
+const FAR_Z = -24;
+const SPEED = 10;
+const STAGE_FRONT_Z = -15;
+
+const laneX = (l: number) => (l - 2) * LANE_W;
+
+/* Scratch objects reused inside frame callbacks (never held across frames). */
+const _o = new THREE.Object3D();
+const _col = new THREE.Color();
+const _look = new THREE.Vector3();
+const WARM = new THREE.Color(3.2, 2.1, 1.1);
+const CAP = new THREE.Color(0.92, 0.92, 0.95);
+const SKIRT = new THREE.Color(0.012, 0.01, 0.016);
+const DARK = new THREE.Color("#0b0a10");
+
+/**
+ * Lit plastic for gems and frets (frets matte: gloss 0, so the middle one doesn't mirror the key
+ * light into the camera): clearcoat highlights and shaded sides give them form,
+ * with a little self-illumination and a fresnel rim instead of flat unlit glow. With instance
+ * colors, emission follows each instance's color. Matches the game's gem.gdshader.
+ */
+function plastic({ emissive = 0.3, rim = 0.55, roughness = 0.22, gloss = 1 } = {}) {
+  const m = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(0.75, 0.75, 0.75),
+    roughness,
+    metalness: 0,
+    clearcoat: gloss,
+    clearcoatRoughness: 0.16,
+    emissive: new THREE.Color(emissive, emissive, emissive),
+  });
+  m.userData.rim = { value: rim };
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uRim = m.userData.rim;
+    s.fragmentShader = s.fragmentShader
+      .replace("void main() {", "uniform float uRim;\nvoid main() {")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        vec3 tint = vec3(1.0);
+        #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+          tint = vColor.rgb;
+        #endif
+        totalEmissiveRadiance *= tint;
+        float fres = pow(clamp(1.0 - dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        totalEmissiveRadiance += min(tint * diffuse, vec3(1.0)) * uRim * fres;`,
+      );
+  };
+  return m;
+}
+
+/** Seeded PRNG so every render and every visit lays the scene out the same way. */
+function seeded(seed: number) {
+  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+}
+
+/** Shader uniforms are mutated through the mesh that owns the material, so React state stays untouched. */
+function uniformsOf(mesh: THREE.Mesh | THREE.Points | null | undefined) {
+  return (mesh?.material as THREE.ShaderMaterial | undefined)?.uniforms;
+}
+const LANE_COLORS = laneColors.map((c) => new THREE.Color(c));
+
+const fogUniforms = () => ({
+  uFogColor: { value: new THREE.Color(FOG_COLOR) },
+  uFogDensity: { value: FOG_DENSITY },
+});
+
+/** hero: the landing shot. closeup: the gameplay section. game: the in-song camera the game uses. */
+export type Variant = "hero" | "closeup" | "game";
+
+export default function Scene({ song, variant, lite }: { song: Song; variant: Variant; lite: boolean }) {
+  useFrame((_, dt) => song.advance(dt));
+
+  return (
+    <>
+      <color attach="background" args={["#06040a"]} />
+      <fogExp2 attach="fog" args={[FOG_COLOR, FOG_DENSITY]} />
+      <CameraRig variant={variant} />
+
+      <ambientLight intensity={0.25} color="#8a6cff" />
+      <pointLight position={[-6, 7, -12]} intensity={120} distance={30} color="#ff2e88" />
+      <pointLight position={[6, 7, -12]} intensity={120} distance={30} color="#ffb22e" />
+      <pointLight position={[0, 4, 2]} intensity={25} distance={14} color="#b9a8ff" />
+      {/* Key light from above and behind the camera: top highlights and shaded sides on gems and frets. */}
+      <directionalLight position={[2, 9, 10]} intensity={1.6} color="#fff1e0" />
+      <directionalLight position={[0, 3, -10]} intensity={0.5} color="#8a6cff" />
+
+      <Venue />
+      <LedWall song={song} />
+      <Truss song={song} />
+      <Spotlights song={song} />
+      <Runway song={song} />
+      <Frets song={song} />
+      <Gems song={song} />
+      <Flames song={song} />
+      <Sparks song={song} />
+      <Crowd song={song} lite={lite} />
+      <Dust count={lite ? 250 : 600} />
+    </>
+  );
+}
+
+/* ---------- Camera ---------- */
+
+function CameraRig({ variant }: { variant: Variant }) {
+  const pointer = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.current.y = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => window.removeEventListener("pointermove", onMove);
+  }, []);
+
+  useFrame((state) => {
+    const cam = state.camera as THREE.PerspectiveCamera;
+    const portrait = state.size.width / state.size.height < 1;
+    const t = state.clock.elapsedTime;
+    const p = pointer.current;
+
+    if (variant === "hero") {
+      cam.fov = portrait ? 68 : 48;
+      const base = portrait ? [0, 4.9, 10.8] : [0, 4.6, 10.5];
+      cam.position.x += (base[0] + Math.sin(t * 0.17) * 0.35 + p.x * 0.6 - cam.position.x) * 0.04;
+      cam.position.y += (base[1] + Math.sin(t * 0.23) * 0.12 - p.y * 0.25 - cam.position.y) * 0.04;
+      cam.position.z = base[2];
+      _look.set(p.x * 0.4, portrait ? -3.4 : -1.5, -14);
+    } else if (variant === "game") {
+      // The game's in-song camera (StageScene.UpdateCamera, play framing), so this view matches it.
+      cam.fov = 40;
+      cam.position.x += (Math.sin(t * 0.17) * 0.12 - cam.position.x) * 0.04;
+      cam.position.y += (3.4 + Math.sin(t * 0.23) * 0.05 - cam.position.y) * 0.04;
+      cam.position.z = 9.5;
+      _look.set(0, 0.2, -6);
+    } else {
+      cam.fov = portrait ? 64 : 40;
+      const base = portrait ? [0, 4.2, 12] : [0.4, 3.4, 9.5];
+      cam.position.x += (base[0] + Math.sin(t * 0.2) * 0.25 + p.x * 0.3 - cam.position.x) * 0.04;
+      cam.position.y += (base[1] - p.y * 0.15 - cam.position.y) * 0.04;
+      cam.position.z = base[2];
+      // Landscape: aim left of the runway so it sits to the right of the copy.
+      _look.set(portrait ? 0 : -2.6, portrait ? -0.6 : 0.2, -6);
+    }
+    cam.lookAt(_look);
+    cam.updateProjectionMatrix();
+  });
+
+  return null;
+}
+
+/* ---------- Floor, stage platform, runway body ---------- */
+
+function Venue() {
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -10]}>
+        <planeGeometry args={[80, 60]} />
+        <meshStandardMaterial color="#0a0810" roughness={0.55} metalness={0.3} />
+      </mesh>
+      {/* Stage platform */}
+      <mesh position={[0, DECK_Y / 2, STAGE_FRONT_Z - 8]}>
+        <boxGeometry args={[26, DECK_Y, 16]} />
+        <meshStandardMaterial color="#121018" roughness={0.4} metalness={0.5} />
+      </mesh>
+      {/* Stage lip light strip */}
+      <mesh position={[0, DECK_Y - 0.05, STAGE_FRONT_Z + 0.01]}>
+        <boxGeometry args={[26, 0.06, 0.02]} />
+        <meshBasicMaterial color={[2.4, 1.2, 2.2]} toneMapped={false} />
+      </mesh>
+      {/* Runway body under the board */}
+      <mesh position={[0, DECK_Y / 2, (NEAR_Z + STAGE_FRONT_Z) / 2]}>
+        <boxGeometry args={[BOARD_W + 0.1, DECK_Y, NEAR_Z - STAGE_FRONT_Z]} />
+        <meshStandardMaterial color="#0d0b12" roughness={0.35} metalness={0.6} />
+      </mesh>
+      {/* Underglow along the runway */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * (BOARD_W / 2 + 0.06), 0.06, (NEAR_Z + STAGE_FRONT_Z) / 2]}>
+          <boxGeometry args={[0.03, 0.03, NEAR_Z - STAGE_FRONT_Z]} />
+          <meshBasicMaterial color={s < 0 ? [2.2, 0.4, 1.2] : [0.4, 1.4, 2.4]} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/* ---------- LED wall + side screens ---------- */
+
+function LedWall({ song }: { song: Song }) {
+  const mats = useMemo(
+    () =>
+      [0, 1, 2].map(
+        (i) =>
+          new THREE.ShaderMaterial({
+            vertexShader: ledVertex,
+            fragmentShader: ledFragment,
+            uniforms: {
+              uTime: { value: 0 },
+              uBeat: { value: 0 },
+              uEnergy: { value: 0 },
+              uGrid: { value: i === 0 ? new THREE.Vector2(150, 56) : new THREE.Vector2(44, 52) },
+              uSeed: { value: i * 13.7 },
+            },
+            fog: false,
+          }),
+      ),
+    [],
+  );
+
+  const meshes = useRef<(THREE.Mesh | null)[]>([]);
+
+  useFrame(() => {
+    for (const m of meshes.current) {
+      const u = uniformsOf(m);
+      if (!u) continue;
+      u.uTime.value = song.time;
+      u.uBeat.value = song.beatPhase;
+      u.uEnergy.value = song.energy;
+    }
+  });
+
+  return (
+    <group>
+      <mesh ref={(el) => { meshes.current[0] = el; }} position={[0, DECK_Y + 6.2, -29]} material={mats[0]}>
+        <planeGeometry args={[30, 11.2]} />
+      </mesh>
+      <mesh ref={(el) => { meshes.current[1] = el; }} position={[-13.5, DECK_Y + 5, -21]} rotation-y={0.55} material={mats[1]}>
+        <planeGeometry args={[7, 8.3]} />
+      </mesh>
+      <mesh ref={(el) => { meshes.current[2] = el; }} position={[13.5, DECK_Y + 5, -21]} rotation-y={-0.55} material={mats[2]}>
+        <planeGeometry args={[7, 8.3]} />
+      </mesh>
+    </group>
+  );
+}
+
+/* ---------- Truss towers, top beam and marquee bulbs ---------- */
+
+type Seg = [THREE.Vector3, THREE.Vector3];
+
+function tower(x: number, z: number, h: number, w = 0.6): Seg[] {
+  const segs: Seg[] = [];
+  const corners = [
+    [-w / 2, -w / 2],
+    [w / 2, -w / 2],
+    [w / 2, w / 2],
+    [-w / 2, w / 2],
+  ];
+  for (const [cx, cz] of corners) {
+    segs.push([new THREE.Vector3(x + cx, 0, z + cz), new THREE.Vector3(x + cx, h, z + cz)]);
+  }
+  const step = 0.7;
+  for (let y = 0; y < h - step; y += step) {
+    for (let i = 0; i < 4; i++) {
+      const [ax, az] = corners[i];
+      const [bx, bz] = corners[(i + 1) % 4];
+      segs.push([new THREE.Vector3(x + ax, y, z + az), new THREE.Vector3(x + bx, y + step, z + bz)]);
+    }
+  }
+  return segs;
+}
+
+function beam(x0: number, x1: number, y: number, z: number, w = 0.6): Seg[] {
+  const segs: Seg[] = [];
+  const rails = [
+    [-w / 2, -w / 2],
+    [w / 2, -w / 2],
+    [w / 2, w / 2],
+    [-w / 2, w / 2],
+  ];
+  for (const [dy, dz] of rails) {
+    segs.push([new THREE.Vector3(x0, y + dy, z + dz), new THREE.Vector3(x1, y + dy, z + dz)]);
+  }
+  const step = 0.7;
+  for (let x = x0; x < x1 - step; x += step) {
+    for (let i = 0; i < 4; i++) {
+      const [ay, az] = rails[i];
+      const [by, bz] = rails[(i + 1) % 4];
+      segs.push([new THREE.Vector3(x, y + ay, z + az), new THREE.Vector3(x + step, y + by, z + bz)]);
+    }
+  }
+  return segs;
+}
+
+function Truss({ song }: { song: Song }) {
+  const TOP = 10.5;
+  const { segs, bulbs } = useMemo(() => {
+    const segs = [
+      ...tower(-10, STAGE_FRONT_Z - 1, TOP),
+      ...tower(10, STAGE_FRONT_Z - 1, TOP),
+      ...tower(-14.5, -7, 8.5),
+      ...tower(14.5, -7, 8.5),
+      ...beam(-10, 10, TOP, STAGE_FRONT_Z - 1),
+    ];
+    const bulbs: THREE.Vector3[] = [];
+    // Marquee frames: bulbs up the inner face of each tower and across the top beam.
+    for (const [x, z, h] of [
+      [-10, STAGE_FRONT_Z - 0.6, TOP],
+      [10, STAGE_FRONT_Z - 0.6, TOP],
+      [-14.5, -6.6, 8.5],
+      [14.5, -6.6, 8.5],
+    ] as const) {
+      for (let y = 0.6; y < h; y += 0.42) {
+        bulbs.push(new THREE.Vector3(x - 0.36, y, z), new THREE.Vector3(x + 0.36, y, z));
+      }
+    }
+    for (let x = -9.4; x <= 9.4; x += 0.42) bulbs.push(new THREE.Vector3(x, TOP - 0.42, STAGE_FRONT_Z - 0.6));
+    return { segs, bulbs };
+  }, []);
+
+  const trussRef = useRef<THREE.InstancedMesh>(null);
+  const bulbRef = useRef<THREE.InstancedMesh>(null);
+
+  useEffect(() => {
+    const m = trussRef.current;
+    if (!m) return;
+    const o = _o;
+    const up = new THREE.Vector3(0, 1, 0);
+    segs.forEach(([a, b], i) => {
+      const dir = b.clone().sub(a);
+      o.position.copy(a).addScaledVector(dir, 0.5);
+      o.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+      o.scale.set(1, dir.length(), 1);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+
+    const bm = bulbRef.current;
+    if (!bm) return;
+    bulbs.forEach((p, i) => {
+      o.position.copy(p);
+      o.quaternion.identity();
+      o.scale.setScalar(1);
+      o.updateMatrix();
+      bm.setMatrixAt(i, o.matrix);
+      bm.setColorAt(i, new THREE.Color(0, 0, 0));
+    });
+    bm.instanceMatrix.needsUpdate = true;
+  }, [segs, bulbs]);
+
+  useFrame(() => {
+    const bm = bulbRef.current;
+    if (!bm) return;
+    // Chase pattern that speeds up with crowd energy, plus a full flash on the downbeat of each bar.
+    const t = song.time;
+    const bar = 1 - ((t / BEAT) % 4) / 0.5;
+    for (let i = 0; i < bulbs.length; i++) {
+      const chase = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(i * 0.9 - t * 9), 6);
+      const k = Math.max(chase, bar > 0 ? bar : 0) * (0.65 + song.energy * 0.5);
+      bm.setColorAt(i, _col.copy(WARM).multiplyScalar(k));
+    }
+    if (bm.instanceColor) bm.instanceColor.needsUpdate = true;
+  });
+
+  return (
+    <group>
+      <instancedMesh ref={trussRef} args={[undefined, undefined, segs.length]} frustumCulled={false}>
+        <cylinderGeometry args={[0.035, 0.035, 1, 5]} />
+        <meshStandardMaterial color="#5b5866" metalness={0.9} roughness={0.35} />
+      </instancedMesh>
+      <instancedMesh ref={bulbRef} args={[undefined, undefined, bulbs.length]} frustumCulled={false}>
+        <sphereGeometry args={[0.07, 10, 8]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+/* ---------- Moving-head light cones ---------- */
+
+const SPOT_COLORS = ["#ff2e88", "#8b5cf6", "#ffb22e", "#4dd8ff", "#8b5cf6", "#ff2e88"];
+const CONE_LEN = 15;
+
+function Spotlights({ song }: { song: Song }) {
+  const groups = useRef<(THREE.Group | null)[]>([]);
+  const cones = useRef<(THREE.Mesh | null)[]>([]);
+  const geom = useMemo(() => {
+    const g = new THREE.ConeGeometry(2.3, CONE_LEN, 40, 1, true);
+    g.translate(0, -CONE_LEN / 2, 0);
+    return g;
+  }, []);
+  const mats = useMemo(
+    () =>
+      SPOT_COLORS.map(
+        (c) =>
+          new THREE.ShaderMaterial({
+            vertexShader: coneVertex,
+            fragmentShader: coneFragment,
+            uniforms: {
+              uColor: { value: new THREE.Color(c) },
+              uIntensity: { value: 0.5 },
+              uLength: { value: CONE_LEN },
+            },
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+          }),
+      ),
+    [],
+  );
+
+  useFrame(() => {
+    const t = song.time;
+    groups.current.forEach((g, i) => {
+      if (!g) return;
+      const dir = i < 3 ? 1 : -1;
+      g.rotation.x = -0.45 - Math.sin(t * 0.5 + i * 0.8) * 0.3;
+      g.rotation.z = dir * (0.25 + Math.sin(t * 0.35 + i * 1.7) * 0.4);
+      const u = uniformsOf(cones.current[i]);
+      if (u) u.uIntensity.value = 0.75 + song.energy * 0.4 + (1 - song.beatPhase) * 0.12;
+    });
+  });
+
+  return (
+    <group>
+      {SPOT_COLORS.map((c, i) => (
+        <group
+          key={i}
+          position={[-8 + i * 3.2, 10.1, STAGE_FRONT_Z - 0.4]}
+          ref={(el) => {
+            groups.current[i] = el;
+          }}
+        >
+          <mesh
+            geometry={geom}
+            material={mats[i]}
+            ref={(el) => {
+              cones.current[i] = el;
+            }}
+          />
+          <mesh>
+            <sphereGeometry args={[0.18, 12, 10]} />
+            <meshBasicMaterial color={new THREE.Color(c).multiplyScalar(4)} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/* ---------- Highway board ---------- */
+
+function Runway({ song }: { song: Song }) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: boardVertex,
+        fragmentShader: boardFragment,
+        uniforms: {
+          ...fogUniforms(),
+          uTime: { value: 0 },
+          uSpeed: { value: SPEED },
+          uBeatLen: { value: SPEED * BEAT },
+          uLaneW: { value: LANE_W },
+          uStrikeZ: { value: STRIKE_Z },
+          uFarZ: { value: FAR_Z },
+          uEnergy: { value: 0 },
+        },
+        transparent: true,
+      }),
+    [],
+  );
+
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const u = uniformsOf(ref.current);
+    if (!u) return;
+    u.uTime.value = song.time;
+    u.uEnergy.value = song.energy;
+  });
+
+  const len = NEAR_Z - FAR_Z;
+  return (
+    <mesh ref={ref} rotation-x={-Math.PI / 2} position={[0, DECK_Y + 0.01, (NEAR_Z + FAR_Z) / 2]} material={mat}>
+      <planeGeometry args={[BOARD_W, len]} />
+    </mesh>
+  );
+}
+
+/* ---------- Frets at the strike line ---------- */
+
+function Frets({ song }: { song: Song }) {
+  const inner = useRef<(THREE.Mesh | null)[]>([]);
+  const rings = useRef<(THREE.Mesh | null)[]>([]);
+  const innerMats = useMemo(() => LANE_COLORS.map(() => plastic({ emissive: 0, rim: 0.2, roughness: 0.6, gloss: 0 })), []);
+  const ringMats = useMemo(
+    () =>
+      LANE_COLORS.map((c) => {
+        const m = plastic({ emissive: 0.25, rim: 0.5, roughness: 0.6, gloss: 0 });
+        m.color.copy(c).multiplyScalar(0.75);
+        m.emissive.copy(c).multiplyScalar(0.25);
+        return m;
+      }),
+    [],
+  );
+
+  useFrame(() => {
+    for (let l = 0; l < 5; l++) {
+      const f = song.flash[l];
+      const m = inner.current[l];
+      if (m) {
+        const mat = m.material as THREE.MeshPhysicalMaterial;
+        mat.color.copy(DARK).lerp(LANE_COLORS[l], Math.min(1, f * 1.2));
+        mat.emissive.copy(LANE_COLORS[l]).multiplyScalar(f * 2.2);
+        m.position.y = DECK_Y + 0.05 - f * 0.02;
+      }
+      const r = rings.current[l];
+      if (r) {
+        const mat = r.material as THREE.MeshPhysicalMaterial;
+        mat.emissive.copy(LANE_COLORS[l]).multiplyScalar(0.25 + f * 1.6);
+      }
+    }
+  });
+
+  return (
+    <group>
+      {LANE_COLORS.map((_c, l) => (
+        <group key={l} position={[laneX(l), 0, STRIKE_Z]}>
+          <mesh position-y={DECK_Y + 0.03}>
+            <cylinderGeometry args={[0.27, 0.29, 0.05, 40]} />
+            <meshStandardMaterial color="#2a2833" metalness={0.9} roughness={0.25} />
+          </mesh>
+          <mesh
+            position-y={DECK_Y + 0.05}
+            ref={(el) => {
+              inner.current[l] = el;
+            }}
+          >
+            <cylinderGeometry args={[0.2, 0.2, 0.03, 40]} />
+            <primitive object={innerMats[l]} attach="material" />
+          </mesh>
+          <mesh
+            rotation-x={-Math.PI / 2}
+            position-y={DECK_Y + 0.065}
+            ref={(el) => {
+              rings.current[l] = el;
+            }}
+          >
+            <torusGeometry args={[0.24, 0.04, 16, 48]} />
+            <primitive object={ringMats[l]} attach="material" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/* ---------- Gems and sustain tails ---------- */
+
+const MAX_GEMS = 96;
+const MAX_TAILS = 24;
+
+function Gems({ song }: { song: Song }) {
+  const skirt = useRef<THREE.InstancedMesh>(null);
+  const base = useRef<THREE.InstancedMesh>(null);
+  const cap = useRef<THREE.InstancedMesh>(null);
+  const tails = useRef<THREE.InstancedMesh>(null);
+  const mats = useMemo(
+    () => ({
+      skirt: plastic({ emissive: 0, rim: 0.15, roughness: 0.4 }),
+      base: plastic({ emissive: 0.28, rim: 0.55, roughness: 0.2 }),
+      cap: plastic({ emissive: 0.35, rim: 0.3, roughness: 0.12 }),
+    }),
+    [],
+  );
+
+  useFrame(() => {
+    const s = skirt.current;
+    const b = base.current;
+    const c = cap.current;
+    const tl = tails.current;
+    if (!s || !b || !c || !tl) return;
+    const now = song.time;
+    const k = Math.floor(now / LOOP);
+    let gi = 0;
+    let ti = 0;
+
+    for (let loop = k - 1; loop <= k + 1; loop++) {
+      for (const n of chart) {
+        const t = loop * LOOP + n.t;
+        const end = t + n.len;
+        const headZ = STRIKE_Z - (t - now) * SPEED;
+        const endZ = STRIKE_Z - (end - now) * SPEED;
+        if (headZ < FAR_Z + 1 || endZ > STRIKE_Z + 0.2) continue;
+
+        const x = laneX(n.lane);
+        const fadeIn = THREE.MathUtils.smoothstep(headZ, FAR_Z + 1, FAR_Z + 7);
+
+        if (n.len > 0 && ti < MAX_TAILS) {
+          const z0 = Math.min(headZ, STRIKE_Z);
+          const len = z0 - endZ;
+          if (len > 0.05) {
+            _o.position.set(x, DECK_Y + 0.04, (z0 + endZ) / 2);
+            _o.quaternion.identity();
+            _o.scale.set(1, 1, len);
+            _o.updateMatrix();
+            tl.setMatrixAt(ti, _o.matrix);
+            const held = song.isHeld(n.lane) && headZ >= STRIKE_Z;
+            tl.setColorAt(ti, _col.copy(LANE_COLORS[n.lane]).multiplyScalar(held ? 2.2 : 0.8));
+            ti++;
+          }
+        }
+
+        if (t > now && gi < MAX_GEMS) {
+          // A near-black skirt under each gem separates it from the board like a drop shadow.
+          _o.position.set(x, DECK_Y + 0.035, headZ);
+          _o.quaternion.identity();
+          _o.scale.setScalar(Math.max(0.001, fadeIn));
+          _o.updateMatrix();
+          s.setMatrixAt(gi, _o.matrix);
+          s.setColorAt(gi, SKIRT);
+          _o.position.y = DECK_Y + 0.085;
+          _o.updateMatrix();
+          b.setMatrixAt(gi, _o.matrix);
+          b.setColorAt(gi, LANE_COLORS[n.lane]);
+          _o.position.y = DECK_Y + 0.155;
+          _o.updateMatrix();
+          c.setMatrixAt(gi, _o.matrix);
+          c.setColorAt(gi, CAP);
+          gi++;
+        }
+      }
+    }
+
+    s.count = gi;
+    b.count = gi;
+    c.count = gi;
+    tl.count = ti;
+    for (const m of [s, b, c, tl]) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  });
+
+  return (
+    <group>
+      <instancedMesh ref={skirt} args={[undefined, mats.skirt, MAX_GEMS]} frustumCulled={false}>
+        <cylinderGeometry args={[0.265, 0.275, 0.05, 36]} />
+      </instancedMesh>
+      <instancedMesh ref={base} args={[undefined, mats.base, MAX_GEMS]} frustumCulled={false}>
+        <cylinderGeometry args={[0.215, 0.25, 0.1, 36, 2]} />
+      </instancedMesh>
+      <instancedMesh ref={cap} args={[undefined, mats.cap, MAX_GEMS]} frustumCulled={false}>
+        <cylinderGeometry args={[0.11, 0.15, 0.05, 28]} />
+      </instancedMesh>
+      <instancedMesh ref={tails} args={[undefined, undefined, MAX_TAILS]} frustumCulled={false}>
+        <boxGeometry args={[0.09, 0.02, 1]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+/* ---------- Hit flames ---------- */
+
+function Flames({ song }: { song: Song }) {
+  const mats = useMemo(
+    () =>
+      LANE_COLORS.map(
+        (c) =>
+          new THREE.ShaderMaterial({
+            vertexShader: flameVertex,
+            fragmentShader: flameFragment,
+            uniforms: { uColor: { value: c.clone() }, uFlash: { value: 0 }, uTime: { value: 0 } },
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+          }),
+      ),
+    [],
+  );
+  const geom = useMemo(() => {
+    // Short: a tall flame hides the notes coming down the lane.
+    const g = new THREE.PlaneGeometry(0.8, 1.0);
+    g.translate(0, 0.5, 0);
+    return g;
+  }, []);
+
+  const meshes = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame(() => {
+    meshes.current.forEach((m, l) => {
+      const u = uniformsOf(m);
+      if (!u) return;
+      u.uFlash.value = song.flash[l];
+      u.uTime.value = song.time + l * 3.1;
+    });
+  });
+
+  return (
+    <group>
+      {mats.map((m, l) => (
+        <mesh
+          key={l}
+          geometry={geom}
+          material={m}
+          position={[laneX(l), DECK_Y + 0.04, STRIKE_Z]}
+          ref={(el) => {
+            meshes.current[l] = el;
+          }}
+        />
+      ))}
+    </group>
+  );
+}
+
+/* ---------- Sparks ---------- */
+
+function pointsMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader: pointsVertex,
+    fragmentShader: pointsFragment,
+    uniforms: { uPixelRatio: { value: 1 } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/** A fixed pool of additive points: each hit recycles the oldest sparks. */
+class SparkPool {
+  static readonly SIZE = 420;
+  readonly points: THREE.Points;
+  private pos: Float32Array;
+  private color: Float32Array;
+  private size: Float32Array;
+  private alpha: Float32Array;
+  private vel = new Float32Array(SparkPool.SIZE * 3);
+  private life = new Float32Array(SparkPool.SIZE);
+  private next = 0;
+
+  constructor() {
+    const n = SparkPool.SIZE;
+    this.pos = new Float32Array(n * 3);
+    this.color = new Float32Array(n * 3);
+    this.size = new Float32Array(n);
+    this.alpha = new Float32Array(n);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute("aColor", new THREE.BufferAttribute(this.color, 3));
+    geo.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1));
+    geo.setAttribute("aAlpha", new THREE.BufferAttribute(this.alpha, 1));
+    this.points = new THREE.Points(geo, pointsMaterial());
+    this.points.frustumCulled = false;
+  }
+
+  burst(lane: number) {
+    const c = LANE_COLORS[lane];
+    for (let n = 0; n < 16; n++) {
+      const i = this.next;
+      this.next = (this.next + 1) % SparkPool.SIZE;
+      this.pos[i * 3] = laneX(lane) + (Math.random() - 0.5) * 0.3;
+      this.pos[i * 3 + 1] = DECK_Y + 0.1;
+      this.pos[i * 3 + 2] = STRIKE_Z + (Math.random() - 0.5) * 0.2;
+      const a = Math.random() * Math.PI * 2;
+      const s = 1 + Math.random() * 2.2;
+      this.vel[i * 3] = Math.cos(a) * s * 0.6;
+      this.vel[i * 3 + 1] = 2.5 + Math.random() * 3.5;
+      this.vel[i * 3 + 2] = Math.sin(a) * s * 0.6 + 0.8;
+      const w = Math.random() < 0.35 ? 1 : 0;
+      this.color[i * 3] = (c.r + w) * 2.2;
+      this.color[i * 3 + 1] = (c.g + w) * 2.2;
+      this.color[i * 3 + 2] = (c.b + w) * 2.2;
+      this.size[i] = 0.18 + Math.random() * 0.32;
+      this.life[i] = 0.5 + Math.random() * 0.5;
+    }
+    const attrs = this.points.geometry.attributes;
+    attrs.aColor.needsUpdate = true;
+    attrs.aSize.needsUpdate = true;
+  }
+
+  update(dt: number, pixelRatio: number) {
+    (this.points.material as THREE.ShaderMaterial).uniforms.uPixelRatio.value = pixelRatio;
+    const step = Math.min(dt, 1 / 20);
+    for (let i = 0; i < SparkPool.SIZE; i++) {
+      if (this.life[i] <= 0) {
+        this.alpha[i] = 0;
+        continue;
+      }
+      this.life[i] -= step;
+      this.vel[i * 3 + 1] -= 9 * step;
+      this.pos[i * 3] += this.vel[i * 3] * step;
+      this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * step;
+      this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * step;
+      this.alpha[i] = Math.max(0, Math.min(1, this.life[i] * 2));
+    }
+    const attrs = this.points.geometry.attributes;
+    attrs.position.needsUpdate = true;
+    attrs.aAlpha.needsUpdate = true;
+  }
+}
+
+function Sparks({ song }: { song: Song }) {
+  const [pool] = useState(() => new SparkPool());
+  useEffect(() => song.onHit((lane) => pool.burst(lane)), [pool, song]);
+  useFrame((state, dt) => pool.update(dt, state.gl.getPixelRatio()));
+  return <primitive object={pool.points} />;
+}
+
+/* ---------- Crowd ---------- */
+
+/*
+ * Low-poly audience figures, the same as the game's CrowdFigures: legs, hips, a tapered torso,
+ * shoulders, neck, head and jointed arms, in four poses. The crowd faces the stage (-Z), so the
+ * camera mostly sees backs, shoulders, heads and raised arms.
+ *
+ * The aPart attribute drives the shader's animation: r = how much a vertex follows a raised fist's
+ * punch (0 at the shoulder, 1 at the fist), g = head nod, b = phone screen.
+ */
+type Pose = "armsDown" | "bothFists" | "oneFist" | "phone";
+const POSES: Pose[] = ["armsDown", "bothFists", "oneFist", "phone"];
+type V3 = [number, number, number];
+type PartFn = (v: THREE.Vector3, n: THREE.Vector3) => V3;
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+class FigureBuilder {
+  parts: THREE.BufferGeometry[] = [];
+
+  add(geo: THREE.BufferGeometry, m: THREE.Matrix4, part?: PartFn) {
+    geo.deleteAttribute("uv");
+    geo.applyMatrix4(m);
+    const pos = geo.getAttribute("position");
+    const nor = geo.getAttribute("normal");
+    const out = new Float32Array(pos.count * 3);
+    const v = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      n.fromBufferAttribute(nor, i);
+      const c = part ? part(v, n) : [0, 0, 0];
+      out.set(c, i * 3);
+    }
+    geo.setAttribute("aPart", new THREE.BufferAttribute(out, 3));
+    this.parts.push(geo);
+  }
+
+  /** A tapered open cylinder from a (radius ra) to b (radius rb). */
+  limb(a: V3, b: V3, ra: number, rb: number, segments: number, part?: PartFn) {
+    const va = new THREE.Vector3(...a);
+    const vb = new THREE.Vector3(...b);
+    const d = vb.clone().sub(va);
+    const q = new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize());
+    const m = new THREE.Matrix4().compose(va.clone().add(vb).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1));
+    this.add(new THREE.CylinderGeometry(rb, ra, d.length(), segments, 1, true), m, part);
+  }
+
+  arm(shoulder: V3, elbow: V3, wrist: V3, pump: boolean) {
+    const s = new THREE.Vector3(...shoulder);
+    const e = new THREE.Vector3(...elbow);
+    const w = new THREE.Vector3(...wrist);
+    const reach = e.distanceTo(s) + w.distanceTo(e);
+    const weight: PartFn | undefined = pump ? (v) => [Math.min(Math.max(v.distanceTo(s) / reach, 0), 1), 0, 0] : undefined;
+    this.limb(shoulder, elbow, 0.066, 0.054, 6, weight);
+    this.add(new THREE.SphereGeometry(0.054, 6, 3), new THREE.Matrix4().makeTranslation(e.x, e.y, e.z), weight);
+    this.limb(elbow, wrist, 0.054, 0.044, 6, weight);
+    const fist = w.clone().add(w.clone().sub(e).normalize().multiplyScalar(0.035));
+    this.add(new THREE.SphereGeometry(0.058, 7, 4), new THREE.Matrix4().makeTranslation(fist.x, fist.y, fist.z), weight);
+  }
+
+  build() {
+    return mergeGeometries(this.parts)!;
+  }
+}
+
+const at = (x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rot?: THREE.Euler) =>
+  new THREE.Matrix4().compose(
+    new THREE.Vector3(x, y, z),
+    new THREE.Quaternion().setFromEuler(rot ?? new THREE.Euler()),
+    new THREE.Vector3(sx, sy, sz),
+  );
+
+function personGeometry(pose: Pose) {
+  const b = new FigureBuilder();
+  for (const s of [-1, 1]) b.limb([s * 0.085, 0, 0], [s * 0.095, 0.76, 0], 0.055, 0.08, 7);
+  b.add(new THREE.SphereGeometry(0.17, 10, 6), at(0, 0.8, 0, 1, 0.75, 0.7));
+  b.add(new THREE.CylinderGeometry(0.22, 0.165, 0.44, 10, 1), at(0, 1.0, 0, 1, 1, 0.66));
+  b.add(new THREE.CapsuleGeometry(0.088, 0.56 - 0.176, 2, 8), at(0, 1.19, 0, 1, 1, 0.8, new THREE.Euler(0, 0, Math.PI / 2)));
+  b.limb([0, 1.18, 0], [0, 1.33, 0], 0.05, 0.048, 6);
+  b.add(new THREE.SphereGeometry(0.115, 12, 8), at(0, 1.44, 0.005, 0.94, 1.1, 1.04), () => [0, 1, 0]);
+
+  const armDown = (s: number) => b.arm([s * 0.27, 1.19, 0], [s * 0.31, 0.93, 0.02], [s * 0.29, 0.68, -0.04], false);
+  const fistUp = (s: number, top: number) => b.arm([s * 0.27, 1.21, 0], [s * 0.42, 1.5, -0.05], [s * 0.31, top, -0.1], true);
+  if (pose === "armsDown") {
+    armDown(-1);
+    armDown(1);
+  } else if (pose === "bothFists") {
+    fistUp(-1, 1.84);
+    fistUp(1, 1.88);
+  } else if (pose === "oneFist") {
+    armDown(-1);
+    fistUp(1, 1.9);
+  } else {
+    armDown(-1);
+    const wrist: V3 = [0.17, 1.64, -0.36];
+    b.arm([0.27, 1.21, 0], [0.33, 1.38, -0.2], wrist, false);
+    // Screen faces the holder (+Z, toward the camera), so it glows over the crowd.
+    b.add(
+      new THREE.BoxGeometry(0.075, 0.14, 0.012),
+      at(wrist[0] - 0.01, wrist[1] + 0.13, wrist[2] + 0.02, 1, 1, 1, new THREE.Euler(-0.25, 0, 0)),
+      (_, n) => [0, 0, n.z > 0.5 ? 1 : 0],
+    );
+  }
+  return b.build();
+}
+
+/** Integer hash to [0, 1). Bit-exact with Hash01 in the game's StageScene, so both crowds match. */
+function hash01(n: number) {
+  let x = n >>> 0;
+  x ^= x >>> 16;
+  x = Math.imul(x, 0x7feb352d) >>> 0;
+  x ^= x >>> 15;
+  x = Math.imul(x, 0x846ca68b) >>> 0;
+  x ^= x >>> 16;
+  return (x >>> 8) / 16777216;
+}
+
+type Person = { m: THREE.Matrix4; custom: [number, number, number, number] };
+
+/** Same seeded layout as the game. Per-person motion runs in the vertex shader from aCustom. */
+function makeCrowd(total: number): Person[][] {
+  const rand = seeded(42);
+  const groups: Person[][] = POSES.map(() => []);
+  for (let i = 0; i < total; i++) {
+    const side = i % 2 ? 1 : -1;
+    const x = side * (BOARD_W / 2 + 0.7 + rand() * 13.5);
+    const z = -13 + Math.pow(rand(), 1.15) * 18;
+    const scale = 0.9 + rand() * 0.25;
+    const phase = rand() * Math.PI * 2;
+    const rot = (rand() - 0.5) * 0.6;
+    const jump = rand();
+    const armsUp = rand() < 0.3;
+    // Extra variety from a hash, so the shared PRNG sequence (and layout) stays put.
+    const h1 = hash01(i * 2 + 1);
+    const h2 = hash01(i * 2 + 2);
+    const pose: Pose = !armsUp ? "armsDown" : h1 < 0.18 ? "phone" : h1 < 0.5 ? "oneFist" : "bothFists";
+    const width = 0.9 + h2 * 0.22;
+    const sway = armsUp ? (pose === "phone" ? 0.4 : 1) : 0;
+    const m = at(x, 0, z, scale * width, scale, scale * width, new THREE.Euler(0, rot, 0));
+    groups[POSES.indexOf(pose)].push({ m, custom: [phase / (Math.PI * 2), jump, sway, hash01(i + 7919)] });
+  }
+  return groups;
+}
+
+function CrowdGroup({ geo, people, mat }: { geo: THREE.BufferGeometry; people: Person[]; mat: THREE.ShaderMaterial }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    people.forEach((p, i) => mesh.setMatrixAt(i, p.m));
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [people]);
+  return <instancedMesh ref={ref} args={[geo, mat, people.length]} frustumCulled={false} />;
+}
+
+function Crowd({ song, lite }: { song: Song; lite: boolean }) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: crowdVertex,
+        fragmentShader: crowdFragment,
+        uniforms: {
+          ...fogUniforms(),
+          uRimA: { value: new THREE.Color("#ff2e88") },
+          uRimB: { value: new THREE.Color("#8b5cf6") },
+          uMix: { value: 0 },
+          uEnergy: { value: 0 },
+          uBounce: { value: 0 },
+          uTime: { value: 0 },
+        },
+      }),
+    [],
+  );
+  const groups = useMemo(() => {
+    const people = makeCrowd(lite ? 260 : 560);
+    return POSES.map((pose, gi) => {
+      const geo = personGeometry(pose);
+      const custom = new Float32Array(people[gi].length * 4);
+      people[gi].forEach((p, i) => custom.set(p.custom, i * 4));
+      geo.setAttribute("aCustom", new THREE.InstancedBufferAttribute(custom, 4));
+      return { geo, people: people[gi] };
+    });
+  }, [lite]);
+
+  // A few uniform writes a frame; hops, sway, fist pumps and head nods happen in the shader.
+  const group = useRef<THREE.Group>(null);
+  useFrame(() => {
+    const u = uniformsOf(group.current?.children[0] as THREE.Mesh | undefined);
+    if (!u) return;
+    u.uBounce.value = Math.pow(1 - song.beatPhase, 3);
+    u.uMix.value = 0.5 + 0.5 * Math.sin(song.time * 0.3);
+    u.uEnergy.value = song.energy;
+    u.uTime.value = song.time;
+  });
+
+  return (
+    <group ref={group}>
+      {groups.map((g, i) => (
+        <CrowdGroup key={i} geo={g.geo} people={g.people} mat={mat} />
+      ))}
+    </group>
+  );
+}
+
+/* ---------- Haze dust drifting through the beams ---------- */
+
+function makeDust(count: number) {
+  const rand = seeded(7);
+  const pos = new Float32Array(count * 3);
+  const color = new Float32Array(count * 3);
+  const size = new Float32Array(count);
+  const alpha = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (rand() - 0.5) * 30;
+    pos[i * 3 + 1] = rand() * 11;
+    pos[i * 3 + 2] = -26 + rand() * 22;
+    const warm = rand();
+    color[i * 3] = 0.9;
+    color[i * 3 + 1] = 0.7 + warm * 0.2;
+    color[i * 3 + 2] = 0.9 - warm * 0.3;
+    size[i] = 0.15 + rand() * 0.35;
+    alpha[i] = 0.15 + rand() * 0.35;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("aColor", new THREE.BufferAttribute(color, 3));
+  geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+  geo.setAttribute("aAlpha", new THREE.BufferAttribute(alpha, 1));
+  return geo;
+}
+
+function Dust({ count }: { count: number }) {
+  const geo = useMemo(() => makeDust(count), [count]);
+  const mat = useMemo(() => pointsMaterial(), []);
+  const ref = useRef<THREE.Points>(null);
+
+  useFrame((state) => {
+    const p = ref.current;
+    if (!p) return;
+    const u = uniformsOf(p);
+    if (u) u.uPixelRatio.value = state.gl.getPixelRatio();
+    p.position.y = Math.sin(state.clock.elapsedTime * 0.1) * 0.4;
+    p.rotation.y = Math.sin(state.clock.elapsedTime * 0.05) * 0.05;
+  });
+
+  return <points ref={ref} geometry={geo} material={mat} frustumCulled={false} />;
+}

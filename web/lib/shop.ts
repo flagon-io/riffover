@@ -1,0 +1,197 @@
+/**
+ * The shop: guitars first (getting a guitar in players' hands matters most), then accessories and merch.
+ *
+ * Gear links are Amazon Associates links (tag syntaqx-20): built as amazon.com/dp/<ASIN>?tag=…, or the
+ * short links SiteStripe made. The rules that keep them allowed and honest:
+ * - Every shop page carries the Associates disclosure, and links are rel="sponsored".
+ * - No prices (they go stale; Associates only allows live prices from its API) and no Amazon product
+ *   images (only through Amazon's product API; SiteStripe no longer offers image links). Cards are
+ *   typographic spec cards instead: no drawing pretending to be the product. A `photo` is only ever
+ *   one we took ourselves.
+ * - Compatibility says only what's known. Riffover's default guitar layout is built for controllers that
+ *   show up in Windows as an Xbox controller (XInput); anything else is mapped once in the binding wizard.
+ *   A card says "Tested with Riffover" only for an edition we've played on (`tested`); the rest say they
+ *   haven't been tested yet.
+ */
+
+export type Category = "guitars" | "accessories" | "merch";
+
+/** How a guitar gets going in Riffover. */
+export type Setup = "default" | "bind";
+
+/** A color or edition. `setup` overrides the product's when editions differ (Xbox vs PlayStation). */
+export type Variant = { label: string; href: string; body: string; setup?: Setup; /** We've played Riffover on this edition. */ tested?: boolean };
+
+export type Product = {
+  id: string;
+  category: Category;
+  name: string;
+  edition: string;
+  blurb: string;
+  /** Who makes it, shown above the model name. */
+  maker?: string;
+  /** Guitars only. */
+  setup?: Setup;
+  /** Color/edition options; the first is the card's main link. */
+  variants: Variant[];
+  badge?: string;
+  /** Merch that isn't for sale yet. */
+  soon?: boolean;
+  /** The shop's lead product, shown big above the grid. */
+  featured?: boolean;
+  /** A photo we own (public/…), never one copied from a store listing. */
+  photo?: string;
+};
+
+const amazon = (asin: string) => `https://www.amazon.com/dp/${asin}?tag=syntaqx-20`;
+
+export const products: Product[] = [
+  // Guitars. The Riffmaster leads: it's the guitar on our desk.
+  {
+    id: "riffmaster",
+    category: "guitars",
+    maker: "PDP",
+    name: "PDP Riffmaster",
+    edition: "Xbox & PC or PlayStation",
+    blurb:
+      "The guitar on our desk, and the one Riffover is tested on. Full-size and wireless, with a rechargeable battery and a headphone jack. The Xbox & PC edition works with no setup, tilt and whammy included.",
+    setup: "default",
+    featured: true,
+    badge: "Our pick",
+    variants: [
+      { label: "Xbox & PC", href: amazon("B0CWN15TRF"), body: "#141418", setup: "default", tested: true },
+      { label: "PlayStation", href: "https://link.amazon/B02ClFCZC", body: "#141418", setup: "bind" },
+    ],
+  },
+  {
+    id: "crkd-les-paul-xbox",
+    category: "guitars",
+    maker: "CRKD",
+    name: "CRKD Gibson Les Paul",
+    edition: "Xbox & PC edition",
+    blurb: "An Xbox-licensed guitar. Riffover reads Xbox One and Series guitars through their dongle with no setup; we've played on the Riffmaster's, not this one yet.",
+    setup: "default",
+    badge: "Easiest setup",
+    variants: [{ label: "Black Tribal", href: amazon("B0DZ73PJNF"), body: "#18181d" }],
+  },
+
+  {
+    id: "crkd-sg",
+    category: "guitars",
+    maker: "CRKD",
+    name: "CRKD Gibson SG",
+    edition: "PS5, PS4 & PC edition",
+    blurb: "The SG body in its 20th Anniversary finishes. On PC, map its frets once in the binding wizard.",
+    setup: "bind",
+    variants: [
+      { label: "Cherry", href: amazon("B0GYFCLQPJ"), body: "#8e1b22" },
+      { label: "Black", href: amazon("B0FZTG1QK6"), body: "#151518" },
+    ],
+  },
+  {
+    id: "crkd-les-paul-multi",
+    category: "guitars",
+    maker: "CRKD",
+    name: "CRKD Gibson Les Paul",
+    edition: "Multi-platform edition",
+    blurb: "The multi-platform Les Paul. It isn't the Xbox edition, so map its frets once in the binding wizard.",
+    setup: "bind",
+    variants: [{ label: "Ebony", href: amazon("B0GT2MZ97R"), body: "#101013" }],
+  },
+
+  {
+    id: "wireless-pc-guitar",
+    category: "guitars",
+    name: "Wireless guitar for PC",
+    edition: "USB dongle",
+    blurb: "A wireless guitar controller sold for desktop play, with a USB dongle. Map it once in the binding wizard.",
+    setup: "bind",
+    variants: [{ label: "See colors", href: "https://link.amazon/B07yl5BGM", body: "#2a2a33" }],
+  },
+  {
+    id: "doyo-pc",
+    category: "guitars",
+    maker: "DOYO",
+    name: "DOYO PC guitar",
+    edition: "PS3 & PC, USB dongle",
+    blurb: "A budget wireless guitar with a USB dongle for PC. Map it once in the binding wizard.",
+    setup: "bind",
+    badge: "Budget pick",
+    variants: [{ label: "See colors", href: amazon("B09PXYSB5B"), body: "#1d1d24" }],
+  },
+
+  // Accessories
+  {
+    id: "xbox-360-receiver",
+    category: "accessories",
+    maker: "Mcbazel",
+    name: "Wireless receiver for Xbox 360",
+    edition: "USB, for Windows",
+    blurb: "Already own a wireless Xbox 360 guitar? This lets it connect to a PC, where it uses Riffover's default layout.",
+    variants: [{ label: "Mcbazel", href: amazon("B076GZFLR3"), body: "#1a1a1f" }],
+  },
+  {
+    id: "wall-hanger",
+    category: "accessories",
+    maker: "String Swing",
+    name: "String Swing wall hanger",
+    edition: "Black walnut",
+    blurb: "A classic guitar hanger to keep your guitar on the wall between sets. Check the fit for your controller's neck.",
+    variants: [{ label: "Black walnut", href: amazon("B00A2WZJDE"), body: "#3b2a1e" }],
+  },
+  {
+    id: "crkd-neck",
+    category: "accessories",
+    maker: "CRKD",
+    name: "CRKD Les Paul neck",
+    edition: "Pro mechanical frets",
+    blurb: "A swap-in neck with mechanical frets for CRKD Les Paul controllers.",
+    variants: [{ label: "Neck", href: amazon("B0FMFYG247"), body: "#18181d" }],
+  },
+
+  // Merch: nothing for sale yet.
+  {
+    id: "logo-tee",
+    category: "merch",
+    name: "Riffover logo tee",
+    edition: "Coming soon",
+    blurb: "The chrome-and-gold logo on a black tee.",
+    soon: true,
+    variants: [],
+  },
+  {
+    id: "sticker-pack",
+    category: "merch",
+    name: "Sticker pack",
+    edition: "Coming soon",
+    blurb: "The logo and the five fret gems, for laptops, cases and guitars.",
+    soon: true,
+    variants: [],
+  },
+];
+
+export const categories: { id: Category; label: string; href: string; title: string; lede: string }[] = [
+  {
+    id: "guitars",
+    label: "Guitars",
+    href: "/shop/guitars",
+    title: "Guitars",
+    lede: "Riffover is better with a guitar in your hands. These are the controllers we'd look at first, and what it takes to set each one up.",
+  },
+  {
+    id: "accessories",
+    label: "Accessories",
+    href: "/shop/accessories",
+    title: "Accessories",
+    lede: "Receivers, hangers and upgrades for the guitar you have.",
+  },
+  {
+    id: "merch",
+    label: "Merch",
+    href: "/shop/merch",
+    title: "Merch",
+    lede: "Riffover shirts and stickers are in the works. Nothing's for sale yet.",
+  },
+];
+
+export const disclosure = "As an Amazon Associate, Riffover earns from qualifying purchases.";
