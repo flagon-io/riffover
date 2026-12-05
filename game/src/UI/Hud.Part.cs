@@ -5,28 +5,34 @@ using Godot;
 namespace Riffover.UI;
 
 /// <summary>
-/// Part select: after picking a song, a player picks an instrument, then a difficulty. Instruments
-/// the game can't play yet are shown behind a "coming soon" ribbon. Laid out for one player's
-/// column today; the eyebrow names the seat so more players can get their own columns later.
+/// Part select: after picking a song, a player picks an instrument, then a difficulty. The
+/// instruments are three columns across the screen with the focus band sliding between them;
+/// ones the game can't play yet carry a tag instead. Laid out for one player today; the eyebrow
+/// names the seat so more players can get their own columns later.
 /// </summary>
 public partial class Hud
 {
-    private const float PartCardWidth = 300;
-    private const float PartCardHeight = 380;
+    private const float PartColumnWidth = 352;
+    private const float PartColumnGap = 24;
+    private const float PartHeight = 440;
+    private const float PartDiffLeft = 448;
+    private const float PartDiffRowHeight = 72;
 
     private Control _part = null!;
     private Label _partEyebrow = null!;
     private Label _partTitle = null!;
     private Label _partArtist = null!;
     private Label _partStepText = null!;
-    private PanelContainer _partDiffCard = null!;
+    private Control _partDiff = null!;
     private Label _partDiffEyebrow = null!;
-    private readonly List<(PanelContainer Panel, Drawn Icon, Label Name, Label Blurb, Label Best, Drawn Ribbon)> _partCards = new();
-    private readonly List<(PanelContainer Panel, Label Name, Label Notes, Label Best)> _partRows = new();
+    private FocusBand _partBand = null!, _partDiffBand = null!;
+    private readonly List<(Control Column, Drawn Icon, Label Tag, Label Name, Label Blurb, Label Best)> _partCards = new();
+    private readonly List<(Control Row, Label Name, Label Notes, Label Best, Drawn Meter)> _partRows = new();
 
     private void BuildPart(Control root)
     {
         _part = Group(root);
+        Backdrop(_part, 0.86f, 0.82f, 0.6f);
 
         var header = Col(0);
         var eyebrowRow = Row(12);
@@ -35,95 +41,120 @@ public partial class Hud
         _partStepText = Brand.Text("", Brand.Tracked, 13, Brand.Dim);
         eyebrowRow.AddChild(_partStepText);
         header.AddChild(eyebrowRow);
-        _partTitle = Ellipsis(Brand.Text("", Brand.Display, 56), 900);
+        _partTitle = Ellipsis(Brand.Text("", Brand.Display, 54), 900);
         Brand.Shadow(_partTitle, 10);
         header.AddChild(_partTitle);
-        _partArtist = Ellipsis(Brand.Text("", Brand.Sans, 19, Brand.Dim), 900);
-        header.AddChild(_partArtist);
-        Place(_part, header, Control.LayoutPreset.TopLeft, new Vector2(64, 36));
+        Place(_part, header, Control.LayoutPreset.TopLeft, new Vector2(Margin, 26));
+        _partArtist = Ellipsis(Brand.Text("", Brand.SansBold, 18, Brand.Dim), 420);
+        _partArtist.HorizontalAlignment = HorizontalAlignment.Right;
+        Place(_part, _partArtist, Control.LayoutPreset.TopRight, new Vector2(-Margin, 84), growLeft: true);
+        var rule = new ColorRect { Color = new Color(1, 1, 1, 0.09f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        rule.AnchorRight = 1;
+        rule.OffsetTop = 120;
+        rule.OffsetBottom = 121;
+        _part.AddChild(rule);
 
-        var back = BackButton();
-        Place(_part, back, Control.LayoutPreset.TopRight, new Vector2(-64, 52), growLeft: true);
-
-        var row = Row(24);
+        var stage = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(1216 - Margin, PartHeight) };
+        _partBand = new FocusBand { Slant = 24, Speed = 22 };
+        _partBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        stage.AddChild(_partBand);
         for (var i = 0; i < 3; i++)
         {
-            row.AddChild(PartCardView(i));
+            stage.AddChild(PartColumn(i));
         }
 
-        _partDiffCard = PartDifficultyView();
-        row.AddChild(_partDiffCard);
-        Place(_part, row, Control.LayoutPreset.TopLeft, new Vector2(64, 190));
+        _partDiff = PartDifficultyView();
+        stage.AddChild(_partDiff);
+        Place(_part, stage, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 6));
     }
 
-    private PanelContainer PartCardView(int index)
+    private Control PartColumn(int index)
     {
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(PartCardWidth, PartCardHeight), ClipContents = true };
-        var col = Col(8);
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
-        var icon = Paint(new Vector2(PartCardWidth - 40, 150), d => DrawInstrument(d, index));
+        var column = new MarginContainer
+        {
+            Position = new Vector2(index * (PartColumnWidth + PartColumnGap), 0),
+            Size = new Vector2(PartColumnWidth, PartHeight),
+        };
+        column.AddThemeConstantOverride("margin_left", 28);
+        column.AddThemeConstantOverride("margin_right", 28);
+        column.AddThemeConstantOverride("margin_top", 22);
+        column.AddThemeConstantOverride("margin_bottom", 22);
+        var col = Col(6);
+        var tag = Brand.Text("", Brand.Tracked, 11, Brand.Hot);
+        tag.CustomMinimumSize = new Vector2(0, 16);
+        col.AddChild(tag);
+        var icon = Paint(new Vector2(PartColumnWidth - 56, 170), d => DrawInstrument(d, index));
         col.AddChild(icon);
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
-        var name = Brand.Text("", Brand.Display, 40);
+        col.AddChild(Gap(4));
+        var name = Brand.Text("", Brand.Display, 48);
         col.AddChild(name);
-        var blurb = Wrap(Brand.Text("", Brand.Sans, 15, Brand.Dim), PartCardWidth - 48);
+        var blurb = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), PartColumnWidth - 56, 4);
         col.AddChild(blurb);
-        var spacer = new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        col.AddChild(spacer);
-        var best = Wrap(Brand.Text("", Brand.SansBold, 13, Brand.Faint), PartCardWidth - 48);
+        col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        var best = Lines(Brand.Text("", Brand.Tracked, 11, Brand.Faint), PartColumnWidth - 56, 1);
         col.AddChild(best);
-        panel.AddChild(col);
+        column.AddChild(col);
 
-        // Overlays the whole card (a PanelContainer stacks its children); clipped to the card.
-        var ribbon = Paint(Vector2.Zero, d => DrawRibbon(d, index));
-        panel.AddChild(ribbon);
-
-        Clickable(panel, () => Emit(UiKind.PartActivate, index), () => Emit(UiKind.PartHover, index));
-        _partCards.Add((panel, icon, name, blurb, best, ribbon));
-        return panel;
+        Clickable(column, () => Emit(UiKind.PartActivate, index), () => Emit(UiKind.PartHover, index));
+        _partCards.Add((column, icon, tag, name, blurb, best));
+        return column;
     }
 
-    private PanelContainer PartDifficultyView()
+    private Control PartDifficultyView()
     {
-        var card = Card(560, 0.86f);
-        card.CustomMinimumSize = new Vector2(560, PartCardHeight);
-        var col = Col(8);
+        var view = new Control
+        {
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            Position = new Vector2(PartDiffLeft - Margin, 0),
+            Size = new Vector2(1216 - PartDiffLeft, PartHeight),
+        };
+        _partDiffBand = new FocusBand { Slant = 20 };
+        _partDiffBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        view.AddChild(_partDiffBand);
         _partDiffEyebrow = Brand.Eyebrow("Difficulty");
-        col.AddChild(_partDiffEyebrow);
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
+        _partDiffEyebrow.Position = new Vector2(24, 0);
+        view.AddChild(_partDiffEyebrow);
+        var width = 1216 - PartDiffLeft;
         for (var i = 0; i < 4; i++)
         {
-            var panel = new PanelContainer();
-            var r = Row(10);
-            var name = Brand.Text(Difficulties[i], Brand.Display, 28);
-            name.CustomMinimumSize = new Vector2(160, 0);
-            name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-            r.AddChild(name);
-            var notes = Brand.Text("", Brand.Mono, 13, Brand.Faint);
-            notes.CustomMinimumSize = new Vector2(110, 0);
-            notes.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-            r.AddChild(notes);
-            var best = Brand.Text("", Brand.SansBold, 15, Colors.White, HorizontalAlignment.Right);
-            best.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            best.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-            r.AddChild(best);
-            panel.AddChild(r);
-            col.AddChild(panel);
+            var row = new Control { Position = new Vector2(0, 30 + i * PartDiffRowHeight), Size = new Vector2(width - 24, PartDiffRowHeight) };
+            var name = Brand.Text(Difficulties[i], Brand.Display, 44);
+            name.Position = new Vector2(24, 4);
+            row.AddChild(name);
             var diff = i;
-            Clickable(panel, () => Emit(UiKind.PartActivate, 100 + diff), () => Emit(UiKind.PartHover, 100 + diff));
-            _partRows.Add((panel, name, notes, best));
+            var meter = Paint(new Vector2(150, 6), d =>
+            {
+                var max = 1;
+                foreach (var r in _m.PartRows)
+                {
+                    max = Math.Max(max, r.Notes);
+                }
+
+                var notes = diff < _m.PartRows.Count ? _m.PartRows[diff].Notes : 0;
+                DrawMeter(d, notes / (float)max, diff == _m.PartDifficulty ? Brand.Ink : DifficultyColors[diff]);
+            });
+            meter.Position = new Vector2(250, 26);
+            meter.Size = new Vector2(150, 6);
+            row.AddChild(meter);
+            var notes = Brand.Text("", Brand.Mono, 13, Brand.Faint);
+            notes.Position = new Vector2(250, 36);
+            row.AddChild(notes);
+            var best = Brand.Text("", Brand.SansBold, 16, Colors.White, HorizontalAlignment.Right);
+            best.Position = new Vector2(width - 300, 22);
+            best.Size = new Vector2(240, 24);
+            row.AddChild(best);
+            view.AddChild(row);
+            Clickable(row, () => Emit(UiKind.PartActivate, 100 + diff), () => Emit(UiKind.PartHover, 100 + diff));
+            _partRows.Add((row, name, notes, best, meter));
         }
 
-        var spacer = new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        col.AddChild(spacer);
-        var cta = Row(10);
-        cta.AddChild(KeyCap("ENTER"));
-        cta.AddChild(Brand.Text("START", Brand.Display, 26, Brand.Amber));
-        cta.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        var cta = Row(12);
+        cta.AddChild(Glyphs.Make("Enter", 30));
+        cta.AddChild(Brand.Text("START", Brand.Display, 34, Brand.Amber));
+        cta.Position = new Vector2(24, 30 + 4 * PartDiffRowHeight + 22);
         Clickable(cta, () => Emit(UiKind.Play));
-        col.AddChild(cta);
-        card.AddChild(col);
-        return card;
+        view.AddChild(cta);
+        return view;
     }
 
     private void ApplyPart()
@@ -134,73 +165,60 @@ public partial class Hud
         _partStepText.Text = choosing ? "·  INSTRUMENT" : "·  DIFFICULTY";
         _partTitle.Text = m.Title;
         _partArtist.Text = m.Artist;
+        var ink = new Color(0.04f, 0.03f, 0.06f);
 
         for (var i = 0; i < _partCards.Count; i++)
         {
-            var (panel, icon, name, blurb, best, ribbon) = _partCards[i];
+            var (column, icon, tag, name, blurb, best) = _partCards[i];
             var c = i < m.PartCards.Count ? m.PartCards[i] : null;
-            panel.Visible = c != null && (choosing || i == m.PartIndex);
+            column.Visible = c != null && (choosing || i == m.PartIndex);
             if (c == null)
             {
                 continue;
             }
 
-            var on = i == m.PartIndex;
+            // Once picked, the instrument moves to the first column and the difficulties take the rest.
+            column.Position = new Vector2((choosing ? i : 0) * (PartColumnWidth + PartColumnGap), 0);
+            var lit = choosing && i == m.PartIndex && c.Playable;
             name.Text = c.Name.ToUpperInvariant();
-            name.AddThemeColorOverride("font_color", !c.Playable ? Brand.Faint : on ? Brand.AmberHot : Colors.White);
+            name.AddThemeColorOverride("font_color", lit ? ink : !c.Playable ? Brand.Faint : !choosing ? Brand.AmberHot : Colors.White);
             blurb.Text = c.Playable ? c.Blurb : c.Soon;
-            best.Text = c.Best;
-            var border = on
-                ? c.Playable ? new Color(Brand.Amber, 0.9f) : new Color(1, 1, 1, 0.45f)
-                : new Color(1, 1, 1, 0.06f);
-            var style = Brand.PanelStyle(on ? 0.92f : 0.82f, border, 16);
-            style.BorderWidthLeft = style.BorderWidthRight = style.BorderWidthTop = style.BorderWidthBottom = on ? 2 : 1;
-            style.ContentMarginLeft = style.ContentMarginRight = 24;
-            style.ContentMarginTop = style.ContentMarginBottom = 20;
-            panel.AddThemeStyleboxOverride("panel", style);
+            blurb.AddThemeColorOverride("font_color", lit ? new Color(ink, 0.75f) : Brand.Dim);
+            best.Text = c.Best.ToUpperInvariant();
+            best.AddThemeColorOverride("font_color", lit ? new Color(ink, 0.6f) : Brand.Faint);
+            tag.Text = c.Playable ? "" : c.Ribbon;
+            tag.AddThemeColorOverride("font_color", c.Locked ? new Color("ff6aa8") : Brand.AmberHot);
             icon.QueueRedraw();
-            ribbon.QueueRedraw();
         }
 
-        _partDiffCard.Visible = !choosing;
+        var focused = m.PartIndex < m.PartCards.Count ? m.PartCards[m.PartIndex] : null;
+        _partBand.Fill = focused is { Playable: true } ? Brand.Amber : new Color(1, 1, 1, 0.14f);
+        _partBand.Show(choosing && focused != null
+            ? new Rect2(m.PartIndex * (PartColumnWidth + PartColumnGap), 0, PartColumnWidth - 24, PartHeight)
+            : null);
+
+        _partDiff.Visible = !choosing;
         if (choosing)
         {
+            _partDiffBand.Show(null);
             return;
         }
 
-        _partDiffEyebrow.Text = m.PartIndex < m.PartCards.Count ? $"{m.PartCards[m.PartIndex].Name} difficulty" : "Difficulty";
+        _partDiffEyebrow.Text = focused != null ? $"{focused.Name} difficulty".ToUpperInvariant() : "DIFFICULTY";
         for (var i = 0; i < _partRows.Count; i++)
         {
-            var (panel, name, notes, best) = _partRows[i];
+            var (_, name, notes, best, meter) = _partRows[i];
             var r = i < m.PartRows.Count ? m.PartRows[i] : new PartRow(Difficulties[i], 0, "");
             var on = i == m.PartDifficulty;
-            name.AddThemeColorOverride("font_color", on ? Brand.AmberHot : Colors.White);
+            name.AddThemeColorOverride("font_color", on ? ink : Colors.White);
             notes.Text = r.Notes > 0 ? $"{r.Notes} NOTES" : "";
+            notes.AddThemeColorOverride("font_color", on ? new Color(ink, 0.65f) : Brand.Faint);
             best.Text = r.Best;
-            best.AddThemeColorOverride("font_color", r.Best.Length > 0 && r.Best != "—" ? Colors.White : Brand.Faint);
-            var style = Brand.PanelStyle(on ? 0.75f : 0.3f, on ? new Color(Brand.Amber, 0.85f) : new Color(1, 1, 1, 0.05f), 10);
-            style.ShadowSize = 0;
-            style.ContentMarginLeft = style.ContentMarginRight = 16;
-            style.ContentMarginTop = style.ContentMarginBottom = 10;
-            panel.AddThemeStyleboxOverride("panel", style);
-        }
-    }
-
-    /// <summary>A diagonal "COMING SOON" band across the card's top-right corner, on locked instruments.</summary>
-    private void DrawRibbon(Drawn d, int index)
-    {
-        if (index >= _m.PartCards.Count || _m.PartCards[index] is not { Playable: false, Ribbon.Length: > 0 } card)
-        {
-            return;
+            best.AddThemeColorOverride("font_color", on ? ink : r.Best.Length > 0 && r.Best != "—" ? Colors.White : Brand.Faint);
+            meter.QueueRedraw();
         }
 
-        const float band = 300;
-        // The overlay sits inside the card's content margins (24, 20): reach out to the card's corner.
-        d.DrawSetTransform(new Vector2(d.Size.X + 24 - 60, -20 + 60), Mathf.Pi / 4);
-        d.DrawRect(new Rect2(-band / 2, -17, band, 34), card.Locked ? new Color(Brand.Hot, 0.95f) : new Color(Brand.Amber, 0.95f));
-        d.DrawRect(new Rect2(-band / 2, -17, band, 2), new Color(1, 1, 1, 0.35f));
-        d.DrawString(Brand.Tracked, new Vector2(-band / 2, 6), card.Ribbon, HorizontalAlignment.Center, band, card.Ribbon.Length > 12 ? 12 : 14, card.Locked ? Colors.White : Colors.Black);
-        d.DrawSetTransform(Vector2.Zero, 0);
+        _partDiffBand.Show(new Rect2(0, 30 + m.PartDifficulty * PartDiffRowHeight + 4, 1216 - PartDiffLeft - 44, PartDiffRowHeight - 8));
     }
 
     /// <summary>Simple line-art instrument icons, drawn so they scale and tint with state.</summary>
@@ -208,7 +226,8 @@ public partial class Hud
     {
         var card = index < _m.PartCards.Count ? _m.PartCards[index] : null;
         var on = index == _m.PartIndex;
-        var ink = card is { Playable: false } ? new Color(1, 1, 1, 0.28f) : on ? Brand.AmberHot : new Color(1, 1, 1, 0.85f);
+        var lit = on && _m.PartStep == 0 && card is { Playable: true };
+        var ink = card is { Playable: false } ? new Color(1, 1, 1, 0.28f) : lit ? new Color(0.04f, 0.03f, 0.06f) : on ? Brand.AmberHot : new Color(1, 1, 1, 0.85f);
         var fill = new Color(ink, ink.A * 0.14f);
         var c = d.Size / 2;
         switch (index)

@@ -78,13 +78,20 @@ public sealed record SetlistRow(string Title, string Artist, string Detail, stri
 /// <summary>The setlist's selected song: per-difficulty note counts and bests.</summary>
 /// <param name="Source">Where the chart came from: which charter version, in which game build, from which app.</param>
 /// <param name="Downloaded">A downloaded free song: it plays in the game's own player, no music app involved.</param>
-public sealed record SongDetail(string Title, string Artist, string Meta, int[] Notes, string[] Bests, bool NowPlaying, string Source = "", bool Downloaded = false);
+public sealed record SongDetail(string Title, string Artist, string Meta, int[] Notes, string[] Bests, bool NowPlaying, string Source = "", bool Downloaded = false)
+{
+    /// <summary>The big numbers under the title: ("129", "BPM"), ("2:37", "LENGTH"), ("DEC 4", "LEARNED").</summary>
+    public (string Value, string Label)[] Stats { get; init; } = Array.Empty<(string, string)>();
+
+    /// <summary>A warning about the chart ("OLD CHART, RE-LEARN FOR A BETTER ONE"), or "".</summary>
+    public string Note { get; init; } = "";
+}
 
 /// <summary>An instrument on the part-select screen.</summary>
 /// <param name="Playable">This song can be played on it now.</param>
 /// <param name="Soon">Why not, when it can't (shown in place of the blurb).</param>
-/// <param name="Ribbon">The corner ribbon on a card that can't be picked ("COMING SOON", "RE-LEARN TO ADD").</param>
-/// <param name="Locked">The game can't play the instrument at all yet (pink ribbon), as opposed to this chart lacking it (amber).</param>
+/// <param name="Ribbon">The tag on a choice that can't be picked ("COMING SOON", "RE-LEARN TO ADD").</param>
+/// <param name="Locked">The game can't play the instrument at all yet (pink tag), as opposed to this chart lacking it (amber).</param>
 public sealed record PartCard(string Name, string Blurb, bool Playable, string Soon, string Best, string Ribbon = "", bool Locked = false);
 
 /// <summary>A difficulty on the part-select screen: notes in the chart and the player's best.</summary>
@@ -176,7 +183,7 @@ public sealed class HudModel
     public MarketDetail? MarketDetail;
     public string MarketEmpty = "";
 
-    /// <summary>The pill beside the marketplace title ("FREE SONGS LIVE · PLAYER CHARTS SOON").</summary>
+    /// <summary>The note beside the marketplace title ("FREE SONGS LIVE · PLAYER CHARTS SOON").</summary>
     public string MarketBadge = "";
 
     // Waiting for the music app to play the picked song.
@@ -225,6 +232,10 @@ public sealed class HudModel
     public string BindPrompt = "";
     public int BindLane = -1;
 
+    /// <summary>The button prompts along the bottom of the screen; empty while playing.</summary>
+    public IReadOnlyList<Prompt> Prompts = Array.Empty<Prompt>();
+
+    /// <summary>Plain help text, shown while playing (where there's no prompt bar).</summary>
     public string Help = "";
     public string Debug = "";
 }
@@ -238,12 +249,23 @@ public partial class Drawn : Control
 }
 
 /// <summary>
-/// The game's 2D layer over the 3D stage, in the website's design language. Built in code so
-/// there's no scene file to keep in sync. Main calls Apply(model) every frame.
+/// The game's 2D layer over the 3D stage, laid out like a console game's front end: big type on
+/// the stage, a sliding amber focus band, fixed columns that never change size with their
+/// content, and a button-prompt bar along the bottom. Built in code so there's no scene file to
+/// keep in sync. Main calls Apply(model) every frame.
 /// </summary>
 public partial class Hud : CanvasLayer
 {
     private static readonly string[] Difficulties = { "EASY", "MEDIUM", "HARD", "EXPERT" };
+
+    /// <summary>One color per difficulty, for the note-density meters.</summary>
+    private static readonly Color[] DifficultyColors = { new("3ddc84"), new("ffd23f"), new("ff8a3d"), new("ff2e88") };
+
+    // The layout grid, in the 1280×720 design space (the window scales it).
+    private const float Margin = 64;
+    private const float ContentTop = 140;
+    private const float BarHeight = 48;
+    private const float ColumnWidth = 456;
 
     private HudModel _m = new();
     private double _clock;
@@ -281,29 +303,20 @@ public partial class Hud : CanvasLayer
         view.Adjusted += (i, d) => Emit(UiKind.Adjust, i, d);
     }
 
-    private PanelContainer BackButton()
-    {
-        var p = new PanelContainer();
-        var s = Brand.Pill(new Color(0, 0, 0, 0.5f), new Color(1, 1, 1, 0.25f));
-        s.ContentMarginLeft = 14;
-        s.ContentMarginRight = 14;
-        s.ContentMarginTop = 7;
-        s.ContentMarginBottom = 7;
-        p.AddThemeStyleboxOverride("panel", s);
-        var r = Row(10);
-        r.AddChild(Brand.Text("◀  BACK", Brand.Tracked, 13));
-        r.AddChild(Brand.Text("ESC", Brand.MonoTracked, 11, Brand.Faint));
-        p.AddChild(r);
-        Clickable(p, () => Emit(UiKind.Back));
-        return p;
-    }
-
-    // Setlist search/sort pills.
-    private Label _searchText = null!, _sortText = null!;
     private ColorRect _post = null!;
     private Label _help = null!, _debug = null!;
 
-    // Shared difficulty chips (menu, results).
+    // Screen transitions: each screen's group slides and fades in when it opens.
+    private readonly Dictionary<Screen, Control> _groups = new();
+    private Screen _shownScreen = (Screen)(-1);
+    private double _screenAt = -10;
+
+    // Prompt bar
+    private Control _bar = null!;
+    private HBoxContainer _barPrompts = null!;
+    private Label _barPad = null!;
+    private Drawn _barDot = null!;
+    private string _barKey = "";
 
     // Toast
     private PanelContainer _toast = null!;
@@ -312,30 +325,30 @@ public partial class Hud : CanvasLayer
     // Main menu
     private Control _menu = null!;
     private MenuView _menuList = null!;
-    private Label _npEyebrow = null!, _npTitle = null!, _npArtist = null!, _npHint = null!;
-    private PanelContainer _npPill = null!;
-    private PanelContainer _padPill = null!;
-    private PanelContainer _buildPill = null!;
-    private Label _buildPillText = null!;
-    private Label _padPillText = null!;
-    private Control _padDot = null!;
-    private Label _npPillText = null!;
+    private Label _npEyebrow = null!, _npArtist = null!, _npHint = null!, _npStatus = null!;
+    private Marquee _npTitle = null!;
+    private Drawn _npDot = null!;
+    private Color _npStatusColor = Brand.Green;
+    private Label _buildBadge = null!;
 
     // Setlist
     private Control _setlist = null!;
-    private Label _setCount = null!, _setEmpty = null!;
-    private PanelContainer _setListCard = null!, _detailCard = null!;
-    private readonly List<(PanelContainer Panel, Label Title, Label Sub, Label Best)> _rowPool = new();
-    private VBoxContainer _setRows = null!;
+    private Label _setCount = null!, _setEmpty = null!, _searchText = null!, _sortText = null!;
+    private Control _setClip = null!, _setRowsHost = null!, _detail = null!;
+    private FocusBand _setBand = null!;
+    private readonly List<(Control Row, Marquee Title, Label Sub, Label Best, Label Tag)> _rowPool = new();
     private Drawn _setScroll = null!;
-    private Label _dTitle = null!, _dArtist = null!, _dMeta = null!, _dAction = null!, _dHint = null!, _dSource = null!;
-    private PanelContainer _dPill = null!;
-    private readonly List<(PanelContainer Panel, Label Name, Label Notes, Label Best)> _dRows = new();
+    private Label _dEyebrow = null!, _dArtist = null!, _dNote = null!, _dAction = null!, _dHint = null!, _dSource = null!;
+    private Marquee _dTitle = null!;
+    private readonly List<(Control Box, Label Value, Label Label)> _dStats = new();
+    private readonly List<(Label Notes, Label Best, Drawn Meter)> _dRows = new();
+    private float _setOffset;
+    private int _setLastTop = -1;
 
     // Settings
     private Control _settings = null!;
     private MenuView _settingsList = null!;
-    private Label _settingsHint = null!;
+    private Label _settingsName = null!, _settingsValue = null!, _settingsHint = null!;
 
     // Cue (waiting for the music app)
     private Control _cue = null!;
@@ -346,7 +359,7 @@ public partial class Hud : CanvasLayer
     // Pause
     private Control _pause = null!;
     private MenuView _pauseList = null!;
-    private Label _pauseTitle = null!;
+    private Label _pauseTitle = null!, _pauseSong = null!;
 
     public override void _Ready()
     {
@@ -373,7 +386,19 @@ public partial class Hud : CanvasLayer
         BuildPause(root);
         BuildResults(root);
         BuildBind(root);
+        BuildBar(root);
         BuildToast(root);
+
+        _groups[Screen.Menu] = _menu;
+        _groups[Screen.Setlist] = _setlist;
+        _groups[Screen.Part] = _part;
+        _groups[Screen.Market] = _market;
+        _groups[Screen.Settings] = _settings;
+        _groups[Screen.Cue] = _cue;
+        _groups[Screen.Analyzing] = _analyze;
+        _groups[Screen.Paused] = _pause;
+        _groups[Screen.Results] = _results;
+        _groups[Screen.Binding] = _bind;
 
         _help = Brand.Text("", Brand.Sans, 14, Brand.Faint);
         Brand.Shadow(_help, 6, 0.6f);
@@ -405,11 +430,44 @@ public partial class Hud : CanvasLayer
         return g;
     }
 
-    private static PanelContainer Card(float width, float alpha = 0.82f, Color? border = null)
+    /// <summary>
+    /// A fixed-size box: what's inside is laid out to it and can never make it grow, so nothing
+    /// on screen moves when the content changes.
+    /// </summary>
+    private static (Control Box, VBoxContainer Col) Fixed(float width, float height, int sep = 6)
+    {
+        var box = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(width, height), ClipContents = true };
+        var col = Col(sep);
+        col.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        col.OffsetRight = -6; // tracked caps run a little past their measured width
+        box.AddChild(col);
+        return (box, col);
+    }
+
+    /// <summary>Content for an in-between screen (learning, cueing): no box of its own; see <see cref="Strip"/>.</summary>
+    private static PanelContainer Card(float width)
     {
         var p = new PanelContainer { CustomMinimumSize = new Vector2(width, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
-        p.AddThemeStyleboxOverride("panel", Brand.PanelStyle(alpha, border));
+        p.AddThemeStyleboxOverride("panel", new StyleBoxEmpty { ContentMarginLeft = 22, ContentMarginRight = 22, ContentMarginTop = 22, ContentMarginBottom = 22 });
         return p;
+    }
+
+    /// <summary>A full-width dark band behind a centered block, letterbox style, instead of a floating box.</summary>
+    private static void Strip(Control group, Control content)
+    {
+        var strip = Paint(Vector2.Zero, d =>
+        {
+            var top = content.Position.Y;
+            var h = content.Size.Y;
+            d.DrawRect(new Rect2(0, top, d.Size.X, h), new Color(Brand.Ink, 0.84f));
+            d.DrawRect(new Rect2(0, top, d.Size.X, 2), new Color(Brand.Amber, 0.85f));
+            d.DrawRect(new Rect2(0, top + h - 1, d.Size.X, 1), new Color(1, 1, 1, 0.08f));
+        });
+        strip.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        group.AddChild(strip);
+        group.MoveChild(strip, 0);
+        content.Resized += strip.QueueRedraw;
+        strip.Resized += strip.QueueRedraw;
     }
 
     private static VBoxContainer Col(int sep = 6)
@@ -441,28 +499,90 @@ public partial class Hud : CanvasLayer
         return l;
     }
 
-    private static Drawn Paint(Vector2 size, Action<Drawn> paint) => new() { CustomMinimumSize = size, Paint = paint, MouseFilter = Control.MouseFilterEnum.Ignore };
-
-    private static PanelContainer KeyCap(string text)
+    /// <summary>Wraps to at most <paramref name="lines"/> lines in a fixed height, cutting the rest with an ellipsis.</summary>
+    private static Label Lines(Label l, float width, int lines)
     {
-        var p = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        var s = Brand.Pill(new Color(1, 1, 1, 0.08f), new Color(1, 1, 1, 0.35f));
-        s.SetCornerRadiusAll(6);
-        s.ContentMarginLeft = 10;
-        s.ContentMarginRight = 10;
-        p.AddThemeStyleboxOverride("panel", s);
-        p.AddChild(Brand.Text(text, Brand.Tracked, 13));
-        return p;
+        Wrap(l, width);
+        l.MaxLinesVisible = lines;
+        l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        l.ClipText = true;
+        // Room for exactly that many lines, counting the line spacing (the label fits whole lines only).
+        var lineH = l.GetThemeFont("font").GetHeight(l.GetThemeFontSize("font_size")) + 4;
+        l.CustomMinimumSize = new Vector2(width, lineH * lines + 2);
+        return l;
     }
 
-    private static Control PageHeader(string eyebrow, string title)
+    private static Drawn Paint(Vector2 size, Action<Drawn> paint) => new() { CustomMinimumSize = size, Paint = paint, MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    /// <summary>A one-pixel separator.</summary>
+    private static ColorRect Hairline(float width, float alpha = 0.1f) =>
+        new() { Color = new Color(1, 1, 1, alpha), CustomMinimumSize = new Vector2(width, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    private static Control Gap(float h) => new() { CustomMinimumSize = new Vector2(0, h), MouseFilter = Control.MouseFilterEnum.Ignore };
+
+    /// <summary>
+    /// Darkens the stage behind a screen's text: a gradient from each side toward the middle,
+    /// so the stage still shows through where nothing's written.
+    /// </summary>
+    private static void Backdrop(Control group, float left, float right, float mid = -1)
+    {
+        var g = new Gradient();
+        var ink = Brand.Ink;
+        mid = mid >= 0 ? mid : Math.Min(left, right) * 0.25f;
+        g.Offsets = new[] { 0f, 0.4f, 0.6f, 0.75f, 1f };
+        g.Colors = new[] { new Color(ink, left), new Color(ink, left * 0.8f), new Color(ink, mid), new Color(ink, right * 0.8f), new Color(ink, right) };
+        var tex = new TextureRect
+        {
+            Texture = new GradientTexture2D { Gradient = g, Width = 256, Height = 4 },
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        tex.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        group.AddChild(tex);
+    }
+
+    /// <summary>A screen's title block (eyebrow over big type) and the hairline under the header.</summary>
+    private static Label Header(Control group, string eyebrow, string title, out HBoxContainer eyebrowRow)
     {
         var col = Col(0);
-        col.AddChild(Brand.Eyebrow(eyebrow));
-        var t = Brand.Text(title, Brand.Display, 60);
+        eyebrowRow = Row(12);
+        eyebrowRow.AddChild(Brand.Eyebrow(eyebrow));
+        col.AddChild(eyebrowRow);
+        var t = Brand.Text(title, Brand.Display, 54);
         Brand.Shadow(t, 10);
         col.AddChild(t);
-        return col;
+        Place(group, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 26));
+        var rule = new ColorRect { Color = new Color(1, 1, 1, 0.09f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        rule.AnchorRight = 1;
+        rule.OffsetTop = 120;
+        rule.OffsetBottom = 121;
+        group.AddChild(rule);
+        return t;
+    }
+
+    /// <summary>A small all-caps status with a colored dot in front, instead of a pill.</summary>
+    private static (HBoxContainer Row, Drawn Dot, Label Text) Status(int size = 12)
+    {
+        var row = Row(8);
+        var dot = Paint(new Vector2(8, 8), d =>
+        {
+            d.DrawCircle(new Vector2(4, 4), 6.5f, new Color(1, 1, 1, 0.22f));
+            d.DrawCircle(new Vector2(4, 4), 4, Colors.White);
+        });
+        dot.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        row.AddChild(dot);
+        var text = Brand.Text("", Brand.Tracked, size);
+        text.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        row.AddChild(text);
+        return (row, dot, text);
+    }
+
+    private static void SetStatus(Drawn dot, Label text, string value, Color color)
+    {
+        text.Text = value;
+        text.AddThemeColorOverride("font_color", color);
+        dot.SelfModulate = color;
     }
 
     /// <summary>The five lane colors as rings, like the highway's fret rings (and the site's).</summary>
@@ -484,83 +604,156 @@ public partial class Hud : CanvasLayer
         }
     }
 
+    /// <summary>A note-density bar: how busy this difficulty is next to the busiest one.</summary>
+    private static void DrawMeter(Drawn d, float fraction, Color color)
+    {
+        var h = d.Size.Y;
+        d.DrawRect(new Rect2(0, 0, d.Size.X, h), new Color(1, 1, 1, 0.08f));
+        if (fraction > 0)
+        {
+            d.DrawRect(new Rect2(0, 0, d.Size.X * Math.Clamp(fraction, 0, 1), h), color);
+        }
+    }
+
+    // --- Prompt bar ----------------------------------------------------------------
+
+    private void BuildBar(Control root)
+    {
+        _bar = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _bar.AnchorTop = _bar.AnchorBottom = _bar.AnchorRight = 1;
+        _bar.OffsetTop = -BarHeight;
+        root.AddChild(_bar);
+
+        var bg = Paint(Vector2.Zero, d =>
+        {
+            d.DrawRect(new Rect2(Vector2.Zero, d.Size), new Color(Brand.Ink, 0.86f));
+            d.DrawRect(new Rect2(0, 0, d.Size.X, 1), new Color(1, 1, 1, 0.1f));
+        });
+        bg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _bar.AddChild(bg);
+
+        _barPrompts = Row(26);
+        _barPrompts.AnchorTop = _barPrompts.AnchorBottom = 0.5f;
+        _barPrompts.OffsetLeft = Margin - 16;
+        _barPrompts.GrowVertical = Control.GrowDirection.Both;
+        _bar.AddChild(_barPrompts);
+
+        var pad = Status(11);
+        _barDot = pad.Dot;
+        _barPad = pad.Text;
+        pad.Row.AnchorLeft = pad.Row.AnchorRight = 1;
+        pad.Row.AnchorTop = pad.Row.AnchorBottom = 0.5f;
+        pad.Row.GrowHorizontal = Control.GrowDirection.Begin;
+        pad.Row.GrowVertical = Control.GrowDirection.Both;
+        pad.Row.OffsetRight = -28;
+        _bar.AddChild(pad.Row);
+    }
+
+    /// <summary>What clicking a prompt does: the same as pressing it, where the mouse has a way in.</summary>
+    private UiKind? PromptClick(string key) => key.ToLowerInvariant() switch
+    {
+        "enter" or "green" => UiKind.Play,
+        "esc" or "red" => UiKind.Back,
+        "tab" or "orange" when _m.Screen == Screen.Setlist => UiKind.Sort,
+        _ => null,
+    };
+
+    private void ApplyBar()
+    {
+        var m = _m;
+        _bar.Visible = m.Prompts.Count > 0;
+        if (!_bar.Visible)
+        {
+            return;
+        }
+
+        var key = m.Screen + ":" + string.Join("|", m.Prompts);
+        if (key != _barKey)
+        {
+            _barKey = key;
+            foreach (var child in _barPrompts.GetChildren())
+            {
+                child.QueueFree();
+            }
+
+            foreach (var p in m.Prompts)
+            {
+                var item = Row(8);
+                item.AddChild(Glyphs.Make(p.Key, 24));
+                var label = Brand.Text(p.Label, Brand.SansBold, 15, Brand.Paper);
+                label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                item.AddChild(label);
+                if (PromptClick(p.Key) is { } click)
+                {
+                    Clickable(item, () => Emit(click));
+                }
+
+                _barPrompts.AddChild(item);
+            }
+        }
+
+        var color = !m.ControllerConnected ? Brand.Faint : m.ControllerActive ? Brand.AmberHot : Brand.Green.Lightened(0.3f);
+        SetStatus(_barDot, _barPad, m.ControllerLine, color);
+    }
+
     // --- Main menu -----------------------------------------------------------------
 
     private void BuildMenu(Control root)
     {
         _menu = Group(root);
+        Backdrop(_menu, 0.78f, 0.7f);
 
         var head = Col(8);
-        head.Alignment = BoxContainer.AlignmentMode.Center;
         head.AddChild(new TextureRect
         {
-            Texture = Brand.SvgTexture("res://assets/brand/wordmark.svg", 1200),
+            Texture = Brand.SvgTexture("res://assets/brand/wordmark.svg", 1000),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(520, 134),
+            StretchMode = TextureRect.StretchModeEnum.KeepAspect,
+            CustomMinimumSize = new Vector2(420, 108),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         });
-        head.AddChild(Paint(new Vector2(520, 14), d => DrawGemRow(d, 1)));
-        var tag = Brand.Text("PLAY ALONG TO ANY SONG ON YOUR PC", Brand.Tracked, 14, Colors.White, HorizontalAlignment.Center);
-        Brand.Shadow(tag, 6);
-        head.AddChild(tag);
-        Place(_menu, head, Control.LayoutPreset.CenterTop, new Vector2(0, 18), center: true);
+        var gems = Row(14);
+        gems.AddChild(Paint(new Vector2(122, 14), d =>
+        {
+            DrawGemRow(d, 1);
+        }));
+        var tag = Brand.Text("PLAY ALONG TO ANY SONG ON YOUR PC", Brand.Tracked, 12, Brand.Dim);
+        tag.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        gems.AddChild(tag);
+        head.AddChild(gems);
+        Place(_menu, head, Control.LayoutPreset.TopLeft, new Vector2(Margin - 6, 28));
 
-        var left = Col(10);
-        _menuList = new MenuView(MenuView.Look.Big, 500);
+        _menuList = new MenuView(MenuView.Look.Big, 520, Margin);
         WireMenu(_menuList);
-        left.AddChild(_menuList);
-        Place(_menu, left, Control.LayoutPreset.TopLeft, new Vector2(64, 222));
+        Place(_menu, _menuList, Control.LayoutPreset.TopLeft, new Vector2(Margin, 214));
 
-        // Now playing in the music app (right).
-        var np = Card(470);
-        var npCol = Col(6);
+        // Now playing in the music app: a fixed column on the right, part of the screen.
+        var (np, npCol) = Fixed(ColumnWidth, 300, 4);
         _npEyebrow = Brand.Eyebrow("Now playing");
         npCol.AddChild(_npEyebrow);
-        _npTitle = Ellipsis(Brand.Text("", Brand.Display, 44), 424);
+        npCol.AddChild(Gap(2));
+        _npTitle = new Marquee(Brand.Text("", Brand.Display, 48), ColumnWidth) { Active = true };
+        Brand.Shadow(_npTitle.Label, 8);
         npCol.AddChild(_npTitle);
-        _npArtist = Ellipsis(Brand.Text("", Brand.Sans, 19, Brand.Dim), 424);
+        _npArtist = Brand.Text("", Brand.Sans, 20, Brand.Dim);
+        _npArtist.ClipText = true;
+        _npArtist.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         npCol.AddChild(_npArtist);
-        _npPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
-        _npPillText = Brand.Text("", Brand.Tracked, 12);
-        _npPill.AddChild(_npPillText);
-        npCol.AddChild(_npPill);
-        _npHint = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Faint), 424);
+        npCol.AddChild(Gap(10));
+        npCol.AddChild(Hairline(ColumnWidth));
+        npCol.AddChild(Gap(8));
+        var status = Status();
+        _npDot = status.Dot;
+        _npStatus = status.Text;
+        npCol.AddChild(status.Row);
+        npCol.AddChild(Gap(4));
+        _npHint = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), ColumnWidth, 4);
         npCol.AddChild(_npHint);
-        np.AddChild(npCol);
+        Place(_menu, np, Control.LayoutPreset.TopRight, new Vector2(-Margin, 236), growLeft: true);
 
-        Place(_menu, np, Control.LayoutPreset.TopRight, new Vector2(-64, 244), growLeft: true);
-
-        // Top left: which development build this is, so nobody mistakes it for a finished game.
-        _buildPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        var bs = Brand.Pill(new Color(Brand.Amber, 0.14f), new Color(Brand.Amber, 0.6f));
-        bs.ContentMarginLeft = bs.ContentMarginRight = 12;
-        bs.ContentMarginTop = bs.ContentMarginBottom = 6;
-        _buildPill.AddThemeStyleboxOverride("panel", bs);
-        _buildPillText = Brand.Text("", Brand.Tracked, 11, Brand.AmberHot);
-        _buildPill.AddChild(_buildPillText);
-        Place(_menu, _buildPill, Control.LayoutPreset.TopLeft, new Vector2(28, 20));
-
-        // Bottom right, across from the controls line: which controller the game sees, lit while it sends input.
-        _padPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
-        var padRow = Row(8);
-        _padDot = Paint(new Vector2(8, 8), d =>
-        {
-            var on = _m.ControllerConnected;
-            var c = !on ? new Color(1, 1, 1, 0.35f) : _m.ControllerActive ? Brand.AmberHot : Brand.Green;
-            if (on)
-            {
-                d.DrawCircle(new Vector2(4, 4), 6, new Color(c, 0.25f));
-            }
-
-            d.DrawCircle(new Vector2(4, 4), 4, c);
-        });
-        _padDot.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        padRow.AddChild(_padDot);
-        _padPillText = Brand.Text("", Brand.Tracked, 11);
-        padRow.AddChild(_padPillText);
-        _padPill.AddChild(padRow);
-        Place(_menu, _padPill, Control.LayoutPreset.BottomRight, new Vector2(-28, -12), growLeft: true, growUp: true);
+        // Top right: which development build this is, so nobody mistakes it for a finished game.
+        _buildBadge = Brand.Text("", Brand.Tracked, 11, Brand.AmberHot, HorizontalAlignment.Right);
+        Place(_menu, _buildBadge, Control.LayoutPreset.TopRight, new Vector2(-28, 22), growLeft: true);
     }
 
     private void ApplyMenu()
@@ -568,28 +761,18 @@ public partial class Hud : CanvasLayer
         var m = _m;
         _menuList.Apply(m.Menu, m.MenuIndex);
 
-        _buildPill.Visible = m.BuildBadge.Length > 0;
-        _buildPillText.Text = m.BuildBadge;
-        _padPillText.Text = m.ControllerLine;
-        var padStyle = !m.ControllerConnected
-            ? Brand.Pill(new Color(0, 0, 0, 0.45f), new Color(1, 1, 1, 0.15f))
-            : m.ControllerActive
-                ? Brand.Pill(new Color(Brand.Amber, 0.2f), new Color(Brand.Amber, 0.8f))
-                : Brand.Pill(new Color(Brand.Green, 0.14f), new Color(Brand.Green, 0.55f));
-        padStyle.ContentMarginLeft = padStyle.ContentMarginRight = 12;
-        padStyle.ContentMarginTop = padStyle.ContentMarginBottom = 6;
-        _padPill.AddThemeStyleboxOverride("panel", padStyle);
-        _padPillText.AddThemeColorOverride("font_color", !m.ControllerConnected ? Brand.Dim : m.ControllerActive ? Brand.AmberHot : Brand.Green.Lightened(0.3f));
-        _padDot.QueueRedraw();
+        _buildBadge.Visible = m.BuildBadge.Length > 0;
+        _buildBadge.Text = "◆  " + m.BuildBadge;
 
         var app = m.AppName.Length > 0 ? m.AppName : "your music app";
         var where = m.AppName.Length > 0 ? $" IN {m.AppName.ToUpperInvariant()}" : "";
+        var red = new Color("ff8a95");
         if (m.PinnedMissing.Length > 0)
         {
             _npEyebrow.Text = "MUSIC APP";
             _npTitle.Text = $"{m.PinnedMissing} isn't open";
             _npArtist.Text = "Open it and play something.";
-            _npPill.Visible = false;
+            SetStatus(_npDot, _npStatus, "PINNED APP NOT RUNNING", red);
             _npHint.Text = $"Or press Enter (USE ANY APP) to follow whatever's playing instead. Riffover only follows {m.PinnedMissing} because it's pinned in Settings → Music app.";
         }
         else if (m.HasTrack)
@@ -597,26 +780,19 @@ public partial class Hud : CanvasLayer
             _npEyebrow.Text = (m.PlayerPlaying ? "NOW PLAYING" : "PAUSED") + where;
             _npTitle.Text = m.Title;
             _npArtist.Text = m.Artist;
-            _npPill.Visible = true;
             if (!m.TimelineOk)
             {
-                _npPill.AddThemeStyleboxOverride("panel", Brand.Pill(new Color("ff4d5e", 0.14f), new Color("ff4d5e", 0.6f)));
-                _npPillText.Text = "NO SONG POSITION";
-                _npPillText.AddThemeColorOverride("font_color", new Color("ff8a95"));
+                SetStatus(_npDot, _npStatus, "NO SONG POSITION", red);
                 _npHint.Text = $"{(m.AppName.Length > 0 ? m.AppName : "This app")} doesn't report song position, so Riffover can't line up notes. Try a desktop player (browser players are hit or miss).";
             }
             else if (m.Learned)
             {
-                _npPill.AddThemeStyleboxOverride("panel", Brand.Pill(new Color(Brand.Green, 0.18f), new Color(Brand.Green, 0.7f)));
-                _npPillText.Text = m.BestLine.Length > 0 ? $"IN YOUR SETLIST  ·  {m.BestLine}" : "IN YOUR SETLIST  ·  NOT PLAYED YET";
-                _npPillText.AddThemeColorOverride("font_color", Brand.Green.Lightened(0.3f));
+                SetStatus(_npDot, _npStatus, m.BestLine.Length > 0 ? $"IN YOUR SETLIST  ·  {m.BestLine}" : "IN YOUR SETLIST  ·  NOT PLAYED YET", Brand.Green.Lightened(0.3f));
                 _npHint.Text = $"Choose PLAY: Riffover pauses {app}, rewinds to the top, counts you in, and you're on.";
             }
             else
             {
-                _npPill.AddThemeStyleboxOverride("panel", Brand.Pill(new Color(Brand.Amber, 0.14f), new Color(Brand.Amber, 0.6f)));
-                _npPillText.Text = "NOT LEARNED YET";
-                _npPillText.AddThemeColorOverride("font_color", Brand.AmberHot);
+                SetStatus(_npDot, _npStatus, "NOT LEARNED YET", Brand.AmberHot);
                 _npHint.Text = $"Choose LEARN: Riffover rewinds it and listens once, all the way through (only {app}'s audio), then builds the chart.";
             }
         }
@@ -625,7 +801,7 @@ public partial class Hud : CanvasLayer
             _npEyebrow.Text = "MUSIC APP";
             _npTitle.Text = "Nothing playing";
             _npArtist.Text = "Start any song in your music app.";
-            _npPill.Visible = false;
+            SetStatus(_npDot, _npStatus, "WAITING FOR A SONG", Brand.Faint);
             _npHint.Text = "Riffover follows along: songs you've learned are ready to play, and new ones can be learned in one listen.";
         }
     }
@@ -633,213 +809,280 @@ public partial class Hud : CanvasLayer
     // --- Setlist -------------------------------------------------------------------
 
     private const int SetlistVisible = 7;
+    private const float SetRowHeight = 70;
+    private const float SetListWidth = 690;
 
     private void BuildSetlist(Control root)
     {
         _setlist = Group(root);
-        var header = Col(0);
-        var eyebrowRow = Row(12);
-        eyebrowRow.AddChild(Brand.Eyebrow("Your songs"));
+        Backdrop(_setlist, 0.86f, 0.82f, 0.62f);
+        Header(_setlist, "Your songs", "SETLIST", out var eyebrowRow);
         _setCount = Brand.Text("", Brand.Tracked, 13, Brand.Dim);
         eyebrowRow.AddChild(_setCount);
-        header.AddChild(eyebrowRow);
-        var setTitle = Brand.Text("SETLIST", Brand.Display, 60);
-        Brand.Shadow(setTitle, 10);
-        header.AddChild(setTitle);
-        Place(_setlist, header, Control.LayoutPreset.TopLeft, new Vector2(64, 36));
 
-        var tools = Row(10);
-        var search = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        search.AddThemeStyleboxOverride("panel", Brand.HudBox());
-        _searchText = Brand.Text("", Brand.Mono, 14, Brand.Dim);
-        _searchText.CustomMinimumSize = new Vector2(220, 0);
+        // Search and sort, top right: plain type on an underline, fixed widths.
+        var tools = Row(28);
+        var search = Col(4);
+        _searchText = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Dim), 260);
         search.AddChild(_searchText);
+        search.AddChild(Hairline(260, 0.25f));
         tools.AddChild(search);
-        var sort = new PanelContainer();
-        sort.AddThemeStyleboxOverride("panel", Brand.HudBox());
-        _sortText = Brand.Text("", Brand.MonoTracked, 12, Colors.White);
+        var sort = Row(10);
+        sort.AddChild(Glyphs.Make("Tab", 22));
+        _sortText = Ellipsis(Brand.Text("", Brand.Tracked, 13, Colors.White), 180);
         _sortText.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         sort.AddChild(_sortText);
         Clickable(sort, () => Emit(UiKind.Sort));
         tools.AddChild(sort);
-        tools.AddChild(BackButton());
-        Place(_setlist, tools, Control.LayoutPreset.TopRight, new Vector2(-64, 52), growLeft: true);
+        Place(_setlist, tools, Control.LayoutPreset.TopRight, new Vector2(-Margin, 66), growLeft: true);
 
-        _setListCard = Card(600, 0.8f);
-        _setListCard.MouseFilter = Control.MouseFilterEnum.Pass;
-        _setListCard.GuiInput += e =>
+        // The list: rows of big type, the focused one on the amber band that runs off the left edge.
+        _setClip = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(SetListWidth + 40, SetlistVisible * SetRowHeight) };
+        _setClip.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: true } mb && mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             {
                 Emit(UiKind.Scroll, 0, mb.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
-                _setListCard.AcceptEvent();
+                _setClip.AcceptEvent();
             }
         };
-        var listRow = Row(10);
-        _setRows = Col(6);
-        listRow.AddChild(_setRows);
-        _setScroll = Paint(new Vector2(4, 0), d =>
+        _setBand = new FocusBand { Slant = 20 };
+        _setBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _setClip.AddChild(_setBand);
+        _setRowsHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _setRowsHost.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _setClip.AddChild(_setRowsHost);
+        for (var i = 0; i < SetlistVisible; i++)
+        {
+            _rowPool.Add(MakeSetRow(i));
+        }
+
+        Place(_setlist, _setClip, Control.LayoutPreset.TopLeft, new Vector2(0, ContentTop));
+
+        _setScroll = Paint(new Vector2(3, SetlistVisible * SetRowHeight - 16), d =>
         {
             if (_m.SetlistTotal <= SetlistVisible)
             {
                 return;
             }
 
-            d.DrawRect(new Rect2(Vector2.Zero, d.Size), new Color(1, 1, 1, 0.07f));
+            d.DrawRect(new Rect2(Vector2.Zero, d.Size), new Color(1, 1, 1, 0.08f));
             var h = d.Size.Y * SetlistVisible / _m.SetlistTotal;
-            var start = _m.SetlistTop;
-            d.DrawRect(new Rect2(0, d.Size.Y * start / _m.SetlistTotal, d.Size.X, h), new Color(Brand.Amber, 0.8f));
+            d.DrawRect(new Rect2(0, d.Size.Y * _m.SetlistTop / _m.SetlistTotal, d.Size.X, h), Brand.Amber);
         });
-        _setScroll.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        listRow.AddChild(_setScroll);
-        _setListCard.AddChild(listRow);
-        Place(_setlist, _setListCard, Control.LayoutPreset.TopLeft, new Vector2(64, 150));
+        Place(_setlist, _setScroll, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth + 34, ContentTop + 8));
 
-        _setEmpty = Wrap(Brand.Text(
-            "No songs yet.\n\nPlay any song in your music app, go back to the main menu and choose LEARN. Riffover listens to it once, builds a chart, and it shows up here.",
-            Brand.Sans, 17, Brand.Dim), 540);
-        var emptyCard = Card(600, 0.8f);
-        emptyCard.AddChild(_setEmpty);
-        _setEmpty.SetMeta("card", emptyCard);
-        Place(_setlist, emptyCard, Control.LayoutPreset.TopLeft, new Vector2(64, 150));
+        _setEmpty = Wrap(Brand.Text("", Brand.Sans, 20, Brand.Dim), 560);
+        Place(_setlist, _setEmpty, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 10));
 
-        // Detail (right).
-        _detailCard = Card(500, 0.86f);
-        var d = Col(6);
-        d.AddChild(Brand.Eyebrow("Selected"));
-        _dTitle = Ellipsis(Brand.Text("", Brand.Display, 44), 454);
+        // The selected song: a fixed column on the right. Long titles scroll; nothing resizes.
+        var (box, d) = Fixed(ColumnWidth, 518, 2);
+        _detail = box;
+        _dEyebrow = Brand.Eyebrow("Selected");
+        d.AddChild(_dEyebrow);
+        d.AddChild(Gap(2));
+        _dTitle = new Marquee(Brand.Text("", Brand.Display, 46), ColumnWidth) { Active = true };
+        Brand.Shadow(_dTitle.Label, 8);
         d.AddChild(_dTitle);
-        _dArtist = Ellipsis(Brand.Text("", Brand.Sans, 19, Brand.Dim), 454);
+        _dArtist = Brand.Text("", Brand.Sans, 20, Brand.Dim);
+        _dArtist.ClipText = true;
+        _dArtist.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         d.AddChild(_dArtist);
-        _dMeta = Brand.Text("", Brand.SansBold, 14, Brand.Faint);
-        d.AddChild(_dMeta);
-        var sourceRow = Row(10);
-        _dSource = Ellipsis(Brand.Text("", Brand.Mono, 12, Brand.Faint), 300);
-        _dSource.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        sourceRow.AddChild(_dSource);
-        // Sharing charts is planned, not built: shown so it's clear where it will live.
-        var share = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
-        share.AddThemeStyleboxOverride("panel", Brand.Pill(new Color(1, 1, 1, 0.04f), new Color(1, 1, 1, 0.16f)));
-        share.AddChild(Brand.Text("SHARE  ·  SOON", Brand.Tracked, 11, new Color(1, 1, 1, 0.35f)));
-        share.TooltipText = "Sharing charts to the marketplace is coming. Charts only, never the music.";
-        sourceRow.AddChild(share);
-        d.AddChild(sourceRow);
-        _dPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
-        _dPill.AddThemeStyleboxOverride("panel", Brand.Pill(new Color(Brand.Green, 0.18f), new Color(Brand.Green, 0.7f)));
-        var pillText = Brand.Text("PLAYING NOW", Brand.Tracked, 12, Brand.Green.Lightened(0.3f));
-        _dPill.AddChild(pillText);
-        d.AddChild(_dPill);
-        d.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
+        d.AddChild(Gap(12));
+
+        var stats = Row(0);
+        for (var i = 0; i < 3; i++)
+        {
+            var cell = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(ColumnWidth / 3, 0) };
+            cell.AddThemeConstantOverride("margin_left", i == 0 ? 0 : 16);
+            var sc = Col(0);
+            var v = Brand.Text("", Brand.Display, 30);
+            v.ClipText = true;
+            v.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            var l = Brand.Text("", Brand.Tracked, 10, Brand.Faint);
+            sc.AddChild(v);
+            sc.AddChild(l);
+            cell.AddChild(sc);
+            if (i > 0)
+            {
+                stats.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.1f), CustomMinimumSize = new Vector2(1, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+            }
+
+            stats.AddChild(cell);
+            _dStats.Add((cell, v, l));
+        }
+
+        d.AddChild(stats);
+        d.AddChild(Gap(6));
+        _dNote = Lines(Brand.Text("", Brand.SansBold, 13, Brand.AmberHot), ColumnWidth, 1);
+        d.AddChild(_dNote);
+        d.AddChild(Gap(6));
+
+        var head = Row(12);
+        foreach (var (text, w, align) in new[] { ("DIFFICULTY", 104f, HorizontalAlignment.Left), ("", 96f, HorizontalAlignment.Left), ("NOTES", 70f, HorizontalAlignment.Right), ("BEST", 0f, HorizontalAlignment.Right) })
+        {
+            var h = Brand.Text(text, Brand.Tracked, 10, Brand.Faint, align);
+            h.CustomMinimumSize = new Vector2(w, 0);
+            h.SizeFlagsHorizontal = w == 0 ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
+            head.AddChild(h);
+        }
+
+        d.AddChild(head);
+        d.AddChild(Hairline(ColumnWidth, 0.14f));
         for (var i = 0; i < 4; i++)
         {
-            var panel = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            var r = Row(10);
-            var name = Brand.Text(Difficulties[i], Brand.Tracked, 13);
-            name.CustomMinimumSize = new Vector2(96, 0);
+            var r = Row(12);
+            r.CustomMinimumSize = new Vector2(0, 30);
+            var name = Brand.Text(Difficulties[i], Brand.Tracked, 13, Colors.White);
+            name.CustomMinimumSize = new Vector2(104, 0);
             name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             r.AddChild(name);
-            var notes = Brand.Text("", Brand.Mono, 13, Brand.Faint);
-            notes.CustomMinimumSize = new Vector2(96, 0);
+            var diff = i;
+            var meter = Paint(new Vector2(96, 4), dd =>
+            {
+                var notes = _m.Detail?.Notes ?? Array.Empty<int>();
+                var max = 1;
+                foreach (var n in notes)
+                {
+                    max = Math.Max(max, n);
+                }
+
+                DrawMeter(dd, diff < notes.Length ? notes[diff] / (float)max : 0, DifficultyColors[diff]);
+            });
+            meter.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            r.AddChild(meter);
+            var notes = Brand.Text("", Brand.Mono, 13, Brand.Dim, HorizontalAlignment.Right);
+            notes.CustomMinimumSize = new Vector2(70, 0);
             notes.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             r.AddChild(notes);
             var best = Brand.Text("", Brand.SansBold, 14, Colors.White, HorizontalAlignment.Right);
             best.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             best.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            best.ClipText = true;
             r.AddChild(best);
-            panel.AddChild(r);
-            d.AddChild(panel);
-            _dRows.Add((panel, name, notes, best));
+            d.AddChild(r);
+            d.AddChild(Hairline(ColumnWidth, 0.07f));
+            _dRows.Add((notes, best, meter));
         }
 
-        d.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
-        var cta = Row(10);
-        cta.AddChild(KeyCap("ENTER"));
-        _dAction = Brand.Text("", Brand.Display, 26, Brand.Amber);
+        d.AddChild(Gap(6));
+        var sourceRow = Row(12);
+        _dSource = Brand.Text("", Brand.Mono, 11, Brand.Faint);
+        _dSource.ClipText = true;
+        _dSource.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        _dSource.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        sourceRow.AddChild(_dSource);
+        // Sharing charts is planned, not built: shown so it's clear where it will live.
+        var share = Brand.Text("SHARE  ·  SOON", Brand.Tracked, 10, new Color(1, 1, 1, 0.3f));
+        share.MouseFilter = Control.MouseFilterEnum.Pass;
+        share.TooltipText = "Sharing charts to the marketplace is coming. Charts only, never the music.";
+        sourceRow.AddChild(share);
+        d.AddChild(sourceRow);
+
+        d.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        var cta = Row(12);
+        cta.AddChild(Glyphs.Make("Enter", 30));
+        _dAction = Brand.Text("", Brand.Display, 34, Brand.Amber);
         cta.AddChild(_dAction);
         cta.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         Clickable(cta, () => Emit(UiKind.Play));
         d.AddChild(cta);
-        _dHint = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Faint), 454);
+        _dHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 2);
         d.AddChild(_dHint);
-        _detailCard.AddChild(d);
-        Place(_setlist, _detailCard, Control.LayoutPreset.TopRight, new Vector2(-64, 150), growLeft: true);
+        Place(_setlist, box, Control.LayoutPreset.TopRight, new Vector2(-Margin, ContentTop), growLeft: true);
     }
 
-    private void ApplySetlist()
+    private (Control Row, Marquee Title, Label Sub, Label Best, Label Tag) MakeSetRow(int slot)
+    {
+        var row = new Control { Position = new Vector2(0, slot * SetRowHeight), Size = new Vector2(SetListWidth, SetRowHeight) };
+        Clickable(row, () => Emit(UiKind.SongActivate, _m.SetlistTop + slot), () => Emit(UiKind.SongHover, _m.SetlistTop + slot));
+        var title = new Marquee(Brand.Text("", Brand.Display, 30), 450) { Position = new Vector2(Margin, 7) };
+        title.Size = new Vector2(450, 44);
+        row.AddChild(title);
+        var sub = Brand.Text("", Brand.Sans, 14, Brand.Dim);
+        sub.ClipText = true;
+        sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        sub.Position = new Vector2(Margin, 44);
+        sub.Size = new Vector2(450, 20);
+        row.AddChild(sub);
+        var best = Brand.Text("", Brand.Display, 22, Colors.White, HorizontalAlignment.Right);
+        best.Position = new Vector2(SetListWidth - 170, 22);
+        best.Size = new Vector2(140, 30);
+        row.AddChild(best);
+        var tag = Brand.Text("", Brand.Tracked, 10, Brand.Green, HorizontalAlignment.Right);
+        tag.Position = new Vector2(SetListWidth - 200, 10);
+        tag.Size = new Vector2(170, 14);
+        row.AddChild(tag);
+        _setRowsHost.AddChild(row);
+        return (row, title, sub, best, tag);
+    }
+
+    private void ApplySetlist(double delta)
     {
         var m = _m;
-        var empty = m.SetlistTotal == 0 && m.SetlistQuery.Length == 0;
-        _setCount.Text = empty ? "" : $"·  {m.SetlistTotal} SONG{(m.SetlistTotal == 1 ? "" : "S")}{(m.SetlistQuery.Length > 0 ? " MATCH" : "")}";
+        var noSongs = m.SetlistTotal == 0 && m.SetlistQuery.Length == 0;
+        var empty = m.SetlistTotal == 0;
+        _setCount.Text = noSongs ? "" : $"·  {m.SetlistTotal} SONG{(m.SetlistTotal == 1 ? "" : "S")}{(m.SetlistQuery.Length > 0 ? " MATCH" : "")}";
         _searchText.Text = m.SetlistQuery.Length > 0
             ? $"⌕ {m.SetlistQuery}{((int)(_clock * 2) % 2 == 0 ? "_" : " ")}"
             : "⌕ Type to search";
         _searchText.AddThemeColorOverride("font_color", m.SetlistQuery.Length > 0 ? Colors.White : Brand.Faint);
-        _sortText.Text = $"SORT: {m.SetlistSort}";
-        _setListCard.Visible = !empty;
-        ((Control)_setEmpty.GetMeta("card").AsGodotObject()).Visible = empty;
-        _detailCard.Visible = !empty && m.Detail != null;
-        if (!empty && m.SetlistTotal == 0)
+        _sortText.Text = $"SORT  ·  {m.SetlistSort}";
+        _setClip.Visible = !empty;
+        _setScroll.Visible = !empty;
+        _setEmpty.Visible = empty;
+        _detail.Visible = !empty && m.Detail != null;
+        if (empty)
         {
-            _setListCard.Visible = false;
-            ((Control)_setEmpty.GetMeta("card").AsGodotObject()).Visible = true;
-            _setEmpty.Text = $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
+            _setEmpty.Text = noSongs
+                ? "No songs yet.\n\nPlay any song in your music app, go back to the main menu and choose LEARN. Riffover listens to it once, builds a chart, and it shows up here."
+                : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
+            _setBand.Show(null);
             return;
         }
 
-        _setEmpty.Text = "No songs yet.\n\nPlay any song in your music app, go back to the main menu and choose LEARN. Riffover listens to it once, builds a chart, and it shows up here.";
-
-        while (_rowPool.Count < m.Setlist.Count)
+        // Scrolling eases: when the window moves, the rows start where they were and glide in.
+        if (_setLastTop >= 0 && m.SetlistTop != _setLastTop)
         {
-            var panel = new PanelContainer();
-            var slot = _rowPool.Count;
-            Clickable(panel, () => Emit(UiKind.SongActivate, _m.SetlistTop + slot), () => Emit(UiKind.SongHover, _m.SetlistTop + slot));
-            panel.CustomMinimumSize = new Vector2(552, 0);
-            var row = Row(10);
-            var col = Col(0);
-            col.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            var t = Ellipsis(Brand.Text("", Brand.Display, 24), 360);
-            var s = Ellipsis(Brand.Text("", Brand.Sans, 13, Brand.Dim), 360);
-            col.AddChild(t);
-            col.AddChild(s);
-            row.AddChild(col);
-            var best = Brand.Text("", Brand.SansBold, 14, Brand.Dim, HorizontalAlignment.Right);
-            best.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-            row.AddChild(best);
-            panel.AddChild(row);
-            _setRows.AddChild(panel);
-            _rowPool.Add((panel, t, s, best));
+            _setOffset += (m.SetlistTop - _setLastTop) * SetRowHeight;
+            _setOffset = Math.Clamp(_setOffset, -SetRowHeight * 2, SetRowHeight * 2);
         }
 
+        _setLastTop = m.SetlistTop;
+        _setOffset *= MathF.Exp(-(float)delta * 22f);
+        if (MathF.Abs(_setOffset) < 0.5f)
+        {
+            _setOffset = 0;
+        }
+
+        _setRowsHost.Position = new Vector2(0, _setOffset);
+        var ink = new Color(0.04f, 0.03f, 0.06f);
         for (var i = 0; i < _rowPool.Count; i++)
         {
-            var (panel, t, s, best) = _rowPool[i];
-            panel.Visible = i < m.Setlist.Count;
-            if (!panel.Visible)
+            var (row, title, sub, best, tag) = _rowPool[i];
+            row.Visible = i < m.Setlist.Count;
+            if (!row.Visible)
             {
                 continue;
             }
 
             var r = m.Setlist[i];
             var on = m.SetlistTop + i == m.SetlistIndex;
-            t.Text = r.Title;
-            t.AddThemeColorOverride("font_color", on ? Brand.AmberHot : Colors.White);
-            s.Text = r.Current ? $"{r.Artist}  ·  {r.Detail}  ·  PLAYING NOW" : $"{r.Artist}  ·  {r.Detail}";
+            title.Text = r.Title;
+            title.Active = on;
+            title.Label.AddThemeColorOverride("font_color", on ? ink : Colors.White);
+            sub.Text = $"{r.Artist}  ·  {r.Detail}";
+            sub.AddThemeColorOverride("font_color", on ? new Color(ink, 0.7f) : Brand.Dim);
             best.Text = r.Best;
-            best.AddThemeColorOverride("font_color", r.Best == "NEW" ? Brand.Faint : Colors.White);
-            var style = Brand.PanelStyle(on ? 0.75f : 0.3f, on ? new Color(Brand.Amber, 0.85f) : new Color(1, 1, 1, 0.05f), 10);
-            style.ShadowSize = 0;
-            style.ContentMarginTop = 8;
-            style.ContentMarginBottom = 8;
-            style.ContentMarginLeft = 14;
-            style.ContentMarginRight = 14;
-            if (on)
-            {
-                style.BgColor = new Color(Brand.Amber, 0.12f);
-            }
-
-            panel.AddThemeStyleboxOverride("panel", style);
+            best.AddThemeColorOverride("font_color", on ? ink : r.Best == "NEW" ? Brand.Faint : Colors.White);
+            tag.Text = r.Current ? "●  PLAYING NOW" : "";
+            tag.AddThemeColorOverride("font_color", on ? new Color(0.05f, 0.35f, 0.15f) : Brand.Green.Lightened(0.3f));
         }
 
+        var sel = m.SetlistIndex - m.SetlistTop;
+        _setBand.Show(sel >= 0 && sel < m.Setlist.Count
+            ? new Rect2(0, sel * SetRowHeight + _setOffset + 4, SetListWidth - 20, SetRowHeight - 8)
+            : null);
         _setScroll.QueueRedraw();
 
         var det = m.Detail;
@@ -848,26 +1091,26 @@ public partial class Hud : CanvasLayer
             return;
         }
 
+        _dEyebrow.Text = det.NowPlaying ? "●  PLAYING NOW" : det.Downloaded ? "FREE SONG  ·  PLAYS RIGHT HERE" : "SELECTED";
+        _dEyebrow.AddThemeColorOverride("font_color", det.NowPlaying ? Brand.Green.Lightened(0.3f) : Brand.Amber);
         _dTitle.Text = det.Title;
         _dArtist.Text = det.Artist;
-        _dMeta.Text = det.Meta;
+        for (var i = 0; i < _dStats.Count; i++)
+        {
+            var (_, value, label) = _dStats[i];
+            value.Text = i < det.Stats.Length ? det.Stats[i].Value : "";
+            label.Text = i < det.Stats.Length ? det.Stats[i].Label : "";
+        }
+
+        _dNote.Text = det.Note;
         _dSource.Text = det.Source;
-        _dPill.Visible = det.NowPlaying;
         for (var i = 0; i < _dRows.Count; i++)
         {
-            var (panel, name, notes, best) = _dRows[i];
-            const bool on = false; // the part screen picks the difficulty; these rows are for reference
-            notes.Text = i < det.Notes.Length ? $"{det.Notes[i]} notes" : "";
+            var (notes, best, meter) = _dRows[i];
+            notes.Text = i < det.Notes.Length ? det.Notes[i].ToString() : "";
             best.Text = i < det.Bests.Length ? det.Bests[i] : "";
             best.AddThemeColorOverride("font_color", best.Text == "—" ? Brand.Faint : Colors.White);
-            name.AddThemeColorOverride("font_color", on ? Colors.Black : Brand.Dim);
-            notes.AddThemeColorOverride("font_color", on ? new Color(0, 0, 0, 0.6f) : Brand.Faint);
-            best.AddThemeColorOverride("font_color", on ? Colors.Black : best.Text == "—" ? Brand.Faint : Colors.White);
-            var st = on ? Brand.Pill(Brand.Amber) : Brand.Pill(new Color(1, 1, 1, 0.04f), new Color(1, 1, 1, 0.08f));
-            st.SetCornerRadiusAll(8);
-            st.ContentMarginTop = 6;
-            st.ContentMarginBottom = 6;
-            panel.AddThemeStyleboxOverride("panel", st);
+            meter.QueueRedraw();
         }
 
         if (m.ForgetArmed)
@@ -894,18 +1137,35 @@ public partial class Hud : CanvasLayer
     private void BuildSettings(Control root)
     {
         _settings = Group(root);
-        Place(_settings, PageHeader("Tune it up", "SETTINGS"), Control.LayoutPreset.TopLeft, new Vector2(64, 36));
-        Place(_settings, BackButton(), Control.LayoutPreset.TopRight, new Vector2(-64, 52), growLeft: true);
-        var card = Card(720, 0.86f);
-        var col = Col(12);
-        _settingsList = new MenuView(MenuView.Look.Compact, 676);
+        Backdrop(_settings, 0.86f, 0.8f, 0.55f);
+        Header(_settings, "Tune it up", "SETTINGS", out _);
+        _settingsList = new MenuView(MenuView.Look.Compact, 600, Margin);
         WireMenu(_settingsList);
-        col.AddChild(_settingsList);
-        _settingsHint = Wrap(Brand.Text("", Brand.Sans, 15, Brand.Dim), 676);
-        _settingsHint.CustomMinimumSize = new Vector2(676, 44);
+        Place(_settings, _settingsList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop));
+
+        // The focused setting, big, with what it does.
+        var (box, col) = Fixed(ColumnWidth, 420, 4);
+        col.AddChild(Brand.Eyebrow("Selected"));
+        _settingsName = Lines(Brand.Text("", Brand.Display, 38), ColumnWidth, 1);
+        col.AddChild(_settingsName);
+        _settingsValue = Lines(Brand.Text("", Brand.Display, 60, Brand.Amber), ColumnWidth, 1);
+        col.AddChild(_settingsValue);
+        col.AddChild(Gap(6));
+        col.AddChild(Hairline(ColumnWidth));
+        col.AddChild(Gap(10));
+        _settingsHint = Wrap(Brand.Text("", Brand.Sans, 18, Brand.Dim), ColumnWidth);
         col.AddChild(_settingsHint);
-        card.AddChild(col);
-        Place(_settings, card, Control.LayoutPreset.TopLeft, new Vector2(64, 150));
+        Place(_settings, box, Control.LayoutPreset.TopRight, new Vector2(-Margin, ContentTop + 4), growLeft: true);
+    }
+
+    private void ApplySettings()
+    {
+        var m = _m;
+        _settingsList.Apply(m.Menu, m.MenuIndex);
+        var item = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
+        _settingsName.Text = item?.Label ?? "";
+        _settingsValue.Text = item == null || item.Value.Length == 0 ? "" : item.Adjustable ? $"◂ {item.Value} ▸" : item.Value;
+        _settingsHint.Text = item?.Hint ?? "";
     }
 
     // --- Cue: waiting for the music app to play the picked song ---------------------
@@ -913,15 +1173,15 @@ public partial class Hud : CanvasLayer
     private void BuildCue(Control root)
     {
         _cue = Group(root);
-        var card = Card(700, 0.9f, new Color(Brand.Amber, 0.4f));
+        var card = Card(760);
         var col = Col(8);
         _cueEyebrow = Brand.Eyebrow("Waiting for your music app");
         col.AddChild(_cueEyebrow);
-        _cueTitle = Ellipsis(Brand.Text("", Brand.Display, 56), 650);
+        _cueTitle = Ellipsis(Brand.Text("", Brand.Display, 56), 716);
         col.AddChild(_cueTitle);
         _cueArtist = Brand.Text("", Brand.Sans, 20, Brand.Dim);
         col.AddChild(_cueArtist);
-        _cueSpinner = Paint(new Vector2(650, 30), d =>
+        _cueSpinner = Paint(new Vector2(716, 30), d =>
         {
             for (var i = 0; i < 5; i++)
             {
@@ -947,12 +1207,12 @@ public partial class Hud : CanvasLayer
         }
 
         col.AddChild(steps);
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
-        _cueStatus = Wrap(Brand.Text("", Brand.SansBold, 14, Brand.Faint), 650);
+        col.AddChild(Gap(4));
+        _cueStatus = Wrap(Brand.Text("", Brand.SansBold, 14, Brand.Faint), 716);
         col.AddChild(_cueStatus);
         card.AddChild(col);
-        Place(_cue, card, Control.LayoutPreset.Center, new Vector2(0, 10), center: true);
-        Place(_cue, BackButton(), Control.LayoutPreset.TopRight, new Vector2(-64, 52), growLeft: true);
+        Place(_cue, card, Control.LayoutPreset.Center, new Vector2(0, -10), center: true);
+        Strip(_cue, card);
     }
 
     // --- Pause ---------------------------------------------------------------------
@@ -960,30 +1220,46 @@ public partial class Hud : CanvasLayer
     private void BuildPause(Control root)
     {
         _pause = Group(root);
-        var card = Card(460, 0.9f);
-        var col = Col(14);
-        _pauseTitle = Brand.Text("PAUSED", Brand.Display, 72, Colors.White, HorizontalAlignment.Center);
+        Backdrop(_pause, 0.92f, 0f);
+        var col = Col(0);
+        col.AddChild(Brand.Eyebrow("Show on hold"));
+        _pauseTitle = Brand.Text("PAUSED", Brand.Display, 96);
+        Brand.Shadow(_pauseTitle, 12);
         col.AddChild(_pauseTitle);
-        _pauseList = new MenuView(MenuView.Look.Compact, 416);
+        _pauseSong = Ellipsis(Brand.Text("", Brand.SansBold, 18, Brand.Dim), 440);
+        col.AddChild(_pauseSong);
+        Place(_pause, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 120));
+        _pauseList = new MenuView(MenuView.Look.Big, 420, Margin);
         WireMenu(_pauseList);
-        col.AddChild(_pauseList);
-        card.AddChild(col);
-        Place(_pause, card, Control.LayoutPreset.Center, Vector2.Zero, center: true);
+        Place(_pause, _pauseList, Control.LayoutPreset.TopLeft, new Vector2(Margin, 330));
     }
 
-    // --- Chips and toast -----------------------------------------------------------
+    // --- Toast ---------------------------------------------------------------------
 
     private void BuildToast(Control root)
     {
-        _toast = Card(470, 0.92f, new Color(Brand.Amber, 0.55f));
+        // A console-style notification: a dark slab with an amber edge, top right, over everything.
+        _toast = new PanelContainer { CustomMinimumSize = new Vector2(420, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var s = new StyleBoxFlat
+        {
+            BgColor = new Color(Brand.Ink, 0.94f),
+            BorderColor = Brand.Amber,
+            BorderWidthLeft = 4,
+            ContentMarginLeft = 18,
+            ContentMarginRight = 18,
+            ContentMarginTop = 12,
+            ContentMarginBottom = 12,
+            ShadowColor = new Color(0, 0, 0, 0.5f),
+            ShadowSize = 18,
+        };
+        _toast.AddThemeStyleboxOverride("panel", s);
         var toastCol = Col(2);
-        _toastText = Wrap(Brand.Text("", Brand.SansBold, 18, Brand.AmberHot), 424);
-        _toastSub = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Dim), 424);
+        _toastText = Wrap(Brand.Text("", Brand.SansBold, 17, Brand.AmberHot), 380);
+        _toastSub = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Dim), 380);
         toastCol.AddChild(_toastText);
         toastCol.AddChild(_toastSub);
         _toast.AddChild(toastCol);
-        // Menu: under the now-playing card. Setlist: under the song list.
-        Place(root, _toast, Control.LayoutPreset.TopRight, new Vector2(-64, 500), growLeft: true);
+        Place(root, _toast, Control.LayoutPreset.TopRight, new Vector2(-28, 48), growLeft: true);
     }
 
     private void ApplyToast()
@@ -996,31 +1272,25 @@ public partial class Hud : CanvasLayer
             return;
         }
 
-        var onSetlist = m.Screen == Screen.Setlist;
-        if (onSetlist)
-        {
-            _toast.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopLeft, Control.LayoutPresetMode.Minsize);
-            _toast.Position = new Vector2(64, 500);
-        }
-        else
-        {
-            _toast.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.Minsize);
-            _toast.Position = new Vector2(_toast.GetParentAreaSize().X - 64 - _toast.Size.X, 500);
-        }
-
         _toastText.Text = m.Message;
         _toastSub.Text = m.MessageSub;
         _toastSub.Visible = m.MessageSub.Length > 0;
-        var fadeIn = (float)Math.Clamp(m.MessageAge / 0.2, 0, 1);
+        var fadeIn = (float)Math.Clamp(m.MessageAge / 0.25, 0, 1);
         var fadeOut = (float)Math.Clamp((9 - m.MessageAge) / 0.6, 0, 1);
         _toast.Modulate = new Color(1, 1, 1, fadeIn * fadeOut);
+        var slide = 1 - MathF.Pow(1 - fadeIn, 3);
+        _toast.Position = new Vector2(_toast.GetParentAreaSize().X - 28 - _toast.Size.X + (1 - slide) * 40, 48);
     }
 
     // --- Frame ---------------------------------------------------------------------
 
+    private double _lastApply;
+
     public void Apply(HudModel model)
     {
         _m = model;
+        var delta = Math.Clamp(_clock - _lastApply, 0, 0.1);
+        _lastApply = _clock;
         var s = model.Screen;
         _menu.Visible = s == Screen.Menu;
         _setlist.Visible = s == Screen.Setlist;
@@ -1037,13 +1307,20 @@ public partial class Hud : CanvasLayer
         _results.Visible = s == Screen.Results;
         _bind.Visible = s == Screen.Binding;
 
-        // Darken the stage behind panels; keep it bright while playing.
+        if (s != _shownScreen)
+        {
+            _shownScreen = s;
+            _screenAt = _clock;
+        }
+
+        // Darken the stage behind menus; keep it bright while playing.
         var dim = s switch
         {
             Screen.Playing or Screen.Intro => 0f,
-            Screen.Menu => 0.3f,
-            Screen.Paused => 0.55f,
-            _ => 0.5f,
+            Screen.Menu => 0.22f,
+            Screen.Paused => 0.35f,
+            Screen.Setlist or Screen.Market or Screen.Settings or Screen.Results or Screen.Part => 0.55f,
+            _ => 0.45f,
         };
         ((ShaderMaterial)_post.Material).SetShaderParameter("dim", dim);
 
@@ -1053,17 +1330,16 @@ public partial class Hud : CanvasLayer
                 ApplyMenu();
                 break;
             case Screen.Setlist:
-                ApplySetlist();
+                ApplySetlist(delta);
                 break;
             case Screen.Part:
                 ApplyPart();
                 break;
             case Screen.Market:
-                ApplyMarket();
+                ApplyMarket(delta);
                 break;
             case Screen.Settings:
-                _settingsList.Apply(model.Menu, model.MenuIndex);
-                _settingsHint.Text = model.MenuIndex >= 0 && model.MenuIndex < model.Menu.Count ? model.Menu[model.MenuIndex].Hint : "";
+                ApplySettings();
                 break;
             case Screen.Cue:
                 _cueTitle.Text = model.Title;
@@ -1083,10 +1359,13 @@ public partial class Hud : CanvasLayer
                 ApplyIntro();
                 break;
             case Screen.Playing:
+                _playTitle.GetParent<Control>().Visible = true;
                 ApplyPlay();
                 break;
             case Screen.Paused:
                 ApplyPlay();
+                _playTitle.GetParent<Control>().Visible = false;
+                _pauseSong.Text = model.Title.Length > 0 ? $"{model.Title}  ·  {model.Artist}" : "";
                 _pauseList.Apply(model.Menu, model.MenuIndex);
                 break;
             case Screen.Results:
@@ -1099,6 +1378,8 @@ public partial class Hud : CanvasLayer
         }
 
         ApplyToast();
+        ApplyBar();
+        _help.Visible = !_bar.Visible;
         _help.Text = model.Help;
         _debug.Text = model.Debug;
     }
@@ -1106,6 +1387,16 @@ public partial class Hud : CanvasLayer
     public override void _Process(double delta)
     {
         _clock += delta;
+
+        // A quick slide and fade as each screen opens.
+        if (_groups.TryGetValue(_m.Screen, out var group))
+        {
+            var t = (float)Math.Clamp((_clock - _screenAt) / 0.22, 0, 1);
+            var e = 1 - MathF.Pow(1 - t, 3);
+            group.Modulate = new Color(1, 1, 1, e);
+            group.Position = new Vector2((1 - e) * -28, 0);
+        }
+
         switch (_m.Screen)
         {
             case Screen.Learning or Screen.Cueing:

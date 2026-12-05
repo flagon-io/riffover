@@ -44,7 +44,7 @@ public partial class Hud
     private Label _resTitle = null!, _resBanner = null!, _resScore = null!, _resBest = null!, _resTiming = null!;
     private Drawn _stars = null!;
     private readonly List<Label> _statValues = new();
-    private PanelContainer _resBestPill = null!;
+    private Drawn _resBestDot = null!;
     private MenuView _resMenu = null!;
 
     // Binding
@@ -56,7 +56,7 @@ public partial class Hud
     private void BuildLearn(Control root)
     {
         _learn = Group(root);
-        var card = Card(720, 0.88f);
+        var card = Card(760);
         var col = Col(8);
         var eyebrow = Row(8);
         _recDot = Paint(new Vector2(12, 12), d =>
@@ -118,7 +118,8 @@ public partial class Hud
         _learnHint = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Faint), 670);
         col.AddChild(_learnHint);
         card.AddChild(col);
-        Place(_learn, card, Control.LayoutPreset.Center, new Vector2(0, 20), center: true);
+        Place(_learn, card, Control.LayoutPreset.Center, new Vector2(0, -10), center: true);
+        Strip(_learn, card);
     }
 
     private void ApplyLearn()
@@ -157,7 +158,7 @@ public partial class Hud
     private void BuildAnalyze(Control root)
     {
         _analyze = Group(root);
-        var card = Card(620, 0.86f);
+        var card = Card(660);
         var col = Col(10);
         col.AddChild(Brand.Eyebrow("Writing the chart"));
         _analyzeTitle = Ellipsis(Brand.Text("", Brand.Display, 50), 570);
@@ -176,7 +177,8 @@ public partial class Hud
         col.AddChild(_spinner);
         col.AddChild(Brand.Text("Finding the beat, the hits and the riffs, for all four difficulties. A few seconds.", Brand.Sans, 15, Brand.Dim));
         card.AddChild(col);
-        Place(_analyze, card, Control.LayoutPreset.Center, new Vector2(0, 20), center: true);
+        Place(_analyze, card, Control.LayoutPreset.Center, new Vector2(0, -10), center: true);
+        Strip(_analyze, card);
     }
 
     // --- Intro ---------------------------------------------------------------------
@@ -410,72 +412,83 @@ public partial class Hud
     private void BuildResults(Control root)
     {
         _results = Group(root);
-        var card = Card(760, 0.9f, new Color(Brand.Amber, 0.35f));
-        var col = Col(6);
-        col.Alignment = BoxContainer.AlignmentMode.Center;
-        _resTitle = Brand.Text("", Brand.Tracked, 13, Brand.Dim, HorizontalAlignment.Center);
+        Backdrop(_results, 0.9f, 0.86f, 0.62f);
+
+        // Left: the verdict, big. Right: what to do next.
+        var col = Col(0);
+        _resTitle = Ellipsis(Brand.Text("", Brand.Tracked, 13, Brand.Amber), 640);
         col.AddChild(_resTitle);
-        _resBanner = Brand.Text("", Brand.Display, 64, Brand.AmberHot, HorizontalAlignment.Center);
-        Brand.Shadow(_resBanner, 10);
+        _resBanner = Ellipsis(Brand.Text("", Brand.Display, 88, Brand.AmberHot), 640);
+        Brand.Shadow(_resBanner, 12);
         col.AddChild(_resBanner);
-        _stars = Paint(new Vector2(700, 40), d =>
+        _stars = Paint(new Vector2(300, 46), d =>
         {
             var stars = _m.Results?.Stars ?? 0;
             for (var i = 0; i < 5; i++)
             {
                 // Stars land one after another.
                 var t = (float)Math.Clamp((_clock - _resultsAt - 0.15 - i * 0.12) / 0.18, 0, 1);
-                var c = new Vector2(d.Size.X / 2 + (i - 2) * 50, d.Size.Y / 2);
-                DrawStar(d, c, 18, new Color(1, 1, 1, 0.12f));
+                var c = new Vector2(22 + i * 52, d.Size.Y / 2);
+                DrawStar(d, c, 20, new Color(1, 1, 1, 0.12f));
                 if (i < stars && t > 0)
                 {
-                    DrawStar(d, c, 18 * (1.4f - 0.4f * t), new Color(Brand.Amber, t));
+                    DrawStar(d, c, 20 * (1.4f - 0.4f * t), new Color(Brand.Amber, t));
                 }
             }
         });
         col.AddChild(_stars);
-        _resScore = Brand.Text("", Brand.Display, 52, Colors.White, HorizontalAlignment.Center);
+        col.AddChild(Gap(4));
+        col.AddChild(Brand.Text("SCORE", Brand.Tracked, 11, Brand.Faint));
+        _resScore = Brand.Text("", Brand.Display, 84, Colors.White);
+        Brand.Shadow(_resScore, 10);
         col.AddChild(_resScore);
+        col.AddChild(Gap(8));
+        col.AddChild(Hairline(640, 0.12f));
+        col.AddChild(Gap(10));
 
-        var stats = Row(12);
-        stats.Alignment = BoxContainer.AlignmentMode.Center;
-        foreach (var label in new[] { "ACCURACY", "NOTES", "BEST STREAK", "PERFECT" })
+        var stats = Row(0);
+        var labels = new[] { "ACCURACY", "NOTES", "BEST STREAK", "PERFECT" };
+        for (var i = 0; i < labels.Length; i++)
         {
-            var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(160, 0) };
-            var st = Brand.PanelStyle(0.5f, new Color(1, 1, 1, 0.07f), 10);
-            st.ShadowSize = 0;
-            st.ContentMarginTop = 10;
-            st.ContentMarginBottom = 10;
-            box.AddThemeStyleboxOverride("panel", st);
+            if (i > 0)
+            {
+                stats.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.12f), CustomMinimumSize = new Vector2(1, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
+            }
+
+            var cell = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(160, 0) };
+            cell.AddThemeConstantOverride("margin_left", i == 0 ? 0 : 18);
             var bc = Col(0);
-            var v = Brand.Text("", Brand.Display, 30, Colors.White, HorizontalAlignment.Center);
-            var l = Brand.Eyebrow(label, Brand.Dim, 11);
-            l.HorizontalAlignment = HorizontalAlignment.Center;
+            var v = Brand.Text("", Brand.Display, 36);
             bc.AddChild(v);
-            bc.AddChild(l);
-            box.AddChild(bc);
-            stats.AddChild(box);
+            bc.AddChild(Brand.Text(labels[i], Brand.Tracked, 10, Brand.Faint));
+            cell.AddChild(bc);
+            stats.AddChild(cell);
             _statValues.Add(v);
         }
 
         col.AddChild(stats);
-        var pills = Row(8);
-        pills.Alignment = BoxContainer.AlignmentMode.Center;
-        _resBestPill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _resBest = Brand.Text("", Brand.Tracked, 12);
-        _resBestPill.AddChild(_resBest);
-        pills.AddChild(_resBestPill);
-        col.AddChild(pills);
-        _resTiming = Brand.Text("", Brand.MonoTracked, 12, Brand.Faint, HorizontalAlignment.Center);
+        col.AddChild(Gap(10));
+        col.AddChild(Hairline(640, 0.12f));
+        col.AddChild(Gap(10));
+        var best = Status(12);
+        _resBestDot = best.Dot;
+        _resBest = best.Text;
+        col.AddChild(best.Row);
+        col.AddChild(Gap(4));
+        _resTiming = Brand.Text("", Brand.MonoTracked, 12, Brand.Dim);
         col.AddChild(_resTiming);
-        _resCredit = Wrap(Brand.Text("", Brand.Sans, 12, Brand.Faint, HorizontalAlignment.Center), 680);
+        col.AddChild(Gap(4));
+        _resCredit = Lines(Brand.Text("", Brand.Sans, 12, Brand.Faint), 640, 2);
         col.AddChild(_resCredit);
-        col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 2) });
-        _resMenu = new MenuView(MenuView.Look.Compact, 420) { SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
+        Place(_results, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 52));
+
+        var right = Col(8);
+        right.AddChild(Brand.Eyebrow("What's next"));
+        right.AddChild(Hairline(ColumnWidth, 0.14f));
+        _resMenu = new MenuView(MenuView.Look.Compact, ColumnWidth);
         WireMenu(_resMenu);
-        col.AddChild(_resMenu);
-        card.AddChild(col);
-        Place(_results, card, Control.LayoutPreset.Center, new Vector2(0, -10), center: true);
+        right.AddChild(_resMenu);
+        Place(_results, right, Control.LayoutPreset.TopRight, new Vector2(-Margin, 236), growLeft: true);
     }
 
     private double _resultsAt;
@@ -519,10 +532,8 @@ public partial class Hud
         _statValues[1].Text = $"{r.Hits}/{r.Total}";
         _statValues[2].Text = r.MaxStreak.ToString();
         _statValues[3].Text = r.Perfects.ToString();
-        _resBestPill.Visible = r.BestLine.Length > 0;
-        _resBest.Text = r.BestLine.ToUpperInvariant();
-        _resBestPill.AddThemeStyleboxOverride("panel", r.NewBest ? Brand.Pill(Brand.Amber) : Brand.Pill(new Color(1, 1, 1, 0.06f), new Color(1, 1, 1, 0.2f)));
-        _resBest.AddThemeColorOverride("font_color", r.NewBest ? Colors.Black : Brand.Dim);
+        _resBest.GetParent<Control>().Visible = r.BestLine.Length > 0;
+        SetStatus(_resBestDot, _resBest, r.BestLine.ToUpperInvariant(), r.NewBest ? Brand.AmberHot : Brand.Dim);
         _resTiming.Text = r.TimingLine;
         _resTiming.Visible = r.TimingLine.Length > 0;
         _resCredit.Text = _m.Credit;
@@ -535,7 +546,7 @@ public partial class Hud
     private void BuildBind(Control root)
     {
         _bind = Group(root);
-        var card = Card(640, 0.9f);
+        var card = Card(680);
         var col = Col(10);
         col.AddChild(Brand.Eyebrow("Bind your guitar"));
         _bindPrompt = Wrap(Brand.Text("", Brand.Display, 46), 590);
@@ -543,5 +554,6 @@ public partial class Hud
         col.AddChild(Brand.Text("Esc cancels.", Brand.Sans, 14, Brand.Faint));
         card.AddChild(col);
         Place(_bind, card, Control.LayoutPreset.Center, Vector2.Zero, center: true);
+        Strip(_bind, card);
     }
 }

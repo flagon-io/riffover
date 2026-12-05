@@ -176,6 +176,7 @@ public partial class Main
             Phase.Learning or Phase.Analyzing => "Esc cancels",
             _ => "",
         };
+        m.Prompts = PromptsFor(guitar);
 
         var mode = guitar ? "guitar (strum)" : _settings.KeyboardTapMode ? "keyboard (tap)" : "keyboard (strum)";
         var bridge = _bridge.IsAvailable ? _bridge.Name : $"{_bridge.Name}: {_bridge.LastError}";
@@ -191,6 +192,50 @@ public partial class Main
 
         ShotOverrides(m);
         _hud.Apply(m);
+    }
+
+    /// <summary>
+    /// The button prompts along the bottom of each screen: the keyboard's keys, or the frets (which
+    /// double as an Xbox pad's A B Y X and LB) once a guitar or pad was used. None while playing.
+    /// </summary>
+    private Prompt[] PromptsFor(bool guitar)
+    {
+        static Prompt P(string key, string label) => new(key, label);
+        return _phase switch
+        {
+            Phase.Menu => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen") },
+            Phase.Setlist => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Play"), P("orange", "Sort"), P("start", "Re-learn"), P("select", "Forget"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Play"), P("Tab", "Sort"), P("F5", "Re-learn"), P("Del", "Forget"), P("Esc", "Back") },
+            Phase.Part when _partStep == 0 => guitar
+                ? new[] { P("yellow/blue", "Instrument"), P("green", "Pick"), P("red", "Back") }
+                : new[] { P("◀▶", "Instrument"), P("Enter", "Pick"), P("Esc", "Back") },
+            Phase.Part => guitar
+                ? new[] { P("strum", "Difficulty"), P("green", "Start"), P("red", "Instrument") }
+                : new[] { P("↑↓", "Difficulty"), P("Enter", "Start"), P("Esc", "Instrument") },
+            Phase.Market when _marketTab == MarketFree => guitar
+                ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("green", "Get / Play"), P("start", "Switch chart"), P("select", "Delete"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("Del", "Delete"), P("Esc", "Back") },
+            Phase.Market => guitar
+                ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Esc", "Back") },
+            Phase.Settings => guitar
+                ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },
+            Phase.Cue => PinnedMissing
+                ? guitar ? new[] { P("green", "Use any app"), P("red", "Cancel") } : new[] { P("Enter", "Use any app"), P("Esc", "Cancel") }
+                : guitar ? new[] { P("red", "Cancel") } : new[] { P("Esc", "Cancel") },
+            Phase.Results => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Main menu") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Main menu") },
+            Phase.Paused => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Resume") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Resume") },
+            Phase.Learning or Phase.Analyzing or Phase.Binding => new[] { P("Esc", "Cancel") },
+            _ => Array.Empty<Prompt>(),
+        };
     }
 
     /// <summary>"CHARTER 1.0.0 · GAME 0.1.0 · <APP>": who made a chart, for the setlist detail.</summary>
@@ -259,8 +304,15 @@ public partial class Main
             var meta = downloaded != null
                 ? $"{s.Bpm:0} BPM  ·  {FormatTime(s.DurationSec)}  ·  FREE SONG  ·  {downloaded.License.Name}"
                 : $"{s.Bpm:0} BPM  ·  {FormatTime(s.DurationSec)}  ·  LEARNED {s.LearnedAt.ToLocalTime():MMM d}{(s.NewerFormat ? "  ·  MADE BY A NEWER RIFFOVER" : s.OldChart ? "  ·  OLD CHART, RE-LEARN FOR A BETTER ONE" : "")}";
+            var third = downloaded != null
+                ? (downloaded.License.Name.ToUpperInvariant(), "LICENSE")
+                : (s.LearnedAt.ToLocalTime().ToString("MMM d").ToUpperInvariant(), "LEARNED");
             m.Detail = new SongDetail(s.Title, s.Artist, meta.ToUpperInvariant(),
-                s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null);
+                s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null)
+            {
+                Stats = new[] { ($"{s.Bpm:0}", "BPM"), (FormatTime(s.DurationSec), "LENGTH"), third },
+                Note = downloaded != null ? "" : s.NewerFormat ? "MADE BY A NEWER RIFFOVER" : s.OldChart ? "OLD CHART: RE-LEARN FOR A BETTER ONE" : "",
+            };
         }
         else
         {
