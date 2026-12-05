@@ -1,15 +1,63 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Riffover.Charts;
 
+/// <summary>
+/// How hard a part is. Every part has some of these, never necessarily all: a chart lists the
+/// ones it has (<see cref="Chart.Difficulties"/>). Saved as text ids, never numbers:
+/// <c>easy</c>, <c>medium</c>, <c>hard</c>, <c>expert</c>, <c>expert_plus</c> (<see cref="Chart.Key(Difficulty)"/>).
+/// Expert+ is drums only: Expert with the 2x kick (double-pedal) notes.
+/// </summary>
 public enum Difficulty
 {
     Easy,
     Medium,
     Hard,
     Expert,
+    ExpertPlus,
+}
+
+/// <summary>
+/// A <see cref="Difficulty"/> in JSON (values and dictionary keys) as its id, <c>expert_plus</c>
+/// included (<see cref="Chart.Key(Difficulty)"/>). List it before a general enum converter. An id
+/// this build doesn't know reads as Medium (a setting falls back; scores set unknown ids aside themselves).
+/// </summary>
+public sealed class DifficultyJsonConverter : JsonConverter<Difficulty>
+{
+    public override Difficulty Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        Chart.TryParseDifficulty(reader.GetString(), out var d) ? d : Difficulty.Medium;
+
+    public override void Write(Utf8JsonWriter writer, Difficulty value, JsonSerializerOptions options) => writer.WriteStringValue(Chart.Key(value));
+
+    public override Difficulty ReadAsPropertyName(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => Read(ref reader, typeToConvert, options);
+
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, Difficulty value, JsonSerializerOptions options) => writer.WritePropertyName(Chart.Key(value));
+}
+
+/// <summary>
+/// The kit a drum part was charted for. Pro: four pads, yellow, blue and green each a tom or a
+/// cymbal. Four-lane: four pads, no cymbals. Five-lane charts are converted to pro when they're
+/// read (the community's conversion), so a chart in memory is only ever one of these two.
+/// </summary>
+public enum DrumKit
+{
+    FourLane,
+    Pro,
+}
+
+/// <summary>
+/// A lane marker: a stretch where fast notes are played loosely. Single: a drum roll on one pad,
+/// or a guitar tremolo (one fret, picked fast). Double: a cymbal swell across two pads, or a
+/// guitar trill (two frets, alternated).
+/// </summary>
+public enum LaneKind
+{
+    Single,
+    Double,
 }
 
 /// <summary>
@@ -121,6 +169,18 @@ public sealed class Note
     /// <summary>A tap note: fretting it is enough, even straight after a miss.</summary>
     public bool Tap { get; set; }
 
+    /// <summary>Drums: a cymbal (yellow, blue or green on a pro kit); otherwise a tom or the snare.</summary>
+    public bool Cymbal { get; set; }
+
+    /// <summary>Drums: an accent, a louder hit.</summary>
+    public bool Accent { get; set; }
+
+    /// <summary>Drums: a ghost note, a quieter hit.</summary>
+    public bool Ghost { get; set; }
+
+    /// <summary>Drums: a flam (two sticks, almost together).</summary>
+    public bool Flam { get; set; }
+
     public Note Clone() => (Note)MemberwiseClone();
 }
 
@@ -129,6 +189,16 @@ public sealed class Phrase
 {
     public double T { get; set; }
     public double Len { get; set; }
+
+    public bool Contains(double t) => t >= T - 0.0005 && t < T + Len - 0.0005;
+}
+
+/// <summary>A lane marker (<see cref="LaneKind"/>) in song time: notes starting in [t, t + len) are in it.</summary>
+public sealed class LaneMarker
+{
+    public double T { get; set; }
+    public double Len { get; set; }
+    public LaneKind Kind { get; set; }
 
     public bool Contains(double t) => t >= T - 0.0005 && t < T + Len - 0.0005;
 }
@@ -211,6 +281,31 @@ public sealed class Chart
     /// <summary>Solos, instrument → difficulty → phrases.</summary>
     public Dictionary<string, Dictionary<string, List<Phrase>>>? Solos { get; set; }
 
+    /// <summary>Lane markers (drum rolls and swells, guitar tremolos and trills), instrument → difficulty → markers.</summary>
+    public Dictionary<string, Dictionary<string, List<LaneMarker>>>? Lanes { get; set; }
+
+    /// <summary>
+    /// Drum fills, instrument → difficulty → phrases: with Surge ready, hitting the last note of
+    /// a fill turns it on (the community's star power activation phrases).
+    /// </summary>
+    public Dictionary<string, Dictionary<string, List<Phrase>>>? Fills { get; set; }
+
+    /// <summary>
+    /// Big rock endings, instrument → phrases: a free-for-all at the end of the song, scored by
+    /// how much you play, paid out if you hit the note after it.
+    /// </summary>
+    public Dictionary<string, List<Phrase>>? BigRockEndings { get; set; }
+
+    /// <summary>
+    /// Disco flip stretches of a pro drum part, difficulty → phrases. The notes in memory are
+    /// already flipped for pro play (red and yellow swapped back); the phrases are kept so the
+    /// chart is written back as it came.
+    /// </summary>
+    public Dictionary<string, List<Phrase>>? DiscoFlips { get; set; }
+
+    /// <summary>The kit the drum part was charted for. Null when the chart has no drums.</summary>
+    public DrumKit? Drums { get; set; }
+
     /// <summary>
     /// Which audio stem each part plays on, instrument → stem name ("guitar", "bass", "rhythm",
     /// "keys", "drums"), for songs played from their own audio files: missing a note drops that
@@ -232,7 +327,16 @@ public sealed class Chart
 
     public List<Phrase>? SolosFor(Instrument instrument, Difficulty difficulty) => PhrasesFor(Solos, instrument, difficulty);
 
-    private static List<Phrase>? PhrasesFor(Dictionary<string, Dictionary<string, List<Phrase>>>? all, Instrument instrument, Difficulty difficulty)
+    public List<LaneMarker>? LanesFor(Instrument instrument, Difficulty difficulty) => PhrasesFor(Lanes, instrument, difficulty);
+
+    public List<Phrase>? FillsFor(Instrument instrument, Difficulty difficulty) => PhrasesFor(Fills, instrument, difficulty);
+
+    public List<Phrase>? DiscoFlipsFor(Difficulty difficulty) =>
+        DiscoFlips == null ? null : PhrasesFor(new Dictionary<string, Dictionary<string, List<Phrase>>> { [Key(Instrument.Drums)] = DiscoFlips }, Instrument.Drums, difficulty);
+
+    public List<Phrase>? BigRockEndingsFor(Instrument instrument) => BigRockEndings?.GetValueOrDefault(Key(instrument));
+
+    private static List<T>? PhrasesFor<T>(Dictionary<string, Dictionary<string, List<T>>>? all, Instrument instrument, Difficulty difficulty)
     {
         if (all == null || !all.TryGetValue(Key(instrument), out var byDifficulty))
         {
@@ -247,7 +351,7 @@ public sealed class Chart
         // Same fallback as the notes: the nearest difficulty listed.
         return Enum.GetValues<Difficulty>().Where(d => byDifficulty.ContainsKey(Key(d)))
             .OrderBy(d => Math.Abs((int)d - (int)difficulty)).ThenBy(d => d)
-            .Select(d => byDifficulty[Key(d)]).FirstOrDefault() ?? new List<Phrase>();
+            .Select(d => byDifficulty[Key(d)]).FirstOrDefault() ?? new List<T>();
     }
 
     /// <summary>
@@ -318,7 +422,40 @@ public sealed class Chart
 
     public static string Key(Instrument instrument) => instrument.ToString().ToLowerInvariant();
 
-    public static string Key(Difficulty difficulty) => difficulty.ToString().ToLowerInvariant();
+    /// <summary>A difficulty's id, as saved everywhere: <c>easy</c> … <c>expert</c>, <c>expert_plus</c>.</summary>
+    public static string Key(Difficulty difficulty) => difficulty == Difficulty.ExpertPlus ? "expert_plus" : difficulty.ToString().ToLowerInvariant();
+
+    /// <summary>A difficulty from its id (<see cref="Key(Difficulty)"/>; case, '_', '-' and '+' ignored, so "Expert+" works too).</summary>
+    public static bool TryParseDifficulty(string? id, out Difficulty difficulty)
+    {
+        var plain = (id ?? "").Replace("_", "").Replace("-", "").Replace(" ", "").Replace("+", "plus").Trim();
+        if (plain.Length > 0 && !char.IsDigit(plain[0]) && Enum.TryParse(plain, ignoreCase: true, out difficulty) && Enum.IsDefined(difficulty))
+        {
+            return true;
+        }
+
+        difficulty = default;
+        return false;
+    }
+
+    /// <summary>A difficulty as players see it: "Easy" … "Expert", "Expert+".</summary>
+    public static string DisplayName(Difficulty difficulty) => difficulty == Difficulty.ExpertPlus ? "Expert+" : difficulty.ToString();
+
+    /// <summary>How many difficulties there are (the length of <see cref="NoteCounts"/>).</summary>
+    public static readonly int DifficultyCount = Enum.GetValues<Difficulty>().Length;
+
+    /// <summary>Notes per difficulty (indexed by <see cref="Difficulty"/>), 0 for a difficulty the part doesn't have.</summary>
+    public int[] NoteCounts(Instrument instrument)
+    {
+        var byDifficulty = Parts.GetValueOrDefault(Key(instrument));
+        return Enum.GetValues<Difficulty>().Select(d => byDifficulty?.GetValueOrDefault(Key(d))?.Count ?? 0).ToArray();
+    }
+
+    /// <summary>The difficulties a part has notes for, easiest first. Exactly those: none filled in.</summary>
+    public List<Difficulty> Difficulties(Instrument instrument) =>
+        Parts.TryGetValue(Key(instrument), out var byDifficulty)
+            ? Enum.GetValues<Difficulty>().Where(d => byDifficulty.TryGetValue(Key(d), out var n) && n.Count > 0).ToList()
+            : new List<Difficulty>();
 
     /// <summary>Whether the chart has any notes for an instrument.</summary>
     public bool Has(Instrument instrument) =>

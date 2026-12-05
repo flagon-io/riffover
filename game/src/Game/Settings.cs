@@ -61,7 +61,7 @@ public sealed class Settings
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        Converters = { new DifficultyJsonConverter(), new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     private static string FilePath => ProjectSettings.GlobalizePath("user://settings.json");

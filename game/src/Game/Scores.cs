@@ -19,7 +19,8 @@ public sealed class BestScore
 }
 
 /// <summary>
-/// Personal bests, keyed by track (see <see cref="TrackKeys"/>), then instrument, then difficulty.
+/// Personal bests, keyed by track (see <see cref="TrackKeys"/>), then instrument, then difficulty
+/// id (<c>easy</c> … <c>expert</c>, <c>expert_plus</c>; open-ended, so a later id is just another key).
 /// Stored in user://scores.json. Version 1 files (track → difficulty, guitar only) load as guitar.
 /// </summary>
 public sealed class Scores
@@ -28,7 +29,7 @@ public sealed class Scores
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        Converters = { new DifficultyJsonConverter(), new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
     private static string FilePath => ProjectSettings.GlobalizePath("user://scores.json");
@@ -43,6 +44,9 @@ public sealed class Scores
     /// never deletes them.
     /// </summary>
     private readonly Dictionary<string, Dictionary<string, JsonElement>> _foreign = new();
+
+    /// <summary>Bests at difficulty ids this build doesn't know: track → instrument key → difficulty id → raw JSON. Kept and written back.</summary>
+    private readonly Dictionary<(string Track, string Instrument), Dictionary<string, JsonElement>> _foreignDifficulties = new();
 
     /// <summary>
     /// The file came from a newer build (a higher version). Read what's understood, never write:
@@ -255,9 +259,17 @@ public sealed class Scores
 
                 foreach (var diff in inst.Value.EnumerateObject())
                 {
-                    if (!Enum.TryParse<Difficulty>(diff.Name, ignoreCase: true, out var difficulty))
+                    if (!Chart.TryParseDifficulty(diff.Name, out var difficulty))
                     {
-                        continue; // a difficulty from a newer build: the version check keeps the file read-only
+                        // A difficulty this build doesn't know: kept as it is.
+                        var key = (track.Name, inst.Name);
+                        if (!scores._foreignDifficulties.TryGetValue(key, out var map))
+                        {
+                            scores._foreignDifficulties[key] = map = new Dictionary<string, JsonElement>();
+                        }
+
+                        map[diff.Name] = diff.Value.Clone();
+                        continue;
                     }
 
                     var best = diff.Value.Deserialize<BestScore>(Json);
@@ -305,6 +317,28 @@ public sealed class Scores
                 foreach (var (key, raw) in parts)
                 {
                     byInstrument[key] = System.Text.Json.Nodes.JsonNode.Parse(raw.GetRawText());
+                }
+            }
+        }
+
+        if (_foreignDifficulties.Count > 0)
+        {
+            var songs = node["songs"]!.AsObject();
+            foreach (var ((track, instrument), byDifficulty) in _foreignDifficulties)
+            {
+                if (songs[track] is not System.Text.Json.Nodes.JsonObject byInstrument)
+                {
+                    songs[track] = byInstrument = new System.Text.Json.Nodes.JsonObject();
+                }
+
+                if (byInstrument[instrument] is not System.Text.Json.Nodes.JsonObject slot)
+                {
+                    byInstrument[instrument] = slot = new System.Text.Json.Nodes.JsonObject();
+                }
+
+                foreach (var (id, raw) in byDifficulty)
+                {
+                    slot[id] ??= System.Text.Json.Nodes.JsonNode.Parse(raw.GetRawText());
                 }
             }
         }

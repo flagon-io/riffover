@@ -10,7 +10,11 @@ namespace Riffover.Charts.Export;
 /// Writes a <see cref="TickChart"/> (HOPOs settled) as a community notes.chart, the layout
 /// <see cref="Import.DotChart"/> reads (GuitarGame_ChartFormats, "chart-format"). A note gets
 /// N 5 only where the notes.chart natural rule (65/192 of a beat) would get its HOPO state
-/// wrong, N 6 when it's a tap and N 7 when it's open; star power is S 2, solos E solo / soloend.
+/// wrong, N 6 when it's a tap and N 7 when it's open; star power is S 2, solos E solo / soloend,
+/// lanes S 65 / S 66. Drums: N 32 2x kicks (from Expert+) in the Expert track, cymbals N 66-68,
+/// accents N 34-38, ghosts N 40-44, fills S 64, disco flips <c>E mix_d_drums0d</c>. A big rock
+/// ending is written for drums (S 64 after a <c>coda</c> event); notes.chart has no way to mark
+/// one on other parts.
 /// </summary>
 public static class DotChartWriter
 {
@@ -42,9 +46,12 @@ public static class DotChartWriter
         }
 
         sb.Append("}\n[Events]\n{\n");
-        foreach (var s in chart.Sections.OrderBy(s => s.Tick))
+        var coda = chart.Parts.GetValueOrDefault(Instrument.Drums)?.BigRockEndings.Select(p => (long?)p.On).Min();
+        var globals = chart.Sections.Select(s => (s.Tick, $"E \"section {Quote(s.Name)}\""))
+            .Concat(coda is { } c ? new[] { (c, "E \"coda\"") } : Array.Empty<(long, string)>());
+        foreach (var (tick, line) in globals.OrderBy(e => e.Item1))
         {
-            sb.Append(CultureInfo.InvariantCulture, $"  {s.Tick} = E \"section {Quote(s.Name)}\"\n");
+            sb.Append(CultureInfo.InvariantCulture, $"  {tick} = {line}\n");
         }
 
         sb.Append("}\n");
@@ -56,7 +63,7 @@ public static class DotChartWriter
             }
 
             var drums = instrument == Instrument.Drums;
-            foreach (var difficulty in Enum.GetValues<Difficulty>().Reverse())
+            foreach (var difficulty in new[] { Difficulty.Expert, Difficulty.Hard, Difficulty.Medium, Difficulty.Easy })
             {
                 if (!part.Notes.TryGetValue(difficulty, out var notes) || notes.Count == 0)
                 {
@@ -64,6 +71,10 @@ public static class DotChartWriter
                 }
 
                 var events = new List<(long Tick, int Order, string Line)>();
+                if (drums)
+                {
+                    AddDrumEvents(events, part, difficulty, notes);
+                }
                 var chords = HopoRules.Chords(notes);
                 var natural = HopoRules.Natural(chords, HopoRules.DefaultThreshold(chart.Resolution, midi: false), midi: false);
                 for (var k = 0; k < chords.Count; k++)
@@ -104,6 +115,11 @@ public static class DotChartWriter
                     events.Add((Math.Max(p.On, p.Off - 1), 31, "E soloend")); // soloend's own tick is in the solo
                 }
 
+                foreach (var l in part.Lanes.GetValueOrDefault(difficulty) ?? new List<TickLane>())
+                {
+                    events.Add((l.On, 21, $"S {(l.Kind == LaneKind.Single ? 65 : 66)} {l.Off - l.On}"));
+                }
+
                 sb.Append('[').Append(difficulty).Append(name).Append("]\n{\n");
                 foreach (var (tick, _, line) in events.OrderBy(e => e.Tick).ThenBy(e => e.Order))
                 {
@@ -115,6 +131,51 @@ public static class DotChartWriter
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>Drum modifiers, 2x kicks, fills, big rock endings and disco flips for one difficulty's track.</summary>
+    private static void AddDrumEvents(List<(long Tick, int Order, string Line)> events, TickPart part, Difficulty difficulty, List<TickNote> notes)
+    {
+        foreach (var n in notes.Where(n => n.Lane > 0))
+        {
+            if ((n.Flags & TickFlags.Cymbal) != 0 && n.Lane >= 2)
+            {
+                events.Add((n.On, 64 + n.Lane, $"N {64 + n.Lane} 0"));
+            }
+
+            if ((n.Flags & TickFlags.Accent) != 0)
+            {
+                events.Add((n.On, 33 + n.Lane, $"N {33 + n.Lane} 0"));
+            }
+            else if ((n.Flags & TickFlags.Ghost) != 0)
+            {
+                events.Add((n.On, 39 + n.Lane, $"N {39 + n.Lane} 0"));
+            }
+        }
+
+        if (difficulty == Difficulty.Expert && part.Notes.TryGetValue(Difficulty.ExpertPlus, out var plus))
+        {
+            foreach (var n in plus.Where(n => (n.Flags & TickFlags.DoubleKick) != 0))
+            {
+                events.Add((n.On, 32, "N 32 0"));
+            }
+        }
+
+        // Fills and big rock endings include their end tick.
+        foreach (var p in (part.Fills.GetValueOrDefault(difficulty) ?? new List<TickPhrase>()).Concat(part.BigRockEndings))
+        {
+            events.Add((p.On, 22, $"S 64 {Math.Max(0, p.Off - p.On - 1)}"));
+        }
+
+        foreach (var p in part.DiscoFlips.GetValueOrDefault(difficulty) ?? new List<TickPhrase>())
+        {
+            var d = (int)difficulty;
+            events.Add((p.On, 32, $"E mix_{d}_drums0d"));
+            if (p.Off < long.MaxValue / 8)
+            {
+                events.Add((p.Off, 33, $"E mix_{d}_drums0"));
+            }
+        }
     }
 
     private static int Log2(int den)
@@ -137,8 +198,13 @@ public static class DotChartWriter
 /// time signatures), EVENTS ([section …]), then one PART track per instrument. Force HOPO
 /// (base+5) and force strum (base+6) markers go only where the notes.mid natural rule (a third of
 /// a beat plus a tick) would get a note wrong. Open notes and taps use the "PS" SysEx phrases
-/// (the most widely read way, per the format docs) on a green note; star power is note 116 and
-/// solos note 103, one set per track, taken from the hardest difficulty. Plain notes are written
+/// (the most widely read way, per the format docs) on a green note, or, when a track has an open
+/// and a green on the same tick, <c>[ENHANCED_OPENS]</c> notes (base-1) for that track. Star power
+/// is note 116, solos 103, lanes 126 / 127 (velocity 45 when Hard has the same lane), big rock
+/// endings 120-124: one set per track, from Expert (the hardest standard difficulty). Drums: 95
+/// 2x kicks (from Expert+), 110-112 tom markers on a pro kit, 109 flams, 120-124 fills (a
+/// <c>[coda]</c> on EVENTS before a big rock ending), accents and ghosts as velocity 127 / 1 with
+/// <c>[ENABLE_CHART_DYNAMICS]</c>, disco flips as <c>[mix d drums0d]</c>. Plain notes are written
 /// an eighth of a beat long; sustains at least a third of a beat (the format's cutoff).
 /// </summary>
 public static class MidiFileWriter
@@ -183,10 +249,16 @@ public static class MidiFileWriter
         }
 
         var tracks = new List<List<(long Tick, int Order, byte[] Bytes)>> { tempo };
-        if (chart.Sections.Count > 0)
+        var coda = chart.Parts.GetValueOrDefault(Instrument.Drums)?.BigRockEndings.Select(p => (long?)p.On).Min();
+        if (chart.Sections.Count > 0 || coda != null)
         {
             var events = new List<(long, int, byte[])> { (0, 0, Meta(0x03, "EVENTS"u8.ToArray())) };
             events.AddRange(chart.Sections.Select(s => (s.Tick, 1, Meta(0x01, Encoding.UTF8.GetBytes($"[section {s.Name}]")))));
+            if (coda is { } c)
+            {
+                events.Add((c, 1, Meta(0x01, "[coda]"u8.ToArray())));
+            }
+
             tracks.Add(events);
         }
 
@@ -201,8 +273,21 @@ public static class MidiFileWriter
 
             var drums = instrument == Instrument.Drums;
             var track = new List<(long Tick, int Order, byte[] Bytes)> { (0, 0, Meta(0x03, Encoding.ASCII.GetBytes(trackName))) };
-            var spans = new List<(long On, long Off, int Key)>();
-            foreach (var (difficulty, notes) in part.Notes)
+            var spans = new List<(long On, long Off, int Key, int Vel)>();
+            var standard = part.Notes.Where(kv => kv.Key != Difficulty.ExpertPlus).ToList();
+            var enhancedOpens = !drums && standard.Any(kv => kv.Value.Any(n => n.Open && kv.Value.Any(g => !g.Open && g.Lane == 0 && g.On == n.On)));
+            if (enhancedOpens)
+            {
+                track.Add((0, 1, Meta(0x01, "[ENHANCED_OPENS]"u8.ToArray())));
+            }
+
+            var dynamics = drums && standard.Any(kv => kv.Value.Any(n => (n.Flags & (TickFlags.Accent | TickFlags.Ghost)) != 0));
+            if (dynamics)
+            {
+                track.Add((0, 1, Meta(0x01, "[ENABLE_CHART_DYNAMICS]"u8.ToArray())));
+            }
+
+            foreach (var (difficulty, notes) in standard)
             {
                 var baseKey = Bases[(int)difficulty];
                 var d = (byte)(int)difficulty;
@@ -217,17 +302,28 @@ public static class MidiFileWriter
                     {
                         var n = notes[i];
                         flags |= n.Flags;
-                        if (n.Open && (drums || greens.Contains(n.On)))
+                        if (n.Open && (drums || (!enhancedOpens && greens.Contains(n.On))))
                         {
-                            continue; // an open and a green on one tick can't both be written this way: the green stays
+                            continue;
                         }
 
                         var len = n.Off - n.On;
                         var off = drums || len <= 0 ? n.On + plain : n.On + Math.Max(len, minSustain);
-                        spans.Add((n.On, off, baseKey + (n.Open ? 0 : n.Lane)));
-                        if (n.Open)
+                        var vel = (n.Flags & TickFlags.Accent) != 0 ? 127 : (n.Flags & TickFlags.Ghost) != 0 ? 1 : 100;
+                        spans.Add((n.On, off, n.Open && enhancedOpens ? baseKey - 1 : baseKey + (n.Open ? 0 : n.Lane), drums ? vel : 100));
+                        if (n.Open && !enhancedOpens)
                         {
                             AddSysEx(track, n.On, n.On + 1, d, 0x01);
+                        }
+
+                        if (drums && chart.Drums == TickDrumKit.Pro && n.Lane >= 2 && (n.Flags & TickFlags.Cymbal) == 0)
+                        {
+                            spans.Add((n.On, n.On + plain, MidiChart.TomYellowNote + n.Lane - 2, 100));
+                        }
+
+                        if (drums && (n.Flags & TickFlags.Flam) != 0)
+                        {
+                            spans.Add((n.On, n.On + plain, MidiChart.FlamNote, 100));
                         }
                     }
 
@@ -242,21 +338,53 @@ public static class MidiFileWriter
                     }
                     else if (((flags & TickFlags.Hopo) != 0) != natural[k])
                     {
-                        spans.Add((tick, tick + 1, baseKey + ((flags & TickFlags.Hopo) != 0 ? 5 : 6)));
+                        spans.Add((tick, tick + 1, baseKey + ((flags & TickFlags.Hopo) != 0 ? 5 : 6), 100));
+                    }
+                }
+
+                if (drums)
+                {
+                    foreach (var p in part.DiscoFlips.GetValueOrDefault(difficulty) ?? new List<TickPhrase>())
+                    {
+                        track.Add((p.On, 1, Meta(0x01, Encoding.ASCII.GetBytes($"[mix {d} drums0d]"))));
+                        if (p.Off < long.MaxValue / 8)
+                        {
+                            track.Add((p.Off, 1, Meta(0x01, Encoding.ASCII.GetBytes($"[mix {d} drums0]"))));
+                        }
                     }
                 }
             }
 
-            // One set of phrases per track: the hardest difficulty's.
-            var top = part.Notes.Keys.Max();
+            if (drums && part.Notes.TryGetValue(Difficulty.ExpertPlus, out var plus))
+            {
+                spans.AddRange(plus.Where(n => (n.Flags & TickFlags.DoubleKick) != 0).Select(n => (n.On, n.On + plain, MidiChart.DoubleKickNote, 100)));
+            }
+
+            // One set of phrases per track: Expert's (else the hardest there is).
+            var top = standard.Count > 0 ? standard.Max(kv => kv.Key) : part.Notes.Keys.Max();
             foreach (var p in part.StarPower?.GetValueOrDefault(top) ?? new List<TickPhrase>())
             {
-                spans.Add((p.On, p.Off, MidiChart.StarPowerNote));
+                spans.Add((p.On, p.Off, MidiChart.StarPowerNote, 100));
             }
 
             foreach (var p in part.Solos.GetValueOrDefault(top) ?? new List<TickPhrase>())
             {
-                spans.Add((p.On, p.Off, MidiChart.SoloNote));
+                spans.Add((p.On, p.Off, MidiChart.SoloNote, 100));
+            }
+
+            var hardLanes = part.Lanes.GetValueOrDefault(Difficulty.Hard)?.ToHashSet() ?? new HashSet<TickLane>();
+            foreach (var l in part.Lanes.GetValueOrDefault(top) ?? new List<TickLane>())
+            {
+                spans.Add((l.On, l.Off, l.Kind == LaneKind.Single ? MidiChart.SingleLaneNote : MidiChart.DoubleLaneNote, hardLanes.Contains(l) ? 45 : 100));
+            }
+
+            // Fills and big rock endings: all five markers. A fill includes its end tick, a note's off doesn't.
+            foreach (var p in (drums ? part.Fills.GetValueOrDefault(top) ?? new List<TickPhrase>() : new List<TickPhrase>()).Concat(part.BigRockEndings))
+            {
+                for (var key = MidiChart.FillFirstNote; key <= MidiChart.FillLastNote; key++)
+                {
+                    spans.Add((p.On, Math.Max(p.On + 1, p.Off), key, 100));
+                }
             }
 
             // A key can't overlap itself: cut each note at the next one on its key.
@@ -278,7 +406,7 @@ public static class MidiFileWriter
                     }
 
                     off = Math.Max(off, list[i].On + 1);
-                    track.Add((list[i].On, 3, new byte[] { 0x90, (byte)group.Key, 100 }));
+                    track.Add((list[i].On, 3, new byte[] { 0x90, (byte)group.Key, (byte)list[i].Vel }));
                     track.Add((off, 0, new byte[] { 0x80, (byte)group.Key, 0 }));
                 }
             }

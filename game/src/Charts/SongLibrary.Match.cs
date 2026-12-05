@@ -11,16 +11,23 @@ public sealed record SongEntry(
     string Artist,
     double Bpm,
     double DurationSec,
-    int[] NoteCounts, // guitar, per Difficulty: Easy, Medium, Hard, Expert
+    int[] NoteCounts, // guitar, per Difficulty (0 where it has none)
     DateTime LearnedAt,
     string Path, // the song folder (or .sng file)
     bool OldChart, // charted by an older generator: re-learning it gives a better chart
     Provenance? Provenance, // null for charts made before charts recorded it
-    IReadOnlyDictionary<Instrument, int[]> Parts) // note counts per difficulty, for each instrument it has
+    IReadOnlyDictionary<Instrument, int[]> Parts) // note counts per Difficulty (0 where it has none), for each instrument it has
 {
     public bool Has(Instrument instrument) => Parts.ContainsKey(instrument);
 
-    public int[] NotesFor(Instrument instrument) => Parts.TryGetValue(instrument, out var counts) ? counts : new int[4];
+    public int[] NotesFor(Instrument instrument) => Parts.TryGetValue(instrument, out var counts) ? counts : new int[Chart.DifficultyCount];
+
+    /// <summary>The difficulties a part has, easiest first.</summary>
+    public List<Difficulty> Difficulties(Instrument instrument)
+    {
+        var counts = NotesFor(instrument);
+        return Enum.GetValues<Difficulty>().Where(d => (int)d < counts.Length && counts[(int)d] > 0).ToList();
+    }
 
     /// <summary>The pre-2026-12 key ("Artist — Title"), for migrating old scores.</summary>
     public string LegacyKey => TrackKeys.Legacy(Artist, Title);

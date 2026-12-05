@@ -37,6 +37,15 @@ public sealed class NoteState
     /// <summary>A tap note: fretting it is a hit, no strum, even straight after a miss.</summary>
     public bool Tap { get; set; }
 
+    /// <summary>In a lane marker (a roll, swell, tremolo or trill): played loosely, a late hit still counts.</summary>
+    public bool InLane { get; set; }
+
+    /// <summary>A drum fill's last note: with Surge ready, hitting it turns Surge on.</summary>
+    public bool Activation { get; set; }
+
+    /// <summary>Which solo the note is in, or -1.</summary>
+    public int Solo { get; set; } = -1;
+
     public bool Resolved => Hit || Missed || Skipped;
     public double T => Note.T;
     public int Lane => Note.Lane;
@@ -86,7 +95,16 @@ public readonly record struct Judgement(JudgementKind Kind, double OffsetSec, in
 /// - Surge: the part's phrases (the chart's star power, or <see cref="SurgePlanner"/>'s when it
 ///   has none) fill the Surge meter by a quarter when every note in them is hit,
 ///   and the whammy on their sustains tops it up. With half a meter or more, activating Surge
-///   doubles the multiplier until the meter drains (a full meter lasts 32 beats).
+///   doubles the multiplier until the meter drains (a full meter lasts 32 beats). On drums with
+///   fills (<see cref="UseFills"/>), hitting a fill's last note while Surge is ready turns it on,
+///   and missing that note then costs nothing.
+/// - Lanes (<see cref="UseLanes"/>): notes in a roll, swell, tremolo or trill can be hit late (up
+///   to <see cref="LaneLateWindow"/>), so fast notes only need to be played about as fast; a
+///   trill's notes are played by fretting alone, like taps.
+/// - Solos (<see cref="UseSolos"/>): when a solo ends, a bonus of 50 points a note hit, doubled
+///   for hitting them all.
+/// - A big rock ending (<see cref="UseBigRockEnding"/>): inside it the notes don't count and every
+///   hit adds to a bonus, paid if the note after it is hit and lost if it's missed.
 /// Pure C#: no Godot types.
 /// </summary>
 public sealed class Judge
@@ -113,6 +131,13 @@ public sealed class Judge
 
     private const int NotePoints = 50;
 
+    /// <summary>How late a note in a lane may be hit.</summary>
+    public const double LaneLateWindow = 0.25;
+
+    private const int SoloNotePoints = 50;
+    private const int EndingHitPoints = 25;
+    private const double EndingHitSpacing = 0.05;
+
     // Surge: a completed phrase is worth a quarter meter.
     private const float SurgePhraseFill = 0.25f;
     private const float SurgeWhammyPerSec = 0.06f;
@@ -128,6 +153,11 @@ public sealed class Judge
     private double _lastHitAt = double.NegativeInfinity;
     private Func<double, double>? _beatLengthAt;
     private readonly List<int> _surgeLeft = new(); // unresolved notes per phrase
+    private readonly List<(int Total, int Left, int Hit)> _solos = new();
+    private Phrase? _ending;
+    private int _endingPoints;
+    private double _lastEndingHit = double.NegativeInfinity;
+    private Chord? _endingNote;
 
     private sealed class Chord
     {
@@ -137,6 +167,9 @@ public sealed class Judge
         public int Lowest = 99;
         public bool Hopo;
         public bool Tap;
+
+        /// <summary>How late (seconds) the chord may still be hit, when that's more than the hit window (lanes).</summary>
+        public double Late;
         public bool Open => (Mask & OpenBit) != 0;
         public readonly List<NoteState> Notes = new();
 
@@ -204,6 +237,28 @@ public sealed class Judge
         SurgeMeter = meter;
         SurgeActive = active;
     }
+
+    /// <summary>A solo finished: notes hit, notes in it, and the bonus scored.</summary>
+    public event Action<int, int, int>? SoloEnded;
+
+    /// <summary>The big rock ending was settled: whether it paid, and its points.</summary>
+    public event Action<bool, int>? EndingSettled;
+
+    /// <summary>The solo being played (the next note to play is in it): notes hit so far and notes in it, or null outside solos.</summary>
+    public (int Hit, int Total)? ActiveSolo
+    {
+        get
+        {
+            var next = _cursor < _chords.Count ? _chords[_cursor].Notes.Find(n => !n.Resolved) ?? _chords[_cursor].Notes[0] : null;
+            return next is { Solo: >= 0 } && next.Solo < _solos.Count ? (_solos[next.Solo].Hit, _solos[next.Solo].Total) : null;
+        }
+    }
+
+    /// <summary>The big rock ending's bonus so far (0 outside one, or after it's settled).</summary>
+    public int EndingPoints => _endingNote != null ? _endingPoints : 0;
+
+    /// <summary>Song time is inside the big rock ending.</summary>
+    public bool InEnding(double t) => _ending != null && _ending.Contains(t);
 
     /// <summary>Turn Surge on, if there's enough meter. True if it started.</summary>
     public bool ActivateSurge()
@@ -329,6 +384,11 @@ public sealed class Judge
 
         _beatLengthAt = beatLengthAt;
         UseSurgePhrases(surge ?? Array.Empty<Phrase>());
+        _solos.Clear();
+        _ending = null;
+        _endingNote = null;
+        _endingPoints = 0;
+        _lastEndingHit = double.NegativeInfinity;
 
         _cursor = 0;
         _sustainAccum = 0;
@@ -365,20 +425,39 @@ public sealed class Judge
                 break;
             }
 
-            if (c.Resolved)
+            if (c.Resolved || c.T > songTime - LateOf(c))
             {
                 continue;
             }
 
+            // A fill's last note missed with Surge ready costs nothing (the fill was a way in, not a test).
+            var free = SurgeReady && c.Notes.Exists(n => n.Activation);
             foreach (var n in c.Notes)
             {
                 if (!n.Resolved)
                 {
+                    if (free)
+                    {
+                        n.Skipped = true;
+                        continue;
+                    }
+
                     n.Missed = true;
                     Misses++;
                     LoseSurgePhrase(n.SurgePhrase);
+                    SoloNoteDone(n, hit: false);
                     NoteMissed?.Invoke(n);
                 }
+            }
+
+            if (c == _endingNote)
+            {
+                SettleEnding(paid: false);
+            }
+
+            if (free)
+            {
+                continue;
             }
 
             Judged?.Invoke(new Judgement(JudgementKind.Miss, 0, c.Lowest, c.Hopo));
@@ -403,6 +482,153 @@ public sealed class Judge
             SurgeMeter = 0;
             SurgeActive = false;
             SurgeChanged?.Invoke(false);
+        }
+    }
+
+    /// <summary>
+    /// The part's lane markers (call after <see cref="Load"/>): their notes may be hit up to
+    /// <see cref="LaneLateWindow"/> late, so a roll or tremolo is played by keeping up rather than
+    /// hitting each note on time. With <paramref name="trillsAsTaps"/> (guitar), a double lane's
+    /// notes are played by fretting alone, like taps.
+    /// </summary>
+    public void UseLanes(IReadOnlyList<LaneMarker>? lanes, bool trillsAsTaps)
+    {
+        foreach (var lane in lanes ?? Array.Empty<LaneMarker>())
+        {
+            foreach (var c in _chords.Where(c => lane.Contains(c.T)))
+            {
+                c.Late = LaneLateWindow;
+                if (trillsAsTaps && lane.Kind == LaneKind.Double)
+                {
+                    c.Tap = c.Hopo = true;
+                }
+
+                foreach (var n in c.Notes)
+                {
+                    n.InLane = true;
+                    n.Tap |= c.Tap;
+                    n.Hopo |= c.Hopo;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Drum fills (call after <see cref="Load"/>): each fill's last note (the latest note in it, its
+    /// end included) is an activation note. With Surge ready, hitting it turns Surge on.
+    /// </summary>
+    public void UseFills(IReadOnlyList<Phrase>? fills)
+    {
+        foreach (var fill in fills ?? Array.Empty<Phrase>())
+        {
+            var last = _chords.LastOrDefault(c => c.T >= fill.T - 0.0005 && c.T <= fill.T + fill.Len + 0.0005);
+            foreach (var n in last?.Notes ?? new List<NoteState>())
+            {
+                n.Activation = !n.Skipped;
+            }
+        }
+    }
+
+    /// <summary>The part's solos (call after <see cref="Load"/>): a bonus when each one ends.</summary>
+    public void UseSolos(IReadOnlyList<Phrase>? solos)
+    {
+        _solos.Clear();
+        foreach (var solo in (solos ?? Array.Empty<Phrase>()).OrderBy(p => p.T))
+        {
+            var members = _notes.Where(n => !n.Skipped && n.Solo < 0 && solo.Contains(n.T)).ToList();
+            if (members.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var n in members)
+            {
+                n.Solo = _solos.Count;
+            }
+
+            _solos.Add((members.Count, members.Count, 0));
+        }
+    }
+
+    /// <summary>
+    /// A big rock ending (call after <see cref="Load"/>): the notes inside it don't count; every hit
+    /// in it adds <see cref="EndingHitPoints"/>, paid when the first note after it is hit.
+    /// </summary>
+    public void UseBigRockEnding(Phrase? ending)
+    {
+        _ending = null;
+        _endingNote = null;
+        _endingPoints = 0;
+        if (ending == null)
+        {
+            return;
+        }
+
+        foreach (var n in _notes.Where(n => ending.Contains(n.T)))
+        {
+            n.Skipped = true;
+        }
+
+        _endingNote = _chords.FirstOrDefault(c => c.T >= ending.T + ending.Len - 0.0005 && !c.Skipped);
+        if (_endingNote != null)
+        {
+            _ending = ending;
+        }
+
+        Playable = _notes.FindAll(n => !n.Skipped).Count;
+    }
+
+    /// <summary>A hit inside the big rock ending: adds to its bonus. True when the input was used up by it.</summary>
+    private bool EndingHit(double t)
+    {
+        if (_ending == null || _endingNote == null || !_ending.Contains(t))
+        {
+            return false;
+        }
+
+        if (t - _lastEndingHit >= EndingHitSpacing)
+        {
+            _endingPoints += EndingHitPoints;
+            _lastEndingHit = t;
+        }
+
+        return true;
+    }
+
+    private void SettleEnding(bool paid)
+    {
+        if (_endingNote == null)
+        {
+            return;
+        }
+
+        var points = _endingPoints;
+        _endingNote = null;
+        _ending = null;
+        if (paid)
+        {
+            Score += points;
+        }
+
+        EndingSettled?.Invoke(paid, points);
+    }
+
+    private void SoloNoteDone(NoteState n, bool hit)
+    {
+        if (n.Solo < 0 || n.Solo >= _solos.Count)
+        {
+            return;
+        }
+
+        var (total, left, hits) = _solos[n.Solo];
+        left--;
+        hits += hit ? 1 : 0;
+        _solos[n.Solo] = (total, left, hits);
+        if (left == 0)
+        {
+            var bonus = hits * SoloNotePoints * (hits == total ? 2 : 1);
+            Score += bonus;
+            SoloEnded?.Invoke(hits, total, bonus);
         }
     }
 
@@ -514,6 +740,11 @@ public sealed class Judge
     /// <summary>Strum mode: a strum at song time t with the given frets held.</summary>
     public void Strum(double t, bool[] held)
     {
+        if (EndingHit(t))
+        {
+            return;
+        }
+
         if (!double.IsNaN(_pendingStrum))
         {
             if (t - _pendingStrum < BounceGuard)
@@ -584,6 +815,11 @@ public sealed class Judge
     /// </summary>
     public void TapOpen(double t)
     {
+        if (EndingHit(t))
+        {
+            return;
+        }
+
         var c = OpenChordNear(t);
         if (c is { Open: true } && (c.Mask & FretBits) == 0)
         {
@@ -594,6 +830,11 @@ public sealed class Judge
     /// <summary>Tap mode: a fret pressed at song time t. Ghost taps aren't punished.</summary>
     public void Tap(double t, int lane)
     {
+        if (EndingHit(t))
+        {
+            return;
+        }
+
         for (var i = _cursor; i < _chords.Count; i++)
         {
             var c = _chords[i];
@@ -602,7 +843,7 @@ public sealed class Judge
                 return;
             }
 
-            if (c.T < t - HitWindow)
+            if (c.T < t - LateOf(c))
             {
                 continue;
             }
@@ -630,7 +871,7 @@ public sealed class Judge
                 return null;
             }
 
-            if (!c.Resolved && c.T >= t - HitWindow)
+            if (!c.Resolved && c.T >= t - LateOf(c))
             {
                 return c;
             }
@@ -650,7 +891,7 @@ public sealed class Judge
                 return null;
             }
 
-            if (!c.Resolved && c.T >= t - HitWindow && FretsMatch(c, held))
+            if (!c.Resolved && c.T >= t - LateOf(c) && FretsMatch(c, held))
             {
                 return c;
             }
@@ -697,6 +938,8 @@ public sealed class Judge
         StrumHitMasks[key] = StrumHitMasks.GetValueOrDefault(key) + 1;
     }
 
+    private double LateOf(Chord c) => Math.Max(HitWindow, c.Late);
+
     private JudgementKind Grade(double offset) => Math.Abs(offset) <= PerfectWindow ? JudgementKind.Perfect : JudgementKind.Good;
 
     private void HitChord(Chord c, double t, bool counted)
@@ -735,6 +978,17 @@ public sealed class Judge
         MaxStreak = Math.Max(MaxStreak, Streak);
         Score += NotePoints * Multiplier;
         SurgeNoteHit(n);
+        SoloNoteDone(n, hit: true);
+        if (n.Activation && SurgeReady)
+        {
+            ActivateSurge();
+        }
+
+        if (_endingNote != null && _endingNote.Notes.Contains(n))
+        {
+            SettleEnding(paid: true);
+        }
+
         NoteHit?.Invoke(n);
 
         if (Streak % 25 == 0)

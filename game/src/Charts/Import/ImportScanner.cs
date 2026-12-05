@@ -38,7 +38,7 @@ public sealed class ImportSummary
     public double Bpm { get; set; }
     public double DurationSec { get; set; }
 
-    /// <summary>Note counts per difficulty (easy..expert), by instrument key ("guitar").</summary>
+    /// <summary>Note counts per difficulty (easy..expert, expert_plus; 0 where the part has none), by instrument key ("guitar").</summary>
     public Dictionary<string, int[]> Parts { get; set; } = new();
 
     public static ImportSummary Of(Chart chart) => new()
@@ -49,7 +49,7 @@ public sealed class ImportSummary
         Charter = chart.Provenance?.Author,
         Bpm = chart.Bpm,
         DurationSec = chart.DurationSec,
-        Parts = chart.Instruments.ToDictionary(Chart.Key, i => Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(i, d).Count).ToArray()),
+        Parts = chart.Instruments.ToDictionary(Chart.Key, chart.NoteCounts),
     };
 }
 
@@ -84,7 +84,7 @@ public sealed record ImportScanResult(int Found, int Skipped, int Converted, int
 public static class ImportScanner
 {
     /// <summary>Bump when what's read into the index changes, so every source is read again on the next scan.</summary>
-    public const int ConverterVersion = 3;
+    public const int ConverterVersion = 4;
 
     public const string IndexFile = "index.json";
     private const int MaxDepth = 16;

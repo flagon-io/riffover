@@ -97,7 +97,8 @@ public sealed record SongDetail(string Title, string Artist, string Meta, int[] 
 public sealed record PartCard(string Name, string Blurb, bool Playable, string Soon, string Best, string Ribbon = "", bool Locked = false, string Icon = "guitar");
 
 /// <summary>A difficulty on the part-select screen: notes in the chart and the player's best.</summary>
-public sealed record PartRow(string Name, int Notes, string Best);
+/// <summary>A difficulty on part select: its name as shown, notes, best, and which difficulty it is (indexes the difficulty colors).</summary>
+public sealed record PartRow(string Name, int Notes, string Best, int Kind = 0);
 
 public sealed record ResultsInfo(
     string Title,
@@ -267,10 +268,11 @@ public partial class Drawn : Control
 /// </summary>
 public partial class Hud : CanvasLayer
 {
-    private static readonly string[] Difficulties = { "EASY", "MEDIUM", "HARD", "EXPERT" };
+    private static readonly string[] Difficulties = { "EASY", "MEDIUM", "HARD", "EXPERT", "EXPERT+" };
 
     /// <summary>One color per difficulty, for the note-density meters.</summary>
-    private static readonly Color[] DifficultyColors = { new("3ddc84"), new("ffd23f"), new("ff8a3d"), new("ff2e88") };
+    /// <summary>Per difficulty, by <see cref="Riffover.Charts.Difficulty"/>. Expert+ (drums with 2x kick) is violet, set apart from the four.</summary>
+    private static readonly Color[] DifficultyColors = { new("3ddc84"), new("ffd23f"), new("ff8a3d"), new("ff2e88"), new("b36bff") };
 
     // The layout grid, in the 1280×720 design space (the window scales it).
     private const float Margin = 64;

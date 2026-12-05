@@ -228,6 +228,27 @@ public partial class Main : Node
             _crowd.Cheer();
             Banner($"{n} NOTE STREAK!");
         };
+        _judge.SoloEnded += (hit, total, bonus) =>
+        {
+            if (hit == total)
+            {
+                _crowd.Roar();
+            }
+            else if (hit * 2 >= total)
+            {
+                _crowd.Cheer();
+            }
+
+            Banner(hit == total ? $"PERFECT SOLO! +{bonus:N0}" : $"SOLO {hit * 100 / Math.Max(1, total)}%  +{bonus:N0}");
+        };
+        _judge.EndingSettled += (paid, points) =>
+        {
+            if (paid && points > 0)
+            {
+                _crowd.Roar();
+                Banner($"BIG FINISH! +{points:N0}");
+            }
+        };
         _judge.StreakBroken += lost =>
         {
             if (lost >= 15)
@@ -499,8 +520,28 @@ public partial class Main : Node
     private void LoadJudge(double playableFrom)
     {
         var chart = _chart!;
-        _judge.Load(chart.NotesFor(MyPart.Instrument, MyPart.Difficulty), playableFrom, chart.BeatLengthAt, hopos: !OnDrums,
-            chart.HopoThreshold, chart.SurgeFor(MyPart.Instrument, MyPart.Difficulty) ?? SurgePlanner.Plan(chart, MyPart.Instrument));
+
+        // Play a difficulty the part has: the nearest one (the easier on a tie; Expert+ falls back
+        // to Expert). The setting keeps the player's choice for songs that have it.
+        var have = chart.Difficulties(MyPart.Instrument);
+        if (have.Count > 0 && !have.Contains(MyPart.Difficulty))
+        {
+            var nearest = have.OrderBy(d => Math.Abs((int)d - (int)MyPart.Difficulty)).ThenBy(d => d).First();
+            Player1.Part = MyPart with { Difficulty = nearest };
+        }
+
+        var instrument = MyPart.Instrument;
+        var difficulty = MyPart.Difficulty;
+        _judge.Load(chart.NotesFor(instrument, difficulty), playableFrom, chart.BeatLengthAt, hopos: !OnDrums,
+            chart.HopoThreshold, chart.SurgeFor(instrument, difficulty) ?? SurgePlanner.Plan(chart, instrument));
+        _judge.UseLanes(chart.LanesFor(instrument, difficulty), trillsAsTaps: !OnDrums);
+        _judge.UseSolos(chart.SolosFor(instrument, difficulty));
+        if (OnDrums)
+        {
+            _judge.UseFills(chart.FillsFor(instrument, difficulty));
+        }
+
+        _judge.UseBigRockEnding(chart.BigRockEndingsFor(instrument)?.FirstOrDefault());
         _barLines = chart.BarLines();
     }
 
@@ -1274,8 +1315,8 @@ public partial class Main : Node
         var bestLine = failed
             ? $"The crowd gave up at {FormatTime(failedAt)}. Turn on NO FAIL in Settings to play through."
             : newBest
-            ? previousBest == null ? $"First score on {MyPart.Difficulty}!" : $"New best! (was {previousBest.Score:N0})"
-            : previousBest != null ? $"Best on {MyPart.Difficulty}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%" : "";
+            ? previousBest == null ? $"First score on {Chart.DisplayName(MyPart.Difficulty)}!" : $"New best! (was {previousBest.Score:N0})"
+            : previousBest != null ? $"Best on {Chart.DisplayName(MyPart.Difficulty)}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%" : "";
         var stars = _judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
 
         // Timing advice: the trimmed mean of how early/late the hits were.

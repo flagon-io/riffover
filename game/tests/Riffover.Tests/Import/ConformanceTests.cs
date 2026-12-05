@@ -193,7 +193,12 @@ public class ConformanceTests : IDisposable
         Assert.Equal(1.0, bass[0].Len, 4);
         Assert.Equal(new[] { 2, 3 }, chart.Parts["rhythm"]["expert"].Select(n => n.Lane));
         Assert.Equal(4, Assert.Single(chart.Parts["keys"]["expert"]).Lane);
-        Assert.Equal(new[] { (0.0, 0), (0.0, 2), (0.5, 1), (1.0, 3) }, chart.Parts["drums"]["expert"].Select(n => (n.T, n.Lane))); // 5-lane green as blue; 2x kick dropped
+        // A five-lane kit (it uses the fifth pad), as a pro kit: yellow is a cymbal, the fifth pad (green) a green tom.
+        Assert.Equal(new[] { (0.0, 0, false), (0.0, 2, true), (0.5, 1, false), (1.0, 4, false) }, chart.Parts["drums"]["expert"].Select(n => (n.T, n.Lane, n.Cymbal)));
+        Assert.Equal(DrumKit.Pro, chart.Drums);
+        // The 2x kick makes Expert+: Expert and the extra kick.
+        Assert.Equal(new[] { Difficulty.Expert, Difficulty.ExpertPlus }, chart.Difficulties(Instrument.Drums));
+        Assert.Equal(new[] { (0.0, 0), (0.0, 2), (0.5, 1), (1.0, 4), (1.5, 0) }, chart.Parts["drums"]["expert_plus"].Select(n => (n.T, n.Lane)));
         Assert.Equal((0.5, 1.0), (chart.Surge!["drums"]["expert"][0].T, chart.Surge["drums"]["expert"][0].Len));
         Assert.Null(chart.SurgeFor(Instrument.Bass, Difficulty.Expert)); // none marked: Riffover makes its own
     }
@@ -511,6 +516,7 @@ public class ConformanceTests : IDisposable
                     Near(x.T, y.T, where);
                     Near(x.Len, y.Len, where + " length");
                     Assert.Equal((x.Lane, x.Open, x.Hopo, x.Tap), (y.Lane, y.Open, y.Hopo, y.Tap));
+                    Assert.Equal((x.Cymbal, x.Accent, x.Ghost, x.Flam), (y.Cymbal, y.Accent, y.Ghost, y.Flam));
                 }
 
                 ComparePhrases(a.SurgeFor(Parse(instrument), Parse<Difficulty>(difficulty)), b.SurgeFor(Parse(instrument), Parse<Difficulty>(difficulty)), $"{instrument} {difficulty} surge");
@@ -548,7 +554,8 @@ public class ConformanceTests : IDisposable
 
     private static Instrument Parse(string key) => Enum.Parse<Instrument>(key, ignoreCase: true);
 
-    private static T Parse<T>(string key) where T : struct, Enum => Enum.Parse<T>(key, ignoreCase: true);
+    private static T Parse<T>(string key) where T : struct, Enum =>
+        typeof(T) == typeof(Difficulty) && Chart.TryParseDifficulty(key, out var d) ? (T)(object)d : Enum.Parse<T>(key, ignoreCase: true);
 }
 
 /// <summary>Builds a type 1 MIDI file event by event, for fixtures (independent of the game's writer).</summary>
@@ -593,9 +600,9 @@ internal sealed class MidiBuilder
             _events.Add((0, -1, new byte[] { 0xFF, 0x03 }.Concat(Fixtures.Vlq(bytes.Length)).Concat(bytes).ToArray()));
         }
 
-        public TrackBuilder Note(long on, long off, int key)
+        public TrackBuilder Note(long on, long off, int key, int velocity = 100)
         {
-            _events.Add((on, 2, new byte[] { 0x90, (byte)key, 100 }));
+            _events.Add((on, 2, new byte[] { 0x90, (byte)key, (byte)velocity }));
             _events.Add((off, 0, new byte[] { 0x80, (byte)key, 0 }));
             return this;
         }

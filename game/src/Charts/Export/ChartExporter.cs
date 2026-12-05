@@ -32,7 +32,8 @@ public enum ExportFormat
 /// ones that would change how the written notes read (hopo_frequency, eighthnote_hopo,
 /// sustain_cutoff_threshold, multiplier_note, star_power_note, pro_drums, five_lane_drums: the
 /// files are written for the formats' default rules), and sets name, artist, album, charter,
-/// song_length, delay (the chart's offset) and a diff_ rating of -1 for every part it lacks.
+/// song_length, delay (the chart's offset), pro_drums when the drums are a pro kit (five-lane
+/// drums were converted to one when read) and a diff_ rating of -1 for every part it lacks.
 /// Generated charts are credited to Riffover's charter in charter and loading_phrase.
 /// </summary>
 public static class ChartExporter
@@ -103,6 +104,11 @@ public static class ChartExporter
         }
 
         Set("delay", ((long)Math.Round(chart.OffsetSec * 1000)).ToString(CultureInfo.InvariantCulture));
+        if (chart.Has(Instrument.Drums) && (chart.Drums == DrumKit.Pro || chart.NotesFor(Instrument.Drums, Difficulty.Expert).Any(n => n.Cymbal)))
+        {
+            Set("pro_drums", "True");
+        }
+
         foreach (var (instrument, key) in Ratings)
         {
             if (!chart.Has(instrument))

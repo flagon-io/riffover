@@ -26,6 +26,11 @@ public partial class Hud
     private const float PartHeight = 440;
     private const float PartDiffTop = 122;
     private const float PartDiffRowHeight = 60;
+    private const float PartDiffRowHeightTight = 56; // five rows (a part with Expert+)
+    private const int PartMaxRows = 5;
+
+    /// <summary>The current difficulty row height: tighter when a part has five difficulties.</summary>
+    private float PartRowHeight => _m.PartRows.Count > 4 ? PartDiffRowHeightTight : PartDiffRowHeight;
 
     private Control _part = null!;
     private Label _partEyebrow = null!;
@@ -126,10 +131,10 @@ public partial class Hud
         _partDiffEyebrow = Brand.Eyebrow("Difficulty");
         _partDiffEyebrow.Position = new Vector2(28, 0);
         view.AddChild(_partDiffEyebrow);
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < PartMaxRows; i++)
         {
             var row = new Control { Position = new Vector2(0, 26 + i * PartDiffRowHeight), Size = new Vector2(width, PartDiffRowHeight) };
-            var name = Brand.Text(Difficulties[i], Brand.Display, 32);
+            var name = Brand.Text(i < Difficulties.Length ? Difficulties[i] : "", Brand.Display, 32);
             name.Position = new Vector2(28, 4);
             row.AddChild(name);
             var diff = i;
@@ -142,7 +147,8 @@ public partial class Hud
                 }
 
                 var notes = diff < _m.PartRows.Count ? _m.PartRows[diff].Notes : 0;
-                DrawMeter(d, notes / (float)max, diff == _m.PartDifficulty ? Brand.Ink : DifficultyColors[diff]);
+                var kind = diff < _m.PartRows.Count ? _m.PartRows[diff].Kind : diff;
+                DrawMeter(d, notes / (float)max, diff == _m.PartDifficulty ? Brand.Ink : DifficultyColors[Math.Clamp(kind, 0, DifficultyColors.Length - 1)]);
             });
             meter.Position = new Vector2(30, 46);
             meter.Size = new Vector2(110, 5);
@@ -287,12 +293,24 @@ public partial class Hud
         }
 
         _partDiffEyebrow.Text = PartColumnWidth < 300 ? "DIFFICULTY" : $"{m.PartPlayer}  ·  DIFFICULTY".ToUpperInvariant();
+        var rowHeight = PartRowHeight;
         for (var i = 0; i < _partRows.Count; i++)
         {
-            var (_, name, notes, best, meter) = _partRows[i];
-            var r = i < m.PartRows.Count ? m.PartRows[i] : new PartRow(Difficulties[i], 0, "");
+            var (row, name, notes, best, meter) = _partRows[i];
+            row.Visible = i < m.PartRows.Count;
+            if (!row.Visible)
+            {
+                continue;
+            }
+
+            var r = m.PartRows[i];
+            row.Position = new Vector2(0, 26 + i * rowHeight);
+            row.Size = new Vector2(row.Size.X, rowHeight);
             var on = i == m.PartDifficulty;
-            name.AddThemeColorOverride("font_color", on ? ink : Colors.White);
+            name.Text = r.Name;
+            // Expert+ stands apart: its own color even when not focused.
+            var special = r.Kind >= 4;
+            name.AddThemeColorOverride("font_color", on ? ink : special ? DifficultyColors[Math.Clamp(r.Kind, 0, DifficultyColors.Length - 1)] : Colors.White);
             notes.Text = r.Notes > 0 ? $"{r.Notes} NOTES" : "";
             notes.AddThemeColorOverride("font_color", on ? new Color(ink, 0.65f) : Brand.Faint);
             best.Text = r.Best;
@@ -300,7 +318,7 @@ public partial class Hud
             meter.QueueRedraw();
         }
 
-        _partDiffBand.Show(new Rect2(0, 26 + m.PartDifficulty * PartDiffRowHeight + 3, PartColumnWidth - 24, PartDiffRowHeight - 6));
+        _partDiffBand.Show(new Rect2(0, 26 + m.PartDifficulty * rowHeight + 3, PartColumnWidth - 24, rowHeight - 6));
     }
 
     /// <summary>Simple line-art instrument icons, drawn so they scale and tint with state.</summary>

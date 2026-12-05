@@ -128,12 +128,12 @@ public static partial class SongLibrary
             chart.Artist,
             chart.Bpm,
             chart.DurationSec,
-            Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(d).Count).ToArray(),
+            chart.NoteCounts(Instrument.Guitar),
             made,
             dir,
             IsOld(chart),
             chart.Provenance,
-            chart.Instruments.ToDictionary(i => i, i => Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(i, d).Count).ToArray()));
+            chart.Instruments.ToDictionary(i => i, chart.NoteCounts));
     }
 
     private static SongEntry Imported(string source, ImportRecord record, ImportSummary s)
@@ -141,9 +141,9 @@ public static partial class SongLibrary
         var parts = new Dictionary<Instrument, int[]>();
         foreach (var (key, counts) in s.Parts)
         {
-            if (Enum.TryParse<Instrument>(key, ignoreCase: true, out var instrument) && counts is { Length: 4 })
+            if (Enum.TryParse<Instrument>(key, ignoreCase: true, out var instrument) && counts is { Length: >= 4 })
             {
-                parts[instrument] = counts;
+                parts[instrument] = counts.Concat(new int[Math.Max(0, Chart.DifficultyCount - counts.Length)]).Take(Chart.DifficultyCount).ToArray();
             }
         }
 
@@ -161,7 +161,7 @@ public static partial class SongLibrary
             s.Artist,
             s.Bpm,
             s.DurationSec,
-            parts.TryGetValue(Instrument.Guitar, out var guitar) ? guitar : new int[4],
+            parts.TryGetValue(Instrument.Guitar, out var guitar) ? guitar : new int[Chart.DifficultyCount],
             record.ImportedAt,
             source,
             false,

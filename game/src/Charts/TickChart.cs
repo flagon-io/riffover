@@ -7,7 +7,7 @@ namespace Riffover.Charts;
 
 /// <summary>Per-note flags at tick level. <see cref="Flip"/> exists only while a notes.chart is being read.</summary>
 [Flags]
-public enum TickFlags : byte
+public enum TickFlags : ushort
 {
     None = 0,
 
@@ -25,6 +25,21 @@ public enum TickFlags : byte
 
     /// <summary>notes.chart's N 5: flips the note's natural HOPO / strum state. Resolved away by <see cref="HopoRules.Resolve"/>.</summary>
     Flip = 16,
+
+    /// <summary>Drums: a cymbal.</summary>
+    Cymbal = 32,
+
+    /// <summary>Drums: an accent.</summary>
+    Accent = 64,
+
+    /// <summary>Drums: a ghost note.</summary>
+    Ghost = 128,
+
+    /// <summary>Drums: a flam.</summary>
+    Flam = 256,
+
+    /// <summary>Drums: a 2x kick (Expert+ only; notes.mid 95, notes.chart N 32).</summary>
+    DoubleKick = 512,
 }
 
 /// <summary>A note in ticks, before the tempo map turns it into seconds. <see cref="Lane"/> as in <see cref="Note"/>.</summary>
@@ -46,6 +61,8 @@ public readonly record struct TickTimeSignature(long Tick, int Num, int Den);
 
 public readonly record struct TickSection(long Tick, string Name);
 
+public readonly record struct TickLane(long On, long Off, LaneKind Kind);
+
 /// <summary>One instrument's notes and phrases, per difficulty.</summary>
 public sealed class TickPart
 {
@@ -55,6 +72,44 @@ public sealed class TickPart
     public Dictionary<Difficulty, List<TickPhrase>>? StarPower { get; set; }
 
     public Dictionary<Difficulty, List<TickPhrase>> Solos { get; } = new();
+
+    /// <summary>Lane markers (rolls, swells, tremolos, trills).</summary>
+    public Dictionary<Difficulty, List<TickLane>> Lanes { get; } = new();
+
+    /// <summary>Drum fills (star power activation phrases). A note on the end tick is in the fill.</summary>
+    public Dictionary<Difficulty, List<TickPhrase>> Fills { get; } = new();
+
+    /// <summary>Disco flip stretches (drums).</summary>
+    public Dictionary<Difficulty, List<TickPhrase>> DiscoFlips { get; } = new();
+
+    /// <summary>Big rock endings, one set for the part.</summary>
+    public List<TickPhrase> BigRockEndings { get; } = new();
+
+    /// <summary>Copy every per-difficulty phrase list of <paramref name="from"/> to <paramref name="to"/> where <paramref name="to"/> has none (Expert+ shares Expert's).</summary>
+    public void SharePhrases(Difficulty from, Difficulty to)
+    {
+        static void Copy<T>(Dictionary<Difficulty, List<T>>? d, Difficulty a, Difficulty b)
+        {
+            if (d != null && d.TryGetValue(a, out var list) && !d.ContainsKey(b))
+            {
+                d[b] = list.ToList();
+            }
+        }
+
+        Copy(StarPower, from, to);
+        Copy(Solos, from, to);
+        Copy(Lanes, from, to);
+        Copy(Fills, from, to);
+        Copy(DiscoFlips, from, to);
+    }
+}
+
+/// <summary>A drum track as charted, before <see cref="TickChart.Build"/> settles it into a 4-pad kit.</summary>
+public enum TickDrumKit
+{
+    FourLane,
+    Pro,
+    FiveLane,
 }
 
 /// <summary>
@@ -72,6 +127,13 @@ public sealed class TickChart
     public List<TickTimeSignature> TimeSignatures { get; } = new();
     public List<TickSection> Sections { get; } = new();
     public Dictionary<Instrument, TickPart> Parts { get; } = new();
+
+    /// <summary>
+    /// The drum part's kit. Readers set it from song.ini (pro_drums, five_lane_drums) or the notes
+    /// (cymbal or tom markers: pro; the fifth pad or sustains: five-lane), and mark cymbals with
+    /// <see cref="TickFlags.Cymbal"/> on a pro kit. Five-lane is converted by <see cref="Build"/>.
+    /// </summary>
+    public TickDrumKit Drums { get; set; } = TickDrumKit.FourLane;
 
     /// <summary>Notes held for fewer ticks than this are plain notes. 0: any length is a sustain (notes.chart).</summary>
     public long SustainCutoff { get; set; }
@@ -155,10 +217,24 @@ public sealed class TickChart
         {
             var drums = instrument == Instrument.Drums;
             var written = new Dictionary<string, List<Note>>();
+            var lanes = new Dictionary<Difficulty, List<TickLane>>();
             foreach (var (difficulty, notes) in part.Notes.OrderBy(kv => kv.Key))
             {
-                var kept = notes
-                    .Select(n => drums ? new TickNote(n.On, n.Off, n.Lane == 5 ? 3 : n.Lane) : n)
+                var source = notes;
+                lanes[difficulty] = part.Lanes.GetValueOrDefault(difficulty)?.ToList() ?? new List<TickLane>();
+                if (drums)
+                {
+                    if (Drums == TickDrumKit.FiveLane)
+                    {
+                        source = DrumKits.FromFiveLane(source, Math.Max(1, SustainCutoff), lanes[difficulty]);
+                    }
+                    else if (Drums == TickDrumKit.Pro)
+                    {
+                        source = DrumKits.DiscoFlip(source, part.DiscoFlips.GetValueOrDefault(difficulty));
+                    }
+                }
+
+                var kept = source
                     .Where(n => n.Lane is >= 0 and <= 4 && n.On >= 0)
                     .GroupBy(n => (n.On, n.Bit)).Select(g => g.OrderByDescending(n => n.Off).First())
                     .ToList();
@@ -176,6 +252,10 @@ public sealed class TickChart
                         Open = !drums && n.Open,
                         Hopo = !drums && (n.Flags & TickFlags.Hopo) != 0 && (n.Flags & TickFlags.Tap) == 0,
                         Tap = !drums && (n.Flags & TickFlags.Tap) != 0,
+                        Cymbal = drums && n.Lane >= 2 && (n.Flags & TickFlags.Cymbal) != 0,
+                        Accent = drums && (n.Flags & TickFlags.Accent) != 0,
+                        Ghost = drums && (n.Flags & TickFlags.Ghost) != 0 && (n.Flags & TickFlags.Accent) == 0,
+                        Flam = drums && (n.Flags & TickFlags.Flam) != 0,
                     })
                     .OrderBy(n => n.T).ThenBy(n => n.Open ? -1 : n.Lane).ToList();
                 lastOn = Math.Max(lastOn, kept.Max(n => n.On));
@@ -189,16 +269,47 @@ public sealed class TickChart
 
             var key = Chart.Key(instrument);
             chart.Parts[key] = written;
+            var have = written.Keys.Select(k => Chart.TryParseDifficulty(k, out var d) ? d : Difficulty.Expert).ToList();
             if (part.StarPower != null)
             {
                 chart.Surge ??= new();
-                chart.Surge[key] = Phrases(part.StarPower, written.Keys, S);
+                chart.Surge[key] = Phrases(part.StarPower, have, S);
             }
 
             if (part.Solos.Values.Any(l => l.Count > 0))
             {
                 chart.Solos ??= new();
-                chart.Solos[key] = Phrases(part.Solos, written.Keys, S);
+                chart.Solos[key] = Phrases(part.Solos, have, S);
+            }
+
+            if (lanes.Values.Any(l => l.Count > 0))
+            {
+                chart.Lanes ??= new();
+                chart.Lanes[key] = have.ToDictionary(Chart.Key, d => (lanes.GetValueOrDefault(d) ?? new List<TickLane>())
+                    .Where(l => l.Off > l.On).OrderBy(l => l.On).Distinct()
+                    .Select(l => new LaneMarker { T = S(l.On), Len = Math.Round(S(l.Off) - S(l.On), 4), Kind = l.Kind }).ToList());
+            }
+
+            if (part.Fills.Values.Any(l => l.Count > 0))
+            {
+                chart.Fills ??= new();
+                chart.Fills[key] = Phrases(part.Fills, have, S);
+            }
+
+            if (part.BigRockEndings.Count > 0)
+            {
+                chart.BigRockEndings ??= new();
+                chart.BigRockEndings[key] = part.BigRockEndings.Where(p => p.Off > p.On).OrderBy(p => p.On).Distinct()
+                    .Select(p => new Phrase { T = S(p.On), Len = Math.Round(S(p.Off) - S(p.On), 4) }).ToList();
+            }
+
+            if (drums)
+            {
+                chart.Drums = Drums == TickDrumKit.FourLane ? DrumKit.FourLane : DrumKit.Pro;
+                if (Drums == TickDrumKit.Pro && part.DiscoFlips.Values.Any(l => l.Count > 0))
+                {
+                    chart.DiscoFlips = Phrases(part.DiscoFlips, have, S);
+                }
             }
         }
 
@@ -225,13 +336,12 @@ public sealed class TickChart
     }
 
     /// <summary>Phrases in seconds, for the difficulties the part has notes for.</summary>
-    private static Dictionary<string, List<Phrase>> Phrases(Dictionary<Difficulty, List<TickPhrase>> byDifficulty, IEnumerable<string> difficulties, Func<long, double> s)
+    private static Dictionary<string, List<Phrase>> Phrases(Dictionary<Difficulty, List<TickPhrase>> byDifficulty, IEnumerable<Difficulty> difficulties, Func<long, double> s)
     {
         var result = new Dictionary<string, List<Phrase>>();
-        foreach (var key in difficulties)
+        foreach (var d in difficulties)
         {
-            var d = Enum.Parse<Difficulty>(key, ignoreCase: true);
-            result[key] = (byDifficulty.GetValueOrDefault(d) ?? new List<TickPhrase>())
+            result[Chart.Key(d)] = (byDifficulty.GetValueOrDefault(d) ?? new List<TickPhrase>())
                 .Where(p => p.Off > p.On).OrderBy(p => p.On).Distinct()
                 .Select(p => new Phrase { T = s(p.On), Len = Math.Round(s(p.Off) - s(p.On), 4) }).ToList();
         }
@@ -274,6 +384,100 @@ public sealed class TickChart
         }
 
         return beats;
+    }
+}
+
+/// <summary>
+/// Drum kit conversions, as the community format docs give them (GuitarGame_ChartFormats, "Drums").
+/// </summary>
+public static class DrumKits
+{
+    /// <summary>
+    /// A five-lane part (lanes 0 kick, 1 red, 2 yellow, 3 blue, 4 orange, 5 green) as a pro kit:
+    /// red stays, yellow is a yellow cymbal, blue a blue tom, orange a green cymbal, green a green
+    /// tom, and orange + green together a green cymbal and a blue tom. Sustains (drum rolls in
+    /// five-lane) become single-lane markers, added to <paramref name="lanes"/>.
+    /// </summary>
+    public static List<TickNote> FromFiveLane(List<TickNote> notes, long sustainCutoff, List<TickLane> lanes)
+    {
+        var greens = notes.Where(n => n.Lane == 5).Select(n => n.On).ToHashSet();
+        var oranges = notes.Where(n => n.Lane == 4).Select(n => n.On).ToHashSet();
+        var keep = TickFlags.Accent | TickFlags.Ghost | TickFlags.Flam | TickFlags.DoubleKick;
+        var result = new List<TickNote>();
+        foreach (var n in notes)
+        {
+            var f = n.Flags & keep;
+            if (n.Off - n.On >= sustainCutoff && n.Off > n.On)
+            {
+                lanes.Add(new TickLane(n.On, n.Off, LaneKind.Single));
+            }
+
+            var plain = n with { Off = n.On };
+            result.Add(n.Lane switch
+            {
+                2 => plain with { Flags = f | TickFlags.Cymbal },
+                3 => plain with { Flags = f },
+                4 => plain with { Flags = f | TickFlags.Cymbal },
+                5 when oranges.Contains(n.On) => plain with { Lane = 3, Flags = f },
+                5 => plain with { Lane = 4, Flags = f },
+                _ => plain with { Flags = f },
+            });
+        }
+
+        // An orange and a green together: the green went to blue. A blue already there stays one note.
+        return result.GroupBy(n => (n.On, n.Lane)).Select(g => g.First()).OrderBy(n => n.On).ThenBy(n => n.Lane).ToList();
+    }
+
+    /// <summary>
+    /// Disco flip on a pro kit: inside a flip, red notes are played as yellow cymbals and yellow
+    /// notes as red (the chart is written for four-lane play, where the swap feels natural).
+    /// <see cref="Unflip"/> undoes it for writing.
+    /// </summary>
+    public static List<TickNote> DiscoFlip(List<TickNote> notes, List<TickPhrase>? flips)
+    {
+        if (flips is not { Count: > 0 })
+        {
+            return notes;
+        }
+
+        return notes.Select(n =>
+        {
+            if (!flips.Any(p => n.On >= p.On && n.On < p.Off))
+            {
+                return n;
+            }
+
+            return n.Lane switch
+            {
+                1 => n with { Lane = 2, Flags = n.Flags | TickFlags.Cymbal },
+                2 => n with { Lane = 1, Flags = n.Flags & ~TickFlags.Cymbal },
+                _ => n,
+            };
+        }).ToList();
+    }
+
+    /// <summary>The notes as written in the chart file inside disco flips: yellow cymbals back to red, red back to yellow (a cymbal).</summary>
+    public static List<TickNote> Unflip(List<TickNote> notes, List<TickPhrase>? flips)
+    {
+        if (flips is not { Count: > 0 })
+        {
+            return notes;
+        }
+
+        return notes.Select(n =>
+        {
+            if (!flips.Any(p => n.On >= p.On && n.On < p.Off))
+            {
+                return n;
+            }
+
+            return n.Lane switch
+            {
+                2 when (n.Flags & TickFlags.Cymbal) != 0 => n with { Lane = 1, Flags = n.Flags & ~TickFlags.Cymbal },
+                1 => n with { Lane = 2, Flags = n.Flags | TickFlags.Cymbal },
+                _ => n,
+            };
+        }).ToList();
     }
 }
 

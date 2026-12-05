@@ -232,7 +232,7 @@ public class LearnDspTests
                 Assert.Contains(loaded.Beats, l => Math.Abs(l - b) < 0.0015);
             }
 
-            foreach (Difficulty d in Enum.GetValues<Difficulty>())
+            foreach (var d in loaded.Difficulties(Instrument.Guitar))
             {
                 var notes = loaded.NotesFor(d);
                 Assert.Equal(chart.Difficulties[Chart.Key(d)].Count, notes.Count);

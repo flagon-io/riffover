@@ -295,7 +295,7 @@ public partial class Main
             }));
         }
 
-        list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", $"{MyPart.Instrument} {MyPart.Difficulty}".ToUpperInvariant()), RestartSong));
+        list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", $"{MyPart.Instrument} {Chart.DisplayName(MyPart.Difficulty)}".ToUpperInvariant()), RestartSong));
         if (_library.FirstOrDefault(s => s.TrackKey == _songKey) is { } played)
         {
             list.Add(new MenuEntry("part", new MenuItem("CHANGE PART", "", "Same song, another instrument or difficulty."),

@@ -97,7 +97,7 @@ public partial class Main
         m.PinnedMissing = PinnedMissing ? PinnedName : "";
         m.Learned = learned;
         var top = learned ? _scores.Top(KeyOf(snap)) : null;
-        m.BestLine = top == null ? "" : $"BEST {top.Value.Best.Score:N0} · {top.Value.Best.AccuracyPct}% {top.Value.Difficulty.ToString().ToUpperInvariant()}";
+        m.BestLine = top == null ? "" : $"BEST {top.Value.Best.Score:N0} · {top.Value.Best.AccuracyPct}% {Chart.DisplayName(top.Value.Difficulty).ToUpperInvariant()}";
 
         m.Message = _toast;
         m.MessageSub = _toastSub;
@@ -283,7 +283,7 @@ public partial class Main
         {
             var s = _filtered[i];
             var top = _scores.Top(s.TrackKey);
-            var best = top == null ? "NEW" : $"{top.Value.Best.AccuracyPct}% {top.Value.Difficulty.ToString().ToUpperInvariant()}";
+            var best = top == null ? "NEW" : $"{top.Value.Best.AccuracyPct}% {Chart.DisplayName(top.Value.Difficulty).ToUpperInvariant()}";
             rows.Add(new SetlistRow(s.Title, s.Artist, $"{s.Bpm:0} BPM · {FormatTime(s.DurationSec)}", best,
                 snap.HasTrack && KeyOf(snap) == s.TrackKey));
         }
@@ -299,8 +299,8 @@ public partial class Main
         if (_setIndex < _filtered.Count)
         {
             var s = _filtered[_setIndex];
-            var bests = new string[4];
-            foreach (var d in Enum.GetValues<Difficulty>())
+            var bests = new string[4]; // the song card's four standard rows
+            foreach (var d in new[] { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert })
             {
                 var b = _scores.Get(s.TrackKey, MyPart.Instrument, d);
                 bests[(int)d] = b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%";

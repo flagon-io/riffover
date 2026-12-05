@@ -20,7 +20,31 @@ public partial class Main
     private int _partStep; // 0 instrument, 1 difficulty
     private int _partInstrument; // index into _partChoices
     private System.Collections.Generic.List<InstrumentInfo> _partChoices = Instruments.OfferedFor(null);
-    private int _partDifficulty;
+    private int _partDifficulty; // index into PartDifficulties()
+
+    /// <summary>The difficulties the focused instrument has in the song, easiest first (all four standard ones when it isn't known).</summary>
+    private System.Collections.Generic.List<Difficulty> PartDifficulties()
+    {
+        var instrument = _partChoices[Math.Clamp(_partInstrument, 0, _partChoices.Count - 1)].Instrument;
+        var have = _partSong?.Difficulties(instrument) ?? new System.Collections.Generic.List<Difficulty>();
+        return have.Count > 0 ? have : new System.Collections.Generic.List<Difficulty> { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert };
+    }
+
+    /// <summary>The row for a difficulty: itself when the part has it, else the nearest it has (Expert+ falls back to Expert).</summary>
+    private int PartRowOf(Difficulty wanted)
+    {
+        var have = PartDifficulties();
+        var best = 0;
+        for (var i = 0; i < have.Count; i++)
+        {
+            if (Math.Abs((int)have[i] - (int)wanted) < Math.Abs((int)have[best] - (int)wanted))
+            {
+                best = i;
+            }
+        }
+
+        return best;
+    }
 
     /// <summary>Ask player 1 for their part in a song, then start it. Back returns to <paramref name="from"/>.</summary>
     private void EnterPartSelect(SongEntry song, Phase from)
@@ -30,7 +54,7 @@ public partial class Main
         _partStep = 0;
         _partChoices = Instruments.OfferedFor(song);
         _partInstrument = Math.Max(0, _partChoices.FindIndex(i => i.Instrument == MyPart.Instrument));
-        _partDifficulty = (int)MyPart.Difficulty;
+        _partDifficulty = PartRowOf(MyPart.Difficulty);
         _phase = Phase.Part;
         GD.Print($"[flow] part select for {song.TrackKey} (last {MyPart})");
     }
@@ -48,7 +72,7 @@ public partial class Main
         }
         else
         {
-            var next = Math.Clamp(_partDifficulty + Math.Sign(delta), 0, 3);
+            var next = Math.Clamp(_partDifficulty + Math.Sign(delta), 0, PartDifficulties().Count - 1);
             if (next != _partDifficulty)
             {
                 _partDifficulty = next;
@@ -78,14 +102,13 @@ public partial class Main
 
             _crowd.MenuConfirm();
             _partStep = 1;
-            _partDifficulty = info.Instrument == MyPart.Instrument
-                ? (int)MyPart.Difficulty
-                : (int)_settings.DifficultyOf(info.Instrument);
+            _partDifficulty = PartRowOf(info.Instrument == MyPart.Instrument ? MyPart.Difficulty : _settings.DifficultyOf(info.Instrument));
             return;
         }
 
         _crowd.MenuConfirm();
-        SetPart(new Part(info.Instrument, (Difficulty)_partDifficulty));
+        var difficulties = PartDifficulties();
+        SetPart(new Part(info.Instrument, difficulties[Math.Clamp(_partDifficulty, 0, difficulties.Count - 1)]));
         var song = _partSong;
         _partSong = null;
         StartSong(song);
@@ -191,16 +214,16 @@ public partial class Main
             var best = state == PartState.Ready ? _scores.Top(song!.TrackKey, info.Instrument) : null;
             var line = state != PartState.Ready ? ""
                 : best == null ? "NOT PLAYED YET"
-                : $"BEST {best.Value.Best.Score:N0} · {best.Value.Best.AccuracyPct}% ON {best.Value.Difficulty.ToString().ToUpperInvariant()}";
+                : $"BEST {best.Value.Best.Score:N0} · {best.Value.Best.AccuracyPct}% ON {Chart.DisplayName(best.Value.Difficulty).ToUpperInvariant()}";
             return new PartCard(info.Name, info.Blurb, state == PartState.Ready, why, line, ribbon, state == PartState.ComingSoon, Chart.Key(info.Instrument));
         }).ToList();
 
         var instrument = _partChoices[Math.Clamp(_partInstrument, 0, _partChoices.Count - 1)].Instrument;
-        var counts = song?.NotesFor(instrument) ?? new int[4];
-        m.PartRows = Enum.GetValues<Difficulty>().Select(d =>
+        var counts = song?.NotesFor(instrument) ?? new int[Chart.DifficultyCount];
+        m.PartRows = PartDifficulties().Select(d =>
         {
             var b = song == null ? null : _scores.Get(song.TrackKey, instrument, d);
-            return new PartRow(d.ToString(), counts[(int)d], b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%");
+            return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%", (int)d);
         }).ToList();
     }
 }

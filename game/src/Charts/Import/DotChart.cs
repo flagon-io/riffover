@@ -23,11 +23,17 @@ namespace Riffover.Charts.Import;
 ///   <c>DoubleRhythm</c>, <c>Keyboard</c>, <c>Drums</c>:
 ///   - <c>N lane length</c>: guitar lanes 0-4 green to orange, 7 open; 5 flips the natural
 ///     HOPO / strum state of every note on its tick, 6 makes them taps (and wins over 5). Drum
-///     lanes 0 kick, 1-4 pads, 5 the 5-lane green (played as blue); 32 (expert+ double kick) and
-///     the accent, ghost and cymbal markers are skipped.
-///   - <c>S 2 length</c>: star power, which becomes a Surge phrase. Other phrases are skipped.
+///     lanes 0 kick, 1-4 pads, 5 the 5-lane green, 32 the 2x kick (Expert+); 34-38 accents and
+///     40-44 ghosts on lanes 1-5; 66-68 yellow, blue, green cymbals (pads are toms unless marked).
+///   - <c>S 2 length</c>: star power, which becomes a Surge phrase. <c>S 64</c>: a drum fill
+///     (its end tick included), or the big rock ending after a <c>coda</c> event. <c>S 65</c> /
+///     <c>S 66</c>: single and double lane markers (drum rolls and swells, guitar tremolos and trills).
 ///   - <c>E solo</c> / <c>E soloend</c>: a solo; notes on the soloend tick are in it.
-///   6-fret (GHL) tracks are skipped: Riffover has no six-lane guitar.
+///     <c>E mix_d_drumsNd</c> (or <c>[mix d drumsNd]</c>): a disco flip until the next mix event.
+///   The drum kit is song.ini's pro_drums / five_lane_drums, else pro when there are cymbal
+///   markers, five-lane when the fifth pad or a sustain is used, else four-lane.
+///   6-fret (GHL) tracks aren't read: Riffover has no six-lane guitar. The file stays as it is
+///   in the songs folder.
 ///
 /// <see cref="ToTicks"/> settles HOPOs with the notes.chart rules (threshold 65/192 of a beat,
 /// or song.ini's hopo_frequency / eighthnote_hopo) and <see cref="TickChart.Build"/> converts, so
@@ -59,6 +65,13 @@ public sealed class DotChart
 
     /// <summary>Everything read, HOPOs not yet settled (N 5 is still <see cref="TickFlags.Flip"/>).</summary>
     public TickChart Ticks { get; } = new();
+
+    /// <summary>The tick of the <c>coda</c> event on [Events], if any: drum fills from there on are the big rock ending.</summary>
+    public long? Coda { get; private set; }
+
+    /// <summary>What the drum notes say about the kit: cymbal markers (pro), the fifth pad or a sustain (five-lane).</summary>
+    private bool _cymbalMarkers;
+    private bool _fifthPad;
 
     public static DotChart Parse(byte[] bytes) => Parse(SongIni.Decode(bytes));
 
@@ -122,19 +135,28 @@ public sealed class DotChart
             }
         }
 
+        long? coda = null;
         foreach (var line in sections.GetValueOrDefault("Events") ?? new List<string>())
         {
-            if (Event(line) is (var tick, "E", _, var rest) && ChartEvents.SectionName(Unquote(rest)) is { } name)
+            if (Event(line) is (var tick, "E", _, var rest))
             {
-                ticks.Sections.Add(new TickSection(tick, name));
+                if (ChartEvents.SectionName(Unquote(rest)) is { } name)
+                {
+                    ticks.Sections.Add(new TickSection(tick, name));
+                }
+                else if (Unquote(rest).Trim('[', ']', ' ').Equals(MidiChart.CodaEvent, StringComparison.OrdinalIgnoreCase))
+                {
+                    coda = Math.Min(coda ?? tick, tick);
+                }
             }
         }
 
+        chart.Coda = coda;
         foreach (var (instrument, names) in TrackNames)
         {
             foreach (var name in names)
             {
-                if (ReadTrack(sections, name, instrument == Instrument.Drums) is { } part)
+                if (chart.ReadTrack(sections, name, instrument == Instrument.Drums, coda) is { } part)
                 {
                     ticks.Parts[instrument] = part;
                     break;
@@ -159,13 +181,18 @@ public sealed class DotChart
         resolved.Tempos.AddRange(Ticks.Tempos);
         resolved.TimeSignatures.AddRange(Ticks.TimeSignatures);
         resolved.Sections.AddRange(Ticks.Sections);
+        resolved.Drums = MidiChart.DrumKitOf(ini, _cymbalMarkers, _fifthPad);
         var threshold = HopoRules.Threshold(Ticks.Resolution, midi: false, ini);
         foreach (var (instrument, part) in Ticks.Parts)
         {
             var copy = resolved.Part(instrument);
+            var drums = instrument == Instrument.Drums;
             foreach (var (difficulty, notes) in part.Notes)
             {
-                copy.Notes[difficulty] = instrument == Instrument.Drums ? notes.ToList() : HopoRules.Resolve(notes, threshold, midi: false);
+                // A .chart pad is a tom unless marked; cymbal marks mean nothing on a four-lane kit.
+                copy.Notes[difficulty] = drums
+                    ? notes.Select(n => resolved.Drums == TickDrumKit.FourLane ? n with { Flags = n.Flags & ~TickFlags.Cymbal } : n).ToList()
+                    : HopoRules.Resolve(notes, threshold, midi: false);
             }
 
             copy.StarPower = part.StarPower;
@@ -173,6 +200,23 @@ public sealed class DotChart
             {
                 copy.Solos[d] = solos;
             }
+
+            foreach (var (d, lanes) in part.Lanes)
+            {
+                copy.Lanes[d] = lanes;
+            }
+
+            foreach (var (d, fills) in part.Fills)
+            {
+                copy.Fills[d] = fills;
+            }
+
+            foreach (var (d, flips) in part.DiscoFlips)
+            {
+                copy.DiscoFlips[d] = flips;
+            }
+
+            copy.BigRockEndings.AddRange(part.BigRockEndings);
         }
 
         return resolved;
@@ -189,10 +233,11 @@ public sealed class DotChart
         return ToTicks(ini).Build(title, artist, durationSec);
     }
 
-    private static TickPart? ReadTrack(Dictionary<string, List<string>> sections, string instrument, bool drums)
+    private TickPart? ReadTrack(Dictionary<string, List<string>> sections, string instrument, bool drums, long? coda)
     {
         var part = new TickPart();
         var anyStarPower = false;
+        var doubleKicks = new List<TickNote>();
         for (var d = 0; d < DifficultyNames.Length; d++)
         {
             if (!sections.TryGetValue(DifficultyNames[d] + instrument, out var lines))
@@ -202,16 +247,47 @@ public sealed class DotChart
 
             var notes = new List<TickNote>();
             var modifiers = new Dictionary<long, TickFlags>();
+            var padModifiers = new Dictionary<(long Tick, int Lane), TickFlags>();
             var starPower = new List<TickPhrase>();
             var solos = new List<TickPhrase>();
-            long? soloStart = null;
+            var lanes = new List<TickLane>();
+            var fills = new List<TickPhrase>();
+            var flips = new List<TickPhrase>();
+            long? soloStart = null, flipStart = null;
             foreach (var line in lines)
             {
                 switch (Event(line))
                 {
                     case (var tick, "N", var values, _) when values.Length >= 1 && int.TryParse(values[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var lane):
                         var length = values.Length >= 2 && long.TryParse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var l) && l > 0 ? l : 0;
-                        if (lane is >= 0 and <= 4 || (drums && lane == 5))
+                        if (drums && lane is >= 0 and <= 5)
+                        {
+                            notes.Add(new TickNote(tick, tick + length, lane));
+                            _fifthPad |= lane == 5 || length > 0;
+                        }
+                        else if (drums && lane == 32)
+                        {
+                            if (d == 3)
+                            {
+                                doubleKicks.Add(new TickNote(tick, tick, 0, TickFlags.DoubleKick));
+                            }
+                        }
+                        else if (drums && lane is >= 34 and <= 38 or >= 40 and <= 44 or >= 66 and <= 68)
+                        {
+                            var (pad, flag) = lane switch
+                            {
+                                <= 38 => (lane - 33, TickFlags.Accent),
+                                <= 44 => (lane - 39, TickFlags.Ghost),
+                                _ => (lane - 64, TickFlags.Cymbal),
+                            };
+                            _cymbalMarkers |= flag == TickFlags.Cymbal;
+                            padModifiers[(tick, pad)] = padModifiers.GetValueOrDefault((tick, pad)) | flag;
+                        }
+                        else if (drums)
+                        {
+                            break;
+                        }
+                        else if (lane is >= 0 and <= 4)
                         {
                             notes.Add(new TickNote(tick, tick + length, lane));
                         }
@@ -225,9 +301,30 @@ public sealed class DotChart
                         }
 
                         break;
-                    case (var tick, "S", var values, _) when values.Length >= 2 && values[0] == "2" && long.TryParse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var len):
+                    case (var tick, "S", var values, _) when values.Length >= 2 && long.TryParse(values[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var len):
                         // A phrase covers notes up to (not on) its end tick; a zero-length one covers its own tick.
-                        starPower.Add(new TickPhrase(tick, tick + Math.Max(1, len)));
+                        switch (values[0])
+                        {
+                            case "2":
+                                starPower.Add(new TickPhrase(tick, tick + Math.Max(1, len)));
+                                break;
+                            case "64":
+                                // Fills include their end tick.
+                                if (coda is { } c && tick >= c)
+                                {
+                                    part.BigRockEndings.Add(new TickPhrase(tick, tick + Math.Max(0, len) + 1));
+                                }
+                                else
+                                {
+                                    fills.Add(new TickPhrase(tick, tick + Math.Max(0, len) + 1));
+                                }
+
+                                break;
+                            case "65" or "66":
+                                lanes.Add(new TickLane(tick, tick + Math.Max(1, len), values[0] == "65" ? LaneKind.Single : LaneKind.Double));
+                                break;
+                        }
+
                         break;
                     case (var tick, "E", _, var text):
                         var word = Unquote(text).Trim();
@@ -240,6 +337,15 @@ public sealed class DotChart
                             solos.Add(new TickPhrase(start, tick + 1)); // notes on the soloend tick are in the solo
                             soloStart = null;
                         }
+                        else if (drums && ChartEvents.Mix(word) is var (_, flip))
+                        {
+                            if (flipStart is { } from)
+                            {
+                                flips.Add(new TickPhrase(from, Math.Max(from + 1, tick)));
+                            }
+
+                            flipStart = flip ? tick : null;
+                        }
 
                         break;
                 }
@@ -248,6 +354,19 @@ public sealed class DotChart
             if (modifiers.Count > 0)
             {
                 notes = notes.Select(n => modifiers.TryGetValue(n.On, out var f) ? n with { Flags = n.Flags | f } : n).ToList();
+            }
+
+            if (padModifiers.Count > 0)
+            {
+                // Red is never a cymbal; accents and ghosts mean nothing on the kick.
+                notes = notes.Select(n => n.Lane > 0 && padModifiers.TryGetValue((n.On, n.Lane), out var f)
+                    ? n with { Flags = n.Flags | (n.Lane == 1 ? f & ~TickFlags.Cymbal : f) }
+                    : n).ToList();
+            }
+
+            if (flipStart is { } flipFrom)
+            {
+                flips.Add(new TickPhrase(flipFrom, long.MaxValue / 4));
             }
 
             if (notes.Count == 0)
@@ -263,6 +382,21 @@ public sealed class DotChart
             var difficulty = (Difficulty)d;
             part.Notes[difficulty] = notes;
             part.Solos[difficulty] = solos;
+            if (lanes.Count > 0)
+            {
+                part.Lanes[difficulty] = lanes;
+            }
+
+            if (fills.Count > 0)
+            {
+                part.Fills[difficulty] = fills;
+            }
+
+            if (flips.Count > 0)
+            {
+                part.DiscoFlips[difficulty] = flips;
+            }
+
             (part.StarPower ??= new())[difficulty] = starPower;
             anyStarPower |= starPower.Count > 0;
         }
@@ -277,6 +411,19 @@ public sealed class DotChart
             part.StarPower = null; // none marked: Riffover makes its own
         }
 
+        // Expert+: Expert with the 2x kicks.
+        if (doubleKicks.Count > 0 && part.Notes.TryGetValue(Difficulty.Expert, out var expert))
+        {
+            var kicks = expert.Where(n => n.Lane == 0).Select(n => n.On).ToHashSet();
+            part.Notes[Difficulty.ExpertPlus] = expert.Concat(doubleKicks.Where(n => !kicks.Contains(n.On)).DistinctBy(n => n.On))
+                .OrderBy(n => n.On).ThenBy(n => n.Lane).ToList();
+            part.SharePhrases(Difficulty.Expert, Difficulty.ExpertPlus);
+        }
+
+        // Big rock endings are read once per difficulty: keep one set.
+        var endings = part.BigRockEndings.Distinct().OrderBy(p => p.On).ToList();
+        part.BigRockEndings.Clear();
+        part.BigRockEndings.AddRange(endings);
         return part;
     }
 
@@ -305,6 +452,26 @@ public sealed class DotChart
 /// <summary>Text events shared by notes.chart and notes.mid.</summary>
 public static class ChartEvents
 {
+    /// <summary>
+    /// A drum mix event — <c>[mix 3 drums0d]</c>, <c>mix_3_drums0d</c>, <c>mix 3 drums2dnoflip</c> —
+    /// as (difficulty, whether it starts a disco flip), or null for any other text. Only the <c>d</c>
+    /// flag flips notes; <c>dnoflip</c>, <c>easy</c> and <c>easynokick</c> are mixing hints.
+    /// </summary>
+    public static (Difficulty Difficulty, bool Flip)? Mix(string text)
+    {
+        var t = text.Trim().Trim('[', ']').Trim().Replace('_', ' ');
+        var parts = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 3 || !parts[0].Equals("mix", StringComparison.OrdinalIgnoreCase)
+            || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) || d is < 0 or > 3
+            || !parts[2].StartsWith("drums", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var flags = parts[2][5..].TrimStart('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
+        return ((Difficulty)d, flags.Equals("d", StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>
     /// The section name in a practice-section event, or null: "[section Verse 1]",
     /// "section_verse_1" and "[prc_verse_1]" are all "Verse 1" (brackets optional).
