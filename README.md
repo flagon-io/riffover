@@ -107,7 +107,7 @@ Run Godot (.NET), click **Import**, select `game/project.godot`, then press **Bu
 
 ### 4. Play
 
-The main menu has three modes: **PLAY** (your setlist: songs Riffover knows, charted, downloaded or imported), **STUDIO** (charts for songs it doesn't know yet, starting with LEARN) and **DISCOVER** (charts other people made). Only STUDIO shows what your music app is playing.
+The main menu has three modes: **PLAY** (your setlist: songs Riffover knows, charted, downloaded or imported), **STUDIO** (charts for songs it doesn't know yet, starting with LEARN) and **DISCOVER** (charts other people made). Only STUDIO shows what your music app is playing. STUDIO also lists what's coming to it, marked SOON: **RECORD** (play over a song and get your own chart from what you played, every take kept as a version, with notes lined up to the beat only if you ask), **EDIT A CHART**, **TAKES & VERSIONS** and **SHARE**.
 
 1. Start a song in your music app, open Riffover and choose **STUDIO**. It shows the song, with the app's name, under **Now playing**.
 2. Choose **LEARN**. Riffover rewinds the song to the top and listens to it once; let it play to the end without pausing. A few seconds later it's in your setlist, charted for guitar and drums on all four difficulties, and you're back on the main menu. A cancelled or failed learn returns to STUDIO with the reason.

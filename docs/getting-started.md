@@ -45,6 +45,8 @@ If STUDIO says the app doesn't report a song position, Riffover can't follow it.
 
 If a source on DISCOVER already has a chart for that exact recording, STUDIO also shows **GET CHART**: download a hand-made chart instead of learning the song.
 
+The rows marked SOON are what STUDIO is growing into: **RECORD** (play over a song and Riffover writes down what you play as your own chart, keeping every take), **EDIT A CHART**, **TAKES & VERSIONS** and **SHARE**. Select one to read what it will do.
+
 ### From DISCOVER
 
 1. Choose **DISCOVER** on the main menu.

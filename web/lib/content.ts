@@ -9,7 +9,7 @@ export const features = [
   {
     color: lanes.red,
     title: "Studio learns in one listen",
-    body: "Open STUDIO with a song playing and choose LEARN. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. A chart editor is coming next.",
+    body: "Open STUDIO with a song playing and choose LEARN. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. Coming next: RECORD, which turns what you play over a song into your own chart, and a chart editor.",
   },
   {
     color: lanes.yellow,
@@ -143,7 +143,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "What are PLAY, STUDIO and DISCOVER?",
-    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app and choose LEARN, or GET CHART when a source already has one for that recording. It's also the only screen that shows what your music app is playing. A chart editor comes to STUDIO next, for fixing notes with your mouse or guitar. DISCOVER is charts other people made: free songs that play right in Riffover, and community charts from every source you've added.",
+    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app and choose LEARN, or GET CHART when a source already has one for that recording. It's also the only screen that shows what your music app is playing. Coming to STUDIO next: RECORD, where you play over any song and Riffover writes down what you play as your own chart, keeping every take as a version (and lining up notes you played a little off, if you ask), plus a chart editor for your mouse or guitar. DISCOVER is charts other people made: free songs that play right in Riffover, and community charts from every source you've added.",
   },
   {
     q: "Will it run on my PC?",

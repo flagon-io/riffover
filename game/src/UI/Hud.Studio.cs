@@ -4,7 +4,7 @@ namespace Riffover.UI;
 
 /// <summary>
 /// STUDIO: making charts for songs Riffover doesn't know yet. LEARN what's playing in the music app (the card on the
-/// right shows it: only this screen does), or GET CHART when a source has one. The chart editor is coming.
+/// right shows it: only this screen does), or GET CHART when a source has one; RECORD, the chart editor and the rest show as coming soon.
 /// </summary>
 public partial class Hud
 {
@@ -19,13 +19,6 @@ public partial class Hud
         _studioList = new MenuView(MenuView.Look.Big, 520, Margin);
         WireMenu(_studioList);
         Place(_studio, _studioList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 4));
-
-        // What's next for STUDIO, so the screen says where it's going.
-        var (soon, soonCol) = Fixed(520, 150, 6);
-        soonCol.AddChild(Brand.Eyebrow("Coming soon", Brand.Hot));
-        soonCol.AddChild(Brand.Text("THE CHART EDITOR", Brand.Display, 30));
-        soonCol.AddChild(Wrap(Brand.Text("Open any chart, fix notes with your mouse or your guitar, test it from any spot, and share it on DISCOVER.", Brand.Sans, 16, Brand.Dim), 520));
-        Place(_studio, soon, Control.LayoutPreset.BottomLeft, new Vector2(Margin, -96), growUp: true);
 
         // What the music app is playing: a fixed column on the right. Only STUDIO shows it.
         var (np, npCol) = Fixed(ColumnWidth, 300, 4);
@@ -97,10 +90,20 @@ public partial class Hud
             _npHint.Text = "Play any song in your music app and it shows up here, ready to learn in one listen.";
         }
 
-        // GET CHART selected: say what it would get instead.
-        if (m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count && m.Menu[m.MenuIndex].Label == "GET CHART")
+        var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
+        if (selected?.Label == "GET CHART")
         {
-            _npHint.Text = m.Menu[m.MenuIndex].Hint;
+            // Say what it would get instead.
+            _npHint.Text = selected.Hint;
+        }
+        else if (selected?.Value == Riffover.Main.StudioSoonValue)
+        {
+            // A coming-soon tool: the card shows its plan instead of the music app.
+            _npEyebrow.Text = "COMING SOON";
+            _npTitle.Text = selected.Label;
+            _npArtist.Text = "Being built for STUDIO";
+            SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
+            _npHint.Text = selected.Hint;
         }
     }
 }

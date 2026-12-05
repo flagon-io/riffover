@@ -214,6 +214,10 @@ public partial class Main
             case "studio":
                 _phase = Phase.Studio;
                 break;
+            case "studio-soon":
+                _phase = Phase.Studio;
+                _menuSel[Phase.Studio] = "record";
+                break;
             case "studio-getchart":
                 _phase = Phase.Studio;
                 _shotMatchPending = true;
@@ -609,7 +613,7 @@ public partial class Main
         m.Title = _songSnap.Title;
         m.Artist = _songSnap.Artist;
         m.PlayerPlaying = true;
-        if (_shot is "title" or "menu" or "studio")
+        if (_shot is "title" or "menu" or "studio" or "studio-soon")
         {
             m.Learned = _learnedKeys.Contains(_songKey);
         }

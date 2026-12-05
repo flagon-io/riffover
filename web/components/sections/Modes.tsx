@@ -23,7 +23,7 @@ const modes = [
     title: "Songs it doesn't know yet",
     body: "Play any song in your music app and choose LEARN: Riffover listens once and charts it for guitar and drums. Or GET CHART when a source already has one for that recording.",
     points: ["The only screen that shows what your music app is playing", "The audio stays on your PC and is gone once the chart is built"],
-    soon: "Coming next: a chart editor. Fix notes with your mouse or guitar, test from any spot, share on Discover.",
+    soon: "Coming next: RECORD, where you play over any song and it writes your own chart, keeping every take. Then a chart editor for your mouse or guitar.",
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {

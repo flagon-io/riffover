@@ -117,7 +117,11 @@ export const releases: Release[] = [
       },
       {
         area: "Coming",
-        items: ["A chart editor in STUDIO: fix notes with your mouse or guitar, test from any spot, share on Discover.", "Drum kit controllers and vocals."],
+        items: [
+          "RECORD in STUDIO: play over any song and get your own chart from what you played, with every take kept as a version and, if you ask, notes lined up to the beat.",
+          "A chart editor in STUDIO: fix notes with your mouse or guitar, test from any spot, share on Discover.",
+          "Drum kit controllers and vocals.",
+        ],
       },
     ],
   },

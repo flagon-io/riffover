@@ -630,7 +630,7 @@ public partial class Main : Node
         if (TickShot())
         {
             DriveStage(now);
-            UpdateHud(_shot is "studio" or "studio-getchart" ? _songSnap : snap);
+            UpdateHud(_shot is "studio" or "studio-soon" or "studio-getchart" ? _songSnap : snap);
             return;
         }
 

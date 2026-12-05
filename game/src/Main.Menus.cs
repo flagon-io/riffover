@@ -172,9 +172,27 @@ public partial class Main
                 () => GetChartForPlaying(snap)));
         }
 
+        // What STUDIO is growing into: selectable, so each says what it will do, and choosing one says it's coming.
+        foreach (var (id, label, hint) in StudioSoon)
+        {
+            list.Add(new MenuEntry(id, new MenuItem(label, StudioSoonValue, hint), () => Toast($"{label} is coming soon", "It's being built for STUDIO. Watch the changelog on riffover.com.")));
+        }
+
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }
+
+    /// <summary>The value STUDIO's coming-soon rows show (the HUD shows their plans in the side card).</summary>
+    public const string StudioSoonValue = "SOON";
+
+    /// <summary>STUDIO's planned tools, shown as coming soon. Plans only: nothing behind them is built yet.</summary>
+    private static readonly (string Id, string Label, string Hint)[] StudioSoon =
+    {
+        ("record", "RECORD", "Play over any song and Riffover writes down what you play: your own chart, straight from your guitar. Every take is kept as its own version, and when you ask, Riffover lines up notes you played a little early or late."),
+        ("edit", "EDIT A CHART", "Open any chart on a timeline: place, drag and stretch notes with your mouse or your guitar, fix the tempo, mark Surge phrases, and test it from any spot in one press."),
+        ("versions", "TAKES & VERSIONS", "Every chart you record or edit, with all its takes: compare them, pick the one you play, and go back to any of them."),
+        ("share", "SHARE", "Put a chart you made on DISCOVER, with your name on it, for anyone to play."),
+    };
 
     private static readonly (string Label, float Db)[] CrowdLevels =
     {
