@@ -302,16 +302,18 @@ public partial class Main
             }
 
             var downloaded = CatalogSongFor(s.TrackKey);
+            var length = s.DurationSec > 0 ? FormatTime(s.DurationSec) : "—"; // imported charts may not say
+            var added = s.Imported ? "IMPORTED" : "LEARNED";
             var meta = downloaded != null
-                ? $"{s.Bpm:0} BPM  ·  {FormatTime(s.DurationSec)}  ·  FREE SONG  ·  {downloaded.License.Name}"
-                : $"{s.Bpm:0} BPM  ·  {FormatTime(s.DurationSec)}  ·  LEARNED {s.LearnedAt.ToLocalTime():MMM d}{(s.NewerFormat ? "  ·  MADE BY A NEWER RIFFOVER" : s.OldChart ? "  ·  OLD CHART, RE-LEARN FOR A BETTER ONE" : "")}";
+                ? $"{s.Bpm:0} BPM  ·  {length}  ·  FREE SONG  ·  {downloaded.License.Name}"
+                : $"{s.Bpm:0} BPM  ·  {length}  ·  {added} {s.LearnedAt.ToLocalTime():MMM d}{(s.NewerFormat ? "  ·  MADE BY A NEWER RIFFOVER" : s.OldChart ? "  ·  OLD CHART, RE-LEARN FOR A BETTER ONE" : "")}";
             var third = downloaded != null
                 ? (downloaded.License.Name.ToUpperInvariant(), "LICENSE")
-                : (s.LearnedAt.ToLocalTime().ToString("MMM d").ToUpperInvariant(), "LEARNED");
+                : (s.LearnedAt.ToLocalTime().ToString("MMM d").ToUpperInvariant(), added);
             m.Detail = new SongDetail(s.Title, s.Artist, meta.ToUpperInvariant(),
                 s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null)
             {
-                Stats = new[] { ($"{s.Bpm:0}", "BPM"), (FormatTime(s.DurationSec), "LENGTH"), third },
+                Stats = new[] { ($"{s.Bpm:0}", "BPM"), (length, "LENGTH"), third },
                 Note = downloaded != null ? "" : s.NewerFormat ? "MADE BY A NEWER RIFFOVER" : s.OldChart ? "OLD CHART: RE-LEARN FOR A BETTER ONE" : "",
             };
         }

@@ -1039,7 +1039,7 @@ public partial class Hud : CanvasLayer
         if (empty)
         {
             _setEmpty.Text = noSongs
-                ? "No songs yet.\n\nPlay any song in your music app, go back to the main menu and choose LEARN. Riffover listens to it once, builds a chart, and it shows up here."
+                ? "No songs yet.\n\nLearn one: play any song in your music app, go back to the main menu and choose LEARN. Riffover listens once and charts it.\n\nOr grab free songs from the MARKETPLACE, or point Settings → Songs folder at charts you already have."
                 : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
             _setBand.Show(null);
             return;

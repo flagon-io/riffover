@@ -91,6 +91,15 @@ public partial class Main
                 $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
+        // PLAY is the main action once there are songs: the setlist, opened on the song that's
+        // playing now if it's in there. LEARN (or RE-LEARN) for what's playing comes second; with
+        // no songs yet, the menu starts on LEARN or the marketplace instead (SelectedIndex).
+        var count = _library.Count;
+        list.Add(new MenuEntry("setlist", new MenuItem("PLAY", count == 0 ? "NO SONGS YET" : $"{count} song{(count == 1 ? "" : "s")}",
+            count == 0
+                ? "No songs yet. LEARN one that's playing in your music app, or grab free songs from the MARKETPLACE."
+                : "Your setlist: every song you've learned, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
+
         if (snap.HasTrack)
         {
             var learned = _learnedKeys.Contains(KeyOf(snap));
@@ -98,24 +107,21 @@ public partial class Main
             var app = AppLabel(snap);
             if (!snap.TimelineOk)
             {
-                list.Add(new MenuEntry(learned ? "play" : "learn",
-                    new MenuItem(learned ? "PLAY" : "LEARN", song, $"{NoTimelineTitle(snap)}. {NoTimelineHint}", Enabled: false)));
+                list.Add(new MenuEntry("learn", new MenuItem(learned ? "RE-LEARN" : "LEARN", song, $"{NoTimelineTitle(snap)}. {NoTimelineHint}", Enabled: false)));
             }
             else
             {
                 list.Add(learned
-                    ? new MenuEntry("play", new MenuItem("PLAY", song, $"Pick your part, then Riffover pauses {app}, rewinds “{Short(snap.Title)}” to the top and counts you in."), () => PlayCurrent(snap))
+                    ? RelearnEntry(snap)
                     : new MenuEntry("learn", new MenuItem("LEARN", song, $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {app}'s audio), then charts it."), () => LearnCurrent(snap)));
-                if (learned)
-                {
-                    list.Add(RelearnEntry(snap));
-                }
             }
         }
+        else
+        {
+            list.Add(new MenuEntry("learn", new MenuItem("LEARN", "",
+                "Play any song in your music app and it shows up here: Riffover listens to it once and charts it.", Enabled: false)));
+        }
 
-        var count = _library.Count;
-        list.Add(new MenuEntry("setlist", new MenuItem("SETLIST", count == 0 ? "empty" : $"{count} song{(count == 1 ? "" : "s")}",
-            count == 0 ? "Songs you learn or download show up here." : "Pick any song you've learned or downloaded. Learned songs start in your music app; downloaded ones play right here."), EnterSetlist));
         list.Add(new MenuEntry("market", new MenuItem("MARKETPLACE", "FREE SONGS",
             "Free, openly licensed songs with hand-made charts: download one and play it right here, no music app needed. Charts shared by players are coming soon."),
             EnterMarket));
@@ -285,6 +291,13 @@ public partial class Main
         }
 
         var first = Math.Max(0, entries.FindIndex(e => e.Item.Enabled));
+        if (_phase == Phase.Menu && _library.Count == 0)
+        {
+            // Nothing to play yet: start where songs come from.
+            var start = entries.FindIndex(e => e.Id is "learn" or "relearn" && e.Item.Enabled);
+            first = start >= 0 ? start : Math.Max(first, entries.FindIndex(e => e.Id == "market"));
+        }
+
         if (_phase == Phase.Results)
         {
             first = Math.Max(0, entries.FindIndex(e => e.Id == "again"));
