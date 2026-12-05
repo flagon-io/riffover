@@ -8,10 +8,11 @@ namespace Riffover.UI;
 public sealed record MenuItem(string Label, string Value = "", string Hint = "", bool Enabled = true, bool Adjustable = false);
 
 /// <summary>
-/// A vertical menu in the site's style. Big: Anton labels like a game's main menu. Compact:
-/// tracked caps in rows with values on the right, for settings, pause and results.
+/// A vertical menu, console style: rows are plain type on the background, and the focused row
+/// sits on a solid amber band that slides between rows. Big: Anton labels like a game's main
+/// menu. Compact: tracked caps with values on the right, for settings and results.
 /// </summary>
-public partial class MenuView : VBoxContainer
+public partial class MenuView : Control
 {
     public enum Look
     {
@@ -22,18 +23,19 @@ public partial class MenuView : VBoxContainer
     private readonly Look _look;
     private readonly float _width;
     private readonly List<Row> _rows = new();
-    private int _lastIndex = -1;
-    private double _selectedAt;
-    private double _clock;
+    private readonly VBoxContainer _box;
+    private readonly FocusBand _band;
+    private int _index = -1;
+    private int _count;
 
     private sealed class Row
     {
-        public PanelContainer Panel = null!;
-        public Drawn Marker = null!;
+        public Control Panel = null!;
         public Label Label = null!;
         public Label Value = null!;
         public Label Left = null!;
         public Label Right = null!;
+        public ColorRect Rule = null!;
     }
 
     /// <summary>Mouse: pointer moved onto row i.</summary>
@@ -45,13 +47,23 @@ public partial class MenuView : VBoxContainer
     /// <summary>Mouse: ◀ (-1) or ▶ (+1) clicked on row i.</summary>
     public event Action<int, int>? Adjusted;
 
-    public MenuView(Look look, float width)
+    /// <param name="bleed">How far left of the menu the focus band reaches (to run it off the screen edge).</param>
+    public MenuView(Look look, float width, float bleed = 0)
     {
         _look = look;
         _width = width;
         MouseFilter = MouseFilterEnum.Ignore;
-        AddThemeConstantOverride("separation", 4);
+        _band = new FocusBand { Bleed = bleed, Slant = look == Look.Big ? 22 : 14 };
+        AddChild(_band);
+        _box = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _box.AddThemeConstantOverride("separation", 0);
+        AddChild(_box);
+        _box.MinimumSizeChanged += UpdateMinimumSize;
     }
+
+    public override Vector2 _GetMinimumSize() => _box.GetCombinedMinimumSize();
+
+    private float RowHeight(int count) => _look == Look.Big ? (count >= 7 ? 48 : 56) : 42;
 
     public void Apply(IReadOnlyList<MenuItem> items, int index)
     {
@@ -60,12 +72,15 @@ public partial class MenuView : VBoxContainer
             _rows.Add(MakeRow());
         }
 
-        if (index != _lastIndex)
+        if (items.Count != _count)
         {
-            _lastIndex = index;
-            _selectedAt = _clock;
+            _count = items.Count;
+            _band.Snap();
         }
 
+        _index = index;
+        var h = RowHeight(items.Count);
+        var ink = new Color(0.04f, 0.03f, 0.06f);
         for (var i = 0; i < _rows.Count; i++)
         {
             var row = _rows[i];
@@ -77,59 +92,45 @@ public partial class MenuView : VBoxContainer
 
             var item = items[i];
             var on = i == index;
+            row.Panel.CustomMinimumSize = new Vector2(_width, h);
             row.Label.Text = item.Label;
             if (_look == Look.Big)
             {
-                // Seven or more entries (an UPDATE on top of the usual) drop a size, so the list and its
-                // hint stay clear of the controls line at the bottom of the screen.
-                row.Label.AddThemeFontSizeOverride("font_size", items.Count >= 7 ? 28 : 34);
+                // Seven or more entries (an UPDATE on top of the usual) drop a size.
+                row.Label.AddThemeFontSizeOverride("font_size", items.Count >= 7 ? 30 : 36);
             }
+
             row.Value.Text = item.Value;
             row.Value.Visible = item.Value.Length > 0;
             row.Left.Visible = row.Right.Visible = on && item.Adjustable;
             row.Panel.Modulate = new Color(1, 1, 1, item.Enabled ? 1f : 0.35f);
-            row.Panel.AddThemeStyleboxOverride("panel", RowStyle(on));
-            row.Label.AddThemeColorOverride("font_color", on ? (_look == Look.Big ? Brand.AmberHot : Colors.White) : _look == Look.Big ? Colors.White : Brand.Dim);
-            row.Value.AddThemeColorOverride("font_color", _look == Look.Big ? (on ? Colors.White : Brand.Dim) : on ? Brand.AmberHot : Colors.White);
-            row.Marker.Visible = on;
-            row.Marker.QueueRedraw();
+            row.Rule.Visible = _look == Look.Compact && i < items.Count - 1;
+            row.Label.AddThemeColorOverride("font_color", on ? ink : _look == Look.Big ? Colors.White : Brand.Dim);
+            row.Value.AddThemeColorOverride("font_color", on ? new Color(ink, 0.75f) : _look == Look.Big ? Brand.Faint : Colors.White);
+            row.Left.AddThemeColorOverride("font_color", ink);
+            row.Right.AddThemeColorOverride("font_color", ink);
+            row.Label.AddThemeConstantOverride("outline_size", on || _look == Look.Compact ? 0 : 8);
+            row.Value.AddThemeConstantOverride("outline_size", on || _look == Look.Compact ? 0 : 6);
         }
+
+        _band.Fill = index >= 0 && index < items.Count && !items[index].Enabled ? new Color(1, 1, 1, 0.18f) : Brand.Amber;
     }
 
     public override void _Process(double delta)
     {
-        _clock += delta;
-        if (_lastIndex >= 0 && _lastIndex < _rows.Count)
+        if (_index >= 0 && _index < _count && _rows[_index].Panel is { } p)
         {
-            _rows[_lastIndex].Marker.QueueRedraw();
+            _band.Show(new Rect2(p.Position + new Vector2(0, 3), new Vector2(_width, p.Size.Y - 6)));
         }
-    }
-
-    private StyleBoxFlat RowStyle(bool on)
-    {
-        var s = new StyleBoxFlat
+        else
         {
-            BgColor = on ? new Color(Brand.Amber, _look == Look.Big ? 0.13f : 0.16f) : _look == Look.Big ? new Color(0, 0, 0, 0) : new Color(1, 1, 1, 0.035f),
-            BorderColor = on ? new Color(Brand.Amber, 0.75f) : new Color(1, 1, 1, _look == Look.Big ? 0f : 0.06f),
-            ContentMarginLeft = _look == Look.Big ? 14 : 16,
-            ContentMarginRight = 16,
-            ContentMarginTop = _look == Look.Big ? 2 : 3,
-            ContentMarginBottom = _look == Look.Big ? 2 : 3,
-        };
-        s.SetBorderWidthAll(1);
-        if (_look == Look.Big)
-        {
-            s.SetBorderWidthAll(0);
-            s.BorderWidthLeft = on ? 3 : 0;
+            _band.Show(null);
         }
-
-        s.SetCornerRadiusAll(_look == Look.Big ? 4 : 8);
-        return s;
     }
 
     private Label Arrow(string glyph, int index, int dir)
     {
-        var l = Brand.Text(glyph, Brand.Sans, 16, Brand.Amber);
+        var l = Brand.Text(glyph, Brand.Sans, 16, Brand.Ink);
         l.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         l.CustomMinimumSize = new Vector2(22, 0);
         l.HorizontalAlignment = HorizontalAlignment.Center;
@@ -149,39 +150,37 @@ public partial class MenuView : VBoxContainer
     private Row MakeRow()
     {
         var index = _rows.Count;
-        var row = new Row { Panel = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(_width, _look == Look.Compact ? 40 : 0), MouseDefaultCursorShape = CursorShape.PointingHand } };
-        row.Panel.MouseEntered += () => Hovered?.Invoke(index);
-        row.Panel.GuiInput += e =>
+        var inset = _look == Look.Big ? 0 : 16;
+        var panel = new MarginContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
+        panel.AddThemeConstantOverride("margin_left", inset);
+        panel.AddThemeConstantOverride("margin_right", 18);
+        var row = new Row { Panel = panel };
+        panel.MouseEntered += () => Hovered?.Invoke(index);
+        panel.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
             {
                 Activated?.Invoke(index);
-                row.Panel.AcceptEvent();
+                panel.AcceptEvent();
             }
         };
-        var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        h.AddThemeConstantOverride("separation", 12);
 
-        var size = _look == Look.Big ? 16f : 12f;
-        row.Marker = new Drawn { CustomMinimumSize = new Vector2(size, size), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        row.Marker.Paint = d =>
-        {
-            // A gem-like pip that pulses gently on the selected row.
-            var pulse = 0.75f + 0.25f * MathF.Sin((float)(_clock - _selectedAt) * 6f);
-            var pop = (float)Math.Clamp((_clock - _selectedAt) / 0.15, 0, 1);
-            var r = d.Size.X / 2 * (0.6f + 0.4f * pop);
-            var c = d.Size / 2;
-            d.DrawCircle(c, r + 3, new Color(Brand.Amber, 0.18f * pulse));
-            d.DrawCircle(c, r, Brand.Amber);
-            d.DrawCircle(c - new Vector2(r * 0.25f, r * 0.3f), r * 0.35f, new Color(1, 1, 1, 0.6f));
-        };
-        // Reserve the marker's space even when hidden so labels don't shift.
-        var markerSlot = new Control { CustomMinimumSize = new Vector2(size, size), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        markerSlot.AddChild(row.Marker);
-        h.AddChild(markerSlot);
+        // A hairline under compact rows instead of boxes (drawn first, so it sits behind the text).
+        var holder = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        row.Rule = new ColorRect { Color = new Color(1, 1, 1, 0.08f), MouseFilter = MouseFilterEnum.Ignore };
+        row.Rule.AnchorRight = 1;
+        row.Rule.AnchorTop = row.Rule.AnchorBottom = 1;
+        row.Rule.OffsetTop = -1;
+        row.Rule.OffsetLeft = -inset;
+        row.Rule.OffsetRight = 18;
+        holder.AddChild(row.Rule);
+        panel.AddChild(holder);
+
+        var h = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        h.AddThemeConstantOverride("separation", 14);
 
         row.Label = _look == Look.Big
-            ? Brand.Text("", Brand.Display, 34)
+            ? Brand.Text("", Brand.Display, 36)
             : Brand.Text("", Brand.Tracked, 14);
         row.Label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         if (_look == Look.Big)
@@ -191,17 +190,16 @@ public partial class MenuView : VBoxContainer
 
         h.AddChild(row.Label);
 
-        var spacer = new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         if (_look == Look.Compact)
         {
-            h.AddChild(spacer);
+            h.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         }
 
         row.Left = Arrow("◀", index, -1);
         h.AddChild(row.Left);
 
         row.Value = _look == Look.Big
-            ? Brand.Text("", Brand.Sans, 18, Brand.Dim)
+            ? Brand.Text("", Brand.SansBold, 17, Brand.Faint)
             : Brand.Text("", Brand.Display, 22);
         row.Value.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         if (_look == Look.Big)
@@ -215,9 +213,9 @@ public partial class MenuView : VBoxContainer
         h.AddChild(row.Value);
         row.Right = Arrow("▶", index, 1);
         h.AddChild(row.Right);
+        panel.AddChild(h);
 
-        row.Panel.AddChild(h);
-        AddChild(row.Panel);
+        _box.AddChild(panel);
         return row;
     }
 }
