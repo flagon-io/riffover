@@ -596,6 +596,8 @@ public partial class Main : Node
 
     public override void _Process(double delta)
     {
+        _pacer.BeginIteration();
+        _pacer.Precise = _phase is Phase.Intro or Phase.Playing;
         DrainXboxOneGuitars();
         var now = Now;
         PollControllers(now);

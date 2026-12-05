@@ -24,11 +24,14 @@ public partial class Main
     }
 
     private AutoGraphics _auto = null!;
+    private FramePacer _pacer = null!;
     private GraphicsPreset? _autoWaiting; // AUTO's first pick, held while a song is on
     private string _appliedWindow = "";
 
     private void InitGraphics()
     {
+        _pacer = new FramePacer { Name = "FramePacer" };
+        AddChild(_pacer);
         _auto = new AutoGraphics(_graphics.AutoPicked ?? GraphicsPreset.Medium);
         if (_graphics.Preset == GraphicsPreset.Auto)
         {
@@ -56,8 +59,11 @@ public partial class Main
         vp.ScreenSpaceAA = g.AntiAliasing == AntiAliasing.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         _stage.ApplyQuality(g);
 
-        Engine.MaxFps = g.FpsCap;
-        DisplayServer.WindowSetVsyncMode(g.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        if (_shot == null)
+        {
+            _pacer.Configure(g.FpsCap, g.VSync);
+        }
+
         ApplyWindow();
         if (save)
         {

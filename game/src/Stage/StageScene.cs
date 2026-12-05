@@ -209,8 +209,18 @@ public partial class StageScene : Node3D
         }
     }
 
+    private double _skipped; // time from main-loop iterations that didn't draw (see FramePacer)
+
     public override void _Process(double delta)
     {
+        if (!FramePacer.DrawThisFrame)
+        {
+            _skipped += delta;
+            return;
+        }
+
+        delta += _skipped;
+        _skipped = 0;
         var dt = (float)delta;
         _clock += delta;
 
