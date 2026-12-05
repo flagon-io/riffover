@@ -1,3 +1,10 @@
+---
+title: REST API
+description: "The Riffover REST API at api.riffover.com: conventions, versioning, errors and resources."
+section: Developers
+order: 2
+---
+
 # Riffover API
 
 `https://api.riffover.com` is the Riffover REST API. The website's Next.js app (`web/`) serves it: `next.config.ts` rewrites the `api.` host to the app's `/api` routes, and `www.riffover.com/api/…` redirects to the API host, so every resource has one address. Locally, it answers at both `http://localhost:3000/api` and `http://api.localhost:3000`. Everywhere except production, the site links to `/api`. URLs inside responses are built from the request's own host (`ctx.url(path)` in a handler), so a local response links to local URLs.

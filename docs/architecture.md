@@ -1,3 +1,10 @@
+---
+title: Architecture
+description: "How the game is put together: the show runner, the media bridge, charts, timing, controllers, free songs and updates."
+section: Developers
+order: 1
+---
+
 # Architecture
 
 ## The show runner (`game/src/Main.cs`)

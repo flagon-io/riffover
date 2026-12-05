@@ -1,3 +1,10 @@
+---
+title: Chart format
+description: "Riffover's JSON chart format (v2): parts, difficulties, notes, the beat grid and provenance, field by field."
+section: Reference
+order: 1
+---
+
 # Chart format (v2)
 
 Charts are JSON, read by `game/src/Charts/Chart.cs`. The game writes version 2 when it learns a song: the C# charter in `game/src/Charts/Learn/` produces the notes, and `LearnRunner` adds where the chart came from. They're stored as `user://charts/<slug>.json`, where the slug comes from the track key: normalized artist + title + length in seconds (`"queen|bohemian rhapsody|355"`, see `TrackKeys`). A chart learned from one app plays from another. Files from before this scheme (slugged from `"Artist — Title"`) are renamed on the next library scan.

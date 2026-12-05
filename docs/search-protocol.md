@@ -1,3 +1,10 @@
+---
+title: Source protocol (draft)
+description: "The draft HTTP protocol for running your own source of songs and charts that players can add to Riffover."
+section: Reference
+order: 2
+---
+
 # Riffover source protocol (draft, v1)
 
 > **Status: draft.** Nothing implements this yet. Riffover's own marketplace will be the first source, built against this document. Field names may change before v1 is final.

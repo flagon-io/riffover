@@ -1,3 +1,10 @@
+---
+title: Importing community charts
+description: "Play community charts (song.ini with notes.chart or notes.mid, and .sng files) from a songs folder on your PC."
+section: Guides
+order: 2
+---
+
 # Importing community charts
 
 Riffover can play charts from the community chart format: a folder per song with a `song.ini` and a `notes.chart` or `notes.mid`, or a single `.sng` file that packs the same files. Point Riffover at the folder that holds them (**Settings → Songs folder**) and every chart in it shows up on the setlist. Play the same song in your music app and the chart plays along, like a learned song.

@@ -1,0 +1,43 @@
+# Riffover docs
+
+The Markdown here is Riffover's documentation. It reads on GitHub as it is, and the public pages are also published on the website at [riffover.com/docs](https://www.riffover.com/docs), built from these same files.
+
+## Guides
+
+- [Make songs and charts](creating-marketplace-content.md): make a chart, package a song, license and credit it, and publish it on the marketplace or from a source of your own.
+- [Importing community charts](importing-charts.md): play `song.ini` + `notes.chart` / `notes.mid` folders and `.sng` files from a songs folder.
+
+## Reference
+
+- [Chart format](chart-format.md): Riffover's JSON chart format (v2), field by field.
+- [Source protocol (draft)](search-protocol.md): the HTTP protocol for running your own source of songs and charts.
+
+## Developers
+
+- [Architecture](architecture.md): how the game is put together.
+- [REST API](api.md): the API at api.riffover.com.
+- [Accounts and marketplace uploads](marketplace-uploads.md): how the website's accounts, uploads and review work, and how to run them. Not published on the site.
+
+## Publishing a doc on the website
+
+A doc is published at `/docs/<file name>` when it starts with a YAML frontmatter block. **A doc without frontmatter stays in the repository only**, which is the right place for operational notes (configuration, admin steps, SQL). To keep a doc that has frontmatter off the site for a while, add `publish: false`.
+
+```yaml
+---
+title: Chart format           # short name for the sidebar and the browser tab
+description: "One sentence for the docs index, search results and link previews."
+section: Reference            # sidebar group: Guides, Reference or Developers
+order: 1                      # position within the section (lower first)
+---
+```
+
+`title`, `description` and `section` are required, and a malformed block fails the website's build with the file's name. The page's heading is the doc's own `# Heading`.
+
+Write for GitHub first, and the site follows:
+
+- Link to other docs with relative paths (`[Chart format](chart-format.md#notes)`). On the site, links to published docs go to their pages; links to anything else in the repository (code, unpublished docs) go to GitHub.
+- Put images in [`images/`](images/) and link them relatively (`![…](images/chart-notes.svg)`), with alt text.
+- Code blocks are highlighted by language (` ```jsonc `, ` ```sh `…), and ` ```mermaid ` diagrams are drawn on both.
+- Heading anchors match GitHub's, so `#links` work in both places.
+
+The website's loader is [`web/lib/docs.ts`](../web/lib/docs.ts), and the pages are in [`web/app/docs/`](../web/app/docs/).
