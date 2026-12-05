@@ -2,8 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import DiscoverBrowser from "@/components/discover/DiscoverBrowser";
+import DiscoverSkeleton from "@/components/discover/DiscoverSkeleton";
 import Unavailable from "@/components/discover/Unavailable";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { Button } from "@/components/ui";
 import { pageMetadata } from "@/lib/meta";
 import { loadMarket } from "@/lib/server/catalog";
@@ -59,7 +59,7 @@ export default function Discover() {
       </section>
       <section id="listings" className="scroll-mt-20 bg-ink px-5 pt-10 pb-20 sm:pt-14">
         <div className="mx-auto max-w-7xl">
-          <Suspense fallback={<ListingsSkeleton />}>
+          <Suspense fallback={<DiscoverSkeleton />}>
             <Listings />
           </Suspense>
           <p className="mt-16 max-w-3xl border-t border-white/10 pt-6 text-sm text-white/50">
@@ -93,33 +93,5 @@ async function Listings() {
       )}
       <DiscoverBrowser items={items} />
     </>
-  );
-}
-
-/** What Discover looks like while it loads: the type switch, the filter bar and a grid of placeholder covers. */
-function ListingsSkeleton() {
-  return (
-    <div aria-busy="true" aria-label="Loading Discover">
-      <div className="flex gap-6 border-b border-white/10 pb-3">
-        {[0, 1, 2].map((n) => (
-          <Skeleton key={n} className="h-9 w-20 rounded-none bg-white/5" />
-        ))}
-      </div>
-      <div className="mt-8 flex gap-5">
-        <Skeleton className="h-11 flex-1 rounded-none bg-white/5" />
-        <Skeleton className="h-11 w-28 rounded-none bg-white/5" />
-        <Skeleton className="h-11 w-32 rounded-none bg-white/5" />
-      </div>
-      <Skeleton className="mt-10 h-5 w-56 rounded-none bg-white/5" />
-      <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 sm:gap-x-7 lg:grid-cols-4 2xl:grid-cols-5">
-        {Array.from({ length: 8 }, (_, n) => (
-          <li key={n}>
-            <Skeleton className="aspect-square w-full rounded-none bg-white/5" />
-            <Skeleton className="mt-4 h-6 w-3/4 rounded-none bg-white/5" />
-            <Skeleton className="mt-2 h-3 w-1/2 rounded-none bg-white/5" />
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Spinner } from "@/components/forms";
 import { ListingBody, ListingFrame, listingMetadata } from "@/components/discover/ListingBody";
+import ListingSkeleton from "@/components/discover/ListingSkeleton";
 import { findCatalogItem, getCatalog } from "@/lib/server/catalog";
 import Unavailable from "@/components/discover/Unavailable";
 
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default function CatalogSongPage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <ListingFrame>
-      <Suspense fallback={<Spinner />}>
+      <Suspense fallback={<ListingSkeleton />}>
         <Song params={params} />
       </Suspense>
     </ListingFrame>

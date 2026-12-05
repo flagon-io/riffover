@@ -3,8 +3,8 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Spinner } from "@/components/forms";
 import UploadForm from "@/components/discover/UploadForm";
+import { Loading, SkeletonButton, SkeletonLine } from "@/components/skeleton";
 import { Button } from "@/components/ui";
 import { site } from "@/lib/site";
 import { getCurrentUser } from "@/lib/server/session";
@@ -62,8 +62,9 @@ export default function UploadPage() {
           </p>
         </section>
 
-        <div className="mt-10">
-          <Suspense fallback={<Spinner />}>
+        {/* Signed out it's one row, signed in the whole form: holding most of a screen keeps the footer out of view while it loads. */}
+        <div className="mt-10 min-h-[60svh]">
+          <Suspense fallback={<FormSkeleton />}>
             <Form />
           </Suspense>
         </div>
@@ -90,4 +91,14 @@ async function Form() {
       </div>
     );
   return <UploadForm username={user.displayUsername} />;
+}
+
+/** What shows until we know who's here: the signed-out row (most visitors), at its size. */
+function FormSkeleton() {
+  return (
+    <Loading className="flex flex-wrap items-center gap-4" label="Loading the upload form…">
+      <SkeletonButton className="h-12 px-6 font-mono text-[13px] font-semibold tracking-[0.2em]">Sign in to share</SkeletonButton>
+      <SkeletonLine className="text-sm" width="22rem" />
+    </Loading>
+  );
 }

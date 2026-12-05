@@ -3,9 +3,10 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Notice, Spinner } from "@/components/forms";
+import { Notice } from "@/components/forms";
 import { Attribution, FileList, formatDuration } from "@/components/discover/Attribution";
 import { ListingBody, ListingFrame, listingMetadata } from "@/components/discover/ListingBody";
+import ListingSkeleton from "@/components/discover/ListingSkeleton";
 import StatusBadge from "@/components/discover/StatusBadge";
 import { fromCommunity } from "@/lib/discover/listings";
 import { communityItem } from "@/lib/server/catalog";
@@ -29,7 +30,7 @@ export const instant = false;
 export default function ListingPage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <ListingFrame>
-      <Suspense fallback={<Spinner />}>
+      <Suspense fallback={<ListingSkeleton />}>
         <Listing params={params} />
       </Suspense>
     </ListingFrame>

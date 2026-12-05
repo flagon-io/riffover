@@ -90,6 +90,8 @@
   }
   html {
     scroll-padding-top: 5rem;
+    /* Room for the scrollbar from the first paint, so the page doesn't jump sideways when it grows past a screen. */
+    scrollbar-gutter: stable;
   }
   @media (max-width: 640px) {
     :root {
@@ -499,5 +501,55 @@ details[open] .faq-icon {
   .band-row::before,
   .band-target::before {
     transition: none;
+  }
+}
+
+/* ---------- Skeletons (components/skeleton.tsx) ----------
+   Square blocks on the dark stage with a calm opacity pulse; no shimmer, no rounding. Each one has the
+   size of what replaces it, so nothing moves when the data arrives. Still under reduced motion. */
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton,
+.skeleton-line > span,
+.skeleton-text {
+  animation: skeleton-pulse 1.8s ease-in-out infinite;
+}
+
+.skeleton {
+  background: rgb(255 255 255 / 0.07);
+}
+
+/* A line of text that isn't known yet: the line box of the real type (so it's exactly as tall), with
+   a bar through the middle of it, like the glyphs would sit. */
+.skeleton-line > span {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+  background: linear-gradient(transparent 18%, rgb(255 255 255 / 0.07) 18% 82%, transparent 82%);
+}
+
+/* Text that is known (a label, a hint): laid out for real, so it wraps the same, but drawn as bars. */
+.skeleton-text {
+  color: transparent;
+  background: rgb(255 255 255 / 0.07);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .skeleton-line > span,
+  .skeleton-text {
+    animation: none;
   }
 }

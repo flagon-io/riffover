@@ -138,7 +138,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
               className="eyebrow h-9 rounded-none border-b-2 border-transparent px-2 text-[13px] text-white/55 hover:bg-transparent hover:text-white focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber data-[state=on]:border-amber data-[state=on]:bg-transparent data-[state=on]:text-white"
             >
               {t.label}
-              <span className="ml-1.5 text-white/35" aria-hidden="true">
+              <span className="ml-1.5 inline-block min-w-[3ch] text-left text-white/35 tabular-nums" aria-hidden="true">
                 {t.value === "all" ? items.length : items.filter((i) => i.kind === t.value).length}
               </span>
             </ToggleGroupItem>
