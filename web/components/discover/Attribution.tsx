@@ -43,7 +43,7 @@ export function FileList({ l }: { l: Listing }) {
       {l.files.map((f) => (
         <li key={f.role} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <a href={`/discover/${l.id}/files/${f.role}`} className="font-bold text-white hover:text-amber">
+            <a href={`/explore/${l.id}/files/${f.role}`} className="font-bold text-white hover:text-amber">
               {fileRoles[f.role].label}
             </a>
             <span className="ml-2 text-sm text-white/50">{formatBytes(f.size)}</span>

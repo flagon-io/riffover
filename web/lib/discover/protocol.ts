@@ -7,9 +7,9 @@ import { fold, normalizeArtist, normalizeTitle } from "./track-keys";
 
 /**
  * Riffover's official source: the source protocol (docs/search-protocol.md) as this site implements it at
- * https://api.riffover.com/discover. This file is the pure half: the protocol's Song built from a catalog
+ * https://api.riffover.com/explore. This file is the pure half: the protocol's Song built from a catalog
  * song or an approved upload, the search-index row for it, and the query parameters. The database half
- * is lib/server/discover-search.ts; the routes are app/api/discover/.
+ * is lib/server/discover-search.ts; the routes are app/api/explore/.
  */
 
 export const PROTOCOL = "riffover-source/1";
@@ -78,7 +78,7 @@ export function catalogProtocolSong(song: CatalogSong, base: string, summary: Ch
 }
 
 /** Where an upload's file downloads from on this site (a redirect to a short-lived link). Relative: made absolute per request. */
-export const communityFilePath = (id: string, role: string) => `/discover/${id}/files/${role}`;
+export const communityFilePath = (id: string, role: string) => `/explore/${id}/files/${role}`;
 
 export function communityProtocolSong(l: Listing, summary: ChartSummary | null): ProtocolSong {
   const files: ProtocolFile[] = [];
@@ -92,7 +92,7 @@ export function communityProtocolSong(l: Listing, summary: ChartSummary | null):
     artist: l.artist,
     ...(summary?.album ? { album: summary.album } : {}),
     durationSec: l.durationSec ?? 0,
-    recording: `/discover/${l.id}`,
+    recording: `/explore/${l.id}`,
     charter: l.chartAuthor,
     chartOrigin: l.chartOrigin,
     parts: partsOf(summary, null),

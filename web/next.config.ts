@@ -31,9 +31,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/:path+/", missing: apiHost, destination: "/:path+", permanent: true },
-      // The marketplace is Discover now; old links (and older game builds' entry lookups) follow.
-      { source: "/marketplace", missing: apiHost, destination: "/discover", permanent: true },
-      { source: "/marketplace/:path+", missing: apiHost, destination: "/discover/:path+", permanent: true },
+      // The marketplace is Explore now; old links (and older game builds' entry lookups) follow.
+      { source: "/marketplace", missing: apiHost, destination: "/explore", permanent: true },
+      { source: "/marketplace/:path+", missing: apiHost, destination: "/explore/:path+", permanent: true },
       { source: "/docs/creating-marketplace-content", missing: apiHost, destination: "/docs/creating-content", permanent: true },
       // Account settings moved to /settings (a sidebar of sections, each its own page).
       { source: "/account", missing: apiHost, destination: "/settings", permanent: true },

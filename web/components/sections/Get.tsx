@@ -62,14 +62,14 @@ export async function downloadSystems(): Promise<OsInfo[]> {
       id: "macos",
       name: "macOS",
       supported: false,
-      note: "Planned. Charts and Discover songs carry straight over; following your music app and learning songs on a Mac are still to build.",
+      note: "Planned. Charts and Explore songs carry straight over; following your music app and learning songs on a Mac are still to build.",
       options: [],
     },
     {
       id: "linux",
       name: "Linux",
       supported: false,
-      note: "Planned. Charts and Discover songs carry straight over; following players over MPRIS and learning songs through PipeWire are still to build.",
+      note: "Planned. Charts and Explore songs carry straight over; following players over MPRIS and learning songs through PipeWire are still to build.",
       options: [],
     },
   ];

@@ -5,7 +5,7 @@ import { laneColors, lanes } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /**
- * Small pieces of Discover in the game's console language (game/src/UI/Console.cs): flat tracked
+ * Small pieces of Explore in the game's console language (game/src/UI/Console.cs): flat tracked
  * mono labels, no pills, square corners.
  */
 

@@ -14,7 +14,7 @@ export default function SignUp({ searchParams }: { searchParams: Promise<{ next?
     <CardPage
       eyebrow="Riffover account"
       title="Create an account"
-      intro={<p>You don&apos;t need an account to play. It&apos;s for sharing songs and charts on Discover.</p>}
+      intro={<p>You don&apos;t need an account to play. It&apos;s for sharing songs and charts on Explore.</p>}
     >
       <Suspense fallback={<SignUpSkeleton />}>
         <SignedOutOnly searchParams={searchParams}>

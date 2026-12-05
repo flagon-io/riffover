@@ -84,7 +84,7 @@ export const env = {
     automaticTax: () => optional("STRIPE_AUTOMATIC_TAX") === "1",
   },
   /**
-   * Hook for later: a public origin that serves approved Discover files (a CDN in front of a public copy).
+   * Hook for later: a public origin that serves approved Explore files (a CDN in front of a public copy).
    * Unset (today): the bucket is private and every download goes through a short-lived presigned URL.
    */
   publicContentBaseUrl: () => optional("PUBLIC_CONTENT_BASE_URL")?.replace(/\/+$/, ""),

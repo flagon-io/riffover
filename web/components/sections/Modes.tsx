@@ -4,8 +4,8 @@ import { lanes } from "@/lib/site";
 
 /*
  * The home page's three modes, as the game's main menu has them: PLAY (songs Riffover knows), STUDIO (charts for
- * songs it doesn't know yet) and DISCOVER (charts other people made). STUDIO's red is the recording light. Copy stays
- * in step with the FAQ's "What are PLAY, STUDIO and DISCOVER?" in lib/content.ts.
+ * songs it doesn't know yet) and EXPLORE (charts other people made). STUDIO's red is the recording light. Copy stays
+ * in step with the FAQ's "What are PLAY, STUDIO and EXPLORE?" in lib/content.ts.
  */
 const modes = [
   {
@@ -21,26 +21,26 @@ const modes = [
     color: lanes.red,
     name: "Studio",
     title: "Songs it doesn't know yet",
-    body: "Play any song in your music app, then open NEW CHART in STUDIO and choose AUTO CHART: Riffover listens once and charts it for guitar and drums. Or GET CHART when a source already has one for that recording.",
+    body: "Play any song in your music app, then open CREATE in STUDIO and choose AUTO CHART: Riffover listens once and charts it for guitar and drums. Or GET CHART when a source already has one for that recording.",
     points: ["The only screen that shows what your music app is playing", "The audio stays on your PC and is gone once the chart is built"],
-    soon: "Coming next: RECORD, where you play over any song and it writes your own chart. Every auto chart and take is kept as a version: pick the one you play, delete the rest, and publish the one you like to Discover. Then a chart editor for your mouse or guitar.",
+    soon: "Coming next: RECORD, where you play over any song and it writes your own chart. Every auto chart and take is kept as a version: pick the one you play, delete the rest, and publish the one you like to Explore. Then a chart editor for your mouse or guitar.",
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {
     color: lanes.blue,
-    name: "Discover",
+    name: "Explore",
     title: "Charts other people made",
     body: "Free, openly licensed songs that play right inside Riffover, and community charts from every source you've added. Browse it with just a guitar.",
     points: ["Every free song comes with a hand-made chart", "Add any source: the protocol is open"],
     soon: null,
-    link: { href: "/discover", label: "Browse Discover" },
+    link: { href: "/explore", label: "Browse Explore" },
   },
 ];
 
 export default function Modes() {
   return (
     <section className="bg-night px-5 py-24 sm:py-32" aria-labelledby="modes-title">
-      <SectionHeading eyebrow="Three ways in" title="Play. Studio. Discover." id="modes-title" />
+      <SectionHeading eyebrow="Three ways in" title="Play. Studio. Explore." id="modes-title" />
       <div className="mx-auto mt-12 grid max-w-6xl gap-6 sm:mt-16 lg:grid-cols-3">
         {modes.map((m) => (
           <article key={m.name} className="reveal flex flex-col cut-xl border border-white/10 bg-ink p-6 sm:p-8">

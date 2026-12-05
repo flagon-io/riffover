@@ -170,7 +170,7 @@ async function Queue() {
 
       <h2 className="mt-16 border-b border-white/10 pb-3 font-display text-3xl uppercase">Unranked song charts</h2>
       <p className="mt-3 text-sm text-white/60">
-        Charts players played that name a catalog song or Discover listing but aren&apos;t on a board. Rank one when it&apos;s the listing&apos;s real chart (an approved upload&apos;s, or a catalog chart regenerated since the last fingerprint run).
+        Charts players played that name a catalog song or Explore listing but aren&apos;t on a board. Rank one when it&apos;s the listing&apos;s real chart (an approved upload&apos;s, or a catalog chart regenerated since the last fingerprint run).
       </p>
       {unranked.length === 0 ? (
         <p className="py-5 text-white/60">None.</p>

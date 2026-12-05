@@ -62,7 +62,7 @@ async function Queue() {
           <li key={l.id} className="panel p-5 sm:p-8">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="text-2xl font-bold uppercase tracking-tight">
-                <Link href={`/discover/${l.id}`} className="hover:text-amber">
+                <Link href={`/explore/${l.id}`} className="hover:text-amber">
                   {l.title}
                 </Link>
               </h2>

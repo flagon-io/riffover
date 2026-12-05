@@ -8,7 +8,7 @@ import { type Listing, listApproved } from "./submissions";
 /**
  * The game's catalog.json, fetched on the server and cached: pages that list it are prerendered and
  * refreshed in the background every ten minutes, so a new catalog shows up without a deploy. Null when
- * it can't be fetched or read; Discover then lists community uploads only.
+ * it can't be fetched or read; Explore then lists community uploads only.
  */
 export async function getCatalog(): Promise<Catalog | null> {
   "use cache";
@@ -63,12 +63,12 @@ export async function communityItem(l: Listing): Promise<MarketItem> {
   return fromCommunity(l, sha && l.status === "approved" ? await communityChartParts(l.id, sha) : null);
 }
 
-/** Everything Discover lists. `catalogOk` is false when catalog.json couldn't be read (community uploads still list). */
+/** Everything Explore lists. `catalogOk` is false when catalog.json couldn't be read (community uploads still list). */
 export async function loadMarket(): Promise<{ items: MarketItem[]; catalogOk: boolean; communityOk: boolean }> {
   const [catalog, community] = await Promise.all([
     getCatalog(),
     listApproved().catch((e) => {
-      console.error("[discover]", e);
+      console.error("[explore]", e);
       return null;
     }),
   ]);

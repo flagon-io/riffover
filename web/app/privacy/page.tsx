@@ -29,7 +29,7 @@ export default function Privacy() {
           heading: "Payments",
           note: "To be written: if you pay on the download page, Stripe runs the checkout page and handles your card. We never see or store card details. Stripe shares the payment with us (amount, time, and the email and country you gave it) for our records, receipts, refunds and taxes. Paying doesn't create an account or link to one.",
         },
-        { heading: "How it's used", note: "To be written: running accounts and Discover, security, and product emails for those who opt in." },
+        { heading: "How it's used", note: "To be written: running accounts and Explore, security, and product emails for those who opt in." },
         { heading: "Site analytics", note: "To be written: the site counts page views and visits with Vercel Web Analytics, which uses no cookies and doesn't identify individual visitors." },
         { heading: "Who it's shared with", note: "To be written: the service providers that host the site, its database and its file storage." },
         { heading: "Your choices", note: "To be written: changing your details, email preference and profile privacy; downloading your scores from Settings; and deleting your account, which deletes your profile, follows, device sessions, scores and stored replays." },

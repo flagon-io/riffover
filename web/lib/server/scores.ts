@@ -469,7 +469,7 @@ export async function latestPlays(limit = 12): Promise<PlayView[]> {
 
 /** Where a song's page is on this site, from its ref. */
 export const songHref = (ref: string | null) =>
-  !ref ? null : ref.startsWith("official:") ? `/discover/songs/${ref.slice(9)}` : ref.startsWith("community:") ? `/discover/${ref.slice(10)}` : null;
+  !ref ? null : ref.startsWith("official:") ? `/explore/songs/${ref.slice(9)}` : ref.startsWith("community:") ? `/explore/${ref.slice(10)}` : null;
 
 /* ---------- Profiles ---------- */
 
@@ -641,7 +641,7 @@ export async function replayText(playId: string): Promise<string | null> {
   return bytes ? gunzipSync(bytes).toString("utf8") : null;
 }
 
-/** Charts that named a catalog or Discover song but aren't ranked: an admin can rank them (an approved upload's chart, say). */
+/** Charts that named a catalog or Explore song but aren't ranked: an admin can rank them (an approved upload's chart, say). */
 export async function unrankedSongCharts() {
   const db = await getDb();
   const rows = await db

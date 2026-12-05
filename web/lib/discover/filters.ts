@@ -2,7 +2,7 @@ import { DIFFICULTIES, INSTRUMENTS } from "./chart-stats";
 import { freeToKeep, kindCopy, type MarketItem, type MarketSort, sortListings } from "./listings";
 
 /**
- * Discover's filters, from one config: each entry says how it's labelled, how it sits in the URL
+ * Explore's filters, from one config: each entry says how it's labelled, how it sits in the URL
  * and which listings it keeps, and the filter bar, the panel, the chips, the URL and the filtering itself
  * all work from it. A new filter is one more entry. The same shape can drive a search API later.
  *
@@ -125,7 +125,7 @@ export const SORTS: { value: MarketSort; label: string }[] = [
 
 export type MarketView = "grid" | "list";
 
-/** Everything Discover's controls hold; all of it lives in the URL. */
+/** Everything Explore's controls hold; all of it lives in the URL. */
 export type MarketState = {
   q: string;
   /** Picked options per filter key. */
@@ -150,7 +150,7 @@ export function parseState(params: URLSearchParams): MarketState {
   return { q: (params.get("q") ?? "").slice(0, 100), values, sort, view: params.get("view") === "list" ? "list" : "grid", page };
 }
 
-/** The query string for a state; defaults are left out, so a plain /discover stays plain. */
+/** The query string for a state; defaults are left out, so a plain /explore stays plain. */
 export function toParams(s: MarketState): URLSearchParams {
   const p = new URLSearchParams();
   if (s.q.trim()) p.set("q", s.q.trim());

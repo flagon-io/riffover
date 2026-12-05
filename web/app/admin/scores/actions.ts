@@ -23,7 +23,7 @@ export async function reviewScore(playId: string, action: "approve" | "remove"):
 export async function rankSongChart(fingerprint: string, songRef: string, title: string, artist: string): Promise<ActionResult> {
   const user = await admin();
   if (!user) return { ok: false, message: "Admins with two-factor only." };
-  if (!/^(official|community):[\w.-]+$/.test(songRef)) return { ok: false, message: "Not a catalog or Discover song." };
+  if (!/^(official|community):[\w.-]+$/.test(songRef)) return { ok: false, message: "Not a catalog or Explore song." };
   const done = await rankChart(user.id, fingerprint, songRef, title, artist);
   revalidatePath("/admin/scores");
   return done ? { ok: true, message: "Ranked. Eligible runs joined its board." } : { ok: false, message: "No stored chart with that fingerprint." };

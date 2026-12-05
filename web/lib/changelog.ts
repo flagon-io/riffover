@@ -56,7 +56,7 @@ export const releases: Release[] = [
       {
         area: "Menus",
         items: [
-          "The main menu is PLAY, STUDIO and DISCOVER: songs Riffover knows, charts for songs it doesn't know yet, and charts other people made.",
+          "The main menu is PLAY, STUDIO and EXPLORE: songs Riffover knows, charts for songs it doesn't know yet, and charts other people made.",
           "STUDIO is where new charts start: LEARN and GET CHART for what's playing live there, and only STUDIO shows what your music app is playing.",
           "A new look: buttons, cards and the HUD share Riffover's cut corners.",
           "Long menus scroll, following your focus, so Settings never runs under the footer.",
@@ -85,16 +85,16 @@ export const releases: Release[] = [
         ],
       },
       {
-        area: "Discover",
+        area: "Explore",
         items: [
           "Free, openly licensed songs that play inside Riffover, with their credits, plus charts other players shared.",
           "GET CHART in STUDIO: charts made for the song playing in your music app, no typing.",
-          "Add any song source in Settings → Discover sources, or with a riffover://add-source link. The source protocol is open.",
+          "Add any song source in Settings → Explore sources, or with a riffover://add-source link. The source protocol is open.",
           "Search that forgives typos, and browsing with just a guitar.",
           "Riffover's free songs all come with hand-made charts, and only charts that play as charted are listed.",
           "Share songs and charts on riffover.com; they're listed once they're reviewed.",
           "Says plainly when a source can't be reached; everything you already have keeps working.",
-          "Settings → Discover sources → LOCAL PROXY lets Discover go through a proxy on your own network (office networks, VPN tools). It's off unless you turn it on.",
+          "Settings → Explore sources → LOCAL PROXY lets Explore go through a proxy on your own network (office networks, VPN tools). It's off unless you turn it on.",
         ],
       },
       {
@@ -119,8 +119,8 @@ export const releases: Release[] = [
         area: "Coming",
         items: [
           "RECORD in STUDIO: play over any song and get your own chart from what you played, with every take kept as a version and, if you ask, notes lined up to the beat.",
-          "YOUR CHARTS in STUDIO: every auto chart, take and edit kept as a version of the song's chart. Pick the one you play, delete the ones you don't need (with the space they take shown), and, signed in, publish the one you choose to Discover.",
-          "A chart editor in STUDIO: fix notes with your mouse or guitar, test from any spot, share on Discover.",
+          "YOUR CHARTS in STUDIO: every auto chart, take and edit kept as a version of the song's chart. Pick the one you play, delete the ones you don't need (with the space they take shown), and, signed in, publish the one you choose to Explore.",
+          "A chart editor in STUDIO: fix notes with your mouse or guitar, test from any spot, share on Explore.",
           "Drum kit controllers and vocals.",
         ],
       },

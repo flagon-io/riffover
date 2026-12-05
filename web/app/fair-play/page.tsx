@@ -26,7 +26,7 @@ const sections = [
     title: "How runs are checked",
     body: [
       "The game never sends a score. It sends the run's inputs and the chart's fingerprint, and the server plays the chart back with the same judge the game uses. That number is the score.",
-      "Only charts the server knows count on boards: the catalog and Discover charts a reviewer has ranked. Charts you learned or imported are yours alone: they count on your profile as personal bests, unranked.",
+      "Only charts the server knows count on boards: the catalog and Explore charts a reviewer has ranked. Charts you learned or imported are yours alone: they count on your profile as personal bests, unranked.",
       "Runs that look machine-made are held off the boards until a person reviews them: timing that's tighter than people play, presses landing exactly on notes too often, press rates past what hands do, or a run that doesn't match the song's length.",
       "Held runs still show on your own profile, marked as held. The top runs keep their full input record so a reviewer can watch them back.",
     ],

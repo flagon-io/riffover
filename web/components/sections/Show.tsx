@@ -26,7 +26,7 @@ const cards = [
     title: "Scores that count, if you want them",
     body: "Accounts are optional. Sign the game in with a code and each run uploads as a replay that our server judges again, so the leaderboards only hold verified scores.",
     points: [
-      "Boards for the free catalog and approved Discover charts, by part and difficulty",
+      "Boards for the free catalog and approved Explore charts, by part and difficulty",
       "A profile, an avatar and friends to follow",
       "Signed out or offline, your scores stay on your PC",
     ],

@@ -3,7 +3,7 @@ import { formatLabel, formatShort, type MarketItem } from "./listings";
 
 /**
  * What almost every listing in view has in common: its kind, format, parts, difficulties and chart origin.
- * Discover states these once above the results, and a card only mentions where it differs, so 67
+ * Explore states these once above the results, and a card only mentions where it differs, so 67
  * cards don't all repeat "GUITAR · DRUMS" and the same four difficulty bars.
  */
 export type Norms = {

@@ -64,7 +64,7 @@ describe("resolveHref", () => {
   });
 
   it("sends unpublished docs and other repo files to GitHub", () => {
-    expect(resolveHref("discover-uploads.md", published)).toBe(`${repo}/blob/main/docs/discover-uploads.md`);
+    expect(resolveHref("explore-uploads.md", published)).toBe(`${repo}/blob/main/docs/explore-uploads.md`);
     expect(resolveHref("../tools/eval/README.md#songs", published)).toBe(`${repo}/blob/main/tools/eval/README.md#songs`);
     expect(resolveHref("../web/.env.example", published)).toBe(`${repo}/blob/main/web/.env.example`);
     expect(resolveHref("../game/src/Charts/", published)).toBe(`${repo}/tree/main/game/src/Charts`);
@@ -88,14 +88,14 @@ describe("renderMarkdown", () => {
 
   it("rewrites links and images, and takes out the h1", async () => {
     const r = await renderMarkdown(
-      "---\ntitle: T\n---\n# The title\n\nSee [the format](chart-format.md#notes), [ops](discover-uploads.md) and [x](https://x.dev).\n\n![Lanes](images/chart-notes.svg)\n",
+      "---\ntitle: T\n---\n# The title\n\nSee [the format](chart-format.md#notes), [ops](explore-uploads.md) and [x](https://x.dev).\n\n![Lanes](images/chart-notes.svg)\n",
       published,
     );
     expect(r.heading).toBe("The title");
     expect(r.html).not.toContain("<h1");
     expect(r.html).not.toContain("title: T");
     expect(r.html).toContain('href="/docs/chart-format#notes"');
-    expect(r.html).toContain(`href="${repo}/blob/main/docs/discover-uploads.md"`);
+    expect(r.html).toContain(`href="${repo}/blob/main/docs/explore-uploads.md"`);
     expect(r.html).toContain('href="https://x.dev" rel="noopener"');
     expect(r.html).toContain('src="/docs/images/chart-notes.svg"');
   });
@@ -191,6 +191,6 @@ describe("the repo's docs", () => {
     const slugs = listDocs(DOCS_DIR).map((d) => d.slug);
     expect(slugs).toContain("creating-content");
     expect(slugs).toContain("chart-format");
-    expect(slugs).not.toContain("discover-uploads");
+    expect(slugs).not.toContain("explore-uploads");
   });
 });

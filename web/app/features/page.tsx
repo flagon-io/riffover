@@ -18,7 +18,7 @@ export default function FeaturesPage() {
       <Related
         links={[
           { href: "/how-it-works", title: "How it works", line: "From a song in your music app to the stage in three steps." },
-          { href: "/discover", title: "Free songs", line: "Openly licensed songs with charts, ready to play with no music app at all." },
+          { href: "/explore", title: "Free songs", line: "Openly licensed songs with charts, ready to play with no music app at all." },
           { href: "/docs/importing-charts", title: "Bring your charts", line: "Play the community song folders and .sng files you already have." },
         ]}
       />

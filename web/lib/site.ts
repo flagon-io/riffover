@@ -42,7 +42,7 @@ export const site = {
 export const pages = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/features", label: "Features" },
-  { href: "/discover", label: "Discover" },
+  { href: "/explore", label: "Explore" },
   { href: "/shop", label: "Shop" },
   { href: "/faq", label: "FAQ" },
   { href: "/docs", label: "Docs" },

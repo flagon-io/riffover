@@ -6,7 +6,7 @@ import type { ProtocolSong } from "@/lib/discover/protocol";
 import { trackKey } from "@/lib/discover/track-keys";
 
 /*
- * Riffover's official source (app/api/discover/*) against PGlite, with pg_trgm. The catalog and chart
+ * Riffover's official source (app/api/explore/*) against PGlite, with pg_trgm. The catalog and chart
  * summaries are stubbed (no network); community uploads are real rows.
  */
 
@@ -17,11 +17,11 @@ vi.mock("@/lib/server/chart-stats", () => ({
   communityChartParts: async () => ({ parts: { drums: { expert: 321 } }, bpm: 90 }),
 }));
 
-const { GET: manifest, OPTIONS: manifestOptions, POST: manifestPost } = await import("@/app/api/discover/route");
-const { GET: songs } = await import("@/app/api/discover/songs/route");
-const { GET: match } = await import("@/app/api/discover/match/route");
-const { GET: suggest } = await import("@/app/api/discover/suggest/route");
-const { GET: browse } = await import("@/app/api/discover/browse/route");
+const { GET: manifest, OPTIONS: manifestOptions, POST: manifestPost } = await import("@/app/api/explore/route");
+const { GET: songs } = await import("@/app/api/explore/songs/route");
+const { GET: match } = await import("@/app/api/explore/match/route");
+const { GET: suggest } = await import("@/app/api/explore/suggest/route");
+const { GET: browse } = await import("@/app/api/explore/browse/route");
 const { GET: root } = await import("@/app/api/route");
 const { ensureIndex, resetIndexClock, searchKeys } = await import("@/lib/server/discover-search");
 const { getDb } = await import("@/lib/server/db");
@@ -103,7 +103,7 @@ beforeEach(() => resetIndexClock());
 
 describe("manifest", () => {
   it("describes the source per the protocol, with open CORS and caching", async () => {
-    const res = await get(manifest, "/api/discover");
+    const res = await get(manifest, "/api/explore");
     expect(res.status).toBe(200);
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(res.headers.get("cache-control")).toContain("public");
@@ -115,27 +115,27 @@ describe("manifest", () => {
   });
 
   it("answers preflights and refuses writes", async () => {
-    const pre = await manifestOptions(new Request(`${ORIGIN}/api/discover`, { method: "OPTIONS" }));
+    const pre = await manifestOptions(new Request(`${ORIGIN}/api/explore`, { method: "OPTIONS" }));
     expect(pre.status).toBe(204);
     expect(pre.headers.get("access-control-allow-methods")).toContain("GET");
-    const post = await manifestPost(new Request(`${ORIGIN}/api/discover`, { method: "POST" }));
+    const post = await manifestPost(new Request(`${ORIGIN}/api/explore`, { method: "POST" }));
     expect(post.status).toBe(405);
   });
 
   it("links the site from the API host", async () => {
-    const m = await body<{ homepage: string }>(await get(manifest, "/api/discover", { host: "api.riffover.com" }));
-    expect(m.homepage).toBe("https://www.riffover.com/discover");
+    const m = await body<{ homepage: string }>(await get(manifest, "/api/explore", { host: "api.riffover.com" }));
+    expect(m.homepage).toBe("https://www.riffover.com/explore");
   });
 
   it("is listed in the API root", async () => {
     const r = await body<Record<string, string>>(await get(root, "/api"));
-    expect(r.discover_url).toBe(`${ORIGIN}/api/discover`);
+    expect(r.explore_url).toBe(`${ORIGIN}/api/explore`);
   });
 });
 
 describe("/songs", () => {
   it("lists everything, newest first, as protocol Songs", async () => {
-    const page = await body<Page>(await get(songs, "/api/discover/songs"));
+    const page = await body<Page>(await get(songs, "/api/explore/songs"));
     expect(page.items.length).toBe(6);
     expect(page.next).toBeNull();
     expect(page.items[0].id).toMatch(/^[0-9a-f-]{36}$/); // uploads were reviewed after the catalog's date
@@ -160,15 +160,15 @@ describe("/songs", () => {
   });
 
   it("links upload files through the site, absolute", async () => {
-    const page = await body<Page>(await get(songs, "/api/discover/songs?q=open+song", { host: "api.localhost:3100" }));
+    const page = await body<Page>(await get(songs, "/api/explore/songs?q=open+song", { host: "api.localhost:3100" }));
     const s = page.items[0];
     expect(s.id).toBe(uploadId);
-    expect(s.files.map((f) => f.url)).toEqual([`http://localhost:3100/discover/${uploadId}/files/chart`, `http://localhost:3100/discover/${uploadId}/files/song`]);
-    expect(s.recording).toBe(`http://localhost:3100/discover/${uploadId}`);
+    expect(s.files.map((f) => f.url)).toEqual([`http://localhost:3100/explore/${uploadId}/files/chart`, `http://localhost:3100/explore/${uploadId}/files/song`]);
+    expect(s.recording).toBe(`http://localhost:3100/explore/${uploadId}`);
   });
 
   it("finds by prefix and tolerates typos", async () => {
-    const ids = async (q: string) => (await body<Page>(await get(songs, `/api/discover/songs?q=${encodeURIComponent(q)}`))).items.map((s) => s.id);
+    const ids = async (q: string) => (await body<Page>(await get(songs, `/api/explore/songs?q=${encodeURIComponent(q)}`))).items.map((s) => s.id);
     expect(await ids("armyg")).toEqual(["muldjord-armygeddon"]);
     expect(await ids("armygedon")).toContain("muldjord-armygeddon");
     expect(await ids("muldjrod")).toContain("muldjord-armygeddon");
@@ -178,7 +178,7 @@ describe("/songs", () => {
   });
 
   it("filters by part, difficulty, length, delivers and fields", async () => {
-    const ids = async (qs: string) => (await body<Page>(await get(songs, `/api/discover/songs?${qs}`))).items.map((s) => s.id).sort();
+    const ids = async (qs: string) => (await body<Page>(await get(songs, `/api/explore/songs?${qs}`))).items.map((s) => s.id).sort();
     expect(await ids("part=drums")).toEqual([chartOnlyId, uploadId].sort());
     expect((await ids("part=guitar&difficulty=expert")).length).toBe(4);
     expect(await ids("min_sec=300")).toEqual(["teknoaxe-machine-gun-larry", chartOnlyId].sort());
@@ -189,23 +189,23 @@ describe("/songs", () => {
   });
 
   it("sorts and pages with an opaque cursor", async () => {
-    const first = await body<Page>(await get(songs, "/api/discover/songs?sort=title&limit=4"));
+    const first = await body<Page>(await get(songs, "/api/explore/songs?sort=title&limit=4"));
     expect(first.items.map((s) => s.title)).toEqual(["Armygeddon", "Bohemian Rhapsody", "Cool Rock", "Feelings"]);
     expect(first.next).toBeTruthy();
-    const second = await body<Page>(await get(songs, `/api/discover/songs?sort=title&limit=4&cursor=${first.next}`));
+    const second = await body<Page>(await get(songs, `/api/explore/songs?sort=title&limit=4&cursor=${first.next}`));
     expect(second.items.map((s) => s.title)).toEqual(["Machine Gun Larry", "Open Song"]);
     expect(second.next).toBeNull();
   });
 
   it("rejects bad parameters with field errors", async () => {
-    const res = await get(songs, "/api/discover/songs?part=kazoo&difficulty=insane&min_sec=-1&limit=0&cursor=nope");
+    const res = await get(songs, "/api/explore/songs?part=kazoo&difficulty=insane&min_sec=-1&limit=0&cursor=nope");
     expect(res.status).toBe(422);
     const e = await body<{ errors: Record<string, string[]> }>(res);
     expect(Object.keys(e.errors).sort()).toEqual(["cursor", "difficulty", "limit", "min_sec", "part"]);
   });
 
   it("caps limit at 100 and ignores unknown sorts", async () => {
-    const res = await get(songs, "/api/discover/songs?limit=500&sort=popular");
+    const res = await get(songs, "/api/explore/songs?limit=500&sort=popular");
     expect(res.status).toBe(200);
     expect((await body<Page>(res)).items.length).toBe(6);
   });
@@ -213,7 +213,7 @@ describe("/songs", () => {
 
 describe("/match", () => {
   it("matches what's playing with the game's track-key normalization and ±2 s", async () => {
-    const ids = async (qs: string) => (await body<Page>(await get(match, `/api/discover/match?${qs}`))).items.map((s) => s.id);
+    const ids = async (qs: string) => (await body<Page>(await get(match, `/api/explore/match?${qs}`))).items.map((s) => s.id);
     expect(await ids("artist=MULDJORD&title=Armygeddon%20(2011%20Remaster)&duration_sec=199.5")).toEqual(["muldjord-armygeddon"]);
     expect(await ids("artist=Muldjord&title=Armygeddon&duration_sec=201")).toEqual([]);
     expect(await ids("artist=Queen&title=Bohemian%20Rhapsody%20-%20Remastered%202011&duration_sec=355")).toEqual([chartOnlyId]);
@@ -223,18 +223,18 @@ describe("/match", () => {
   });
 
   it("agrees with the game's key for the matched song", async () => {
-    const [s] = (await body<Page>(await get(match, "/api/discover/match?artist=Queen&title=Bohemian%20Rhapsody&duration_sec=354.4"))).items;
+    const [s] = (await body<Page>(await get(match, "/api/explore/match?artist=Queen&title=Bohemian%20Rhapsody&duration_sec=354.4"))).items;
     expect(trackKey(s.artist, s.title, s.durationSec)).toBe("queen|bohemian rhapsody|354");
   });
 
   it("needs a title", async () => {
-    expect((await get(match, "/api/discover/match?artist=x")).status).toBe(422);
+    expect((await get(match, "/api/explore/match?artist=x")).status).toBe(422);
   });
 });
 
 describe("/suggest", () => {
   it("completes from two letters, typos included", async () => {
-    const s = async (q: string) => (await body<{ suggestions: string[] }>(await get(suggest, `/api/discover/suggest?q=${encodeURIComponent(q)}`))).suggestions;
+    const s = async (q: string) => (await body<{ suggestions: string[] }>(await get(suggest, `/api/explore/suggest?q=${encodeURIComponent(q)}`))).suggestions;
     expect(await s("a")).toEqual([]);
     expect(await s("ar")).toContain("Muldjord — Armygeddon");
     expect(await s("feel")).toEqual(["Sectoid — Feelings"]);
@@ -244,7 +244,7 @@ describe("/suggest", () => {
 
 describe("/browse", () => {
   it("has rows for new, free, hand-made, generated and instruments, without empty ones", async () => {
-    const { rows } = await body<{ rows: { id: string; title: string; items: ProtocolSong[] }[] }>(await get(browse, "/api/discover/browse"));
+    const { rows } = await body<{ rows: { id: string; title: string; items: ProtocolSong[] }[] }>(await get(browse, "/api/explore/browse"));
     const byId = Object.fromEntries(rows.map((r) => [r.id, r.items.map((i) => i.id)]));
     expect(rows.map((r) => r.id)).toEqual(["new", "free", "authored", "generated", "part-guitar", "part-drums"]);
     expect(byId.new.length).toBe(6);

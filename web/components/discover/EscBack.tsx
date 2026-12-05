@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-/** "ESC Discover", like the game's back hint; Esc on the keyboard goes back too, unless something else (a field, a dialog) has it. */
-export default function EscBack({ href = "/discover", label = "Discover" }: { href?: string; label?: string }) {
+/** "ESC Explore", like the game's back hint; Esc on the keyboard goes back too, unless something else (a field, a dialog) has it. */
+export default function EscBack({ href = "/explore", label = "Explore" }: { href?: string; label?: string }) {
   const router = useRouter();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

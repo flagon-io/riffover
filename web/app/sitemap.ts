@@ -21,7 +21,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const communityDates = community.map((c) => date(c.listedAt));
   const discoverUpdated = newest(catalogUpdated, ...communityDates);
   const released = newest(...releases.map((r) => date(r.date)));
-  const lastModified: Partial<Record<string, Date>> = { "/discover": discoverUpdated, "/changelog": released };
+  const lastModified: Partial<Record<string, Date>> = { "/explore": discoverUpdated, "/changelog": released };
 
   return [
     { url: site.url, changeFrequency: "weekly", priority: 1 },
@@ -32,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...listDocs().map((d) => ({ url: `${site.url}/docs/${d.slug}`, changeFrequency: "monthly" as const, priority: 0.6 })),
     ...categories.map((c) => ({ url: `${site.url}${c.href}`, changeFrequency: "monthly" as const, priority: 0.5 })),
     ...(catalog?.songs ?? []).map((s) => ({
-      url: `${site.url}/discover/songs/${s.id}`,
+      url: `${site.url}/explore/songs/${s.id}`,
       lastModified: catalogUpdated,
       changeFrequency: "monthly" as const,
       priority: 0.6,

@@ -10,7 +10,7 @@ import { settingsUser } from "../user";
 export const metadata: Metadata = { title: "Uploads" };
 
 const shareLink = (
-  <Link href="/discover/upload" className="eyebrow text-[11px] font-semibold text-amber hover:text-amber-hot">
+  <Link href="/explore/upload" className="eyebrow text-[11px] font-semibold text-amber hover:text-amber-hot">
     Share a song or chart →
   </Link>
 );
@@ -18,7 +18,7 @@ const shareLink = (
 export default function UploadsSettingsPage() {
   return (
     <>
-      <SettingsHeader group="Riffover" title="Uploads" intro="Songs and charts you've shared on Discover. Each one waits for review before anyone else can see it." />
+      <SettingsHeader group="Riffover" title="Uploads" intro="Songs and charts you've shared on Explore. Each one waits for review before anyone else can see it." />
       <Suspense fallback={<UploadsSkeleton />}>
         <Uploads />
       </Suspense>
@@ -32,13 +32,13 @@ async function Uploads() {
   return (
     <SettingsSection title="Your uploads" aside={shareLink}>
       {uploads.length === 0 ? (
-        <p className="text-sm text-white/60">Nothing yet. Songs and charts you upload show up here while they wait for review, and stay here once they&apos;re on Discover.</p>
+        <p className="text-sm text-white/60">Nothing yet. Songs and charts you upload show up here while they wait for review, and stay here once they&apos;re on Explore.</p>
       ) : (
         <ul className="border-t border-white/[0.08]">
           {uploads.map((u) => (
             <li key={u.id} className="flex flex-col gap-2 border-b border-white/[0.08] py-4 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
-                <Link href={`/discover/${u.id}`} className="font-semibold text-white hover:text-amber">
+                <Link href={`/explore/${u.id}`} className="font-semibold text-white hover:text-amber">
                   {u.title}
                 </Link>
                 <p className="text-sm text-white/60">{u.artist}</p>

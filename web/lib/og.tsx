@@ -112,7 +112,7 @@ async function coverData(url: string | null): Promise<string | null> {
 }
 
 /**
- * A Discover listing's card: the cover square on the left (or a generated one), and the song card on
+ * An Explore listing's card: the cover square on the left (or a generated one), and the song card on
  * the right, like the game's: eyebrow, title in Anton, artist, license, and "free to download and keep"
  * for Creative Commons, CC0 and public-domain songs.
  */

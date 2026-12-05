@@ -2,7 +2,7 @@ import { LayoutGrid, List, Search, SlidersHorizontal } from "lucide-react";
 import { Loading, SkeletonBlock, SkeletonLine } from "@/components/skeleton";
 
 /**
- * Discover while its listings load: the browser's own chrome (type switch, filter bar), drawn as it will
+ * Explore while its listings load: the browser's own chrome (type switch, filter bar), drawn as it will
  * be but inert, with skeletons where the data goes: the tab counts, the result line and a page of cards.
  * Mirrors DiscoverBrowser's markup and spacing; keep the two in step.
  */
@@ -14,7 +14,7 @@ const tab = "eyebrow inline-flex h-9 shrink-0 items-center rounded-none border-b
 
 export default function DiscoverSkeleton() {
   return (
-    <Loading label="Loading Discover…">
+    <Loading label="Loading Explore…">
       <div>
         <div className="flex items-center gap-3 border-b border-white/10 pb-3">
           <span className="keycap hidden min-w-0 px-2 sm:inline-flex">◀</span>

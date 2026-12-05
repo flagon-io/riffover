@@ -34,7 +34,7 @@ async function open(): Promise<Db> {
   if (env.isProd()) throw new Error("DATABASE_URL is not set. See web/.env.example.");
 
   const { PGlite } = await import("@electric-sql/pglite");
-  // pg_trgm backs Discover search's typo tolerance (drizzle/0002_discover_search.sql creates it).
+  // pg_trgm backs Explore search's typo tolerance (drizzle/0002_discover_search.sql creates it).
   const { pg_trgm } = await import("@electric-sql/pglite/contrib/pg_trgm");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");

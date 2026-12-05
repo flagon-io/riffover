@@ -12,7 +12,7 @@ export const GET = route(async ({ request, url }) => {
   const fp = segment(request, "leaderboards");
   if (!isFingerprint(fp)) return error(404, "Not Found");
   const info = await rankedInfo(fp);
-  if (!info) return error(404, "That chart has no leaderboard (it isn't a catalog song or an approved Discover upload).");
+  if (!info) return error(404, "That chart has no leaderboard (it isn't a catalog song or an approved Explore upload).");
   const params = new URL(request.url).searchParams;
   const friends = params.get("scope") === "friends";
   const caller = friends ? await authenticate(request) : null;

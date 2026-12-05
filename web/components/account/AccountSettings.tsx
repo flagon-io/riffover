@@ -422,7 +422,7 @@ export function DeleteAccount({ username }: { username: string }) {
     <Section title="Delete account" tone="danger">
       <p className="max-w-2xl text-sm leading-relaxed text-white/70">
         Deletes your account, profile, follows, uploaded scores and their replays, and signs out every browser and game install. Songs and charts you shared that are
-        already on Discover stay up under the license you chose. This can&apos;t be undone.
+        already on Explore stay up under the license you chose. This can&apos;t be undone.
       </p>
       {!open ? (
         <SubmitButton type="button" variant="danger" onClick={() => setOpen(true)}>

@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Eyebrow } from "./ui";
 
-/** Form pieces for the account and Discover pages, in the site's dark style. Inputs are 16px so phones don't zoom. */
+/** Form pieces for the account and Explore pages, in the site's dark style. Inputs are 16px so phones don't zoom. */
 
 export const inputClass =
   "cut-sm block h-12 w-full border border-white/15 bg-black/40 px-4 text-base text-white placeholder:text-white/35 transition-colors hover:border-white/30 focus:border-amber focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber aria-[invalid=true]:border-lane-red";

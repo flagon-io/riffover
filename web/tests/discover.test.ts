@@ -56,7 +56,7 @@ function listing(id: string, extra: Partial<Listing> = {}): Listing {
   };
 }
 
-/** Filters the way Discover does, from filter key -> picked options. */
+/** Filters the way Explore does, from filter key -> picked options. */
 const filterListings = (items: Parameters<typeof applyState>[0], values: Record<string, string[]>, q = "") => applyState(items, { q, values });
 
 describe("catalog.json", () => {
@@ -105,7 +105,7 @@ describe("catalog.json", () => {
   });
 });
 
-describe("discover listings", () => {
+describe("explore listings", () => {
   const c = parseCatalog(catalogJson([song("zeta", { artist: "Zed" }), song("alpha", { artist: "Abe" })]))!;
   const official = c.songs.map((s) => fromCatalog(s, c.base));
   const community = [
@@ -115,12 +115,12 @@ describe("discover listings", () => {
 
   it("builds listing pages, covers, sizes and deep links", () => {
     const a = official.find((i) => i.id === "alpha")!;
-    expect(a.href).toBe("/discover/songs/alpha");
+    expect(a.href).toBe("/explore/songs/alpha");
     expect(a.coverUrl).toBe("https://cdn.riffover.com/songs/alpha/cover.png");
     expect(a.totalSize).toBe(3_716_839 + 3_641_062 + 53_346 + 78_124);
     expect(a.charter).toBe("Frets on Fire pack");
     expect(a.deepLink).toBe("riffover://song/alpha");
-    expect(community[0].href).toBe("/discover/11111111-1111-4111-8111-111111111111");
+    expect(community[0].href).toBe("/explore/11111111-1111-4111-8111-111111111111");
     expect(community[0].deepLink).toBe("riffover://community/11111111-1111-4111-8111-111111111111");
   });
 

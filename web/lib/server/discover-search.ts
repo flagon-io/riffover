@@ -20,9 +20,9 @@ import { listApproved } from "./submissions";
 import { communityHasAudio } from "@/lib/discover/listings";
 
 /**
- * Search for Riffover's official source (the API at api.riffover.com/discover and the website's Discover
+ * Search for Riffover's official source (the API at api.riffover.com/explore and the website's Explore
  * page): Postgres full-text search plus pg_trgm similarity, over a small table (discover_song) that mirrors
- * the two things Discover lists, catalog.json and approved community uploads.
+ * the two things Explore lists, catalog.json and approved community uploads.
  *
  * Why a table and not search in memory: one query ranks, filters and pages both kinds together, the
  * typo tolerance is pg_trgm's (no hand-rolled fuzzy matching), and every serverless instance sees the same
@@ -250,7 +250,7 @@ export type BrowseRow = { id: string; title: string; items: Hit[] };
 
 const ROW_SIZE = 25;
 
-/** /browse: Discover's front page, for players with a guitar in hand. Empty rows are left out. */
+/** /browse: Explore's front page, for players with a guitar in hand. Empty rows are left out. */
 export async function browse(): Promise<BrowseRow[]> {
   await ensureIndex();
   const db = await getDb();
@@ -277,7 +277,7 @@ export async function browse(): Promise<BrowseRow[]> {
   return rows.filter((r) => r.items.length > 0);
 }
 
-/** For the website's Discover search box: the keys ("official:<id>", "community:<id>") of what matches, best first. */
+/** For the website's Explore search box: the keys ("official:<id>", "community:<id>") of what matches, best first. */
 export async function searchKeys(q: string, limit = 200): Promise<string[]> {
   const { hits } = await searchSongs({ q, artist: "", title: "", part: null, difficulty: null, minSec: null, maxSec: null, delivers: null, sort: "relevance", offset: 0, limit });
   return hits.map((h) => h.key);

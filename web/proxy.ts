@@ -16,6 +16,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Account-only areas. Not /discover/upload: signed out, it still shows the sharing rules.
+  // Account-only areas. Not /explore/upload: signed out, it still shows the sharing rules.
   matcher: ["/account/:path*", "/settings/:path*", "/admin/:path*"],
 };

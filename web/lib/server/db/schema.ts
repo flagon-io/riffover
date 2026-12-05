@@ -3,7 +3,7 @@ import { bigint, boolean, customType, index, integer, jsonb, pgTable, primaryKey
 
 /*
  * Tables for accounts (Better Auth core + username, two-factor and database rate limiting) and the
- * Discover's community uploads. TypeScript keys are the field names Better Auth uses; the columns are
+ * Explore's community uploads. TypeScript keys are the field names Better Auth uses; the columns are
  * snake_case. After changing this file: `npm run db:generate` writes a migration into ./drizzle.
  */
 
@@ -135,7 +135,7 @@ export const rateLimit = pgTable("rate_limit", {
 });
 
 /**
- * A song package someone uploaded to Discover.
+ * A song package someone uploaded to Explore.
  * uploading → (finalize checks every file) → pending → approved | rejected.
  * Nothing is public until an admin approves it.
  */
@@ -195,7 +195,7 @@ export const submissionFile = pgTable(
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 
 /**
- * Discover's search index: one row per song the official source lists (catalog songs and approved
+ * Explore's search index: one row per song the official source lists (catalog songs and approved
  * community uploads), rebuilt from those two by lib/server/discover-search.ts whenever either changes. It's
  * a cache, never the record: dropping every row only means the next search rebuilds it.
  *
@@ -328,14 +328,14 @@ export const chart = pgTable("chart", {
 });
 
 /**
- * Chart parts with leaderboards: catalog songs and approved Discover uploads, by fingerprint. Rows come from
+ * Chart parts with leaderboards: catalog songs and approved Explore uploads, by fingerprint. Rows come from
  * lib/scores/ranked-charts.json (made from the published charts by tools/fingerprints) or an admin.
  */
 export const rankedChart = pgTable(
   "ranked_chart",
   {
     fingerprint: text("fingerprint").primaryKey(),
-    /** "official:<catalog id>" or "community:<listing id>", as Discover ids songs. */
+    /** "official:<catalog id>" or "community:<listing id>", as Explore ids songs. */
     songRef: text("song_ref").notNull(),
     title: text("title").notNull(),
     artist: text("artist").notNull(),

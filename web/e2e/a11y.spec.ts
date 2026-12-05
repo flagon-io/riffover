@@ -14,8 +14,8 @@ const pages = [
   "/download",
   "/download/thanks",
   "/changelog",
-  "/discover",
-  "/discover/upload",
+  "/explore",
+  "/explore/upload",
   "/content-policy",
   "/docs",
   "/shop",
@@ -61,9 +61,9 @@ for (const path of pages) {
   });
 }
 
-test("a Discover song page has no accessibility violations", async ({ page }) => {
-  await page.goto("/discover", { waitUntil: "networkidle" });
-  const song = page.locator('a[href^="/discover/songs/"]').first();
+test("an Explore song page has no accessibility violations", async ({ page }) => {
+  await page.goto("/explore", { waitUntil: "networkidle" });
+  const song = page.locator('a[href^="/explore/songs/"]').first();
   test.skip((await song.count()) === 0, "No catalog songs reachable from this build");
   await page.goto((await song.getAttribute("href"))!, { waitUntil: "networkidle" });
   await check(page);

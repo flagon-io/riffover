@@ -9,7 +9,7 @@ export const features = [
   {
     color: lanes.red,
     title: "Studio learns in one listen",
-    body: "Open STUDIO with a song playing, open NEW CHART and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. Coming next: RECORD, which turns what you play over a song into your own chart, and a chart editor.",
+    body: "Open STUDIO with a song playing, open CREATE and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it. Coming next: RECORD, which turns what you play over a song into your own chart, and a chart editor.",
   },
   {
     color: lanes.yellow,
@@ -33,13 +33,13 @@ export const features = [
   },
   {
     color: lanes.green,
-    title: "Discover",
+    title: "Explore",
     body: "Browse free songs with hand-made charts that play right inside Riffover, and charts other players shared, from every source you've added. Playing something already? GET CHART in STUDIO finds charts made for that exact recording, no typing needed, so it works with just a guitar in your hands.",
   },
   {
     color: lanes.yellow,
     title: "Bring your charts",
-    body: "Already have community charts? Point Riffover at your songs folder (song.ini with notes.chart or notes.mid, or .sng files) and they join your setlist. Add any song source you like to Discover: the protocol is open, and Riffover doesn't pick for you.",
+    body: "Already have community charts? Point Riffover at your songs folder (song.ini with notes.chart or notes.mid, or .sng files) and they join your setlist. Add any song source you like to Explore: the protocol is open, and Riffover doesn't pick for you.",
   },
   {
     color: lanes.red,
@@ -71,7 +71,7 @@ export const steps = [
   {
     kicker: "Studio",
     title: "Play a song. Riffover listens.",
-    body: "Play any song on your PC, in whatever app you use, then open NEW CHART in STUDIO and choose AUTO CHART. Riffover listens to it once, finds the beat, every hit and the shape of the melody, and writes a chart: the notes for guitar and for drums, at four difficulties.",
+    body: "Play any song on your PC, in whatever app you use, then open CREATE in STUDIO and choose AUTO CHART. Riffover listens to it once, finds the beat, every hit and the shape of the melody, and writes a chart: the notes for guitar and for drums, at four difficulties.",
     points: [
       "Takes one play-through: let the song run to the end",
       "The audio stays on your PC and is thrown away once the chart is built",
@@ -142,8 +142,8 @@ export const faqs: Faq[] = [
     a: "Not even close, and we'd rather you knew before you download. Riffover is pre-alpha. What's out now are unstable development builds, cut straight from the work in progress with nobody testing them by hand first. That's earlier than early access. Expect bugs, missing features and things that change between builds. They're unsigned, so Windows SmartScreen may warn you (choose More info, then Run anyway). The installed version updates itself from the main menu, and your songs, scores and settings stay put.",
   },
   {
-    q: "What are PLAY, STUDIO and DISCOVER?",
-    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open NEW CHART and choose AUTO CHART; or GET CHART when a source already has one for that recording. It's also the only screen that shows what your music app is playing. Coming to STUDIO next: RECORD, where you play over any song and Riffover writes down what you play as your own chart, keeping every take as a version (and lining up notes you played a little off, if you ask), plus a chart editor for your mouse or guitar. DISCOVER is charts other people made: free songs that play right in Riffover, and community charts from every source you've added.",
+    q: "What are PLAY, STUDIO and EXPLORE?",
+    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open CREATE and choose AUTO CHART; or GET CHART when a source already has one for that recording. It's also the only screen that shows what your music app is playing. Coming to STUDIO next: RECORD, where you play over any song and Riffover writes down what you play as your own chart, keeping every take as a version (and lining up notes you played a little off, if you ask), plus a chart editor for your mouse or guitar. EXPLORE is charts other people made: free songs that play right in Riffover, and community charts from every source you've added.",
   },
   {
     q: "Will it run on my PC?",
@@ -151,7 +151,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Which music apps work?",
-    a: "Riffover plays along with whatever's playing on Windows. It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, open NEW CHART and choose AUTO CHART.",
+    a: "Riffover plays along with whatever's playing on Windows. It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, open CREATE and choose AUTO CHART.",
   },
   {
     q: "Is Riffover affiliated with any music service?",
@@ -163,7 +163,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Do I need an account?",
-    a: "Not to play. Learning songs, playing them, getting songs and charts from Discover and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends to follow, verified scores on the leaderboards, and sharing songs and charts on Discover. To put your runs on the boards, sign the game in with a code in Settings, under ACCOUNT. It uploads a replay of each run, and our server judges it again. There's no multiplayer yet.",
+    a: "Not to play. Learning songs, playing them, getting songs and charts from Explore and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends to follow, verified scores on the leaderboards, and sharing songs and charts on Explore. To put your runs on the boards, sign the game in with a code in Settings, under ACCOUNT. It uploads a replay of each run, and our server judges it again. There's no multiplayer yet.",
   },
   {
     q: "Why does it pause my song?",
@@ -183,11 +183,11 @@ export const faqs: Faq[] = [
   },
   {
     q: "Are the charts as good as hand-made ones?",
-    a: "Not yet, and we'd rather be upfront about it. Generated charts nail the rhythm and follow the melody's shape, but they don't always pick out the guitar part in a dense mix. They get better every build, and every chart records which version of the charter made it, so Riffover can tell you when re-learning a song would give you a better one. You don't have to generate your own, either: GET CHART and Discover in the game find charts other players shared or hand-tuned, and community charts from your songs folder play too.",
+    a: "Not yet, and we'd rather be upfront about it. Generated charts nail the rhythm and follow the melody's shape, but they don't always pick out the guitar part in a dense mix. They get better every build, and every chart records which version of the charter made it, so Riffover can tell you when re-learning a song would give you a better one. You don't have to generate your own, either: GET CHART and Explore in the game find charts other players shared or hand-tuned, and community charts from your songs folder play too.",
   },
   {
     q: "Can I get a chart without learning the song?",
-    a: "Yes. While a song plays in your music app, STUDIO shows GET CHART when any of your sources has a chart for that exact recording: pick it and play. DISCOVER browses everything your sources list, with the guitar alone (no typing). Charts other players share on riffover.com show up there once they're reviewed.",
+    a: "Yes. While a song plays in your music app, STUDIO shows GET CHART when any of your sources has a chart for that exact recording: pick it and play. EXPLORE browses everything your sources list, with the guitar alone (no typing). Charts other players share on riffover.com show up there once they're reviewed.",
   },
   {
     q: "Can I use charts I already have?",
@@ -199,7 +199,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "What happens if Riffover's servers go down?",
-    a: "You keep playing. No account is needed to play and there's no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Replays for the leaderboards wait on your PC and upload later. Online parts like Discover say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
+    a: "You keep playing. No account is needed to play and there's no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Replays for the leaderboards wait on your PC and upload later. Online parts like Explore say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
   },
   {
     q: "Can I fail a song?",
@@ -211,6 +211,6 @@ export const faqs: Faq[] = [
   },
   {
     q: "Mac? Linux? Phones?",
-    a: "Windows is the only build today. The aim is every system: macOS and Linux are planned, and phones and tablets after them. Playing community charts and Discover songs is the portable part: the game itself already runs anywhere Godot does. Learning a song from whatever's playing is the part that needs each system's media controls and audio capture, and today that's built for Windows only.",
+    a: "Windows is the only build today. The aim is every system: macOS and Linux are planned, and phones and tablets after them. Playing community charts and Explore songs is the portable part: the game itself already runs anywhere Godot does. Learning a song from whatever's playing is the part that needs each system's media controls and audio capture, and today that's built for Windows only.",
   },
 ];

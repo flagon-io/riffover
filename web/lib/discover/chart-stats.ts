@@ -20,7 +20,7 @@ export type Instrument = (typeof INSTRUMENTS)[number];
 /** Note counts per part and difficulty: { guitar: { easy: 212, expert: 701 } }. Only parts and difficulties with notes appear. */
 export type ChartParts = Partial<Record<Instrument, Partial<Record<Difficulty, number>>>>;
 
-/** The chart file formats Discover takes. */
+/** The chart file formats Explore takes. */
 export type ChartFormat = "mid" | "chart";
 
 /**

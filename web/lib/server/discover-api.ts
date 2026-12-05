@@ -3,7 +3,7 @@ import { site } from "@/lib/site";
 import { hit } from "./rate-limit";
 
 /**
- * Shared plumbing for Riffover's official source (app/api/discover/*, the source protocol in
+ * Shared plumbing for Riffover's official source (app/api/explore/*, the source protocol in
  * docs/search-protocol.md): open CORS for GET (from route()), Cache-Control, and a per-address rate limit
  * in the database-backed limiter the uploads use. The protocol's own conventions win over the REST API's
  * where they differ: camelCase Song fields and { items, next } bodies, because every source answers in
@@ -42,7 +42,7 @@ type Ctx = { request: Request; params: URLSearchParams; site: string };
 /** A GET handler for a source endpoint: rate-limited, cacheable JSON, CORS from route(). */
 export function sourceRoute(cache: string, handler: (ctx: Ctx) => Promise<Response | Record<string, unknown>>) {
   return route(async ({ request }) => {
-    const limit = await hit(`discover:${clientAddress(request)}`, RATE_LIMIT.max, RATE_LIMIT.windowSec).catch(() => ({ ok: true as const }));
+    const limit = await hit(`explore:${clientAddress(request)}`, RATE_LIMIT.max, RATE_LIMIT.windowSec).catch(() => ({ ok: true as const }));
     if (!limit.ok) {
       return error(429, `Too many requests. Try again in ${limit.retryAfterSec} seconds.`, { headers: { "retry-after": String(limit.retryAfterSec) } });
     }

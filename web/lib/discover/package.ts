@@ -1,8 +1,8 @@
 import * as z from "zod";
 
 /**
- * What a Discover upload is: a song in the rhythm-game community's formats (a song folder's files, a .sng
- * or a zipped song folder; docs/discover-uploads.md), plus the attribution that has to travel with it.
+ * What an Explore upload is: a song in the rhythm-game community's formats (a song folder's files, a .sng
+ * or a zipped song folder; docs/explore-uploads.md), plus the attribution that has to travel with it.
  * Shared by the upload form and the server, which reads every file again.
  */
 

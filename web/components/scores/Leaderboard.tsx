@@ -20,7 +20,7 @@ import ReportButton from "./ReportButton";
 import Avatar from "@/components/settings/Avatar";
 
 /**
- * A song's leaderboards on its Discover page: one board per ranked part (instrument and difficulty), each
+ * A song's leaderboards on its Explore page: one board per ranked part (instrument and difficulty), each
  * player's best verified score. Every filter lives in the URL (?part=guitar.expert&controller=guitar&sort=accuracy
  * &scope=friends), so a view can be shared and the page stays server-rendered.
  */
@@ -68,7 +68,7 @@ export async function SongLeaderboard({ songRef, base, searchParams }: { songRef
     return (
       <Section>
         <p className="max-w-2xl text-white/60">
-          This chart doesn&apos;t have a leaderboard yet. Boards are for catalog songs and approved Discover charts the server can re-judge; see{" "}
+          This chart doesn&apos;t have a leaderboard yet. Boards are for catalog songs and approved Explore charts the server can re-judge; see{" "}
           <Link href="/docs/accounts-and-scores" className="text-amber underline-offset-4 hover:underline">
             how verified scores work
           </Link>

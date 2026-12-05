@@ -7,7 +7,7 @@ import { apiUrl, json, methodNotAllowed, preflight, route } from "@/lib/api";
  */
 const resources = (request: Request): Record<string, string> => ({
   // Riffover's official source (docs/search-protocol.md): the manifest, then /songs, /match, /suggest, /browse.
-  discover_url: apiUrl(request, "/discover"),
+  explore_url: apiUrl(request, "/explore"),
   // Accounts and verified scores (docs/accounts-and-scores.md).
   device_authorizations_url: apiUrl(request, "/devices/authorizations"),
   device_tokens_url: apiUrl(request, "/devices/tokens"),

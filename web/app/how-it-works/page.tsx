@@ -21,7 +21,7 @@ export default function HowItWorks() {
         links={[
           { href: "/features", title: "Features", line: "Guitar or drums, four difficulties, Surge and real guitar controllers." },
           { href: "/faq", title: "FAQ", line: "Which music apps work, what happens to your audio, and latency." },
-          { href: "/docs/creating-content", title: "Make a chart", line: "Make songs and charts of your own and share them on Discover." },
+          { href: "/docs/creating-content", title: "Make a chart", line: "Make songs and charts of your own and share them on Explore." },
         ]}
       />
       <Closer />

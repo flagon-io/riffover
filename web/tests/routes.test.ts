@@ -4,7 +4,7 @@ import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { POST as review } from "@/app/admin/submissions/[id]/review/route";
-import { GET as download } from "@/app/discover/[id]/files/[role]/route";
+import { GET as download } from "@/app/explore/[id]/files/[role]/route";
 import { POST as finalize } from "@/app/uploads/[id]/finalize/route";
 import { GET as localGet, PUT as localPut } from "@/app/uploads/local/route";
 import { POST as start } from "@/app/uploads/route";
@@ -194,8 +194,8 @@ describe("uploads", () => {
     expect((await listApproved()).some((l) => l.id === id)).toBe(false);
 
     // Pending files are private: not for visitors, fine for the uploader.
-    expect((await download(request(`/discover/${id}/files/song`, { origin: null }), params({ id, role: "song" }))).status).toBe(404);
-    const own = await download(request(`/discover/${id}/files/song`, { jar, origin: null }), params({ id, role: "song" }));
+    expect((await download(request(`/explore/${id}/files/song`, { origin: null }), params({ id, role: "song" }))).status).toBe(404);
+    const own = await download(request(`/explore/${id}/files/song`, { jar, origin: null }), params({ id, role: "song" }));
     expect(own.status).toBe(302);
     const fetched = await localGet(new Request(new URL(own.headers.get("location")!, "http://localhost:3100")));
     expect(new Uint8Array(await fetched.arrayBuffer())).toEqual(song);
@@ -228,7 +228,7 @@ describe("uploads", () => {
     expect(l.files.map((f) => [f.role, f.format])).toEqual([["chart", "chart"], ["ini", "ini"]]);
     // Chart only: the length comes from song.ini.
     expect(l.durationSec).toBe(184);
-    const own = await download(request(`/discover/${id}/files/chart`, { jar, origin: null }), params({ id, role: "chart" }));
+    const own = await download(request(`/explore/${id}/files/chart`, { jar, origin: null }), params({ id, role: "chart" }));
     // The download keeps the community name.
     const token = new URL(own.headers.get("location")!, "http://localhost").searchParams.get("token")!;
     expect(Buffer.from(token.split(".")[0], "base64url").toString()).toContain('"f":"notes.chart"');
@@ -311,7 +311,7 @@ describe("review", () => {
     const ok = await review(request(`/admin/submissions/${id}/review`, { body: { action: "approve" }, jar: admin.jar }), params({ id }));
     expect(ok.status).toBe(200);
     expect((await listApproved()).find((l) => l.id === id)?.uploader).toBe("henry-up");
-    expect((await download(request(`/discover/${id}/files/chart`, { origin: null }), params({ id, role: "chart" }))).status).toBe(302);
+    expect((await download(request(`/explore/${id}/files/chart`, { origin: null }), params({ id, role: "chart" }))).status).toBe(302);
 
     const rejected = await review(request(`/admin/submissions/${id}/review`, { body: { action: "reject", reason: "Credit line is missing the year." }, jar: admin.jar }), params({ id }));
     expect(rejected.status).toBe(200);

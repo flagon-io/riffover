@@ -4,7 +4,7 @@ import { LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
-import { searchDiscover } from "@/app/discover/actions";
+import { searchDiscover } from "@/app/explore/actions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/shadcn/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/shadcn/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/shadcn/toggle-group";
@@ -57,7 +57,7 @@ function useWide() {
 }
 
 /**
- * Discover, in the game's console language: a type switch (ALL · SONGS · CHARTS), one filter bar
+ * Explore, in the game's console language: a type switch (ALL · SONGS · CHARTS), one filter bar
  * (search, Filters, sort, view), removable chips, and the filter panel, all driven by the filter config
  * (lib/discover/filters.ts). Every choice lives in the address via history.replaceState, so any view
  * can be shared and the back button isn't flooded.
@@ -217,7 +217,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
           >
             <SheetHeader className="border-b border-white/10 px-6 pt-6 pb-4">
               <p className="eyebrow text-[11px] text-amber">
-                Discover · {results.length} {results.length === 1 ? "listing" : "listings"}
+                Explore · {results.length} {results.length === 1 ? "listing" : "listings"}
               </p>
               <SheetTitle className="font-display text-4xl leading-none font-normal text-white uppercase">Filters</SheetTitle>
               <SheetDescription className="text-sm text-white/60">Pick any number; the list updates as you go.</SheetDescription>

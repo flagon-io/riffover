@@ -8,7 +8,7 @@ export const metadata = pageMetadata({
   path: "/content-policy",
   title: "Content policy",
   description:
-    "What can be shared on Riffover Discover: charts for any song, and songs with audio only when the music is your own or openly licensed. How review works and how to ask for a takedown.",
+    "What can be shared on Riffover Explore: charts for any song, and songs with audio only when the music is your own or openly licensed. How review works and how to ask for a takedown.",
 });
 
 /** The split the whole policy hangs on: charts are welcome for any song; audio only when it's yours or openly licensed. */
@@ -67,7 +67,7 @@ export default function ContentPolicy() {
   return (
     <section className="relative overflow-hidden bg-ink px-5 pt-24 pb-24 sm:pt-32">
       <div className="relative mx-auto max-w-4xl">
-        <p className="eyebrow text-amber">Discover · Sharing songs and charts</p>
+        <p className="eyebrow text-amber">Explore · Sharing songs and charts</p>
         <h1 className="mt-3 font-display text-5xl leading-[0.95] uppercase sm:text-7xl">Content policy</h1>
         <p className="mt-6 max-w-3xl border-t border-white/10 pt-6 text-lg text-white/75">
           Charts are welcome for any song. Audio is only for music you own or music that&apos;s openly licensed. Riffover only distributes audio that its
@@ -108,7 +108,7 @@ export default function ContentPolicy() {
             <p className="eyebrow text-hot">Rights holders</p>
             <h2 className="mt-2 font-display text-3xl uppercase">Takedown requests</h2>
             <p className="mt-4 leading-relaxed text-white/80">
-              If something on Discover uses your work without permission, email{" "}
+              If something on Explore uses your work without permission, email{" "}
               <a href={`mailto:${site.contentEmail}`} className="font-bold text-amber underline underline-offset-4 hover:decoration-2">
                 {site.contentEmail}
               </a>{" "}
@@ -118,8 +118,8 @@ export default function ContentPolicy() {
           </article>
         </div>
         <p className="mt-14">
-          <Link href="/discover" className="eyebrow text-[12px] text-amber hover:text-amber-hot">
-            ← Discover
+          <Link href="/explore" className="eyebrow text-[12px] text-amber hover:text-amber-hot">
+            ← Explore
           </Link>
         </p>
       </div>

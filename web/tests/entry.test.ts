@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { GET as entry } from "@/app/discover/[id]/entry/route";
+import { GET as entry } from "@/app/explore/[id]/entry/route";
 import { POST as finalize } from "@/app/uploads/[id]/finalize/route";
 import { GET as localGet, PUT as localPut } from "@/app/uploads/local/route";
 import { POST as start } from "@/app/uploads/route";
@@ -60,7 +60,7 @@ const setStatus = async (id: string, status: "approved" | "rejected" | "pending"
   await db.update(submission).set({ status }).where(eq(submission.id, id));
 };
 
-const get = (id: string) => entry(new Request(`http://localhost:3100/discover/${id}/entry`), params({ id }));
+const get = (id: string) => entry(new Request(`http://localhost:3100/explore/${id}/entry`), params({ id }));
 
 describe("community entry route", () => {
   it("answers an approved upload as a source-protocol Song with working signed URLs", async () => {
@@ -80,7 +80,7 @@ describe("community entry route", () => {
     const body = (await res.json()) as SourceSong;
     expect(body).toMatchObject({ id, title: "Open Song", artist: "Free Band", charter: "charter", durationSec: 4 });
     expect(body.license).toMatchObject({ id: "CC-BY-SA-4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/", credit: "\"Open Song\" by Free Band, CC BY-SA 4.0." });
-    expect(body.recording).toBe(`http://localhost:3100/discover/${id}`);
+    expect(body.recording).toBe(`http://localhost:3100/explore/${id}`);
     const chartFile = body.files.find((f) => f.role === "chart")!;
     expect(chartFile).toMatchObject({ format: "mid", size: chart.length, sha256: sha256Hex(chart) });
     expect(body.files.find((f) => f.role === "song")).toMatchObject({ format: "ogg", size: song.length, sha256: sha256Hex(song) });

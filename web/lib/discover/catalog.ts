@@ -1,6 +1,6 @@
 /**
  * The game's free song catalog, catalog.json on cdn.riffover.com (written by tools/catalog/publish.py,
- * read by game/src/Catalog/CatalogIndex.cs). The site lists it on Discover next to approved
+ * read by game/src/Catalog/CatalogIndex.cs). The site lists it on Explore next to approved
  * community uploads. Everything here reads the file defensively: a song with an unsafe id or without the
  * files the game needs is dropped, and optional fields (chart provenance, difficulties, a source link)
  * are only used when they're there and make sense.

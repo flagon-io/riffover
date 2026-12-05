@@ -45,7 +45,7 @@ export function ListingBody({ item }: { item: MarketItem }) {
         data={[
           musicRecording(item),
           breadcrumbs([
-            { name: "Discover", path: "/discover" },
+            { name: "Explore", path: "/explore" },
             { name: item.title, path: item.href },
           ]),
         ]}

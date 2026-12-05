@@ -39,7 +39,7 @@ export default function LeaderboardsPage({ searchParams }: { searchParams: Promi
         <p className="eyebrow text-[11px] text-amber">Verified scores</p>
         <h1 className="mt-2 font-display text-5xl leading-[0.95] uppercase sm:text-7xl">Leaderboards</h1>
         <p className="mt-4 max-w-2xl text-white/70">
-          Every score here was re-judged by our server from the run&apos;s inputs, never taken on the game&apos;s word. Each song&apos;s board is on its Discover page.{" "}
+          Every score here was re-judged by our server from the run&apos;s inputs, never taken on the game&apos;s word. Each song&apos;s board is on its Explore page.{" "}
           <Link href="/docs/accounts-and-scores" className="text-amber underline decoration-amber/50 underline-offset-4 hover:decoration-amber">
             How it works
           </Link>{" "}

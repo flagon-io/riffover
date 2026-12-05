@@ -101,7 +101,7 @@ const isoDuration = (sec: number) => {
 };
 
 /**
- * A Discover listing as a MusicRecording, only when the facts are real: a named artist and a license link.
+ * An Explore listing as a MusicRecording, only when the facts are real: a named artist and a license link.
  * A listing missing either gets no recording node (null) rather than a guessed one.
  */
 export function musicRecording(item: MarketItem): Thing | null {
