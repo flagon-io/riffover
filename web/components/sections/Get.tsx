@@ -4,12 +4,14 @@ import DownloadPicker, { type OsInfo } from "@/components/sections/DownloadPicke
 import { formatBuildDate, formatSize, getDevBuild } from "@/lib/builds";
 import { latest } from "@/lib/changelog";
 import { requirements } from "@/lib/content";
+import { paymentsEnabled } from "@/lib/server/payments";
 import { site } from "@/lib/site";
 
-export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
+/** What each system can download right now, from the newest dev build. Also used by the thank-you page. */
+export async function downloadSystems(): Promise<OsInfo[]> {
   const { builds } = site.downloads;
   const dev = await getDevBuild();
-  const systems: OsInfo[] = [
+  return [
     {
       id: "windows",
       name: "Windows",
@@ -71,12 +73,15 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
       options: [],
     },
   ];
+}
 
+export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
+  const systems = await downloadSystems();
   return (
     <section id="get" className="relative overflow-hidden bg-night px-5 py-24 sm:py-32">
       <SectionHeading as={as} eyebrow="Pre-alpha dev builds" title="Get Riffover" />
       <p className="reveal mx-auto mt-5 max-w-2xl text-center text-lg text-white/65">
-        Start a song in your music app and play along. No account needed to play, and no song packs to buy.
+        Start a song in your music app and play along. Pay what you want, even nothing. No account needed to play, and no song packs to buy.
       </p>
 
       <div className="reveal mx-auto mt-10 max-w-3xl cut-xl border-2 border-hot/70 bg-[repeating-linear-gradient(135deg,rgb(255_46_136/0.14)_0_14px,rgb(255_46_136/0.06)_14px_28px)] p-6 text-center sm:p-8">
@@ -92,7 +97,8 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
         <DownloadPicker
           systems={systems}
           headingLevel={subheading(as)}
-          icons={{ windows: <WindowsIcon />, macos: <LaptopIcon />, linux: <TerminalIcon /> }}
+          pay={paymentsEnabled()}
+          icons={downloadIcons}
           aside={
             <Link href="/changelog" className="flex items-center gap-2 px-2 text-xs font-bold uppercase tracking-[0.12em] text-white/55 transition-colors hover:text-white">
               <span className="size-1.5 rounded-full bg-amber" />v{latest.version}
@@ -128,6 +134,8 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
     </section>
   );
 }
+
+export const downloadIcons = { windows: <WindowsIcon />, macos: <LaptopIcon />, linux: <TerminalIcon /> };
 
 const iconProps = {
   viewBox: "0 0 48 48",

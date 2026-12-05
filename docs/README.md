@@ -20,6 +20,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 - [Architecture](architecture.md): how the game is put together.
 - [REST API](api.md): the API at api.riffover.com.
 - [Accounts and Discover uploads](discover-uploads.md): how the website's accounts, uploads (community song folders, .sng and zipped song folders), review, listings and Open in Riffover links work, and how to run them. Not published on the site.
+- [Pay what you want](payments.md): the download page's price picker and Stripe Checkout, what happens with no key, and how to set Stripe up. Not published on the site.
 
 ## Publishing a doc on the website
 

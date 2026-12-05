@@ -25,6 +25,10 @@ export default function Privacy() {
           heading: "Signed-in devices",
           note: "To be written: signing the game in creates a device session named after the device (for example \"Riffover on Windows\"), with when it was last used and an approximate city and country taken from our host's request headers (no precise location and no IP address is stored with it). You can sign out any device, or all others, from Settings. The game stores its sign-in in the operating system's protected storage.",
         },
+        {
+          heading: "Payments",
+          note: "To be written: if you pay on the download page, Stripe runs the checkout page and handles your card. We never see or store card details. Stripe shares the payment with us (amount, time, and the email and country you gave it) for our records, receipts, refunds and taxes. Paying doesn't create an account or link to one.",
+        },
         { heading: "How it's used", note: "To be written: running accounts and Discover, security, and product emails for those who opt in." },
         { heading: "Site analytics", note: "To be written: the site counts page views and visits with Vercel Web Analytics, which uses no cookies and doesn't identify individual visitors." },
         { heading: "Who it's shared with", note: "To be written: the service providers that host the site, its database and its file storage." },

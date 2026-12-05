@@ -15,6 +15,7 @@ export default function Terms() {
         { heading: "Your account", note: "To be written: eligibility, keeping your account secure, and closing an account." },
         { heading: "Content you upload", note: "To be written: what you may upload, the licenses involved, and how the content policy and review apply." },
         { heading: "Takedowns and removal", note: "To be written: how infringement reports are handled and when content or accounts may be removed." },
+        { heading: "Paying for Riffover", note: "To be written: paying on the download page is optional, you pick the amount (including nothing), and it supports development without unlocking anything. Stripe processes payments and sends the receipt. How to ask for a refund." },
         { heading: "The game and the site", note: "To be written: the status of pre-release software and the site's services." },
         { heading: "Changes to these terms", note: "To be written: how changes are announced." },
       ]}

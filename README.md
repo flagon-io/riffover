@@ -217,6 +217,7 @@ npm run build
 
 - Copy (features, steps, FAQ, requirements) lives in `web/lib/content.ts`, the changelog in `web/lib/changelog.ts`, and the shop's gear list in `web/lib/shop.ts`.
 - The download page reads the newest development build's `latest.json` from GitHub (`web/lib/builds.ts`, cached for a minute), so new builds show up without a deploy. Until a build exists it shows "builds on the way".
+- **Pay what you want:** the download page has a price slider ($10 suggested, down to $0) that pays through Stripe Checkout. It's optional: with no `STRIPE_SECRET_KEY` the page offers the free download only. The amounts live in `web/lib/support.ts`; setup is in [docs/payments.md](docs/payments.md).
 - The hero and gameplay scenes are a real-time three.js stage in `web/components/stage/`. It loads after the page is interactive, pauses when it's offscreen, and shows a single still frame for visitors who prefer reduced motion.
 
 **Deploys:** the site's Vercel project (team `flagon`) builds `web/` on every push. Pushes to `main` go to production at [www.riffover.com](https://www.riffover.com) (the bare riffover.com and the riftover.com typo domain redirect there; the typo redirect is a Cloudflare rule, not Vercel); other branches get preview URLs, which sit behind Vercel Authentication. DNS is in Cloudflare: keep the records pointing at Vercel DNS-only (grey cloud) so Vercel can issue and renew the certificate.

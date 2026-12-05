@@ -66,6 +66,23 @@ export const env = {
     accessKeyId: () => required("S3_ACCESS_KEY_ID"),
     secretAccessKey: () => required("S3_SECRET_ACCESS_KEY"),
   },
+  payments: {
+    /**
+     * A Stripe secret or restricted key (sk_… or rk_…; a restricted key with Checkout Sessions write is
+     * enough). Unset or malformed: paying is switched off, and the download page offers the free download only.
+     */
+    stripeKey: () => {
+      const v = optional("STRIPE_SECRET_KEY");
+      return v && /^(sk|rk)_(test|live)_[A-Za-z0-9]+$/.test(v) ? v : undefined;
+    },
+    /** Optional: the Stripe product payments are booked against (prod_…), so they group and carry its tax code. */
+    productId: () => {
+      const v = optional("STRIPE_PRODUCT_ID");
+      return v && /^prod_[A-Za-z0-9]+$/.test(v) ? v : undefined;
+    },
+    /** "1" asks Stripe Tax to add sales tax and VAT at checkout. Only once Stripe Tax is set up on the account. */
+    automaticTax: () => optional("STRIPE_AUTOMATIC_TAX") === "1",
+  },
   /**
    * Hook for later: a public origin that serves approved Discover files (a CDN in front of a public copy).
    * Unset (today): the bucket is private and every download goes through a short-lived presigned URL.

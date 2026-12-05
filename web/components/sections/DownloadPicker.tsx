@@ -1,6 +1,8 @@
 "use client";
 
 import { type ReactNode, useState, useSyncExternalStore } from "react";
+import PayWhatYouWant from "@/components/sections/PayWhatYouWant";
+import { formatDollars, support } from "@/lib/support";
 
 export type Os = "windows" | "macos" | "linux";
 
@@ -44,17 +46,23 @@ export default function DownloadPicker({
   icons,
   aside,
   headingLevel: Title = "h3",
+  pay = false,
 }: {
   systems: OsInfo[];
   icons: Record<Os, ReactNode>;
   aside?: ReactNode;
   headingLevel?: "h2" | "h3";
+  /** Paying is switched on (a Stripe key is set): show the price picker. Off, every download is a plain link. */
+  pay?: boolean;
 }) {
   // The server can't know your OS: it renders Windows, and the client swaps in its guess on hydration.
   const detected = useSyncExternalStore(noop, detect, () => null);
   const [chosen, setChosen] = useState<Os | null>(null);
   const os = chosen ?? detected ?? "windows";
   const current = systems.find((s) => s.id === os) ?? systems[0];
+  const [amount, setAmount] = useState<number>(support.suggested);
+  // Only offer a price when there's something to download right now.
+  const priced = pay && current.supported && current.options.some((o) => o.primary && o.href);
 
   return (
     <div className="mx-auto max-w-3xl overflow-hidden cut-xl border border-white/12 bg-panel/70">
@@ -85,11 +93,21 @@ export default function DownloadPicker({
 
       <div role="tabpanel" className="px-5 py-10 text-center sm:px-10">
         <Title className="text-3xl font-bold tracking-tight">Riffover for {current.name}</Title>
-        <p className="mx-auto mt-2 max-w-md text-sm text-white/55">{current.note}</p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-white/60">{current.note}</p>
+        {priced && <PayWhatYouWant amount={amount} onChange={setAmount} />}
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           {current.supported ? (
             current.options.map((o) =>
-              o.href ? (
+              priced && o.primary && amount > 0 ? (
+                // A plain form, so paying works without JavaScript too. Stripe's page takes the card; the
+                // thank-you page has the download.
+                <form key={o.label} method="post" action="/download/checkout" className="w-full sm:w-auto">
+                  <input type="hidden" name="amount" value={amount} />
+                  <button type="submit" className={`${button} btn-primary`}>
+                    Pay {formatDollars(amount)} and download
+                  </button>
+                </form>
+              ) : o.href ? (
                 <a
                   key={o.label}
                   href={o.href}
