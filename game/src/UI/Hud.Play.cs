@@ -346,16 +346,18 @@ public partial class Hud
         _scoreHud = Group(root);
         Place(_scoreHud, hud, Control.LayoutPreset.TopRight, new Vector2(-32, 26), growLeft: true);
 
-        // Hit feedback above the frets, and streak banners higher up.
-        _judge = Brand.Text("", Brand.Display, 40, Colors.White, HorizontalAlignment.Center);
-        Brand.Shadow(_judge, 10);
-        Place(_play, _judge, Control.LayoutPreset.Center, new Vector2(0, 40), center: true);
-        _judgeSub = Brand.Text("", Brand.MonoTracked, 12, Brand.Dim, HorizontalAlignment.Center);
+        // Hit feedback sits in the gutter beside the highway, just above the strike line, and streak
+        // banners above the far end of the highway: neither ever covers a note on its way down.
+        // ProcessPlay positions them every frame from where the stage says the highway is.
+        _judge = Brand.Text("", Brand.Display, 30, Colors.White);
+        Brand.Shadow(_judge, 8);
+        Place(_play, _judge, Control.LayoutPreset.TopLeft, Vector2.Zero);
+        _judgeSub = Brand.Text("", Brand.MonoTracked, 11, Brand.Dim);
         Brand.Shadow(_judgeSub, 6);
-        Place(_play, _judgeSub, Control.LayoutPreset.Center, new Vector2(0, 76), center: true);
-        _banner = Brand.Text("", Brand.Display, 54, Brand.AmberHot, HorizontalAlignment.Center);
+        Place(_play, _judgeSub, Control.LayoutPreset.TopLeft, Vector2.Zero);
+        _banner = Brand.Text("", Brand.Display, 44, Brand.AmberHot, HorizontalAlignment.Center);
         Brand.Shadow(_banner, 12);
-        Place(_play, _banner, Control.LayoutPreset.Center, new Vector2(0, -150), center: true);
+        Place(_play, _banner, Control.LayoutPreset.TopLeft, Vector2.Zero);
     }
 
     private void ApplyPlay()
@@ -389,15 +391,18 @@ public partial class Hud
         _progress.QueueRedraw();
         _multiplier.QueueRedraw();
 
-        // Judgement: pops in, rises a little, fades over half a second.
+        var (judgeAt, bannerCenter) = FeedbackSpots();
+
+        // Judgement: a quick pop beside the strike line, a small drift up, gone in about half a second.
         var jt = (float)(_clock - _judgeAt);
-        var ja = Math.Clamp(1f - (jt - 0.25f) / 0.3f, 0f, 1f);
-        var pop = 1.25f - 0.25f * Math.Clamp(jt / 0.08f, 0f, 1f);
-        _judge.PivotOffset = _judge.Size / 2;
+        var ja = Math.Clamp(1f - (jt - 0.22f) / 0.25f, 0f, 1f);
+        var pop = 1.18f - 0.18f * Math.Clamp(jt / 0.07f, 0f, 1f);
+        _judge.PivotOffset = new Vector2(0, _judge.Size.Y / 2);
         _judge.Scale = new Vector2(pop, pop);
         _judge.Modulate = new Color(1, 1, 1, ja);
-        _judgeSub.Modulate = new Color(1, 1, 1, ja);
-        _judge.Position = new Vector2(_judge.Position.X, _judge.GetParentAreaSize().Y / 2 + 40 - _judge.Size.Y / 2 - jt * 24f);
+        _judgeSub.Modulate = new Color(1, 1, 1, ja * 0.9f);
+        _judge.Position = judgeAt - new Vector2(0, _judge.Size.Y / 2 + jt * 14f);
+        _judgeSub.Position = new Vector2(judgeAt.X + 2, _judge.Position.Y + _judge.Size.Y - 4);
 
         var bt = (float)(_clock - _bannerAt);
         var ba = Math.Clamp(Math.Min(bt / 0.12f, 1f - (bt - 1.4f) / 0.4f), 0f, 1f);
@@ -405,6 +410,36 @@ public partial class Hud
         _banner.PivotOffset = _banner.Size / 2;
         _banner.Scale = new Vector2(bs, bs);
         _banner.Modulate = new Color(1, 1, 1, ba);
+        _banner.Position = bannerCenter - _banner.Size / 2;
+    }
+
+    /// <summary>
+    /// Where hit feedback goes: the left end of the judgement's line (vertically centered) and the
+    /// banner's center. The judgement uses the gutter right of the highway, a little above the strike
+    /// line, where the highway is narrower than at the line itself; if that gutter can't fit it (a
+    /// narrow window), it goes above the highway's far end with the banner. Without a highway on
+    /// screen yet, both fall back to the old centered spots.
+    /// </summary>
+    private (Vector2 Judge, Vector2 Banner) FeedbackSpots()
+    {
+        var area = _play.GetRect().Size;
+        if (!_m.HighwayKnown)
+        {
+            return (new Vector2(area.X / 2 + 140, area.Y / 2 + 40), new Vector2(area.X / 2, area.Y / 2 - 150));
+        }
+
+        var bannerY = Math.Max(_m.HighwayFar.Y - 18 - _banner.Size.Y / 2, 64 + _banner.Size.Y / 2);
+        var banner = new Vector2(_m.HighwayFar.X, bannerY);
+
+        var judgeY = _m.StrikeRight.Y - 80;
+        var judgeX = _m.StrikeRight.X + 40;
+        var widest = Math.Max(_judge.Size.X * 1.2f, 190);
+        if (judgeX + widest > area.X - 24)
+        {
+            return (new Vector2(_m.HighwayFar.X - _judge.Size.X / 2, bannerY + _banner.Size.Y / 2 + 4 + _judge.Size.Y / 2), banner);
+        }
+
+        return (new Vector2(judgeX, judgeY), banner);
     }
 
     // --- Results -------------------------------------------------------------------

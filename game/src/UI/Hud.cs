@@ -219,6 +219,10 @@ public sealed class HudModel
     public double SongTime;
     public double SongDuration;
 
+    // The highway on screen (see StageScene.HighwayOnScreen), so hit feedback stays off the notes.
+    public bool HighwayKnown;
+    public Vector2 StrikeLeft, StrikeRight, HighwayFar;
+
     // Hit feedback: a new serial restarts the popup animation.
     public string JudgeText = "";
     public string JudgeSub = "";

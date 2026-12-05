@@ -140,6 +140,7 @@ public partial class Main
         m.SongTime = Math.Max(0, SongTimeAt(now));
         m.SongDuration = _songSnap.DurationSec;
         m.SongProgress = _songSnap.DurationSec > 0 ? m.SongTime / _songSnap.DurationSec : 0;
+        m.HighwayKnown = _stage.HighwayOnScreen(out m.StrikeLeft, out m.StrikeRight, out m.HighwayFar);
         m.JudgeText = _judgeText;
         m.JudgeSub = _judgeSub;
         m.JudgeColor = _judgeColor;

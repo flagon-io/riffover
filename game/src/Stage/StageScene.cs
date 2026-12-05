@@ -277,6 +277,33 @@ public partial class StageScene : Node3D
         fill.Rotation = new Vector3(Mathf.DegToRad(-20), Mathf.DegToRad(180), 0);
     }
 
+    /// <summary>
+    /// Where the highway sits on screen, in HUD (canvas) coordinates: both ends of the strike line,
+    /// and the middle of the far end where notes start to show. Hit feedback and banners are placed
+    /// from these so they never cover a note that's on its way.
+    /// </summary>
+    public bool HighwayOnScreen(out Vector2 strikeLeft, out Vector2 strikeRight, out Vector2 farCenter)
+    {
+        strikeLeft = strikeRight = farCenter = default;
+        if (_camera == null || !_camera.IsInsideTree())
+        {
+            return false;
+        }
+
+        var l = new Vector3(-BoardW / 2, DeckY, StrikeZ);
+        var r = new Vector3(BoardW / 2, DeckY, StrikeZ);
+        var f = new Vector3(0, DeckY, FarZ + 4);
+        if (_camera.IsPositionBehind(l) || _camera.IsPositionBehind(r) || _camera.IsPositionBehind(f))
+        {
+            return false;
+        }
+
+        strikeLeft = _camera.UnprojectPosition(l);
+        strikeRight = _camera.UnprojectPosition(r);
+        farCenter = _camera.UnprojectPosition(f);
+        return true;
+    }
+
     private void BuildCamera()
     {
         _camera = new Camera3D { Fov = 48, Near = 0.1f, Far = 90f, Current = true };
