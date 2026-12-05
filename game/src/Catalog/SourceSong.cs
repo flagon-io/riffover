@@ -28,6 +28,13 @@ public sealed record SourceLicense
     [JsonPropertyName("credit")] public string Credit { get; init; } = "";
 }
 
+/// <summary>Players' votes on a listing (thumbs up and down), for sources that count them.</summary>
+public sealed record SourceRating
+{
+    [JsonPropertyName("up")] public int Up { get; init; }
+    [JsonPropertyName("down")] public int Down { get; init; }
+}
+
 /// <summary>
 /// A song as a source describes it: the "Song" object of the source protocol (docs/search-protocol.md).
 /// Riffover's own website is the first source: GET /explore/&lt;id&gt;/entry answers with an approved
@@ -62,6 +69,9 @@ public sealed record SourceSong
 
     [JsonPropertyName("cover")] public string? Cover { get; init; }
     [JsonPropertyName("updatedAt")] public string? UpdatedAt { get; init; }
+
+    /// <summary>Players' votes on this listing, when the source counts them (Riffover's own does).</summary>
+    [JsonPropertyName("rating")] public SourceRating? Rating { get; init; }
 
     private static readonly Regex SafeId = new("^[A-Za-z0-9_-]{1,64}$", RegexOptions.CultureInvariant);
 

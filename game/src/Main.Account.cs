@@ -131,6 +131,11 @@ public partial class Main
                 }, ct);
             }
         }
+
+        if (_shot == null)
+        {
+            TickRatings();
+        }
     }
 
     /// <summary>The status line, recomputed once a second (it counts files on disk).</summary>

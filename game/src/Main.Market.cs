@@ -807,9 +807,10 @@ public partial class Main
         var o = Chosen(item);
         var r = o.Result;
         var more = item.Offers.Count > 1 ? $" +{item.Offers.Count - 1}" : "";
+        var rated = RatingLabel(r) is { Length: > 0 } stars ? $"  ·  {stars}" : "";
         var by = match
-            ? $"{o.SourceName}  ·  {(r.Song.Charter is { } c ? $"by {c}" : "charter unknown")}  ·  {(OriginLabel(r) is { Length: > 0 } og ? og.ToLowerInvariant() : "origin unknown")}"
-            : $"{o.SourceName}{more}  ·  {LicenseLabel(r)}";
+            ? $"{o.SourceName}  ·  {(r.Song.Charter is { } c ? $"by {c}" : "charter unknown")}  ·  {(OriginLabel(r) is { Length: > 0 } og ? og.ToLowerInvariant() : "origin unknown")}{rated}"
+            : $"{o.SourceName}{more}  ·  {LicenseLabel(r)}{rated}";
         var tags = r.PartNames.Select(p => p.ToUpperInvariant()).ToList();
         if (match && DifficultyLetters(r) is { Length: > 0 } diffs)
         {
@@ -826,6 +827,13 @@ public partial class Main
         var stat = r.Kind == ResultKind.ChartOnly ? FormatTime(r.DurationSec) : SongInstall.FormatSize(r.TotalSize);
         return new MarketRow(r.Title, r.Artist, by, tags.ToArray(), state, stat);
     }
+
+    /// <summary>"94% ▲ · 210" from the source's vote counts, or "".</summary>
+    private static string RatingLabel(SourceResult r) => r.Song.Rating is { } v ? Online.Ratings.Label(v.Up, v.Down) : "";
+
+    /// <summary>Best rated first (by the Wilson lower bound on the thumbs-up share); ties keep Riffover's own first, then source order.</summary>
+    private static List<Offer> BestRatedFirst(IEnumerable<Offer> offers) =>
+        offers.OrderByDescending(o => o.Result.Song.Rating is { } v ? Online.Ratings.Rank(v.Up, v.Down) : 0).ThenByDescending(o => o.Official).ToList();
 
     private static MarketRow SuggestionRow(string s) => new(s, "", "Suggestion", new[] { "SEARCH FOR THIS" }, "", "");
 
@@ -849,6 +857,7 @@ public partial class Main
             ("SOURCE", item.Offers.Count > 1 ? $"{o.SourceName} ({item.Offers.ToList().IndexOf(o) + 1} of {item.Offers.Count})" : o.SourceName),
             ("LICENSE", LicenseLabel(r)),
             ("CHART BY", $"{r.Song.Charter ?? "unknown"}{(OriginLabel(r) is { Length: > 0 } og ? $" · {og.ToLowerInvariant()}" : "")}"),
+            ("RATING", RatingLabel(r) is { Length: > 0 } rating ? $"{rating} {(r.Song.Rating!.Up + r.Song.Rating.Down == 1 ? "rating" : "ratings")}" : o.Official ? "No ratings yet" : "Not rated on this source"),
             ("LENGTH", r.DurationSec > 0 ? FormatTime(r.DurationSec) : "unknown"),
             ("DOWNLOAD", SongInstall.FormatSize(r.TotalSize)),
             ("STATUS", busy is { } b ? b[0] + b[1..].ToLowerInvariant() : installed ? "In your setlist" : "Not downloaded"),

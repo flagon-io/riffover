@@ -310,7 +310,7 @@ public partial class Main
 
                 _phase = Phase.Cue;
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "results" or "drums" or "drums-pro" or "extras" or "lanes":
+            case "intro" or "playing" or "surge" or "paused" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_chart != null && !_chart.Has(Player1.Part.Instrument))
                 {
@@ -388,12 +388,19 @@ public partial class Main
 
                 _phase = _shot switch { "intro" => Phase.Intro, "paused" => Phase.Paused, _ => Phase.Playing };
                 _clicksPlayed = 3;
-                if (_shot == "results")
+                if (_shot is "results" or "results-rate")
                 {
                     _phase = Phase.Results;
                     _timingFixMs = 35;
                     _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, "Encore!", 4, 184_250, 91, 412, 452, 87, 301,
                         "New best! (was 160,900)", true, false, "YOU HIT 34 MS LATE ON AVERAGE");
+                    if (_shot == "results-rate")
+                    {
+                        // A finished run of a free song, signed in, rated good.
+                        _rateRef = "official:shot-song";
+                        _myVotes[_rateRef] = Online.Vote.Up;
+                        _menuSel[Phase.Results] = "rate-up";
+                    }
                 }
 
                 break;

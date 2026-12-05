@@ -1412,7 +1412,9 @@ public partial class Main : Node
             : record.VersionBest && previousBest != null
             ? $"{(previousOnVersion == null ? "First score" : "New best")}{onVersion}! Your best on the song: {previousBest.Score:N0}{(previousBest.Version is { } bv ? $" on version {bv}" : "")}"
             : previousBest != null ? $"Best on {Chart.DisplayName(MyPart.Difficulty)}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%{(previousBest.Version is { } bv2 && bv2 != version ? $" (version {bv2})" : "")}" : "";
+        var replaySource = _replayRec?.Replay.Source;
         FinishReplay(failed ? "failed" : abandoned ? "quit" : "completed", failed ? failedAt : SongTimeAt(Now));
+        OfferRating(!abandoned && !failed ? replaySource : null); // only a finished run can rate its chart
         var stars = _judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
 
         // Timing advice: the trimmed mean of how early/late the hits were.

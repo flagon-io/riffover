@@ -50,6 +50,7 @@
     <Compile Include="../../src/Online/AccountClient.cs" Link="Linked/Online/AccountClient.cs" />
     <Compile Include="../../src/Online/ReplayUploader.cs" Link="Linked/Online/ReplayUploader.cs" />
     <Compile Include="../../src/Online/QrCode.cs" Link="Linked/Online/QrCode.cs" />
+    <Compile Include="../../src/Online/Ratings.cs" Link="Linked/Online/Ratings.cs" />
     <Compile Include="../../src/Game/Graphics.cs" Link="Linked/Graphics.cs" />
     <Compile Include="../../src/Stage/CrowdModel.cs" Link="Linked/CrowdModel.cs" />
     <!-- The C# learn pass (port of tools/learn), engine-free by design. -->

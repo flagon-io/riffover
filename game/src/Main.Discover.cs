@@ -402,7 +402,7 @@ public partial class Main
         }
 
         EnterMarket();
-        _marketMatch = (snap, offers);
+        _marketMatch = (snap, BestRatedFirst(offers)); // picking between charts of one song: the best rated first
         _marketTabId = TabMatch;
     }
 }

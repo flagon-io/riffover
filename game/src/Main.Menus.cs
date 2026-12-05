@@ -518,6 +518,8 @@ public partial class Main
             list.Add(new MenuEntry("part", new MenuItem("CHANGE PART", "", "Same song, another instrument or difficulty."),
                 () => EnterPartSelect(played, Phase.Results)));
         }
+
+        list.AddRange(RatingEntries());
         var snap = _bridge.Current;
         if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == _songKey)
         {
