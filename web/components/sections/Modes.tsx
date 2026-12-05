@@ -3,8 +3,8 @@ import { SectionHeading } from "@/components/ui";
 import { lanes } from "@/lib/site";
 
 /*
- * The home page's three modes, as the game's main menu has them: PLAY (songs Riffover knows), STUDIO (charts for
- * songs it doesn't know yet) and EXPLORE (charts other people made). STUDIO's red is the recording light. Copy stays
+ * The three modes, as the game's main menu has them: PLAY (songs Riffover knows), STUDIO (charts for songs it
+ * doesn't know yet, kept as versions) and EXPLORE (finding and managing songs). STUDIO's red is the recording light. Copy stays
  * in step with the FAQ's "What are PLAY, STUDIO and EXPLORE?" in lib/content.ts.
  */
 const modes = [
@@ -22,16 +22,20 @@ const modes = [
     name: "Studio",
     title: "Songs it doesn't know yet",
     body: "Play any song in your music app, then open CREATE in STUDIO and choose AUTO CHART: Riffover listens once and charts it for guitar and drums. Or GET CHART when a source already has one for that recording.",
-    points: ["The only screen that shows what your music app is playing", "The audio stays on your PC and is gone once the chart is built"],
-    soon: "Coming next: RECORD, where you play over any song and it writes your own chart. Every auto chart and take is kept as a version: pick the one you play, delete the rest, and publish the one you like to Explore. Then a chart editor for your mouse or guitar.",
+    points: [
+      "Every chart you make is kept as a version: pick the one you play, delete the rest",
+      "Scores are kept per version, and the song's best says which one it was set on",
+      "The audio stays on your PC and is gone once the chart is built",
+    ],
+    soon: "Coming next: RECORD, where you play over any song and it writes your own chart, PUBLISH, to share a version on Explore, and a chart editor for your mouse or guitar.",
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {
     color: lanes.blue,
     name: "Explore",
-    title: "Charts other people made",
-    body: "Free, openly licensed songs that play right inside Riffover, and community charts from every source you've added. Browse it with just a guitar.",
-    points: ["Every free song comes with a hand-made chart", "Add any source: the protocol is open"],
+    title: "Find and manage your songs",
+    body: "Free, openly licensed songs that play right inside Riffover, and charts from every source you've added, rated by the players who finished them. ON THIS PC lists everything Riffover keeps, biggest first, to clear space.",
+    points: ["Every free song comes with a hand-made chart", "Several charts for one song? The best rated comes first", "Add any source: the protocol is open"],
     soon: null,
     link: { href: "/explore", label: "Browse Explore" },
   },
