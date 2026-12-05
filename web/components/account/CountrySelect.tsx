@@ -73,7 +73,7 @@ export function CountrySelect({
                   }}
                   className="rounded-none data-[selected=true]:bg-amber data-[selected=true]:text-ink"
                 >
-                  <Check className={cn("size-4", c.code === value ? "opacity-100" : "opacity-0")} aria-hidden="true" />
+                  <Check className={cn("size-4 text-current", c.code === value ? "opacity-100" : "opacity-0")} aria-hidden="true" />
                   {c.name}
                 </CommandItem>
               ))}
