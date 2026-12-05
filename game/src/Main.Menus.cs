@@ -126,6 +126,7 @@ public partial class Main
     {
         _phase = Phase.Studio;
         _studioTool = null;
+        _studioLearn = false;
         _menuSel.Remove(Phase.Studio);
     }
 
@@ -140,49 +141,76 @@ public partial class Main
             return StudioToolMenu(open);
         }
 
+        if (_studioLearn)
+        {
+            return LearnMenu(snap);
+        }
+
+        // LEARN opens its page: what's playing, and START when you're ready. Nothing is listened to from here.
+        var list = new List<MenuEntry>
+        {
+            new("learn", new MenuItem("LEARN", Hint: LearnOverview), OpenLearnPage),
+        };
+
+        // What STUDIO is growing into: selectable, so each says what it will do, and choosing one opens its plan.
+        foreach (var tool in StudioSoon)
+        {
+            list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, Hint: tool.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool(tool.Id)));
+        }
+
+        list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
+        return list;
+    }
+
+    /// <summary>What LEARN does, for STUDIO's side card while the LEARN row is selected.</summary>
+    public const string LearnOverview =
+        "Play any song in your music app, then open LEARN: it shows what's playing, and nothing happens until you choose START. Riffover rewinds the song, listens once, and charts it for guitar and drums.";
+
+    /// <summary>STUDIO's LEARN page is open: the song the music app is playing, START, and GET CHART when a source has one.</summary>
+    private bool _studioLearn;
+
+    private void OpenLearnPage()
+    {
+        _studioLearn = true;
+        _menuSel.Remove(Phase.Studio);
+    }
+
+    /// <summary>LEARN's page. Learning starts only from START here, so it's always on purpose.</summary>
+    private List<MenuEntry> LearnMenu(MediaSnapshot snap)
+    {
         var list = new List<MenuEntry>();
         if (PinnedMissing)
         {
-            list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP", "",
-                $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
+            list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP",
+                Hint: $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
-        if (snap.HasTrack)
+        if (!snap.HasTrack)
         {
-            var learned = _learnedKeys.Contains(KeyOf(snap));
-            var song = $"{snap.Title} · {snap.Artist}";
-            var app = AppLabel(snap);
-            if (!snap.TimelineOk)
-            {
-                list.Add(new MenuEntry("learn", new MenuItem(learned ? "RE-LEARN" : "LEARN", song, $"{NoTimelineTitle(snap)}. {NoTimelineHint}", Enabled: false)));
-            }
-            else
-            {
-                list.Add(learned
-                    ? RelearnEntry(snap)
-                    : new MenuEntry("learn", new MenuItem("LEARN", song, $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {app}'s audio), then charts it."), () => LearnCurrent(snap)));
-            }
+            list.Add(new MenuEntry("start", new MenuItem("START", Hint: "Play any song in your music app and it shows up here, ready to learn.", Enabled: false)));
+        }
+        else if (!snap.TimelineOk)
+        {
+            list.Add(new MenuEntry("start", new MenuItem("START", Hint: $"{NoTimelineTitle(snap)}. {NoTimelineHint}", Enabled: false)));
+        }
+        else if (_learnedKeys.Contains(KeyOf(snap)))
+        {
+            list.Add(RelearnEntry(snap) with { Id = "start" });
         }
         else
         {
-            list.Add(new MenuEntry("learn", new MenuItem("LEARN", "",
-                "Play any song in your music app and it shows up here: Riffover listens to it once and charts it.", Enabled: false)));
+            list.Add(new MenuEntry("start", new MenuItem("START",
+                Hint: $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {AppLabel(snap)}'s audio), then charts it."), () => LearnCurrent(snap)));
         }
 
         // Charts on Discover for what's playing, when it isn't in the setlist yet (Main.Discover.cs). Never waits for the sources.
         if (snap.HasTrack && FindSong(snap) == null && MatchesFor(snap) is { Count: > 0 } matches)
         {
-            list.Add(new MenuEntry("getchart", new MenuItem("GET CHART", $"{matches.Count} ON DISCOVER",
-                matches.Count == 1
+            list.Add(new MenuEntry("getchart", new MenuItem("GET CHART", Badge: $"{matches.Count} ON DISCOVER",
+                Hint: matches.Count == 1
                     ? $"{matches[0].SourceName} has a chart for “{Short(snap.Title)}”{(matches[0].Result.Song.Charter is { } by ? $" by {by}" : "")}. Get it, then PLAY along with {AppLabel(snap)}."
                     : $"Your sources have {matches.Count} charts for “{Short(snap.Title)}”. Pick one, then PLAY along with {AppLabel(snap)}."),
                 () => GetChartForPlaying(snap)));
-        }
-
-        // What STUDIO is growing into: selectable, so each says what it will do, and choosing one says it's coming.
-        foreach (var tool in StudioSoon)
-        {
-            list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, Hint: tool.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool(tool.Id)));
         }
 
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
@@ -541,6 +569,9 @@ public partial class Main
             case Key.F5 when !echo && _phase == Phase.Market:
                 MarketAction(MarketActionChart);
                 return true;
+            case Key.F4 when !echo && _phase == Phase.Market:
+                OpenSourcesFromDiscover();
+                return true;
         }
 
         // Typing searches the setlist and DISCOVER.
@@ -825,6 +856,11 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
+                break;
+            case Phase.Studio when _studioLearn:
+                _crowd.MenuBack();
+                _studioLearn = false;
+                _menuSel[Phase.Studio] = "learn";
                 break;
             case Phase.Studio when _studioTool is { } tool:
                 _crowd.MenuBack();

@@ -34,7 +34,7 @@ public sealed class SourceClient : IDisposable
     private readonly string _userAgent;
 
     /// <summary>
-    /// Whether the system proxy may be a local address (Settings → SOURCES → LOCAL PROXY, off unless the player turns it
+    /// Whether the system proxy may be a local address (Settings → DISCOVER SOURCES → LOCAL PROXY, off unless the player turns it
     /// on). Read on every connection, so changing the setting applies at once.
     /// </summary>
     public Func<bool> AllowLocalProxy { get; init; } = () => false;
@@ -69,7 +69,7 @@ public sealed class SourceClient : IDisposable
             if (usable.Length == 0)
             {
                 throw new SourceException(proxy
-                    ? "your network's proxy is on a local address (to use it, turn on Settings → SOURCES → LOCAL PROXY)"
+                    ? "your network's proxy is on a local address (to use it, turn on Settings → DISCOVER SOURCES → LOCAL PROXY)"
                     : $"{ctx.DnsEndPoint.Host} is a private or local address");
             }
 

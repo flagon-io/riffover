@@ -55,7 +55,50 @@ public partial class Hud
         _studioList.Apply(m.Menu, m.MenuIndex);
         var page = m.StudioPage;
         _studioTitle.Text = page.Length > 0 ? page : "STUDIO";
-        _studioEyebrow.Text = page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
+        _studioEyebrow.Text = m.StudioLearn ? "STUDIO" : page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
+        var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
+        if (selected?.Badge == MenuItem.ComingSoon)
+        {
+            // A coming-soon tool or step: the card shows its plan.
+            _npEyebrow.Text = "COMING SOON";
+            _npTitle.Text = selected.Label;
+            _npArtist.Text = page.Length > 0 ? $"Part of {page}" : "Being built for STUDIO";
+            SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
+            _npHint.Text = selected.Hint;
+        }
+        else if (m.StudioLearn)
+        {
+            // LEARN's page: what the music app is playing (only here), and what START will do.
+            ApplyNowPlaying();
+            if (selected?.Label == "GET CHART")
+            {
+                _npHint.Text = selected.Hint;
+            }
+        }
+        else if (page.Length > 0)
+        {
+            // A tool page with BACK selected: the tool's own plan.
+            _npEyebrow.Text = "COMING SOON";
+            _npTitle.Text = page;
+            _npArtist.Text = m.StudioPageTagline;
+            SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
+            _npHint.Text = m.StudioPageHint;
+        }
+        else
+        {
+            // STUDIO's own menu: what LEARN does. What's playing stays on LEARN's page.
+            _npEyebrow.Text = "STUDIO";
+            _npTitle.Text = "LEARN";
+            _npArtist.Text = "Chart any song in one listen";
+            SetStatus(_npDot, _npStatus, "LISTENS ONLY WHEN YOU START", Brand.Green.Lightened(0.3f));
+            _npHint.Text = Riffover.Main.LearnOverview;
+        }
+    }
+
+    /// <summary>The side card as the music app's now playing, with what START (or RE-LEARN) will do.</summary>
+    private void ApplyNowPlaying()
+    {
+        var m = _m;
         var app = m.AppName.Length > 0 ? m.AppName : "your music app";
         var where = m.AppName.Length > 0 ? $" IN {m.AppName.ToUpperInvariant()}" : "";
         var red = new Color("ff8a95");
@@ -85,7 +128,7 @@ public partial class Hud
             else
             {
                 SetStatus(_npDot, _npStatus, "NOT LEARNED YET", Brand.AmberHot);
-                _npHint.Text = $"Choose LEARN: Riffover rewinds it and listens once, all the way through (only {app}'s audio), then builds the chart.";
+                _npHint.Text = $"Choose START: Riffover rewinds it and listens once, all the way through (only {app}'s audio), then builds the chart.";
             }
         }
         else
@@ -94,32 +137,7 @@ public partial class Hud
             _npTitle.Text = "Nothing playing";
             _npArtist.Text = "Start any song in your music app.";
             SetStatus(_npDot, _npStatus, "WAITING FOR A SONG", Brand.Faint);
-            _npHint.Text = "Play any song in your music app and it shows up here, ready to learn in one listen.";
-        }
-
-        var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
-        if (selected?.Label == "GET CHART")
-        {
-            // Say what it would get instead.
-            _npHint.Text = selected.Hint;
-        }
-        else if (page.Length > 0 && selected?.Badge != MenuItem.ComingSoon)
-        {
-            // A tool page with BACK selected: the tool's own plan.
-            _npEyebrow.Text = "COMING SOON";
-            _npTitle.Text = page;
-            _npArtist.Text = m.StudioPageTagline;
-            SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
-            _npHint.Text = m.StudioPageHint;
-        }
-        else if (selected?.Badge == MenuItem.ComingSoon)
-        {
-            // A coming-soon tool: the card shows its plan instead of the music app.
-            _npEyebrow.Text = "COMING SOON";
-            _npTitle.Text = selected.Label;
-            _npArtist.Text = page.Length > 0 ? $"Part of {page}" : "Being built for STUDIO";
-            SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
-            _npHint.Text = selected.Hint;
+            _npHint.Text = "Play any song in your music app and it shows up here. Choose START when you're ready.";
         }
     }
 }

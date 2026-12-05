@@ -10,7 +10,7 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// Settings → SOURCES: the sources Discover asks (docs/search-protocol.md). Riffover's own is preinstalled;
+/// Settings → DISCOVER SOURCES: the sources Discover asks (docs/search-protocol.md). Riffover's own is preinstalled;
 /// it can be turned off and back on, never removed. Others are added by typing or pasting their address
 /// (a local address here counts as explicitly local), or from a riffover://add-source link, which can't add
 /// local ones. Either way the source's manifest is read first and a confirm shows its name, description and
@@ -44,8 +44,20 @@ public partial class Main
         _settingsPage = SettingsPage.Main;
     }
 
+    /// <summary>The sources page was opened from DISCOVER (F4), so BACK returns there.</summary>
+    private bool _sourcesFromDiscover;
+
+    /// <summary>DISCOVER → F4: add or manage sources without a trip through Settings.</summary>
+    private void OpenSourcesFromDiscover()
+    {
+        _crowd.MenuConfirm();
+        EnterSourcesPage();
+        _sourcesFromDiscover = true;
+    }
+
     private void EnterSourcesPage()
     {
+        _sourcesFromDiscover = false;
         _phase = Phase.Settings;
         _settingsPage = SettingsPage.Sources;
         _menuSel.Remove(Phase.Settings);
@@ -58,8 +70,8 @@ public partial class Main
     private MenuEntry SourcesEntry()
     {
         var on = _settings.Sources.Count(s => s.Enabled);
-        return new MenuEntry("sources", new MenuItem("SOURCES", $"{on} ON",
-            "Where DISCOVER finds songs and charts. Riffover's own source comes with the game; add others by their address."), EnterSourcesPage);
+        return new MenuEntry("sources", new MenuItem("DISCOVER SOURCES", $"{on} ON",
+            "Where DISCOVER finds songs and charts. Riffover's own source comes with the game; add others by their address here, or press F4 in DISCOVER."), EnterSourcesPage);
     }
 
     private List<MenuEntry> SourcesMenu()
@@ -276,6 +288,12 @@ public partial class Main
 
         _settingsPage = SettingsPage.Main;
         _menuSel[Phase.Settings] = "sources";
+        if (_sourcesFromDiscover)
+        {
+            _sourcesFromDiscover = false;
+            _phase = Phase.Market;
+            _hub.RefreshBrowse();
+        }
     }
 
     /// <summary>Typing an address on the sources page. True when the key was used.</summary>

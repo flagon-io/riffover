@@ -630,7 +630,7 @@ public partial class Main : Node
         if (TickShot())
         {
             DriveStage(now);
-            UpdateHud(_shot is "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-getchart" ? _songSnap : snap);
+            UpdateHud(_shot is "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-learn" or "studio-getchart" ? _songSnap : snap);
             return;
         }
 
@@ -794,6 +794,7 @@ public partial class Main : Node
         EnterMenu(toast, sub);
         _phase = Phase.Studio;
         _studioTool = null;
+        _studioLearn = true;
         _menuSel.Remove(Phase.Studio);
     }
 
@@ -931,7 +932,7 @@ public partial class Main : Node
             }
             else if (now - _rewindAt > RewindGiveUpSec)
             {
-                EnterStudio($"Couldn't rewind “{_songSnap.Title}”", $"Restart it in {AppLabel(_songSnap)} from the beginning, then choose LEARN.");
+                EnterStudio($"Couldn't rewind “{_songSnap.Title}”", $"Restart it in {AppLabel(_songSnap)} from the beginning, then choose START.");
             }
 
             return;

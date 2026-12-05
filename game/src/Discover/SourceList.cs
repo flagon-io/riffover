@@ -29,7 +29,7 @@ public sealed class SourceConfig
     public string Key => SourceList.KeyOf(Url);
 }
 
-/// <summary>The player's sources: Riffover's preinstalled, plus any they add (Settings → SOURCES or a riffover://add-source link).</summary>
+/// <summary>The player's sources: Riffover's preinstalled, plus any they add (Settings → DISCOVER SOURCES or a riffover://add-source link).</summary>
 public static class SourceList
 {
     public const string OfficialUrl = "https://api.riffover.com/discover";

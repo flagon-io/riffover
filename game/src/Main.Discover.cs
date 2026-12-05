@@ -16,7 +16,7 @@ namespace Riffover;
 
 /// <summary>
 /// Discover's sources (docs/search-protocol.md): Riffover's own (preinstalled) and any the player adds in
-/// Settings → SOURCES or with a riffover://add-source link. <see cref="DiscoverHub"/> asks them all, each on
+/// Settings → DISCOVER SOURCES or with a riffover://add-source link. <see cref="DiscoverHub"/> asks them all, each on
 /// its own, so one that's down never breaks the rest (docs/works-without-riffover.md).
 ///
 /// Installing a result:
@@ -366,7 +366,7 @@ public partial class Main
             _matchTask = null;
         }
 
-        if (_phase != Phase.Studio || _matchTask != null || !snap.HasTrack || PlayingLocal || FindSong(snap) != null
+        if (_phase != Phase.Studio || !_studioLearn || _matchTask != null || !snap.HasTrack || PlayingLocal || FindSong(snap) != null
             || Now - _candidateSince < Math.Max(TrackSettleSec, MatchDebounceSec))
         {
             return;

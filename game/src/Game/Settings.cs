@@ -170,7 +170,7 @@ public sealed class Settings
     public GuitarBindings Guitar { get; set; } = new();
 
     /// <summary>
-    /// Discover's sources (Settings → SOURCES): Riffover's own, preinstalled (it can be turned off, and is
+    /// Discover's sources (Settings → DISCOVER SOURCES): Riffover's own, preinstalled (it can be turned off, and is
     /// always restorable), plus any the player added. Cleaned up on load by <see cref="SourceList.Sanitize"/>.
     /// </summary>
     public List<SourceConfig> Sources { get; set; } = SourceList.Defaults();
@@ -184,7 +184,7 @@ public sealed class Settings
     public bool? NoFail { get; set; }
 
     /// <summary>
-    /// Settings → SOURCES → LOCAL PROXY. Off (the default): Discover never connects to a local address, including a
+    /// Settings → DISCOVER SOURCES → LOCAL PROXY. Off (the default): Discover never connects to a local address, including a
     /// proxy on this PC or the network (office networks, VPN tools), so a source can't reach devices on your network.
     /// On, set by the player: Discover may connect to the system proxy even when it's local. Source links that point at
     /// local addresses stay blocked either way.

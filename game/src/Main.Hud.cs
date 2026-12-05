@@ -99,7 +99,8 @@ public partial class Main
         BuildControllerStatus(m, now);
         m.BuildBadge = BuildBadge;
         var tool = _phase == Phase.Studio ? _studioTool : null;
-        m.StudioPage = tool?.Label ?? "";
+        m.StudioPage = tool?.Label ?? (_phase == Phase.Studio && _studioLearn ? "LEARN" : "");
+        m.StudioLearn = _phase == Phase.Studio && _studioLearn;
         m.StudioPageTagline = tool?.Tagline ?? "";
         m.StudioPageHint = tool?.Hint ?? "";
         m.Screen = _phase switch
@@ -213,10 +214,10 @@ public partial class Main
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
             Phase.Market when OnCatalogTab => guitar
                 ? "Strum ▲▼ choose · Green download / play · Yellow/Blue tab · Start switch chart · Select delete · Red back"
-                : "↑↓ choose · ◀ ▶ tab · Enter download / play · F5 switch chart · Del delete · type to search · Esc back",
+                : "↑↓ choose · ◀ ▶ tab · Enter download / play · F5 switch chart · F4 add sources · Del delete · type to search · Esc back",
             Phase.Market => guitar
                 ? "Strum ▲▼ choose · Green get / play · Yellow/Blue row · Orange filter · Start switch source · Select delete · Red back"
-                : "↑↓ choose · ◀ ▶ row · Enter get / play · Tab filter · F5 switch source · Del delete · type to search · Esc back",
+                : "↑↓ choose · ◀ ▶ row · Enter get / play · Tab filter · F5 switch source · F4 add sources · Del delete · type to search · Esc back",
             Phase.Settings => guitar ? "Strum ▲▼ choose · Yellow/Blue change · Red back" : "↑↓ choose · ◀ ▶ change · Esc back",
             Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
             Phase.Results => "↑↓ choose · Enter select · Esc menu",
@@ -274,10 +275,10 @@ public partial class Main
                 : new[] { P("↑↓", "Difficulty"), P("Enter", "Start"), P("Esc", "Instrument") },
             Phase.Market when OnCatalogTab => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("green", "Get / Play"), P("start", "Switch chart"), P("select", "Delete"), P("red", "Back") }
-                : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("Del", "Delete"), P("Esc", "Back") },
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("F4", "Add sources"), P("Del", "Delete"), P("Esc", "Back") },
             Phase.Market => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Row"), P("green", "Get / Play"), P("orange", $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}"), P("start", "Source"), P("red", "Back") }
-                : new[] { P("↑↓", "Choose"), P("◀▶", "Row"), P("Enter", "Get / Play"), P("Tab", $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}"), P("F5", "Source"), P("Esc", "Back") },
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Row"), P("Enter", "Get / Play"), P("Tab", $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}"), P("F5", "Source"), P("F4", "Add sources"), P("Esc", "Back") },
             Phase.Settings => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },
