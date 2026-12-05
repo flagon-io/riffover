@@ -43,7 +43,7 @@ Write for GitHub first, and the site follows:
 
 - Link to other docs with relative paths (`[Chart format](chart-format.md#notes)`). On the site, links to published docs go to their pages; links to anything else in the repository (code, unpublished docs) go to GitHub.
 - Put images in [`images/`](images/) and link them relatively (`![…](images/chart-notes.svg)`), with alt text.
-- Code blocks are highlighted by language (` ```jsonc `, ` ```sh `…), and ` ```mermaid ` diagrams are drawn on both.
+- Code blocks are highlighted by language (` ```jsonc `, ` ```sh `…), and ` ```mermaid ` diagrams are drawn on both. After adding or editing a diagram, run `npm run diagrams` in `web/` and commit what it writes to `web/content/diagrams/`: the site serves those drawings, so a diagram shows at its final size as the page loads. The web tests fail until every diagram has one.
 - Heading anchors match GitHub's, so `#links` work in both places.
 
 The website's loader is [`web/lib/docs.ts`](../web/lib/docs.ts), and the pages are in [`web/app/docs/`](../web/app/docs/).

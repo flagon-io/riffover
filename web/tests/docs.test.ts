@@ -119,6 +119,16 @@ describe("renderMarkdown", () => {
     expect(r.hasDiagrams).toBe(true);
   });
 
+  it("serves every published diagram drawn ahead of time (run npm run diagrams after editing one)", async () => {
+    let figures = 0;
+    for (const d of listDocs()) {
+      const doc = await loadDoc(d.slug);
+      expect(doc?.hasDiagrams, `${d.file} has a diagram with no drawing in content/diagrams: run npm run diagrams`).toBe(false);
+      figures += (doc?.html.match(/<figure class="diagram"><svg /g) ?? []).length;
+    }
+    expect(figures).toBeGreaterThan(0);
+  });
+
   it("wraps tables so they can scroll", async () => {
     const r = await renderMarkdown("| a | b |\n| --- | --- |\n| 1 | 2 |\n", published);
     expect(r.html).toMatch(/<div class="table-wrap" tabindex="0"><table>/);

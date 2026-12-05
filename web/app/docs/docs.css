@@ -18,7 +18,7 @@
   margin-top: 0;
 }
 
-.doc-body :where(p, ul, ol, blockquote, .table-wrap, .code-block, pre.mermaid, img) {
+.doc-body :where(p, ul, ol, blockquote, .table-wrap, .code-block, pre.mermaid, figure.diagram, img) {
   margin-block: 1.25em;
 }
 
@@ -256,7 +256,18 @@
   min-width: 100%;
 }
 
-/* Diagrams: the source shows until the client draws it. */
+/* Diagrams: drawn ahead of time (figure.diagram, lib/diagrams.ts), or a not-yet-drawn one's source, shown
+   until the client draws it (pre.mermaid). */
+.doc-body figure.diagram {
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 12px 0 12px 0;
+  corner-shape: bevel;
+  background: #0a0710;
+  padding: 1.25rem;
+}
 .doc-body pre.mermaid {
   overflow-x: auto;
   border: 1px solid rgb(255 255 255 / 0.1);
@@ -291,7 +302,7 @@
   justify-content: center;
   white-space: normal;
 }
-.doc-body pre.mermaid svg {
+.doc-body :where(pre.mermaid, figure.diagram) svg {
   max-width: 100%;
   height: auto;
 }
@@ -403,7 +414,7 @@
 
 /* Browsers without corner-shape: the same silhouettes from clip-paths. */
 @supports not (corner-shape: bevel) {
-  .doc-body :where(.code-block, pre.mermaid, .table-wrap, img) {
+  .doc-body :where(.code-block, pre.mermaid, figure.diagram, .table-wrap, img) {
     border-radius: 0;
     clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
   }

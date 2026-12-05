@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import config from "@/lib/mermaid-config.json";
 
 /**
  * The bits of a doc that need the browser: copy buttons on code blocks, and diagrams (```mermaid in the
- * Markdown), which are drawn here so the diagram library loads only on pages that have one.
+ * Markdown) that have no drawing saved yet (lib/diagrams.ts), drawn here so the diagram library loads only when needed.
  */
 export default function DocEnhancer({ html, hasDiagrams }: { html: string; hasDiagrams: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -44,31 +45,7 @@ export default function DocEnhancer({ html, hasDiagrams }: { html: string; hasDi
     let cancelled = false;
     import("mermaid").then(({ default: mermaid }) => {
       if (cancelled) return;
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: "base",
-        fontFamily: "var(--font-instrument), ui-sans-serif, system-ui, sans-serif",
-        themeVariables: {
-          darkMode: true,
-          background: "#0d0a14",
-          primaryColor: "#1d1728",
-          primaryTextColor: "#ffffff",
-          primaryBorderColor: "#ffb22e",
-          secondaryColor: "#15111d",
-          tertiaryColor: "#15111d",
-          lineColor: "#a59fb3",
-          textColor: "#e8e6ec",
-          noteBkgColor: "#2a2033",
-          noteTextColor: "#ffffff",
-          noteBorderColor: "#ffb22e",
-          actorBkg: "#1d1728",
-          actorBorder: "#ffb22e",
-          actorTextColor: "#ffffff",
-          signalColor: "#e8e6ec",
-          signalTextColor: "#e8e6ec",
-          edgeLabelBackground: "#0d0a14",
-        },
-      });
+      mermaid.initialize(config as Parameters<typeof mermaid.initialize>[0]);
       const done = () => nodes.forEach((n) => n.removeAttribute("aria-busy"));
       mermaid
         .run({ nodes })

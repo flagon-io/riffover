@@ -14,6 +14,7 @@ import { unified } from "unified";
 import { visit } from "unist-util-visit";
 import { parse as parseYaml } from "yaml";
 import * as z from "zod";
+import { readDiagram } from "./diagrams";
 import { site } from "./site";
 
 /**
@@ -183,9 +184,12 @@ function el(tagName: string, properties: Element["properties"], children: Elemen
   return { type: "element", tagName, properties, children };
 }
 
-/** Diagrams: ```mermaid blocks become <pre class="mermaid"> for the client to draw (GitHub draws them itself). */
-function rehypeMermaid() {
-  return (tree: HastRoot) => {
+/**
+ * Diagrams: a ```mermaid block becomes its saved drawing (lib/diagrams.ts), or <pre class="mermaid"> for the
+ * client to draw when it has none yet. GitHub draws them itself.
+ */
+function rehypeMermaid(drawn: string[]) {
+  return () => (tree: HastRoot) => {
     visit(tree, "element", (node: Element) => {
       if (node.tagName !== "pre") return;
       const code = node.children[0];
@@ -193,7 +197,16 @@ function rehypeMermaid() {
       const cls = (code.properties.className as string[] | undefined) ?? [];
       if (!cls.includes("language-mermaid")) return;
       const source = hastToString(code).replace(/\n$/, "");
-      // Busy until the client draws it; the line count sizes the skeleton shown meanwhile.
+      const svg = readDiagram(source);
+      if (svg) {
+        // A placeholder, swapped for the SVG once the HTML is a string (it's trusted, drawn from our own docs).
+        drawn.push(svg);
+        node.tagName = "figure";
+        node.properties = { className: ["diagram"], dataDiagram: String(drawn.length - 1) };
+        node.children = [];
+        return;
+      }
+      // Not drawn yet: busy until the client draws it; the line count sizes the skeleton shown meanwhile.
       node.properties = { className: ["mermaid"], ariaBusy: "true", style: `--diagram-lines: ${source.split("\n").length}` };
       node.children = [{ type: "text", value: source }];
     });
@@ -256,6 +269,7 @@ function rehypeDocs(published: ReadonlySet<string>, out: { toc: TocEntry[]; head
 export async function renderMarkdown(source: string, published: ReadonlySet<string>) {
   const { body } = parseFrontmatter(source);
   const out = { toc: [] as TocEntry[], heading: "", hasDiagrams: false };
+  const drawn: string[] = [];
   const file = await unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -263,7 +277,7 @@ export async function renderMarkdown(source: string, published: ReadonlySet<stri
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)
     .use(rehypeSlug)
-    .use(rehypeMermaid)
+    .use(rehypeMermaid(drawn))
     .use(rehypeShiki, {
       theme: "vesper",
       // Vesper's comments are translucent gray, too faint on this background for AA contrast.
@@ -285,7 +299,8 @@ export async function renderMarkdown(source: string, published: ReadonlySet<stri
     .use(rehypeDocs(published, out))
     .use(rehypeStringify)
     .process(body);
-  return { html: String(file), ...out };
+  const html = String(file).replace(/<figure class="diagram" data-diagram="(\d+)"><\/figure>/g, (_, i: string) => `<figure class="diagram">${drawn[Number(i)]}</figure>`);
+  return { html, ...out };
 }
 
 /** One published doc, rendered. Null when there's no such published doc. */
