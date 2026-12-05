@@ -94,7 +94,7 @@ export default async function Footer() {
           </Link>
           <GemRow size={10} className="mt-5 flex w-fit" />
           <p className="mt-6 max-w-xs text-sm leading-relaxed text-white/70">
-            A free, open-source rhythm game for your computer. A game by{" "}
+            An open-source rhythm game for your computer. Pay what you want, even nothing. A game by{" "}
             <a href={site.company.url} rel="noopener" className="whitespace-nowrap font-semibold text-white underline decoration-amber/60 underline-offset-4 hover:decoration-amber">
               Flagon, Inc.
             </a>
