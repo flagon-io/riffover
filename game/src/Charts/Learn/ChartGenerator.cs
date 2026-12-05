@@ -55,6 +55,15 @@ public sealed class LearnAnalysis
     public double[] Envelope { get; init; } = Array.Empty<double>();
     public double EnvelopeRate { get; init; }
     public IReadOnlyList<DrumHit> DrumHits { get; init; } = Array.Empty<DrumHit>();
+
+    /// <summary>
+    /// Pitch-class profile (12 values, unit length) of what sounds just after each onset; all
+    /// zeros when silent. Tells repeated notes and repeated riffs apart from new ones.
+    /// </summary>
+    public double[][] Chroma { get; init; } = Array.Empty<double[]>();
+
+    /// <summary>Loudness of the harmonic (sustained) part in dB, one value per <see cref="EnvelopeRate"/> frame. Tells held notes from short ones.</summary>
+    public double[] Sustain { get; init; } = Array.Empty<double>();
 }
 
 /// <summary>
@@ -77,7 +86,7 @@ public static class ChartGenerator
     /// This charter's version (semver). Bump it whenever the notes it writes change, even
     /// slightly: charts made by an older version are offered a re-learn.
     /// </summary>
-    public const string GeneratorVersion = "1.2.0"; // 1.1.0: drum parts. 1.2.0: tuned against hand-made charts (tools/eval)
+    public const string GeneratorVersion = "1.3.0"; // 1.1.0: drum parts. 1.2.0: tuned against hand-made charts (tools/eval). 1.3.0: repeated riffs, holds, chords
 
     /// <summary>
     /// Analyze mono PCM (any sample rate; resampled to 22050 Hz) and build a chart. Throws
@@ -158,7 +167,10 @@ public static class ChartGenerator
         ct.ThrowIfCancellationRequested();
         double fmin = 440.0 * Math.Pow(2.0, (40 - 69) / 12.0); // note_to_hz("E2")
         var cqt = new ConstantQ(sr, OnsetHop, fmin, nBins: 60);
-        var pitches = cqt.PitchesAt(yHarm, onsetFrames, ct: ct);
+        var spectra = cqt.SpectraAt(yHarm, onsetFrames, ct: ct);
+        var pitches = cqt.PitchesFromSpectra(spectra);
+        var chroma = spectra.Select(ChartRules.ToChroma).ToArray();
+        var sustain = ChartRules.FrameLoudness(yHarm, OnsetHop);
         ct.ThrowIfCancellationRequested();
         // Drums from band-filtered energy of the full mix (see DrumCharter for why not HPSS).
         var drumHits = DrumCharter.Detect(y, sr);
@@ -174,6 +186,8 @@ public static class ChartGenerator
             Envelope = onsetEnv,
             EnvelopeRate = sr / OnsetHop,
             DrumHits = drumHits,
+            Chroma = chroma,
+            Sustain = sustain,
         };
     }
 
@@ -185,8 +199,9 @@ public static class ChartGenerator
         double bpm = beats.Length > analysis.Beats.Length ? analysis.Bpm * 2 : analysis.Bpm;
         var (grid, levels) = ChartRules.BuildGrid(beats, duration);
         var onsets = analysis.Onsets.Select(t => t - ChartRules.OnsetLatency).ToArray();
-        var events = ChartRules.Quantize(onsets, analysis.Strengths, analysis.Pitches, grid, levels);
-        var notes = ChartRules.BuildChartNotes(events, beats, duration);
+        var chroma = analysis.Chroma.Length == analysis.Onsets.Length ? analysis.Chroma : null;
+        var events = ChartRules.Quantize(onsets, analysis.Strengths, analysis.Pitches, grid, levels, chroma: chroma);
+        var notes = ChartRules.BuildChartNotes(events, beats, duration, analysis.Sustain, analysis.EnvelopeRate, analysis.Envelope, analysis.EnvelopeRate);
 
         var difficulties = Shift(notes, songDuration, startOffset);
         var drums = Shift(DrumCharter.Build(analysis.DrumHits, beats, duration), songDuration, startOffset);

@@ -390,10 +390,17 @@ public sealed class ConstantQ
     /// CQT columns those need (frame .. frame + span - 1) are computed.
     /// </summary>
     public double[] PitchesAt(double[] y, IReadOnlyList<int> onsetFrames, int span = 6, int top = 3, CancellationToken ct = default)
+        => PitchesFromSpectra(SpectraAt(y, onsetFrames, span, ct), top);
+
+    /// <summary>
+    /// The mean |CQT| over frames f .. f + span - 1 for each onset frame (null when there's no
+    /// audio there). What sounds right after each note starts: pitch and timbre both come from it.
+    /// </summary>
+    public double[]?[] SpectraAt(double[] y, IReadOnlyList<int> onsetFrames, int span = 6, CancellationToken ct = default)
     {
         if (onsetFrames.Count == 0)
         {
-            return Array.Empty<double>();
+            return Array.Empty<double[]?>();
         }
 
         var signals = OctaveSignals(y, ct);
@@ -415,20 +422,17 @@ public sealed class ConstantQ
             index[frames[i]] = i;
         }
 
-        var midi = MidiOfBin();
-        var result = new double[onsetFrames.Count];
-        var spectrum = new double[NBins];
+        var result = new double[]?[onsetFrames.Count];
         for (int o = 0; o < onsetFrames.Count; o++)
         {
             int f = onsetFrames[o];
             int end = Math.Min(nFrames, f + span);
             if (end <= f)
             {
-                result[o] = double.NaN;
                 continue;
             }
 
-            Array.Clear(spectrum);
+            var spectrum = new double[NBins];
             for (int t = f; t < end; t++)
             {
                 var col = cols[index[t]];
@@ -438,14 +442,26 @@ public sealed class ConstantQ
                 }
             }
 
-            double max = 0;
             for (int k = 0; k < NBins; k++)
             {
                 spectrum[k] /= end - f;
-                max = Math.Max(max, spectrum[k]);
             }
 
-            if (max <= 1e-6)
+            result[o] = spectrum;
+        }
+
+        return result;
+    }
+
+    /// <summary>Pitch height of each spectrum: magnitude-weighted MIDI note of its top bins (NaN when silent).</summary>
+    public double[] PitchesFromSpectra(IReadOnlyList<double[]?> spectra, int top = 3)
+    {
+        var midi = MidiOfBin();
+        var result = new double[spectra.Count];
+        for (int o = 0; o < spectra.Count; o++)
+        {
+            var spectrum = spectra[o];
+            if (spectrum is null || spectrum.Max() <= 1e-6)
             {
                 result[o] = double.NaN;
                 continue;

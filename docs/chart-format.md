@@ -34,7 +34,7 @@ All times are **song time in seconds**, meaning the music app's playback positio
     "origin": "generated",       // or "authored" (made by a person)
     "generator": {               // set for generated charts
       "id": "riffover-learn-cs", // which charter
-      "version": "1.2.0",        // the charter's own version; bumped whenever its output changes
+      "version": "1.3.0",        // the charter's own version; bumped whenever its output changes
       "game": "0.1.0"            // the game build that ran it (application/config/version)
     },
     "source": {                  // the recording the chart follows

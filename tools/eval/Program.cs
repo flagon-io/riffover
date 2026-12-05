@@ -35,6 +35,14 @@ foreach (var a in args)
         ChartRules.Difficulties = ChartRules.Difficulties.Select(d => d.Name == spec.Name ? spec : d).ToArray();
     }
 
+    // --set=Name=value sets a numeric static property of ChartRules (SameRiff, SustainDropDb...); repeatable.
+    if (a.StartsWith("--set="))
+    {
+        var kv = a[6..].Split('=');
+        var prop = typeof(ChartRules).GetProperty(kv[0]) ?? throw new ArgumentException($"no ChartRules.{kv[0]}");
+        prop.SetValue(null, double.Parse(kv[1], CultureInfo.InvariantCulture));
+    }
+
     if (a.StartsWith("--delta=")) { Spectral.PeakDelta = double.Parse(a[8..], CultureInfo.InvariantCulture); fresh = true; }
 }
 bool detail = args.Contains("--detail");
@@ -73,7 +81,7 @@ foreach (var dir in songs)
 
     Console.WriteLine();
     Console.WriteLine($"== {name}  ({analysis.Onsets.Length} onsets, {analysis.Onsets.Length / analysis.Duration:0.0}/s; ref {reference.Bpm:0.0} BPM, ours {chart.Bpm:0.0} BPM{BpmNote(reference.Bpm, chart.Bpm)})");
-    Console.WriteLine($"   {"diff",-7}{"ref",6}{"ours",6}{"dens",6}{"P",6}{"R",6}{"F1",6}{"F1*",6}{"off ms",8}{"lane",6}{"contour",8}{"chord r/o",11}{"sus r/o",9}");
+    Console.WriteLine($"   {"diff",-7}{"ref",6}{"ours",6}{"dens",6}{"P",6}{"R",6}{"F1",6}{"F1*",6}{"off ms",8}{"lane",6}{"contour",8}{"chord r/o",11}{"sus r/o",9}{"same r/o",10}{"riff r/o",10}");
     foreach (var (diff, _) in Midi.Difficulties)
     {
         if (onlyDiff is not null && diff != onlyDiff)
@@ -87,9 +95,9 @@ foreach (var dir in songs)
         }
 
         var ours = chart.Difficulties.TryGetValue(diff, out var o) ? o : new List<ChartJsonNote>();
-        var s = Score.Compute(name, diff, refNotes, ours);
+        var s = Score.Compute(name, diff, refNotes, ours, 60 / reference.Bpm);
         all.Add(s);
-        Console.WriteLine($"   {diff,-7}{s.RefCount,6}{s.OurCount,6}{s.Density,6:0.00}{s.Precision,6:0.00}{s.Recall,6:0.00}{s.F1,6:0.00}{s.F1Loose,6:0.00}{s.MedianOffsetMs,8:0}{s.LaneExact,6:0.00}{s.Contour,8:0.00}{s.RefChords,6:0.00}/{s.OurChords,-4:0.00}{s.RefSustain,5:0.00}/{s.OurSustain,-4:0.00}");
+        Console.WriteLine($"   {diff,-7}{s.RefCount,6}{s.OurCount,6}{s.Density,6:0.00}{s.Precision,6:0.00}{s.Recall,6:0.00}{s.F1,6:0.00}{s.F1Loose,6:0.00}{s.MedianOffsetMs,8:0}{s.LaneExact,6:0.00}{s.Contour,8:0.00}{s.RefChords,6:0.00}/{s.OurChords,-4:0.00}{s.RefSustain,5:0.00}/{s.OurSustain,-4:0.00}{s.RefSame,5:0.00}/{s.OurSame,-4:0.00}{s.RefRiff,5:0.00}/{s.OurRiff,-4:0.00}");
         if (detail)
         {
             PrintDetail(refNotes, ours);
@@ -103,13 +111,14 @@ if (all.Count > 0)
     Console.WriteLine("== Mean over songs");
     foreach (var g in all.GroupBy(s => s.Difficulty))
     {
-        Console.WriteLine($"   {g.Key,-7} dens {g.Average(s => s.Density):0.00}  P {g.Average(s => s.Precision):0.00}  R {g.Average(s => s.Recall):0.00}  F1 {g.Average(s => s.F1):0.00}  F1* {g.Average(s => s.F1Loose):0.00}  contour {g.Average(s => s.Contour):0.00}  lane {g.Average(s => s.LaneExact):0.00}");
+        Console.WriteLine($"   {g.Key,-7} dens {g.Average(s => s.Density):0.00}  P {g.Average(s => s.Precision):0.00}  R {g.Average(s => s.Recall):0.00}  F1 {g.Average(s => s.F1):0.00}  F1* {g.Average(s => s.F1Loose):0.00}  contour {g.Average(s => s.Contour):0.00}  lane {g.Average(s => s.LaneExact):0.00}  sus {g.Average(s => s.RefSustain):0.00}/{g.Average(s => s.OurSustain):0.00}  chord {g.Average(s => s.RefChords):0.00}/{g.Average(s => s.OurChords):0.00}  same {g.Average(s => s.RefSame):0.00}/{g.Average(s => s.OurSame):0.00}  riff {g.Average(s => s.RefRiff):0.00}/{g.Average(s => s.OurRiff):0.00}");
     }
 
     Console.WriteLine($"   overall F1 {all.Average(s => s.F1):0.000}  F1* {all.Average(s => s.F1Loose):0.000}  contour {all.Average(s => s.Contour):0.000}");
     Console.WriteLine();
     Console.WriteLine("   P/R/F1: notes within ±60 ms of a reference note. F1*: within ±120 ms. dens: ours/ref note count.");
     Console.WriteLine("   off: median (ours - ref) of matched notes. lane: same lane. contour: matched consecutive pairs moving the same way (up/down/same).");
+    Console.WriteLine("   sus/chord/same/riff are ref/ours. same: consecutive notes on the same lane. riff: when an 8-note rhythm repeats one heard before, the share whose frets repeat too.");
 }
 
 return 0;
@@ -293,11 +302,12 @@ static void PrintDetail(List<RefNote> refNotes, List<ChartJsonNote> ours)
 sealed record Score(
     string Song, string Difficulty, int RefCount, int OurCount, double Density,
     double Precision, double Recall, double F1, double F1Loose, double MedianOffsetMs,
-    double LaneExact, double Contour, double RefChords, double OurChords, double RefSustain, double OurSustain)
+    double LaneExact, double Contour, double RefChords, double OurChords, double RefSustain, double OurSustain,
+    double RefSame, double OurSame, double RefRiff, double OurRiff)
 {
     public const double Window = 0.060;
 
-    public static Score Compute(string song, string diff, List<RefNote> refAll, List<ChartJsonNote> oursAll)
+    public static Score Compute(string song, string diff, List<RefNote> refAll, List<ChartJsonNote> oursAll, double beat)
     {
         // Compare chords as one event each (the time a strum happens), carrying their lowest lane.
         var r = Events(refAll.Select(n => (n.T, n.Lane, n.Len)));
@@ -330,7 +340,38 @@ sealed record Score(
             r.Count == 0 ? 0 : r.Average(e => e.Size > 1 ? 1.0 : 0),
             o.Count == 0 ? 0 : o.Average(e => e.Size > 1 ? 1.0 : 0),
             r.Count == 0 ? 0 : r.Average(e => e.Len > 0.2 ? 1.0 : 0),
-            o.Count == 0 ? 0 : o.Average(e => e.Len > 0.2 ? 1.0 : 0));
+            o.Count == 0 ? 0 : o.Average(e => e.Len > 0.2 ? 1.0 : 0),
+            Same(r), Same(o), Riff(r, beat), Riff(o, beat));
+    }
+
+    static double Same(List<Ev> e) => e.Count < 2 ? 0 : Enumerable.Range(1, e.Count - 1).Count(i => e[i].Lane == e[i - 1].Lane) / (double)(e.Count - 1);
+
+    /// <summary>
+    /// Pattern consistency. For every run of 8 notes whose rhythm (gaps in 16ths) matches a run
+    /// heard earlier, do the frets match one of those earlier runs too? Hand-made charts play a
+    /// repeated riff the same way; a lane picker that ignores repetition scores near 0.
+    /// </summary>
+    static double Riff(List<Ev> e, double beat, int len = 8)
+    {
+        var seen = new Dictionary<string, HashSet<string>>();
+        int repeats = 0, same = 0;
+        for (int i = 0; i + len <= e.Count; i++)
+        {
+            var rhythm = string.Join(",", Enumerable.Range(i + 1, len - 1).Select(k => Math.Round((e[k].T - e[k - 1].T) / beat * 4)));
+            var frets = string.Join("", Enumerable.Range(i, len).Select(k => e[k].Lane * 10 + e[k].Size));
+            if (seen.TryGetValue(rhythm, out var set))
+            {
+                repeats++;
+                if (set.Contains(frets)) same++;
+                set.Add(frets);
+            }
+            else
+            {
+                seen[rhythm] = new HashSet<string> { frets };
+            }
+        }
+
+        return repeats == 0 ? 0 : (double)same / repeats;
     }
 
     static double F(double p, double r) => p + r == 0 ? 0 : 2 * p * r / (p + r);
@@ -401,16 +442,20 @@ sealed class CachedAnalysis
     public double[] Envelope { get; set; } = [];
     public double EnvelopeRate { get; set; }
     public List<DrumHit> DrumHits { get; set; } = [];
+    public double[][] Chroma { get; set; } = [];
+    public double[] Sustain { get; set; } = [];
 
     public static CachedAnalysis From(LearnAnalysis a) => new()
     {
         Duration = a.Duration, Bpm = a.Bpm, Beats = a.Beats, Onsets = a.Onsets, Strengths = a.Strengths,
         Pitches = a.Pitches, Envelope = a.Envelope, EnvelopeRate = a.EnvelopeRate, DrumHits = a.DrumHits.ToList(),
+        Chroma = a.Chroma, Sustain = a.Sustain,
     };
 
     public LearnAnalysis ToAnalysis() => new()
     {
         Duration = Duration, Bpm = Bpm, Beats = Beats, Onsets = Onsets, Strengths = Strengths,
         Pitches = Pitches, Envelope = Envelope, EnvelopeRate = EnvelopeRate, DrumHits = DrumHits,
+        Chroma = Chroma, Sustain = Sustain,
     };
 }

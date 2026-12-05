@@ -43,25 +43,31 @@ public static class ChartRules
     /// <summary>Note candidates after quantization. All arrays share one index.</summary>
     public sealed class Events
     {
-        public Events(double[] t, int[] level, double[] strength, double[] pitch)
+        public Events(double[] t, int[] level, double[] strength, double[] pitch, double[][]? chroma = null)
         {
             T = t;
             Level = level;
             Strength = strength;
             Pitch = pitch;
+            Chroma = chroma ?? Array.Empty<double[]>();
         }
 
         public double[] T { get; }
         public int[] Level { get; }
         public double[] Strength { get; }
         public double[] Pitch { get; }
+
+        /// <summary>Pitch-class profile per event (see <see cref="ToChroma"/>); empty when the analysis has none.</summary>
+        public double[][] Chroma { get; }
+
         public int Count => T.Length;
 
         public Events Take(IReadOnlyList<int> idx) => new(
             idx.Select(i => T[i]).ToArray(),
             idx.Select(i => Level[i]).ToArray(),
             idx.Select(i => Strength[i]).ToArray(),
-            idx.Select(i => Pitch[i]).ToArray());
+            idx.Select(i => Pitch[i]).ToArray(),
+            Chroma.Length == Count ? idx.Select(i => Chroma[i]).ToArray() : null);
     }
 
     /// <summary>A charted note in recording time.</summary>
@@ -196,13 +202,16 @@ public static class ChartRules
         IReadOnlyList<double> pitches,
         double[] grid,
         int[] gridLevels,
-        double tolerance = 0.05)
+        double tolerance = 0.05,
+        IReadOnlyList<double[]>? chroma = null)
     {
         int n = onsets.Count;
         if (n == 0 || grid.Length == 0)
         {
             return new Events(Array.Empty<double>(), Array.Empty<int>(), Array.Empty<double>(), Array.Empty<double>());
         }
+
+        bool hasChroma = chroma is not null && chroma.Count == n;
 
         var t = new double[n];
         var level = new int[n];
@@ -224,6 +233,7 @@ public static class ChartRules
         var ls = order.Select(i => level[i]).ToArray();
         var ss = order.Select(i => strengths[i]).ToArray();
         var ps = order.Select(i => pitches[i]).ToArray();
+        var cs = hasChroma ? order.Select(i => chroma![i]).ToArray() : null;
         var keep = new List<int>();
         for (int i = 0; i < ts.Length; i++)
         {
@@ -244,7 +254,8 @@ public static class ChartRules
             keep.Select(i => ts[i]).ToArray(),
             keep.Select(i => ls[i]).ToArray(),
             keep.Select(i => ss[i]).ToArray(),
-            keep.Select(i => ps[i]).ToArray());
+            keep.Select(i => ps[i]).ToArray(),
+            cs is null ? null : keep.Select(i => cs[i]).ToArray());
     }
 
     /// <summary>Replace NaNs (no clear pitch) with the previous pitch, or the median at the start.</summary>
@@ -280,8 +291,9 @@ public static class ChartRules
     }
 
     /// <summary>Map a pitch sequence to lanes by contour, gently pulled toward a local-range target.</summary>
-    public static int[] AssignLanes(IReadOnlyList<double> pitch, int nLanes = NLanes, int window = 8)
+    public static int[] AssignLanes(IReadOnlyList<double> pitch, int nLanes = NLanes, int window = 8, IReadOnlyList<double[]>? chroma = null)
     {
+        bool hasChroma = chroma is not null && chroma.Count == pitch.Count;
         var p = FillPitch(pitch);
         int n = p.Length;
         var lanes = new int[n];
@@ -309,7 +321,10 @@ public static class ChartRules
             double d = p[i] - p[i - 1];
             int prev = lanes[i - 1];
             int lane;
-            if (Math.Abs(d) < 0.5)
+            // The same chord or note struck again stays on its fret, the way a repeated chug or
+            // power chord is charted. Pitch height alone is too noisy to see that.
+            bool sameSound = hasChroma && Similarity(chroma![i], chroma[i - 1]) >= SameSound && Math.Abs(d) < 2;
+            if (Math.Abs(d) < 0.5 || sameSound)
             {
                 lane = prev;
             }
@@ -414,8 +429,81 @@ public static class ChartRules
         return chosen.ToArray();
     }
 
-    /// <summary>Give long gaps a sustain, so held chords and ringing notes feel held.</summary>
-    public static double[] SustainLengths(IReadOnlyList<double> t, double beatLen, double end)
+    /// <summary>Two notes this alike (cosine of their pitch-class profiles) count as the same sound struck again.</summary>
+    public static double SameSound { get; set; } = 0.92;
+
+
+    /// <summary>12-bin pitch-class profile of a CQT spectrum (bin 0 = E2), unit length; zeros when silent.</summary>
+    public static double[] ToChroma(double[]? spectrum)
+    {
+        var c = new double[12];
+        if (spectrum is null)
+        {
+            return c;
+        }
+
+        for (int k = 0; k < spectrum.Length; k++)
+        {
+            c[(k + 4) % 12] += spectrum[k]; // bin 0 is E, pitch class 4
+        }
+
+        double norm = Math.Sqrt(c.Sum(v => v * v));
+        if (norm > 1e-9)
+        {
+            for (int k = 0; k < 12; k++)
+            {
+                c[k] /= norm;
+            }
+        }
+
+        return c;
+    }
+
+    /// <summary>Cosine similarity of two unit-length profiles; 0 if either is missing or silent.</summary>
+    public static double Similarity(double[]? a, double[]? b)
+    {
+        if (a is null || b is null || a.Length != b.Length)
+        {
+            return 0;
+        }
+
+        double dot = 0;
+        for (int k = 0; k < a.Length; k++)
+        {
+            dot += a[k] * b[k];
+        }
+
+        return dot;
+    }
+
+    /// <summary>RMS loudness in dB of each hop-sized frame (frame i starts at sample i * hop).</summary>
+    public static double[] FrameLoudness(double[] y, int hop)
+    {
+        int frames = y.Length / hop + 1;
+        var db = new double[frames];
+        for (int f = 0; f < frames; f++)
+        {
+            int lo = f * hop, hi = Math.Min(y.Length, lo + hop);
+            double sum = 0;
+            for (int i = lo; i < hi; i++)
+            {
+                sum += y[i] * y[i];
+            }
+
+            double rms = hi > lo ? Math.Sqrt(sum / (hi - lo)) : 0;
+            db[f] = 20 * Math.Log10(Math.Max(rms, 1e-6));
+        }
+
+        return db;
+    }
+
+    /// <summary>
+    /// How long each note is held. A note is held while the sustained (harmonic) sound it starts
+    /// keeps ringing: until it falls <see cref="SustainDropDb"/> below where it started, or until a
+    /// short release before the next note. Short holds are dropped. Without a loudness curve, long
+    /// gaps get a hold, as before.
+    /// </summary>
+    public static double[] SustainLengths(IReadOnlyList<double> t, double beatLen, double end, IReadOnlyList<double>? loudness = null, double rate = 0)
     {
         int n = t.Count;
         var lens = new double[n];
@@ -424,22 +512,390 @@ public static class ChartRules
             return lens;
         }
 
-        double threshold = Math.Max(0.8, 1.6 * beatLen);
+        if (loudness is null || loudness.Count == 0 || rate <= 0)
+        {
+            double threshold = Math.Max(0.8, 1.6 * beatLen);
+            for (int i = 0; i < n; i++)
+            {
+                double nxt = i + 1 < n ? t[i + 1] : end;
+                double gap = nxt - t[i];
+                lens[i] = gap > threshold ? NumpyCompat.NpRound(Math.Min(gap * 0.6, gap - 0.3), 3) : 0.0;
+            }
+
+            return lens;
+        }
+
+        double minHold = Math.Max(SustainMinSec, SustainMinBeats * beatLen);
+        double release = Math.Max(0.1, 0.25 * beatLen);
         for (int i = 0; i < n; i++)
         {
-            double nxt = i + 1 < n ? t[i + 1] : end;
-            double gap = nxt - t[i];
-            lens[i] = gap > threshold ? NumpyCompat.NpRound(Math.Min(gap * 0.6, gap - 0.3), 3) : 0.0;
+            double nxt = i + 1 < n ? t[i + 1] : Math.Min(end, t[i] + 4 * beatLen);
+            double stop = nxt - release;
+            if (stop - t[i] < minHold)
+            {
+                continue;
+            }
+
+            // Level just after the attack (the onset itself is a transient).
+            int f0 = (int)((t[i] + OnsetLatency + 0.04) * rate);
+            if (f0 < 0 || f0 >= loudness.Count)
+            {
+                continue;
+            }
+
+            double start = double.NegativeInfinity;
+            for (int f = f0; f < Math.Min(loudness.Count, f0 + 4); f++)
+            {
+                start = Math.Max(start, loudness[f]);
+            }
+
+            double held = t[i];
+            for (int f = f0; f < loudness.Count; f++)
+            {
+                double ft = f / rate;
+                if (ft >= stop || loudness[f] < start - SustainDropDb)
+                {
+                    break;
+                }
+
+                held = Math.Min(ft, stop);
+            }
+
+            double len = held - t[i];
+            lens[i] = len >= minHold ? NumpyCompat.NpRound(len, 3) : 0.0;
         }
 
         return lens;
     }
 
-    /// <summary>Full pipeline from quantized events to per-difficulty note lists (recording time).</summary>
-    public static Dictionary<string, List<NoteOut>> BuildChartNotes(Events events, IReadOnlyList<double> beats, double duration)
+    /// <summary>A note is held only if it can ring at least this long (seconds and beats; the larger wins).</summary>
+    public static double SustainMinSec { get; set; } = 0.25;
+
+    public static double SustainMinBeats { get; set; } = 0.5;
+
+    /// <summary>A hold ends when the sustained sound falls this far (dB) below where it started.</summary>
+    public static double SustainDropDb { get; set; } = 12;
+
+    /// <summary>Share of a difficulty's notes (the strongest on-beat hits) played as two-note chords; 0 = none.</summary>
+    public static IReadOnlyDictionary<string, double> ChordShare { get; set; } = new Dictionary<string, double>
     {
+        ["easy"] = 0.04,
+        ["medium"] = 0.05,
+        ["hard"] = 0.08,
+        ["expert"] = 0.15,
+    };
+
+    /// <summary>How many notes sound together: 2 on the strongest on-beat hits, else 1.</summary>
+    public static int[] ChordSizes(IReadOnlyList<int> level, IReadOnlyList<double> strength, double share)
+    {
+        int n = level.Count;
+        var size = Enumerable.Repeat(1, n).ToArray();
+        if (share <= 0 || n < 8)
+        {
+            return size;
+        }
+
+        double cut = NumpyCompat.Percentile(strength.ToArray(), 100 * (1 - share));
+        for (int i = 0; i < n; i++)
+        {
+            if (level[i] == 0 && strength[i] >= cut)
+            {
+                size[i] = 2;
+            }
+        }
+
+        return size;
+    }
+
+    /// <summary>Position in beats (0 = first beat) of a time, extrapolating at the median tempo outside the beats.</summary>
+    private static double BeatPos(double[] b, double step, double x)
+    {
+        if (x <= b[0])
+        {
+            return (x - b[0]) / step;
+        }
+
+        if (x >= b[^1])
+        {
+            return b.Length - 1 + (x - b[^1]) / step;
+        }
+
+        int j = Math.Clamp(NumpyCompat.SearchSortedLeft(b, x), 1, b.Length - 1);
+        return j - 1 + (x - b[j - 1]) / (b[j] - b[j - 1]);
+    }
+
+    /// <summary>Inverse of <see cref="BeatPos"/>.</summary>
+    private static double TimeAt(double[] b, double step, double p)
+    {
+        if (p <= 0)
+        {
+            return b[0] + p * step;
+        }
+
+        if (p >= b.Length - 1)
+        {
+            return b[^1] + (p - (b.Length - 1)) * step;
+        }
+
+        int j = (int)Math.Floor(p);
+        return b[j] + (p - j) * (b[j + 1] - b[j]);
+    }
+
+    public const int BarBeats = 4;
+
+    /// <summary>
+    /// Which earlier bar each bar repeats (-1 = none). A bar is four beats. Two bars are the same
+    /// riff when their rhythm (the onset envelope at each 16th) and their harmony (pitch-class
+    /// profile per beat) both match. A repeat keeps following what it repeats: when bar k-1
+    /// repeats bar a, bar k prefers a+1, so a riff longer than a bar stays whole.
+    /// </summary>
+    public static int[] RepeatedBars(Events events, IReadOnlyList<double> beats, IReadOnlyList<double> envelope, double envelopeRate)
+    {
+        var b = beats.ToArray();
+        if (b.Length < BarBeats * 3 || envelope.Count == 0 || envelopeRate <= 0 || events.Chroma.Length != events.Count)
+        {
+            return Array.Empty<int>();
+        }
+
+        double step = MedianBeat(b);
+        int nBars = (b.Length - 1) / BarBeats;
+        const int slots = BarBeats * 4;
+
+        // Rhythm: the envelope's peak near each 16th, as a unit vector per bar.
+        var rhythm = new double[nBars][];
+        for (int bar = 0; bar < nBars; bar++)
+        {
+            var v = new double[slots];
+            for (int k = 0; k < slots; k++)
+            {
+                double t = TimeAt(b, step, bar * BarBeats + k / 4.0) + OnsetLatency;
+                int f0 = (int)Math.Round((t - 0.03) * envelopeRate), f1 = (int)Math.Round((t + 0.03) * envelopeRate);
+                for (int f = Math.Max(0, f0); f <= Math.Min(envelope.Count - 1, f1); f++)
+                {
+                    v[k] = Math.Max(v[k], envelope[f]);
+                }
+            }
+
+            double mean = v.Average();
+            for (int k = 0; k < slots; k++)
+            {
+                v[k] -= mean;
+            }
+
+            double norm = Math.Sqrt(v.Sum(x => x * x));
+            rhythm[bar] = norm > 1e-9 ? v.Select(x => x / norm).ToArray() : v;
+        }
+
+        // Harmony: strength-weighted pitch-class profile of the events in each beat.
+        var harmony = new double[nBars][][];
+        for (int bar = 0; bar < nBars; bar++)
+        {
+            harmony[bar] = new double[BarBeats][];
+            for (int k = 0; k < BarBeats; k++)
+            {
+                harmony[bar][k] = new double[12];
+            }
+        }
+
+        for (int i = 0; i < events.Count; i++)
+        {
+            double p = BeatPos(b, step, events.T[i]);
+            int bar = (int)Math.Floor(p / BarBeats);
+            if (bar < 0 || bar >= nBars)
+            {
+                continue;
+            }
+
+            int beat = Math.Clamp((int)Math.Floor(p - bar * BarBeats), 0, BarBeats - 1);
+            var h = harmony[bar][beat];
+            for (int c = 0; c < 12; c++)
+            {
+                h[c] += events.Chroma[i][c] * events.Strength[i];
+            }
+        }
+
+        foreach (var bar in harmony)
+        {
+            foreach (var h in bar)
+            {
+                double norm = Math.Sqrt(h.Sum(x => x * x));
+                if (norm > 1e-9)
+                {
+                    for (int c = 0; c < 12; c++)
+                    {
+                        h[c] /= norm;
+                    }
+                }
+            }
+        }
+
+        double Sim(int x, int y)
+        {
+            double r = Similarity(rhythm[x], rhythm[y]);
+            if (r < RiffRhythm)
+            {
+                return 0;
+            }
+
+            double h = 0;
+            for (int k = 0; k < BarBeats; k++)
+            {
+                h += Similarity(harmony[x][k], harmony[y][k]);
+            }
+
+            h /= BarBeats;
+            return h < SameRiff ? 0 : r * h;
+        }
+
+        var source = Enumerable.Repeat(-1, nBars).ToArray();
+        for (int bar = 1; bar < nBars; bar++)
+        {
+            int prev = source[bar - 1];
+            if (prev >= 0 && prev + 1 < bar && Sim(bar, prev + 1) > 0)
+            {
+                source[bar] = prev + 1;
+                continue;
+            }
+
+            double best = 0;
+            for (int a = 0; a < bar; a++)
+            {
+                double m = Sim(bar, a);
+                if (m > best)
+                {
+                    best = m;
+                    source[bar] = a;
+                }
+            }
+        }
+
+        // Point every repeat at the first time its riff was heard.
+        for (int bar = 0; bar < nBars; bar++)
+        {
+            if (source[bar] >= 0 && source[source[bar]] >= 0)
+            {
+                source[bar] = source[source[bar]];
+            }
+        }
+
+        return source;
+    }
+
+    /// <summary>Harmony match (mean per-beat pitch-class cosine) for two bars to count as the same riff.</summary>
+    public static double SameRiff { get; set; } = 0.8;
+
+    /// <summary>Rhythm match (cosine of the 16th-note onset patterns) for two bars to count as the same riff.</summary>
+    public static double RiffRhythm { get; set; } = 0.7;
+
+    /// <summary>
+    /// Replace every repeated bar's notes with a copy of the bar it repeats (same beat positions,
+    /// frets, chords and holds), so a riff that comes back is played the same way.
+    /// </summary>
+    public static List<NoteOut> ApplyRepeats(List<NoteOut> notes, int[] source, IReadOnlyList<double> beats)
+    {
+        if (source.Length == 0 || notes.Count == 0)
+        {
+            return notes;
+        }
+
+        var b = beats.ToArray();
+        double step = MedianBeat(b);
+        // A note a hair before the bar line belongs to the bar it starts.
+        int BarOf(double t) => (int)Math.Floor((BeatPos(b, step, t) + 0.05) / BarBeats);
+        var byBar = notes.GroupBy(n => BarOf(n.T)).ToDictionary(g => g.Key, g => g.ToList());
+        var placed = new List<(NoteOut Note, int Origin)>(notes.Count);
+        foreach (var n in notes)
+        {
+            int bar = BarOf(n.T);
+            if (bar < 0 || bar >= source.Length || source[bar] < 0)
+            {
+                placed.Add((n, bar));
+            }
+        }
+
+        for (int bar = 0; bar < source.Length; bar++)
+        {
+            if (source[bar] < 0 || !byBar.TryGetValue(source[bar], out var src))
+            {
+                continue;
+            }
+
+            int shift = (bar - source[bar]) * BarBeats;
+            foreach (var n in src)
+            {
+                double p = BeatPos(b, step, n.T);
+                double t = NumpyCompat.PyRound(TimeAt(b, step, p + shift), 3);
+                double len = n.Len > 0 ? NumpyCompat.PyRound(TimeAt(b, step, BeatPos(b, step, n.T + n.Len) + shift) - t, 3) : 0;
+                placed.Add((new NoteOut(t, n.Lane, len), bar));
+            }
+        }
+
+        placed.Sort((x, y) => x.Note.T != y.Note.T ? x.Note.T.CompareTo(y.Note.T) : x.Note.Lane.CompareTo(y.Note.Lane));
+
+        // Where two bars meet, notes from both can land together: keep one bar's.
+        var outp = new List<NoteOut>(placed.Count);
+        for (int i = 0; i < placed.Count;)
+        {
+            int j = i;
+            while (j < placed.Count && placed[j].Note.T - placed[i].Note.T < 0.03)
+            {
+                j++;
+            }
+
+            int origin = placed[i].Origin;
+            var lanes = new HashSet<int>();
+            for (int k = i; k < j; k++)
+            {
+                if (placed[k].Origin == origin && lanes.Add(placed[k].Note.Lane))
+                {
+                    outp.Add(placed[k].Note with { T = placed[i].Note.T });
+                }
+            }
+
+            i = j;
+        }
+
+        return TrimHolds(outp);
+    }
+
+    /// <summary>End each hold a little before the next note starts.</summary>
+    private static List<NoteOut> TrimHolds(List<NoteOut> notes)
+    {
+        for (int i = 0; i < notes.Count; i++)
+        {
+            if (notes[i].Len <= 0)
+            {
+                continue;
+            }
+
+            int j = i + 1;
+            while (j < notes.Count && notes[j].T - notes[i].T < 0.012)
+            {
+                j++;
+            }
+
+            if (j < notes.Count)
+            {
+                double room = notes[j].T - notes[i].T - 0.1;
+                if (notes[i].Len > room)
+                {
+                    notes[i] = notes[i] with { Len = room >= SustainMinSec ? NumpyCompat.PyRound(room, 3) : 0 };
+                }
+            }
+        }
+
+        return notes;
+    }
+
+    /// <summary>Full pipeline from quantized events to per-difficulty note lists (recording time).</summary>
+    public static Dictionary<string, List<NoteOut>> BuildChartNotes(
+        Events events, IReadOnlyList<double> beats, double duration, IReadOnlyList<double>? loudness = null, double loudnessRate = 0,
+        IReadOnlyList<double>? envelope = null, double envelopeRate = 0)
+    {
+        var repeats = envelope is null ? Array.Empty<int>() : RepeatedBars(events, beats, envelope, envelopeRate);
         double beatLen = MedianBeat(beats);
-        var baseLanes = AssignLanes(events.Pitch);
+        bool hasChroma = events.Chroma.Length == events.Count;
+        var baseLanes = AssignLanes(events.Pitch, chroma: hasChroma ? events.Chroma : null);
         var outp = new Dictionary<string, List<NoteOut>>();
         int[]? previous = null;
         foreach (var spec in Difficulties)
@@ -447,19 +903,29 @@ public static class ChartRules
             var idx = Select(events, spec, beatLen, previous);
             previous = idx;
             var t = idx.Select(i => events.T[i]).ToArray();
+            var chroma = hasChroma ? idx.Select(i => events.Chroma[i]).ToArray() : null;
             // Recompute lanes on the reduced sequence so the contour still reads at this density.
             int[] lanes = idx.Length > 2
-                ? AssignLanes(idx.Select(i => events.Pitch[i]).ToArray())
+                ? AssignLanes(idx.Select(i => events.Pitch[i]).ToArray(), chroma: chroma)
                 : idx.Select(i => baseLanes[i]).ToArray();
             lanes = CompressLanes(lanes, spec.Lanes);
-            var lens = SustainLengths(t, beatLen, duration);
+            var sizes = ChordSizes(idx.Select(i => events.Level[i]).ToArray(), idx.Select(i => events.Strength[i]).ToArray(),
+                ChordShare.TryGetValue(spec.Name, out double share) ? share : 0);
+            var lens = SustainLengths(t, beatLen, duration, loudness, loudnessRate);
             var list = new List<NoteOut>(t.Length);
             for (int k = 0; k < t.Length; k++)
             {
-                list.Add(new NoteOut(NumpyCompat.PyRound(t[k], 3), lanes[k], lens[k]));
+                double tk = NumpyCompat.PyRound(t[k], 3);
+                list.Add(new NoteOut(tk, lanes[k], lens[k]));
+                if (sizes[k] > 1)
+                {
+                    // The second note of a chord: one fret up, or down at the top of the range.
+                    int other = lanes[k] + 1 < spec.Lanes ? lanes[k] + 1 : lanes[k] - 1;
+                    list.Add(new NoteOut(tk, other, lens[k]));
+                }
             }
 
-            outp[spec.Name] = list;
+            outp[spec.Name] = ApplyRepeats(list, repeats, beats);
         }
 
         return outp;

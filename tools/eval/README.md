@@ -44,6 +44,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--stem=guitar` | Analyze one stem alone (an upper bound: a perfectly separated part) |
 | `--fresh` | Ignore the analysis cache |
 | `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
+| `--set=SameRiff=0.8` | Set a numeric `ChartRules` setting (`SameRiff`, `RiffRhythm`, `SameSound`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`) |
 | `--spec=easy:0:0:0.9:0.26:3` | Override one difficulty: `name:maxLevel:minStrengthPct:minGapBeats:minGapSec:lanes` |
 
 ## The numbers
@@ -58,6 +59,8 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `lane` | Matched notes on the same lane (0.2 is chance) |
 | `contour` | Consecutive matched notes moving the same way, up, down or same (about 0.33 is chance) |
 | `chord r/o`, `sus r/o` | Share of chords and sustains, hand-made / ours |
+| `same r/o` | Consecutive notes on the same lane, hand-made / ours |
+| `riff r/o` | When an 8-note rhythm repeats one heard earlier, the share whose frets repeat too. Hand-made charts play a returning riff the same way |
 
 Hand-made charts are one charter's taste, not ground truth. Use the numbers to catch regressions and find what's systematically off, not to chase a perfect score.
 
@@ -81,8 +84,25 @@ What changed, found with this harness:
 - **Spacing in beats.** Minimum gaps were in seconds, which banned quarter notes on easy in any song over 133 BPM. They're now in beats, with a floor in seconds.
 - **Layered difficulties.** Each difficulty keeps the easier one's notes and adds to them.
 
+## Generator 1.3.0: repeated riffs, holds, chords
+
+Mean over the 8 songs, hand-made / 1.2.0 / 1.3.0:
+
+| | Hand-made | 1.2.0 | 1.3.0 |
+| --- | --- | --- | --- |
+| Riff repeats (hard / expert) | 0.70 / 0.69 | 0.00 / 0.00 | 0.61 / 0.65 |
+| Same-lane repeats (expert) | 0.49 | 0.23 | 0.44 |
+| Held notes (easy / medium / hard) | 0.67 / 0.59 / 0.41 | 0.30 / 0.15 / 0.03 | 0.46 / 0.36 / 0.19 |
+| Chords (expert) | 0.14 | 0.00 | 0.10 |
+| Overall F1 | | 0.501 | 0.495 |
+
+- **Repeated riffs.** The analysis now keeps a pitch-class profile for each onset. Bars (four beats) whose rhythm and harmony match an earlier bar are repeats of it, and copy that bar's notes outright: timing, frets, chords and holds. The detected notes vary from one pass of a riff to the next, so copying only the frets wasn't enough.
+- **Same sound, same fret.** Two notes in a row with the same pitch-class profile stay on one lane, like a repeated chug.
+- **Holds.** The analysis keeps the loudness of the sustained (harmonic) sound; a note is held while it rings, up to a short release before the next note.
+- **Chords.** The strongest on-beat hits become two-note chords: about 4% of notes on easy up to 15% on expert.
+
 Still weak, and the next things to work on:
 
-- **Lanes are close to chance.** The pitch we read at each onset barely follows the guitar. It's mostly the bass or a held chord. Even the isolated guitar stem agrees with the hand-made lanes only about 60% of the time. Better pitch (source separation, or tracking the lead line) is the big open problem.
-- **No chords.** Hand-made charts use them on accents. We never place them.
+- **Lanes are close to chance.** The pitch we read at each onset barely follows the guitar. It's mostly the bass or a held chord. Even the isolated guitar stem agrees with the hand-made lanes only about 60% of the time. Better pitch (source separation, or tracking the lead line) is the big open problem. Repeats now make the patterns consistent, but which frets a riff gets is still mostly arbitrary.
+- **Few holds on expert.** Notes are close together, so few can ring long enough.
 - **Precision on easy and medium.** We pick the strongest onsets, but those are often drums, not the guitar part.

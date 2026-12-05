@@ -127,7 +127,8 @@ public class ChartRulesTests
         var (_, notes) = Song();
         foreach (var spec in ChartRules.Difficulties)
         {
-            var t = notes[spec.Name].Select(n => n.T).ToArray();
+            // A chord is one strum: its notes share a time.
+            var t = notes[spec.Name].Select(n => n.T).Distinct().ToArray();
             for (int i = 1; i < t.Length; i++)
             {
                 Assert.True(t[i] - t[i - 1] >= Math.Max(spec.MinGapSec, spec.MinGapBeats * 0.5) - 1e-6, spec.Name); // synthetic song: 0.5 s beats
@@ -215,5 +216,54 @@ public class ChartRulesTests
         Assert.All(expert, n => Assert.True(n.T < 40.0));
         Assert.All(chart.Envelope.Data, v => Assert.InRange(v, 0, 255));
         Assert.Equal(40.0, chart.DurationSec);
+    }
+
+    [Fact]
+    public void Chords_only_where_the_table_allows_and_never_two_notes_on_one_fret()
+    {
+        var (_, notes) = Song();
+        foreach (var spec in ChartRules.Difficulties)
+        {
+            var groups = notes[spec.Name].GroupBy(n => n.T).ToList();
+            Assert.All(groups, g => Assert.Equal(g.Count(), g.Select(n => n.Lane).Distinct().Count()));
+            Assert.All(groups, g => Assert.True(g.Count() <= 2));
+            if (ChartRules.ChordShare[spec.Name] == 0)
+            {
+                Assert.All(groups, g => Assert.Single(g));
+            }
+        }
+    }
+
+    [Fact]
+    public void Ringing_notes_are_held_and_fading_ones_are_not()
+    {
+        const double rate = 100; // loudness frames per second
+        var loud = Enumerable.Repeat(-10.0, 1000).ToArray();
+        for (int f = 120; f < 200; f++)
+        {
+            loud[f] = -40; // the note at 1.0 s dies away after 0.2 s
+        }
+
+        var lens = ChartRules.SustainLengths(new[] { 0.0, 1.0, 2.0 }, 0.5, 3.0, loud, rate);
+        Assert.True(lens[0] > 0.6); // rings until just before the next note
+        Assert.True(lens[0] < 1.0);
+        Assert.Equal(0, lens[1]); // fades too soon to be worth holding
+    }
+
+    [Fact]
+    public void Repeated_bar_is_played_like_the_bar_it_repeats()
+    {
+        var beats = Enumerable.Range(0, 17).Select(i => i * 0.5).ToArray(); // four bars of 4/4 at 120 BPM
+        var first = new List<ChartRules.NoteOut> { new(0.0, 0, 0), new(0.5, 2, 0), new(1.0, 4, 0.4), new(1.5, 1, 0) };
+        var notes = first
+            .Concat(new ChartRules.NoteOut[] { new(4.0, 3, 0), new(4.75, 3, 0), new(5.5, 0, 0) }) // bar 2: a different take
+            .ToList();
+        var source = new[] { -1, -1, 0, -1 }; // bar 2 repeats bar 0
+
+        var outp = ChartRules.ApplyRepeats(notes, source, beats);
+
+        var bar2 = outp.Where(n => n.T >= 4.0 && n.T < 6.0).ToList();
+        Assert.Equal(first.Select(n => (n.T + 4.0, n.Lane, n.Len)), bar2.Select(n => (n.T, n.Lane, n.Len)));
+        Assert.Equal(first, outp.Where(n => n.T < 2.0));
     }
 }
