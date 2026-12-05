@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/flagon-io/riffover/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: Copyright or takedown request
+    url: https://www.riffover.com/content-policy
+    about: Music, charts or art on Discover that you believe infringe your rights.
+  - name: Docs and FAQ
+    url: https://www.riffover.com/docs
+    about: How to play, music apps, controllers, songs folders, Discover, and more.

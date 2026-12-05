@@ -1,0 +1,20 @@
+name: Idea or request
+description: Something Riffover should do, or do better.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Tell us what you're trying to do and what gets in the way. The problem matters more than a specific solution.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter to you?
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else?
+      description: Other games or tools that do this well, sketches, links.

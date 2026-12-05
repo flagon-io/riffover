@@ -1,0 +1,56 @@
+name: Bug report
+description: Something in the game or on riffover.com isn't working the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Riffover is pre-alpha, so bugs are expected, and every report helps.
+        **Security problems:** please don't file them here. See [SECURITY.md](https://github.com/flagon-io/riffover/blob/main/SECURITY.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is it?
+      options:
+        - The game
+        - The website (riffover.com)
+        - Discover (in the game or on the website)
+        - Docs
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      description: Step by step, as best you can. "It happens sometimes" is fine too.
+      placeholder: |
+        1. Play a song in my music app
+        2. Choose LEARN
+        3. ...
+  - type: input
+    id: build
+    attributes:
+      label: Game build
+      description: The title screen shows which development build you're on.
+      placeholder: e.g. dev 2026-12-05 (abc1234)
+  - type: input
+    id: system
+    attributes:
+      label: Your setup
+      description: Operating system, music app, controller, and browser if it's the website.
+      placeholder: e.g. Windows 11, a desktop music player, PDP Riffmaster
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        The latest file from the `logs` folder in Riffover's data folder (`%APPDATA%\Riffover\logs` on Windows). Drag it in, or paste the end of it.
+      render: text
