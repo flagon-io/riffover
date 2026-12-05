@@ -142,13 +142,12 @@ public static class DiscoverInstaller
         return CatalogIndex.IsValid(song) ? song : null;
     }
 
-    /// <summary>Downloads a chart-only result's chart into <paramref name="dir"/> ("chart.json", "notes.mid" or "notes.chart"), checked.</summary>
+    /// <summary>Downloads a chart-only result's chart into <paramref name="dir"/> ("notes.mid" or "notes.chart"), checked.</summary>
     public static async Task<string> DownloadChartAsync(SourceClient client, Offer o, string dir, CancellationToken token)
     {
         var chart = o.Result.File("chart") ?? throw new InvalidDataException("it has no chart");
         var name = chart.Format switch
         {
-            "riffover" => "chart.json",
             "mid" => "notes.mid",
             "chart" => "notes.chart",
             _ => throw new InvalidDataException($"its chart format ({chart.Format}) isn't one the game reads"),

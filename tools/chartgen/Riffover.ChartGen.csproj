@@ -23,6 +23,10 @@
     <Compile Include="../../game/src/Charts/Import/SongIni.cs" Link="Linked/Import/SongIni.cs" />
     <Compile Include="../../game/src/Charts/Import/DotChart.cs" Link="Linked/Import/DotChart.cs" />
     <Compile Include="../../game/src/Charts/Import/SngPackage.cs" Link="Linked/Import/SngPackage.cs" />
+    <Compile Include="../../game/src/Charts/Import/ChartImporter.cs" Link="Linked/Import/ChartImporter.cs" />
+    <Compile Include="../../game/src/Charts/Import/SongStems.cs" Link="Linked/Import/SongStems.cs" />
+    <Compile Include="../../game/src/Charts/Import/RiffoverKeys.cs" Link="Linked/Import/RiffoverKeys.cs" />
+    <Compile Include="../../game/src/Charts/TrackKeys.cs" Link="Linked/TrackKeys.cs" />
     <Compile Include="../../game/src/Charts/Export/*.cs" Link="Linked/Export/%(Filename)%(Extension)" />
     <Compile Include="../../game/src/Game/Judge.cs" Link="Linked/Judge.cs" />
   </ItemGroup>

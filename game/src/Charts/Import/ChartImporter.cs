@@ -6,8 +6,9 @@ using System.Linq;
 namespace Riffover.Charts.Import;
 
 /// <summary>
-/// Converts one community song (a folder with song.ini + notes.chart or notes.mid, or a .sng
-/// package of the same) into a Riffover <see cref="Chart"/>. Only the chart and its
+/// Reads one song (a folder with song.ini + notes.chart or notes.mid, or a .sng package of the
+/// same) into a <see cref="Chart"/>: songs from the player's songs folders, and the song folders
+/// Riffover keeps in its own library alike. The files are never changed. Only the chart and its
 /// metadata are read here. The audio stems are only listed by name (<see cref="SongStems"/>), so
 /// the chart can say which stem each part plays on; the game reads them in place when the song
 /// is played from its own audio, and never copies them.
@@ -24,7 +25,9 @@ namespace Riffover.Charts.Import;
 /// - song.ini's values are kept in <see cref="Chart.Meta"/>, and the offset applied in
 ///   <see cref="Chart.OffsetSec"/>, so exporting gives back an equivalent song.
 /// - The chart is hand-made (<see cref="ChartOrigin.Authored"/>), credited to song.ini's charter,
-///   with <see cref="Provenance.ImportedFrom"/> set to the source.
+///   with <see cref="Provenance.ImportedFrom"/> set to the source, unless song.ini carries
+///   Riffover's own keys (<see cref="RiffoverKeys"/>: a song Riffover charted or downloaded).
+///   The library clears ImportedFrom for the song folders it keeps itself.
 /// </summary>
 public static class ChartImporter
 {
@@ -147,6 +150,8 @@ public static class ChartImporter
             CreatedAt = importedAt,
             ImportedFrom = source,
         };
+        RiffoverKeys.Apply(chart, ini);
+        chart.TrackKey = RiffoverKeys.TrackKeyOf(ini);
         return chart;
     }
 

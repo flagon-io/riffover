@@ -3,15 +3,17 @@ using System.IO;
 using Godot;
 using Riffover.Charts;
 using Riffover.Charts.Export;
+using Riffover.Charts.Import;
 
 namespace Riffover;
 
 /// <summary>
-/// EXPORT CHART (F6 on the setlist): writes a learned song's chart as a community song folder
-/// (song.ini + notes.chart, see <see cref="ChartExporter"/>) in a folder the player picks, so it
-/// plays in other games and opens in charting tools. Only the chart: never audio, which is the
-/// player's own. Imported and downloaded songs aren't exported: imported charts are already in
-/// that format (and someone else's), and downloaded ones come with their song.
+/// EXPORT CHART (F6 on the setlist): copies a learned song's song folder (song.ini + notes.mid,
+/// the way Riffover keeps every chart, see <see cref="SongFolder"/>) into a folder the player
+/// picks, such as another game's songs folder, as "Artist - Title". It saves finding the library
+/// in the user data folder. Only the chart: never audio, which is the player's own. Imported and
+/// downloaded songs aren't exported: imported ones are already in the player's songs folders (and
+/// someone else's), and downloaded ones come with their song.
 /// </summary>
 public partial class Main
 {
@@ -40,14 +42,6 @@ public partial class Main
             return;
         }
 
-        var chart = ChartLibrary.TryLoad(song.Path, out var error);
-        if (chart == null)
-        {
-            _crowd.MenuBack();
-            Toast($"Couldn't read “{Short(song.Title)}”", error ?? "");
-            return;
-        }
-
         _crowd.MenuConfirm();
         var dialog = new FileDialog
         {
@@ -65,7 +59,7 @@ public partial class Main
         dialog.DirSelected += dir =>
         {
             CloseExportDialog();
-            ExportTo(chart, song.Title, dir);
+            ExportTo(song, dir);
         };
         dialog.Canceled += CloseExportDialog;
         AddChild(dialog);
@@ -73,17 +67,29 @@ public partial class Main
         dialog.PopupCentered(new Vector2I(900, 600));
     }
 
-    private void ExportTo(Chart chart, string title, string dir)
+    private void ExportTo(SongEntry song, string dir)
     {
+        var title = song.Title;
         try
         {
-            var path = ChartExporter.Export(chart, dir, ExportFormat.Chart);
+            var target = System.IO.Path.Combine(dir, ChartExporter.SafeName(song.Artist.Length > 0 ? $"{song.Artist} - {song.Title}" : song.Title));
+            if (string.Equals(System.IO.Path.GetFullPath(target), System.IO.Path.GetFullPath(song.Path), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new IOException("that's the song's own folder");
+            }
+
+            Directory.CreateDirectory(target);
+            foreach (var name in new[] { ChartImporter.IniFile, ChartImporter.MidiFile })
+            {
+                File.Copy(System.IO.Path.Combine(song.Path, name), System.IO.Path.Combine(target, name), overwrite: true);
+            }
+
             _settings.ExportFolder = dir;
             _settings.Save();
-            GD.Print($"[export] {title} → {path}");
-            Toast($"Exported “{Short(title)}”", $"{path}: song.ini and notes.chart, no audio. Put the song's own audio next to it to play it in other games.");
+            GD.Print($"[export] {title} → {target}");
+            Toast($"Exported “{Short(title)}”", $"{target}: song.ini and notes.mid, no audio. Put the song's own audio next to it to play it in other games.");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             GD.PrintErr($"[export] {title}: {ex.Message}");
             Toast($"Couldn't export “{Short(title)}”", ex.Message);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using Riffover.Charts.Import;
 
 namespace Riffover.Charts;
 
@@ -39,101 +40,140 @@ public static partial class SongLibrary
             && made < current;
     }
 
-    /// <summary>Every chart read by the last <see cref="Scan"/>, including ones hidden by <see cref="Dedupe"/>.</summary>
+    /// <summary>Every song read by the last <see cref="Scan"/>, including ones hidden by <see cref="Dedupe"/>.</summary>
     public static IReadOnlyList<SongEntry> All { get; private set; } = Array.Empty<SongEntry>();
 
-    // Imported charts can number in the hundreds and only change on a rescan: their entries are
-    // kept between scans, by file, size and modified time.
-    private static readonly Dictionary<string, (long Size, DateTime Modified, SongEntry Entry)> ImportedCache = new(StringComparer.OrdinalIgnoreCase);
+    // The library's own song folders, kept between scans by folder and the files' sizes and times.
+    private static readonly Dictionary<string, (string Stamp, SongEntry Entry)> OwnCache = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The setlist: learned and downloaded charts (user://charts) plus charts imported from the
-    /// player's songs folders (user://imported), one per song (see <see cref="Dedupe"/>), newest first.
+    /// The setlist: the library's own song folders (learned and downloaded, user://charts) plus the
+    /// songs found in the player's songs folders (from the import index, see
+    /// <see cref="ImportScanner"/>), one per song (see <see cref="Dedupe"/>), newest first.
     /// </summary>
     public static IReadOnlyList<SongEntry> Scan()
     {
         var songs = new List<SongEntry>();
-        foreach (var file in Directory.EnumerateFiles(ChartLibrary.ChartsDir, "*.json"))
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dir in Directory.EnumerateDirectories(ChartLibrary.ChartsDir))
         {
-            if (Read(file, imported: false) is { } entry)
+            var stamp = Stamp(dir);
+            if (stamp.Length == 0)
             {
+                continue; // not a song folder (yet)
+            }
+
+            seen.Add(dir);
+            if (OwnCache.TryGetValue(dir, out var hit) && hit.Stamp == stamp)
+            {
+                songs.Add(hit.Entry);
+                continue;
+            }
+
+            if (ReadOwn(dir) is { } entry)
+            {
+                OwnCache[dir] = (stamp, entry);
                 songs.Add(entry);
             }
         }
 
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in Directory.EnumerateFiles(ChartLibrary.ImportedDir, "imported-*.json"))
+        foreach (var gone in OwnCache.Keys.Where(k => !seen.Contains(k)).ToList())
         {
-            seen.Add(file);
-            try
-            {
-                var info = new FileInfo(file);
-                if (ImportedCache.TryGetValue(file, out var hit) && hit.Size == info.Length && hit.Modified == info.LastWriteTimeUtc)
-                {
-                    songs.Add(hit.Entry);
-                    continue;
-                }
-
-                if (Read(file, imported: true) is { Imported: true } entry)
-                {
-                    ImportedCache[file] = (info.Length, info.LastWriteTimeUtc, entry);
-                    songs.Add(entry);
-                }
-            }
-            catch (IOException)
-            {
-                // Being rewritten by a rescan: picked up next time.
-            }
+            OwnCache.Remove(gone);
         }
 
-        foreach (var gone in ImportedCache.Keys.Where(k => !seen.Contains(k)).ToList())
+        foreach (var (source, record) in ImportScanner.LoadIndex(ChartLibrary.ImportedDir).Sources)
         {
-            ImportedCache.Remove(gone);
+            if (record.Song is { } summary)
+            {
+                songs.Add(Imported(source, record, summary));
+            }
         }
 
         All = songs;
         return Dedupe(songs);
     }
 
-    private static SongEntry? Read(string file, bool imported)
+    /// <summary>Sizes and times of a folder's song.ini and chart files; empty when it has no chart.</summary>
+    private static string Stamp(string dir)
     {
-        try
+        var parts = new List<string>();
+        foreach (var name in new[] { ChartImporter.IniFile, ChartImporter.MidiFile, ChartImporter.ChartFile })
         {
-            var chart = Chart.Load(file);
-            var key = TrackKeys.Make(chart.Artist, chart.Title, chart.DurationSec);
-            var learnedAt = File.GetLastWriteTimeUtc(file);
-            var unknown = chart.Parts.Keys.Where(k => !Enum.TryParse<Instrument>(k, ignoreCase: true, out _)).ToArray();
-            if (unknown.Length > 0)
+            var path = System.IO.Path.Combine(dir, name);
+            if (File.Exists(path))
             {
-                GD.Print($"[library] {System.IO.Path.GetFileName(file)}: ignoring parts this build doesn't know ({string.Join(", ", unknown)})");
+                var info = new FileInfo(path);
+                parts.Add($"{name}:{info.Length}:{info.LastWriteTimeUtc.Ticks}");
             }
-
-            return new SongEntry(
-                key,
-                chart.Title,
-                chart.Artist,
-                chart.Bpm,
-                chart.DurationSec,
-                Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(d).Count).ToArray(),
-                learnedAt,
-                imported ? file : Migrate(file, key, learnedAt), // imported charts are named by their source, never moved
-                IsOld(chart),
-                chart.Provenance,
-                chart.Instruments.ToDictionary(i => i, i => Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(i, d).Count).ToArray()),
-                chart.Version > Chart.CurrentVersion);
         }
-        catch (Exception ex)
+
+        return parts.Any(p => !p.StartsWith(ChartImporter.IniFile, StringComparison.Ordinal)) ? string.Join(";", parts) : "";
+    }
+
+    private static SongEntry? ReadOwn(string dir)
+    {
+        var chart = ChartLibrary.TryLoad(dir, out var error);
+        if (chart == null)
         {
-            GD.PrintErr($"[library] skipping unreadable chart {System.IO.Path.GetFileName(file)}: {ex.Message}");
+            GD.PrintErr($"[library] skipping unreadable song {System.IO.Path.GetFileName(dir)}: {error}");
             return null;
         }
+
+        var key = chart.TrackKey ?? TrackKeys.Make(chart.Artist, chart.Title, chart.DurationSec);
+        var made = chart.Provenance is { CreatedAt: var created } && created != default ? created : Directory.GetLastWriteTimeUtc(dir);
+        return new SongEntry(
+            key,
+            chart.Title,
+            chart.Artist,
+            chart.Bpm,
+            chart.DurationSec,
+            Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(d).Count).ToArray(),
+            made,
+            dir,
+            IsOld(chart),
+            chart.Provenance,
+            chart.Instruments.ToDictionary(i => i, i => Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(i, d).Count).ToArray()));
+    }
+
+    private static SongEntry Imported(string source, ImportRecord record, ImportSummary s)
+    {
+        var parts = new Dictionary<Instrument, int[]>();
+        foreach (var (key, counts) in s.Parts)
+        {
+            if (Enum.TryParse<Instrument>(key, ignoreCase: true, out var instrument) && counts is { Length: 4 })
+            {
+                parts[instrument] = counts;
+            }
+        }
+
+        var provenance = new Provenance
+        {
+            Origin = ChartOrigin.Authored,
+            Author = s.Charter,
+            Source = new SourceMedia { Title = s.Title, Artist = s.Artist, Album = s.Album, DurationSec = s.DurationSec },
+            CreatedAt = record.ImportedAt,
+            ImportedFrom = source,
+        };
+        return new SongEntry(
+            TrackKeys.Make(s.Artist, s.Title, s.DurationSec),
+            s.Title,
+            s.Artist,
+            s.Bpm,
+            s.DurationSec,
+            parts.TryGetValue(Instrument.Guitar, out var guitar) ? guitar : new int[4],
+            record.ImportedAt,
+            source,
+            false,
+            provenance,
+            parts);
     }
 
     /// <summary>
-    /// Where learning a song writes its chart: the song's own learned chart if it has one (a
-    /// re-learn replaces it), never an imported chart's file (that's a copy of the player's songs
-    /// folder, rewritten by every rescan; a learned chart it hides is reused), else a new file
-    /// named by <paramref name="trackKey"/>. Artist, title and length are the playing song's.
+    /// Where learning a song writes its song folder: the song's own learned folder if it has one
+    /// (a re-learn replaces it), never a song in the player's songs folders (a learned chart it
+    /// hides is reused), else a new folder named by <paramref name="trackKey"/>. Artist, title and
+    /// length are the playing song's.
     /// </summary>
     public static string LearnPath(SongEntry? existing, string artist, string title, double durationSec, string trackKey)
     {
@@ -148,32 +188,5 @@ public static partial class SongLibrary
         }
 
         return ChartLibrary.ChartPath(trackKey);
-    }
-
-    /// <summary>
-    /// Charts saved under the old "Artist — Title" key move to their app-independent name.
-    /// If the new name is taken, the old file stays where it is and is still found by scanning.
-    /// </summary>
-    private static string Migrate(string file, string key, DateTime learnedAt)
-    {
-        var wanted = ChartLibrary.ChartPath(key);
-        if (string.Equals(System.IO.Path.GetFullPath(file), System.IO.Path.GetFullPath(wanted), StringComparison.OrdinalIgnoreCase)
-            || File.Exists(wanted))
-        {
-            return file;
-        }
-
-        try
-        {
-            File.Move(file, wanted);
-            File.SetLastWriteTimeUtc(wanted, learnedAt); // keep its place in "recent"
-            GD.Print($"[library] migrated {System.IO.Path.GetFileName(file)} -> {System.IO.Path.GetFileName(wanted)}");
-            return wanted;
-        }
-        catch (Exception ex)
-        {
-            GD.PrintErr($"[library] couldn't rename {System.IO.Path.GetFileName(file)}: {ex.Message}");
-            return file;
-        }
     }
 }

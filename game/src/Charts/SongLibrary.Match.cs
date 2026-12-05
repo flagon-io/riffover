@@ -13,11 +13,10 @@ public sealed record SongEntry(
     double DurationSec,
     int[] NoteCounts, // guitar, per Difficulty: Easy, Medium, Hard, Expert
     DateTime LearnedAt,
-    string Path,
+    string Path, // the song folder (or .sng file)
     bool OldChart, // charted by an older generator: re-learning it gives a better chart
     Provenance? Provenance, // null for charts made before charts recorded it
-    IReadOnlyDictionary<Instrument, int[]> Parts, // note counts per difficulty, for each instrument it has
-    bool NewerFormat = false) // written by a newer Riffover (chart version above ours): parts we don't know are ignored, the file is never rewritten
+    IReadOnlyDictionary<Instrument, int[]> Parts) // note counts per difficulty, for each instrument it has
 {
     public bool Has(Instrument instrument) => Parts.ContainsKey(instrument);
 
@@ -26,7 +25,7 @@ public sealed record SongEntry(
     /// <summary>The pre-2026-12 key ("Artist — Title"), for migrating old scores.</summary>
     public string LegacyKey => TrackKeys.Legacy(Artist, Title);
 
-    /// <summary>Converted from the player's songs folder (<see cref="Provenance.ImportedFrom"/>); its file belongs to the import scanner.</summary>
+    /// <summary>From the player's songs folders (<see cref="Provenance.ImportedFrom"/>): read in place, never changed or deleted.</summary>
     public bool Imported => Provenance?.ImportedFrom != null;
 }
 

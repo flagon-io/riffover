@@ -77,7 +77,6 @@ public class MidiChartTests
 
         var chart = MidiChart.Read(data, "Feelings", "Sectoid", 3.0);
 
-        Assert.Equal(Chart.CurrentVersion, chart.Version);
         Assert.Equal("Feelings", chart.Title);
         Assert.True(chart.Has(Instrument.Guitar));
         var guitar = chart.Parts["guitar"];
@@ -111,17 +110,6 @@ public class MidiChartTests
     {
         Assert.Throws<InvalidDataException>(() => MidiChart.Read(new byte[] { 1, 2, 3 }, "t", "a", 1));
         Assert.Throws<InvalidDataException>(() => MidiChart.Read(Midi(new[] { (0L, 500_000) }, new[] { (0L, 100L, 40) }), "t", "a", 1));
-    }
-
-    [Fact]
-    public void Round_trips_through_the_chart_json()
-    {
-        var chart = MidiChart.Read(Midi(new[] { (0L, 500_000) }, new[] { (0L, 480L, 72), (480L, 960L, 73) }), "t", "a", 2);
-        chart.Provenance = new Provenance { Origin = ChartOrigin.Authored, Author = "Frets on Fire pack" };
-        var back = Chart.Parse(chart.ToJson())!;
-        Assert.Equal(ChartOrigin.Authored, back.Provenance!.Origin);
-        Assert.Equal(2, back.NotesFor(Difficulty.Medium).Count);
-        Assert.Equal(0.5, back.NotesFor(Difficulty.Medium)[0].Len, 3);
     }
 
     [Fact]

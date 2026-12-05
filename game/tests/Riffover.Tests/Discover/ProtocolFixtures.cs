@@ -20,7 +20,7 @@ internal static class ProtocolFixtures
         chartOrigin = "authored",
         parts = parts ?? new { guitar = new { easy = 10, expert = 40 } },
         license = new { id = license, name = "CC BY 4.0", url = "https://creativecommons.org/licenses/by/4.0/", credit = $"\"{title}\" by {artist}." },
-        files = files ?? new[] { File("chart", "riffover"), File("song", "ogg", 3_000_000) },
+        files = files ?? new[] { File("chart", "mid"), File("song", "ogg", 3_000_000) },
     };
 
     public static string Page(params object[] items) => JsonSerializer.Serialize(new { items, next = (string?)null });

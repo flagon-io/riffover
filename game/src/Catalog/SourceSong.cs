@@ -74,7 +74,6 @@ public sealed record SourceSong
         var ext = (role, format.ToLowerInvariant()) switch
         {
             ("chart", "mid") => "mid",
-            ("chart", "riffover") => "json",
             ("song" or "guitar", "ogg") => "ogg",
             ("cover", "png") => "png",
             ("cover", "jpg" or "jpeg") => "jpg",

@@ -22,7 +22,7 @@ public sealed class ListeningGoldenFixture
 
     public static bool Update => Environment.GetEnvironmentVariable("RIFFOVER_UPDATE_GOLDEN") == "1";
 
-    public Dictionary<string, Chart> Charts { get; } = new();
+    public Dictionary<string, ChartJson> Charts { get; } = new();
     public Dictionary<string, string> Json { get; } = new();
     public Dictionary<string, Golden?> Expected { get; } = new();
 
@@ -34,7 +34,7 @@ public sealed class ListeningGoldenFixture
             var chart = ChartGenerator.Generate(samples, spec.SampleRate, spec.Name, "Riffover Tests", spec.SongDurationSec, spec.StartOffsetSec);
             var json = ChartGenerator.ToJson(chart);
             Json[spec.Name] = json;
-            Charts[spec.Name] = JsonSerializer.Deserialize<Chart>(json, Chart.JsonOptions)!;
+            Charts[spec.Name] = chart;
 
             var path = Path.Combine(GoldenDir, spec.Name + ".json");
             if (Update)
@@ -79,13 +79,13 @@ public sealed class Golden
     public List<int> Envelope { get; set; } = new();
     public string Shape { get; set; } = "";
 
-    public static Golden From(Chart c, string json) => new()
+    public static Golden From(ChartJson c, string json) => new()
     {
         Bpm = c.Bpm,
         DurationSec = c.DurationSec,
         ChartStartSec = c.ChartStartSec,
         Beats = c.Beats.ToList(),
-        EnvelopeRate = c.Envelope!.Rate,
+        EnvelopeRate = c.Envelope.Rate,
         EnvelopeStartSec = c.Envelope.StartSec,
         Envelope = c.Envelope.Data.ToList(),
         Shape = ListeningGoldenTests.Shape(JsonDocument.Parse(json).RootElement),
@@ -128,7 +128,7 @@ public sealed class ListeningGoldenTests(ListeningGoldenFixture fx, ITestOutputH
     public void Beats_match(string name)
     {
         var want = Expected(name).Beats;
-        var got = fx.Charts[name].Beats;
+        var got = fx.Charts[name].Beats.ToList();
         int matched = Match(want, got, BeatTolSec).Count;
         double rate = matched / (double)Math.Max(want.Count, got.Count);
         output.WriteLine($"{name}: beats expected {want.Count}, got {got.Count}, within {BeatTolSec * 1000} ms: {rate:P1}");
@@ -141,10 +141,10 @@ public sealed class ListeningGoldenTests(ListeningGoldenFixture fx, ITestOutputH
     public void Envelope_matches(string name)
     {
         var want = Expected(name);
-        var got = fx.Charts[name].Envelope!;
+        var got = fx.Charts[name].Envelope;
         Assert.Equal(want.EnvelopeRate, got.Rate);
         Assert.Equal(want.EnvelopeStartSec, got.StartSec);
-        Assert.Equal(want.Envelope.Count, got.Data.Count);
+        Assert.Equal(want.Envelope.Count, got.Data.Length);
         double rate = want.Envelope.Zip(got.Data).Count(p => Math.Abs(p.First - p.Second) <= 3) / (double)want.Envelope.Count;
         output.WriteLine($"{name}: envelope within 3 of 255: {rate:P2}");
         Assert.True(rate >= 0.995, $"envelope agreement {rate:P2}");

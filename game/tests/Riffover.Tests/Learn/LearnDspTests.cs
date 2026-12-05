@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Riffover.Charts;
+using Riffover.Charts.Export;
+using Riffover.Charts.Import;
 using Riffover.Charts.Learn;
 
 namespace Riffover.Tests.Learn;
@@ -173,7 +175,7 @@ public class LearnDspTests
         Assert.Equal(0.0, chart.Bpm);
         Assert.Empty(chart.Beats);
         Assert.All(chart.Difficulties.Values, Assert.Empty);
-        Assert.NotNull(JsonSerializer.Deserialize<Chart>(ChartGenerator.ToJson(chart), Chart.JsonOptions));
+        Assert.Empty(SongFolder.FromGenerated(chart).Parts);
     }
 
     [Fact]
@@ -208,20 +210,38 @@ public class LearnDspTests
         Assert.DoesNotContain(", ", json);
         Assert.StartsWith("{\"version\":1,\"title\":\"T\\u00e9st \\\"Song\\\"\",\"artist\":\"B\\u00e4nd\",\"durationSec\":43.0,", json);
 
-        var loaded = Chart.Parse(json)!; // the game's loader: upgrades version 1 to parts
-        Assert.Equal("Tést \"Song\"", loaded.Title);
-        Assert.Equal(chart.Bpm, loaded.Bpm);
-        Assert.Equal(1.25, loaded.ChartStartSec);
-        Assert.Equal(chart.Beats.Length, loaded.Beats.Count);
-        Assert.InRange(loaded.Bpm, 110, 125);
-        foreach (Difficulty d in Enum.GetValues<Difficulty>())
-        {
-            var notes = loaded.NotesFor(d);
-            Assert.NotEmpty(notes);
-            Assert.All(notes, n => Assert.InRange(n.T, 1.25, 43.0));
-        }
+        Assert.Equal(86.1328, chart.Envelope.Rate);
 
-        Assert.Equal(ChartGenerator.GeneratorName, loaded.Generator);
-        Assert.Equal(86.1328, loaded.Envelope!.Rate);
+        // What the game does with it: save it as a song folder (song.ini + notes.mid) and read that back.
+        var saved = SongFolder.FromGenerated(chart);
+        saved.Provenance = new Provenance { Origin = ChartOrigin.Generated, Generator = new GeneratorInfo { Id = ChartGenerator.GeneratorId, Version = ChartGenerator.GeneratorVersion } };
+        var dir = Path.Combine(Path.GetTempPath(), "riffover-learn-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            SongFolder.Write(saved, dir);
+            var loaded = ChartImporter.FromFolder(dir);
+            Assert.Equal("Tést \"Song\"", loaded.Title);
+            Assert.Equal("Bänd", loaded.Artist);
+            Assert.Equal(43.0, loaded.DurationSec, 3);
+            Assert.Equal(1.25, loaded.ChartStartSec);
+            Assert.Equal(ChartOrigin.Generated, loaded.Provenance!.Origin);
+            Assert.Equal(ChartGenerator.GeneratorVersion, loaded.Provenance.Generator!.Version);
+            Assert.InRange(loaded.Bpm, 110, 125);
+            foreach (var b in chart.Beats)
+            {
+                Assert.Contains(loaded.Beats, l => Math.Abs(l - b) < 0.0015);
+            }
+
+            foreach (Difficulty d in Enum.GetValues<Difficulty>())
+            {
+                var notes = loaded.NotesFor(d);
+                Assert.Equal(chart.Difficulties[Chart.Key(d)].Count, notes.Count);
+                Assert.All(notes, n => Assert.InRange(n.T, 1.25, 43.0));
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 }

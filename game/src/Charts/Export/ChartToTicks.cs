@@ -29,6 +29,9 @@ public sealed class ChartToTicks
     private readonly List<(long Tick, double Sec, double UsPerBeat)> _segments = new();
     private readonly int _resolution;
 
+    /// <summary>Whole beats written before the grid's first beat (which lands on tick <c>_pickup × resolution</c>).</summary>
+    private int _pickup;
+
     private ChartToTicks(int resolution)
     {
         _resolution = resolution;
@@ -61,10 +64,28 @@ public sealed class ChartToTicks
             ticks.TimeSignatures.Add(new TickTimeSignature(Math.Max(0, T(sig.T)), sig.Num, sig.Den));
         }
 
+        // Bars count from the grid's first beat. When beats were written before it to reach 0:00,
+        // a pickup bar of just those beats keeps every bar line where it was.
+        var firstBeat = (long)map._pickup * resolution;
+        var opening = ticks.TimeSignatures.Where(s => s.Tick <= firstBeat).OrderBy(s => s.Tick).Select(s => (TickTimeSignature?)s).LastOrDefault()
+            ?? new TickTimeSignature(0, 4, 4);
+        var barBeats = opening.Num * 4.0 / Math.Max(1, opening.Den);
+        if (map._pickup > 0 && Math.Abs(map._pickup % barBeats) > 1e-9 && ticks.TimeSignatures.All(s => s.Tick == 0 || s.Tick >= firstBeat))
+        {
+            ticks.TimeSignatures.RemoveAll(s => s.Tick == 0);
+            ticks.TimeSignatures.Insert(0, new TickTimeSignature(0, map._pickup, 4));
+            if (!ticks.TimeSignatures.Any(s => s.Tick == firstBeat))
+            {
+                ticks.TimeSignatures.Add(opening with { Tick = firstBeat });
+            }
+        }
+
         if (ticks.TimeSignatures.Count == 0 || ticks.TimeSignatures.Min(s => s.Tick) > 0)
         {
             ticks.TimeSignatures.Insert(0, new TickTimeSignature(0, 4, 4));
         }
+
+        ticks.TimeSignatures.Sort((a, b) => a.Tick.CompareTo(b.Tick));
 
         foreach (var section in source.Sections ?? new List<Section>())
         {
@@ -154,6 +175,7 @@ public sealed class ChartToTicks
         long tick = 0;
         if (beats[start] > 0)
         {
+            _pickup = start == 0 ? lead : 0;
             tick = (long)lead * _resolution;
             anchors.Add((tick, beats[start]));
         }

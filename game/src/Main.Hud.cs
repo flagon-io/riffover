@@ -311,7 +311,7 @@ public partial class Main
             var added = s.Imported ? "IMPORTED" : "LEARNED";
             var meta = downloaded != null
                 ? $"{s.Bpm:0} BPM  ·  {length}  ·  FREE SONG  ·  {downloaded.License.Name}"
-                : $"{s.Bpm:0} BPM  ·  {length}  ·  {added} {s.LearnedAt.ToLocalTime():MMM d}{(s.NewerFormat ? "  ·  MADE BY A NEWER RIFFOVER" : s.OldChart ? "  ·  OLD CHART, RE-LEARN FOR A BETTER ONE" : "")}";
+                : $"{s.Bpm:0} BPM  ·  {length}  ·  {added} {s.LearnedAt.ToLocalTime():MMM d}{(s.OldChart ? "  ·  OLD CHART, RE-LEARN FOR A BETTER ONE" : "")}";
             var third = downloaded != null
                 ? (downloaded.License.Name.ToUpperInvariant(), "LICENSE")
                 : (s.LearnedAt.ToLocalTime().ToString("MMM d").ToUpperInvariant(), added);
@@ -319,7 +319,7 @@ public partial class Main
                 s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null, downloaded == null && ImportedStemsFor(s) != null)
             {
                 Stats = new[] { ($"{s.Bpm:0}", "BPM"), (length, "LENGTH"), third },
-                Note = downloaded != null ? "" : s.NewerFormat ? "MADE BY A NEWER RIFFOVER" : s.OldChart ? "OLD CHART: RE-LEARN FOR A BETTER ONE" : "",
+                Note = downloaded != null ? "" : s.OldChart ? "OLD CHART: RE-LEARN FOR A BETTER ONE" : "",
             };
         }
         else

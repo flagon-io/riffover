@@ -463,7 +463,6 @@ public class ConformanceTests : IDisposable
 
         return new Chart
         {
-            Version = Chart.CurrentVersion,
             Title = "Learned Song",
             Artist = "Some Band",
             DurationSec = 180,

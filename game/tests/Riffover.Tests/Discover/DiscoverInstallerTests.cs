@@ -33,8 +33,8 @@ public class DiscoverInstallerTests
     public void Songs_the_catalog_path_cant_take_are_left_to_the_importer()
     {
         Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("a", files: new[] { File("chart", "chart"), File("song", "ogg") })), "s1-a"));
-        Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("b", files: new[] { File("chart", "riffover"), File("song", "mp3") })), "s1-b"));
-        Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("c", files: new[] { File("chart", "riffover") })), "s1-c"));
+        Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("b", files: new[] { File("chart", "mid"), File("song", "mp3") })), "s1-b"));
+        Assert.Null(DiscoverInstaller.ToCatalogSong(O(Song("c", files: new[] { File("chart", "mid") })), "s1-c"));
     }
 
     [Fact]

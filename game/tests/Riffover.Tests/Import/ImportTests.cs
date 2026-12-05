@@ -132,11 +132,11 @@ public sealed class ImportTests : IDisposable
         Assert.Equal(6, result.Converted);
         Assert.Equal(3, result.Problems.Count);
         Assert.Empty(result.MissingRoots);
-        var charts = Directory.GetFiles(Cache, "imported-*.json").Select(Chart.Load).ToList();
-        Assert.Equal(new[] { "Feelings", "Packed", "Song" }, charts.Select(c => c.Title).OrderBy(t => t));
-        Assert.All(charts, c => Assert.NotNull(c.Provenance?.ImportedFrom));
-        // Nothing but charts and the index: the audio is never copied.
-        Assert.Equal(4, Directory.GetFiles(Cache).Length);
+        var songs = ImportScanner.LoadIndex(Cache).Sources.Values.Where(r => r.Song != null).Select(r => r.Song!).ToList();
+        Assert.Equal(new[] { "Feelings", "Packed", "Song" }, songs.Select(c => c.Title).OrderBy(t => t));
+        Assert.All(songs, s => Assert.True(s.Parts["guitar"][3] > 0));
+        // Nothing but the index: charts and audio are read where they are, never copied.
+        Assert.Equal(new[] { ImportScanner.IndexFile }, Directory.GetFiles(Cache).Select(Path.GetFileName));
     }
 
     [Fact]
@@ -151,19 +151,18 @@ public sealed class ImportTests : IDisposable
         Assert.Equal((2, 0, 0), (again.Found, again.Converted, again.Removed));
         Assert.False(again.Changed);
 
-        var chartFile = Path.Combine(Cache, ImportScanner.ChartFileName(dir));
-        var importedAt = File.GetLastWriteTimeUtc(chartFile);
+        var importedAt = ImportScanner.LoadIndex(Cache).Sources[dir].ImportedAt;
         File.WriteAllText(Path.Combine(dir, "song.ini"), "[song]\nname = B (edited)\nartist = A");
         File.SetLastWriteTimeUtc(Path.Combine(dir, "song.ini"), DateTime.UtcNow.AddMinutes(1));
         var changed = ImportScanner.Scan(new[] { Songs }, Cache);
         Assert.Equal((2, 1), (changed.Found, changed.Converted));
-        Assert.Equal("B (edited)", Chart.Load(chartFile).Title);
-        Assert.True(File.GetLastWriteTimeUtc(chartFile) >= importedAt);
+        Assert.Equal("B (edited)", ImportScanner.LoadIndex(Cache).Sources[dir].Song!.Title);
+        Assert.True(ImportScanner.LoadIndex(Cache).Sources[dir].ImportedAt >= importedAt);
 
         Directory.Delete(dir, recursive: true);
         var removed = ImportScanner.Scan(new[] { Songs }, Cache);
         Assert.Equal((1, 1), (removed.Found, removed.Removed));
-        Assert.False(File.Exists(chartFile));
+        Assert.False(ImportScanner.LoadIndex(Cache).Sources.ContainsKey(dir));
     }
 
     [Fact]
@@ -180,7 +179,7 @@ public sealed class ImportTests : IDisposable
 
         var cleared = ImportScanner.Scan(Array.Empty<string>(), Cache);
         Assert.Equal((0, 1), (cleared.Found, cleared.Removed));
-        Assert.Empty(Directory.GetFiles(Cache, "imported-*.json"));
+        Assert.Empty(ImportScanner.LoadIndex(Cache).Sources);
     }
 
     [Fact]

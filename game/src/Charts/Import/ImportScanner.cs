@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -15,18 +14,43 @@ public sealed class ImportRecord
     /// <summary>Sizes and modified times of the files the chart was converted from.</summary>
     public string Fingerprint { get; set; } = "";
 
-    /// <summary>The converted chart's file name in the import folder; null when it was skipped.</summary>
-    public string? ChartFile { get; set; }
+    /// <summary>What the setlist shows for it; null when it was skipped.</summary>
+    public ImportSummary? Song { get; set; }
 
     /// <summary>Why it was skipped.</summary>
     public string? Error { get; set; }
 
     /// <summary>
-    /// When this version of the source was first imported (kept across re-conversions of an
-    /// unchanged source). The chart file's modified time is set to it, which is how the library
-    /// decides between an imported chart and a learned one (see <see cref="SongLibrary.Dedupe"/>).
+    /// When this version of the source was first found (kept across rereads of an unchanged
+    /// source). The library uses it to decide between an imported chart and a learned one (see
+    /// <see cref="SongLibrary.Dedupe"/>).
     /// </summary>
     public DateTime ImportedAt { get; set; }
+}
+
+/// <summary>A song in the player's songs folders as the setlist lists it, so listing them doesn't mean reading every chart.</summary>
+public sealed class ImportSummary
+{
+    public string Title { get; set; } = "";
+    public string Artist { get; set; } = "";
+    public string Album { get; set; } = "";
+    public string? Charter { get; set; }
+    public double Bpm { get; set; }
+    public double DurationSec { get; set; }
+
+    /// <summary>Note counts per difficulty (easy..expert), by instrument key ("guitar").</summary>
+    public Dictionary<string, int[]> Parts { get; set; } = new();
+
+    public static ImportSummary Of(Chart chart) => new()
+    {
+        Title = chart.Title,
+        Artist = chart.Artist,
+        Album = chart.Provenance?.Source.Album ?? "",
+        Charter = chart.Provenance?.Author,
+        Bpm = chart.Bpm,
+        DurationSec = chart.DurationSec,
+        Parts = chart.Instruments.ToDictionary(Chart.Key, i => Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(i, d).Count).ToArray()),
+    };
 }
 
 /// <summary>The import folder's index.json: every source seen, by full path.</summary>
@@ -36,7 +60,7 @@ public sealed class ImportIndex
     public Dictionary<string, ImportRecord> Sources { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
-/// <summary>A scan's outcome. <see cref="Found"/> charts are in the library; <see cref="Skipped"/> sources couldn't be read.</summary>
+/// <summary>A scan's outcome. <see cref="Found"/> songs are in the library; <see cref="Skipped"/> sources couldn't be read.</summary>
 public sealed record ImportScanResult(int Found, int Skipped, int Converted, int Removed, IReadOnlyList<(string Source, string Reason)> Problems, IReadOnlyList<string> MissingRoots)
 {
     /// <summary>Whether the library's set of imported charts changed.</summary>
@@ -44,12 +68,13 @@ public sealed record ImportScanResult(int Found, int Skipped, int Converted, int
 }
 
 /// <summary>
-/// Finds community songs under the player's songs folders and keeps converted copies of their
-/// charts (Riffover chart JSON, never the audio) in an import folder, with an index so a rescan
-/// only converts what's new or changed: a source is identified by its full path and fingerprinted
-/// by the size and modified time of its song.ini and chart files (or of the .sng). Sources that
-/// disappear are dropped, except under a songs folder that's missing entirely (an unplugged
-/// drive), whose charts are kept until it's back or the folder is removed from settings.
+/// Finds community songs under the player's songs folders and keeps an index of them (what the
+/// setlist shows, see <see cref="ImportSummary"/>) so a rescan only reads what's new or changed: a
+/// source is identified by its full path and fingerprinted by the size and modified time of its
+/// song.ini and chart files (or of the .sng). The songs themselves are read where they are when
+/// played and never copied or changed. Sources that disappear are dropped, except under a songs
+/// folder that's missing entirely (an unplugged drive), which are kept until it's back or the
+/// folder is removed from settings.
 ///
 /// A song folder is any folder with notes.chart or notes.mid; .sng files are found anywhere.
 /// Folders are walked recursively (links and junctions aren't followed); unreadable folders and
@@ -58,8 +83,8 @@ public sealed record ImportScanResult(int Found, int Skipped, int Converted, int
 /// </summary>
 public static class ImportScanner
 {
-    /// <summary>Bump when conversion changes, so every source is converted again on the next scan.</summary>
-    public const int ConverterVersion = 2; // 2: note flags, phrases, sections, time signatures, bass/rhythm/keys, stems
+    /// <summary>Bump when what's read into the index changes, so every source is read again on the next scan.</summary>
+    public const int ConverterVersion = 3;
 
     public const string IndexFile = "index.json";
     private const int MaxDepth = 16;
@@ -103,8 +128,7 @@ public static class ImportScanner
             }
 
             index.Sources.TryGetValue(source, out var old);
-            var chartOk = old?.ChartFile != null && File.Exists(Path.Combine(importDir, old.ChartFile));
-            if (old != null && !reconvertAll && old.Fingerprint == fingerprint && (chartOk || old.Error != null))
+            if (old != null && !reconvertAll && old.Fingerprint == fingerprint && (old.Song != null || old.Error != null))
             {
                 next[source] = old;
                 if (old.Error != null)
@@ -120,22 +144,15 @@ public static class ImportScanner
             try
             {
                 var chart = isSng ? ChartImporter.FromSng(source) : ChartImporter.FromFolder(source);
-                chart.Provenance!.CreatedAt = importedAt;
-                record.ChartFile = ChartFileName(source);
-                var target = Path.Combine(importDir, record.ChartFile);
-                var temp = target + ".tmp";
-                File.WriteAllText(temp, chart.ToJson());
-                File.Move(temp, target, overwrite: true);
-                File.SetLastWriteTimeUtc(target, importedAt);
+                record.Song = ImportSummary.Of(chart);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                record.ChartFile = null;
+                record.Song = null;
                 record.Error = ex is InvalidDataException or IOException or UnauthorizedAccessException or EndOfStreamException
                     ? ex.Message
                     : $"{ex.GetType().Name}: {ex.Message}";
                 problems.Add((source, record.Error));
-                TryDelete(Path.Combine(importDir, ChartFileName(source)));
             }
 
             converted++;
@@ -157,28 +174,16 @@ public static class ImportScanner
                 continue;
             }
 
-            if (record.ChartFile != null)
+            if (record.Song != null)
             {
-                TryDelete(Path.Combine(importDir, record.ChartFile));
                 removed++;
-            }
-        }
-
-        // Stray chart files (an interrupted scan, a removed index) go too.
-        var wanted = next.Values.Where(r => r.ChartFile != null).Select(r => r.ChartFile!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in Directory.EnumerateFiles(importDir))
-        {
-            var name = Path.GetFileName(file);
-            if (!name.Equals(IndexFile, StringComparison.OrdinalIgnoreCase) && !wanted.Contains(name))
-            {
-                TryDelete(file);
             }
         }
 
         SaveIndex(importDir, new ImportIndex { Converter = ConverterVersion, Sources = next });
         return new ImportScanResult(
-            next.Values.Count(r => r.ChartFile != null),
-            next.Values.Count(r => r.ChartFile == null),
+            next.Values.Count(r => r.Song != null),
+            next.Values.Count(r => r.Song == null),
             converted,
             removed,
             problems,
@@ -253,13 +258,6 @@ public static class ImportScanner
         return sb.ToString();
     }
 
-    /// <summary>A stable file name for a source's converted chart.</summary>
-    public static string ChartFileName(string source)
-    {
-        var hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(source).ToLowerInvariant())))[..16].ToLowerInvariant();
-        return $"imported-{hash}.json";
-    }
-
     private static bool IsUnder(string path, string root)
     {
         var r = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
@@ -295,20 +293,5 @@ public static class ImportScanner
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(index, Json));
         File.Move(temp, path, overwrite: true);
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Best effort.
-        }
     }
 }

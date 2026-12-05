@@ -241,23 +241,6 @@ public partial class Main
                 }
 
                 var chartPath = await DiscoverInstaller.DownloadChartAsync(_installClient, o, temp, CancellationToken.None);
-                if (chartPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-                {
-                    var chart = AuthoredChart.Read(chartPath, title, artist, duration);
-                    _discoverDone.Enqueue(() =>
-                    {
-                        try
-                        {
-                            FinishChartInstall(record, chart, o);
-                        }
-                        finally
-                        {
-                            TryDeleteDir(temp);
-                        }
-                    });
-                    return;
-                }
-
                 // notes.mid / notes.chart: a song folder for the importer, named by the listing (or what's playing).
                 DiscoverInstaller.WriteSongIni(temp, title, artist, r.Song.Charter ?? "", duration);
                 if (Directory.Exists(folder))
@@ -283,29 +266,6 @@ public partial class Main
         });
     }
 
-    private void FinishChartInstall(InstallRecord record, Chart chart, Offer o)
-    {
-        _installing.Remove(record.InstallId);
-        var key = TrackKeys.Make(record.Artist, record.Title, record.DurationSec);
-        chart.Provenance = new Provenance
-        {
-            Origin = o.Result.Song.ChartOrigin == "generated" ? ChartOrigin.Generated : ChartOrigin.Authored,
-            Author = o.Result.Song.Charter,
-            Source = new SourceMedia { Title = record.Title, Artist = record.Artist, DurationSec = record.DurationSec, App = o.SourceName, Url = o.Result.Song.Recording },
-            CreatedAt = DateTime.UtcNow,
-            ListingId = $"{o.SourceKey}:{o.Result.Id}",
-        };
-        var path = SongLibrary.Find(_library, record.Artist, record.Title, record.DurationSec) is { Imported: false } existing ? existing.Path : ChartLibrary.ChartPath(key);
-        File.WriteAllText(path + ".tmp", chart.ToJson());
-        File.Move(path + ".tmp", path, overwrite: true);
-        record.Kind = "chart";
-        record.Path = path;
-        _installs.Add(record);
-        _libraryDirty = true;
-        _matchCache.Clear();
-        Toast($"Got the chart for “{Short(record.Title)}”", $"It's in your setlist. Play the song in your music app and choose PLAY.");
-    }
-
     private void FinishFolderInstall(InstallRecord record)
     {
         _installing.Remove(record.InstallId);
@@ -329,9 +289,7 @@ public partial class Main
             return null;
         }
 
-        return rec.Kind == "chart"
-            ? _library.FirstOrDefault(e => string.Equals(e.Path, rec.Path, StringComparison.OrdinalIgnoreCase))
-            : SongLibrary.Find(_library, rec.Artist, rec.Title, rec.DurationSec);
+        return SongLibrary.Find(_library, rec.Artist, rec.Title, rec.DurationSec);
     }
 
     private void UninstallOffer(Offer o)
@@ -350,11 +308,7 @@ public partial class Main
         }
         else if (_installs.Get(DiscoverInstaller.InstallIdOf(o)) is { } rec)
         {
-            if (rec.Kind == "chart")
-            {
-                ChartLibrary.Delete(rec.Path);
-            }
-            else if (IsUnder(rec.Path, PackagesDir))
+            if (IsUnder(rec.Path, PackagesDir))
             {
                 TryDeleteDir(rec.Path);
                 StartImportScan(manual: false);

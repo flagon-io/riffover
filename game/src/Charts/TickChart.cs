@@ -143,7 +143,6 @@ public sealed class TickChart
         double S(long tick) => Math.Round(seconds(tick), 4);
         var chart = new Chart
         {
-            Version = Chart.CurrentVersion,
             Title = title,
             Artist = artist,
             DurationSec = durationSec,

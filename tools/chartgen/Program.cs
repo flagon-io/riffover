@@ -3,6 +3,7 @@ using System.Text.Json;
 using NVorbis;
 using Riffover.Charts;
 using Riffover.Charts.Export;
+using Riffover.Charts.Import;
 using Riffover.Charts.Learn;
 
 // Usage: dotnet run --project tools/chartgen -c Release -- <song folder>... [--force]
@@ -14,10 +15,12 @@ using Riffover.Charts.Learn;
 // records the charter version and the chart's stats. An existing notes.mid is kept unless
 // --force is given.
 //
-//        dotnet run --project tools/chartgen -c Release -- export <chart.json>... --out <folder> [--format chart|mid|sng]
+//        dotnet run --project tools/chartgen -c Release -- export <song folder or .sng>... --out <folder> [--format chart|mid|sng]
 //
-// Exports Riffover charts (the game's user://charts/*.json) to the community format: a song
-// folder with song.ini and notes.chart (or notes.mid), or a .sng, under <folder>. Charts only.
+// Rewrites songs (the game's library folders under charts/ in its user data folder, or any
+// community song) as a song folder with song.ini and notes.chart (or notes.mid), or a .sng, under
+// <folder>, the way the game reads them. Charts only, never audio. Only what Riffover reads is
+// written: vocals, venue and other tracks it doesn't read are left out.
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -202,7 +205,7 @@ static int Export(string[] args)
     var files = args.Where(a => !a.StartsWith("--") && !options.Contains(a)).ToList();
     if (outDir == null || files.Count == 0 || !Enum.TryParse<ExportFormat>(formatName, ignoreCase: true, out var format))
     {
-        Console.Error.WriteLine("usage: chartgen export <chart.json>... --out <folder> [--format chart|mid|sng]");
+        Console.Error.WriteLine("usage: chartgen export <song folder or .sng>... --out <folder> [--format chart|mid|sng]");
         return 2;
     }
 
@@ -211,11 +214,11 @@ static int Export(string[] args)
     {
         try
         {
-            var chart = Chart.Load(file);
+            var chart = Directory.Exists(file) ? ChartImporter.FromFolder(file) : ChartImporter.FromSng(file);
             var path = ChartExporter.Export(chart, outDir, format);
-            Console.WriteLine($"{Path.GetFileName(file)} → {path}");
+            Console.WriteLine($"{Path.GetFileName(Path.TrimEndingDirectorySeparator(file))} → {path}");
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"{Path.GetFileName(file)}: {ex.Message}");
             failed++;

@@ -44,10 +44,10 @@ public class SourceSongTests
     }
 
     [Fact]
-    public void Riffover_json_charts_are_stored_as_chart_json()
+    public void Mid_charts_are_stored_as_chart_mid()
     {
-        var song = SourceSong.Parse(Entry(string.Join(",", File("chart", "riffover"), File("song", "ogg"))), Link);
-        Assert.Equal("chart.json", CatalogSong.LocalName(song.Files["chart"]));
+        var song = SourceSong.Parse(Entry(string.Join(",", File("chart", "mid"), File("song", "ogg"))), Link);
+        Assert.Equal("chart.mid", CatalogSong.LocalName(song.Files["chart"]));
     }
 
     [Fact]
@@ -147,23 +147,5 @@ public class SourceSongTests
             """;
         var index = CatalogIndex.Parse(json);
         Assert.Equal("https://content.riffover.com/songs/a/song.ogg", index.UrlOf(index.Songs[0].Files["song"]));
-    }
-
-    [Fact]
-    public void Reads_riffover_json_charts_under_the_listing_name()
-    {
-        var path = Path.Combine(Path.GetTempPath(), $"riffover-chart-{System.Guid.NewGuid():N}.json");
-        System.IO.File.WriteAllText(path, """{ "version": 2, "title": "Other", "artist": "Other", "parts": { "guitar": { "expert": [{ "t": 1.2, "lane": 2, "len": 0 }] } } }""");
-        try
-        {
-            var chart = AuthoredChart.Read(path, "Feelings", "Sectoid", 201.5);
-            Assert.Equal("Feelings", chart.Title);
-            Assert.Equal(201.5, chart.DurationSec);
-            Assert.Single(chart.NotesFor(Instrument.Guitar, Difficulty.Expert));
-        }
-        finally
-        {
-            System.IO.File.Delete(path);
-        }
     }
 }

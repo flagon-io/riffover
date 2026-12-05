@@ -18,8 +18,9 @@ namespace Riffover;
 /// library, and playing them in the game's own player (<see cref="LocalAudioBridge"/>).
 ///
 /// A downloaded song is a normal library song: on install its chart (chart.mid: hand-made, or
-/// made ahead of time by Riffover's charter, as the catalog says) is converted and saved like a learned chart, keyed by its title, artist and length, so the setlist,
-/// part select and scores all work unchanged. Starting one switches <see cref="SwitchableBridge"/>
+/// made ahead of time by Riffover's charter, as the catalog says) is saved as a song folder like a
+/// learned chart, keyed by its title, artist and length, so the setlist, part select and scores
+/// all work unchanged. Starting one switches <see cref="SwitchableBridge"/>
 /// to the in-game player with that song loaded, paused at 0:00; the usual intro (pause, rewind,
 /// count in, play) then drives it like a music app. Back at the main menu, setlist or
 /// marketplace, the bridge goes back to the music app.
@@ -355,7 +356,7 @@ public partial class Main
         error = "";
         var path = ChartLibrary.ChartPath(KeyOfCatalog(song));
         var existing = LibraryEntryFor(song)?.Path;
-        if (!replace && (existing != null || File.Exists(path)))
+        if (!replace && (existing != null || Directory.Exists(path)))
         {
             return true;
         }
@@ -374,10 +375,7 @@ public partial class Main
                 CreatedAt = DateTime.UtcNow,
                 ListingId = song.Id,
             };
-            var target = existing ?? path;
-            var temp = target + ".tmp";
-            File.WriteAllText(temp, chart.ToJson());
-            File.Move(temp, target, overwrite: true);
+            ChartLibrary.Save(chart, existing ?? path);
             _libraryDirty = true;
             return true;
         }
@@ -403,7 +401,7 @@ public partial class Main
     {
         foreach (var song in _catalog.Installed.Values)
         {
-            if (!File.Exists(ChartLibrary.ChartPath(KeyOfCatalog(song))) && LibraryEntryFor(song) == null)
+            if (!Directory.Exists(ChartLibrary.ChartPath(KeyOfCatalog(song))) && LibraryEntryFor(song) == null)
             {
                 RegisterAuthoredChart(song, replace: false, out _);
             }

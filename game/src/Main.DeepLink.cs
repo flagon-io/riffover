@@ -236,7 +236,7 @@ public partial class Main
             PartLines = community
                 ? new[]
                 {
-                    $"CHART   by {s.ChartAuthor}{(s.Files.TryGetValue(CatalogSong.ChartFile, out var c) && c.Path.EndsWith(".json", StringComparison.Ordinal) ? " (Riffover chart)" : " (notes.mid)")}",
+                    $"CHART   by {s.ChartAuthor} (notes.mid)",
                     $"AUDIO   backing track{(s.Files.ContainsKey(CatalogSong.GuitarFile) ? " + guitar stem" : "")}",
                 }
                 : detail.PartLines,

@@ -103,7 +103,7 @@ public static class SourceProtocol
     /// <summary>Formats the game takes for a role.</summary>
     public static bool KnownFormat(string role, string format) => (role, format.ToLowerInvariant()) switch
     {
-        ("chart", "riffover" or "mid" or "chart") => true,
+        ("chart", "mid" or "chart") => true,
         ("package", "sng" or "zip") => true,
         ("cover", "png" or "jpg" or "jpeg") => true,
         ("license" or "readme", "txt") => true,

@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace Riffover.Charts;
 
@@ -99,8 +96,7 @@ public sealed class Provenance
 }
 
 /// <summary>
-/// One gem on the highway. Lane 0..4 = green, red, yellow, blue, orange. Each flag is left out
-/// of the JSON when false.
+/// One gem on the highway. Lane 0..4 = green, red, yellow, blue, orange.
 /// </summary>
 public sealed class Note
 {
@@ -114,19 +110,15 @@ public sealed class Note
     public double Len { get; set; }
 
     /// <summary>An open note: a bar across every lane, strummed with no frets held.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Open { get; set; }
 
     /// <summary>A hammer-on / pull-off, whatever the spacing says (forced HOPO).</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Hopo { get; set; }
 
     /// <summary>A strum note, whatever the spacing says (forced strum).</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Strum { get; set; }
 
     /// <summary>A tap note: fretting it is enough, even straight after a miss.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Tap { get; set; }
 
     public Note Clone() => (Note)MemberwiseClone();
@@ -160,37 +152,15 @@ public sealed class TimeSignature
 }
 
 /// <summary>
-/// Onset-strength envelope of the recorded audio. Not used yet; stored so a later version can
-/// cross-correlate live audio against it to lock sync without trusting SMTC timing.
-/// </summary>
-public sealed class Envelope
-{
-    public double Rate { get; set; }
-    public double StartSec { get; set; }
-    public List<int> Data { get; set; } = new();
-}
-
-/// <summary>
-/// A chart: notes per instrument and difficulty, the beat grid, where it came from, and the
-/// optional extras community charts carry (note flags, Surge phrases, solos, sections, time
+/// A song's chart in memory: notes per instrument and difficulty, the beat grid, where it came
+/// from, and what community charts carry (note flags, Surge phrases, solos, sections, time
 /// signatures, the song offset, the HOPO threshold, each part's audio stem, song.ini values).
-/// The C# charter's raw output (guitar only, under "difficulties") also loads. See
-/// docs/chart-format.md.
+/// On disk every chart is a community song folder (song.ini + notes.mid or notes.chart, or a
+/// .sng): read by <see cref="Import.ChartImporter"/>, written by <see cref="Export.SongFolder"/>.
+/// See docs/chart-format.md.
 /// </summary>
 public sealed class Chart
 {
-    public static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = false,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
-    };
-
-    public const int CurrentVersion = 2;
-
-    public int Version { get; set; } = 1;
     public string Title { get; set; } = "";
     public string Artist { get; set; } = "";
     public double DurationSec { get; set; }
@@ -201,25 +171,13 @@ public sealed class Chart
 
     public List<double> Beats { get; set; } = new();
 
-    /// <summary>
-    /// Instrument ("guitar") → difficulty ("expert") → notes. Version 2. Keyed by text, not the
-    /// <see cref="Instrument"/> enum, so a chart from a newer build with a part this one doesn't
-    /// know still loads (that part is just never offered) and nothing is lost.
-    /// </summary>
+    /// <summary>Instrument ("guitar") → difficulty ("expert") → notes.</summary>
     public Dictionary<string, Dictionary<string, List<Note>>> Parts { get; set; } = new();
 
-    /// <summary>Version 1's guitar notes by difficulty. <see cref="Upgrade"/> copies them into <see cref="Parts"/>; never written.</summary>
-    public Dictionary<string, List<Note>>? Difficulties { get; set; }
-
-    public Envelope? Envelope { get; set; }
-
-    /// <summary>Version 1's free-text generator name, kept for old files.</summary>
-    public string? Generator { get; set; }
-
-    /// <summary>Null on version 1 files (made before charts recorded where they came from).</summary>
     public Provenance? Provenance { get; set; }
 
-    // --- Optional extras (left out of the JSON when unset) ----------------------
+    /// <summary>The track key the song folder was saved under (song.ini's riffover_track_key), if it says.</summary>
+    public string? TrackKey { get; set; }
 
     /// <summary>
     /// The audio offset already applied to every time in the chart, in seconds (song.ini's
@@ -392,35 +350,8 @@ public sealed class Chart
         return nearest?.OrderBy(n => n.T).ToList() ?? new List<Note>();
     }
 
-    /// <summary>Guitar notes (what version 1 charts hold).</summary>
+    /// <summary>Guitar notes.</summary>
     public List<Note> NotesFor(Difficulty difficulty) => NotesFor(Instrument.Guitar, difficulty);
-
-    /// <summary>Bring a version 1 chart up to version 2 in memory: guitar notes into <see cref="Parts"/>.</summary>
-    public Chart Upgrade()
-    {
-        if (Difficulties is { Count: > 0 } && !Parts.ContainsKey(Key(Instrument.Guitar)))
-        {
-            Parts[Key(Instrument.Guitar)] = Difficulties;
-        }
-
-        return this;
-    }
-
-    /// <summary>Serialize as the current version (parts only; the version 1 field is left out).</summary>
-    public string ToJson()
-    {
-        var legacy = Difficulties;
-        Difficulties = null;
-        Version = CurrentVersion;
-        try
-        {
-            return JsonSerializer.Serialize(this, JsonOptions);
-        }
-        finally
-        {
-            Difficulties = legacy;
-        }
-    }
 
     /// <summary>Seconds per beat near a song time, from the beat grid (falls back to BPM).</summary>
     public double BeatLengthAt(double t)
@@ -441,12 +372,4 @@ public sealed class Chart
         var len = Beats[i] - Beats[i - 1];
         return len is > 0.2 and < 1.5 ? len : fallback;
     }
-
-    public static Chart Load(string path)
-    {
-        var json = File.ReadAllText(path);
-        return Parse(json) ?? throw new InvalidDataException($"Empty chart: {path}");
-    }
-
-    public static Chart? Parse(string json) => JsonSerializer.Deserialize<Chart>(json, JsonOptions)?.Upgrade();
 }

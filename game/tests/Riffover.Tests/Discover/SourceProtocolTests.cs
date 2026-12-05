@@ -57,12 +57,12 @@ public class SourceProtocolTests
             Song("bad id!"),
             Song("no-title", title: " "),
             Song("too-long", durationSec: 99_999),
-            Song("huge-chart", files: new[] { File("chart", "riffover", SourceProtocol.MaxChartBytes + 1) }),
-            Song("huge-audio", files: new[] { File("chart", "riffover"), File("song", "ogg", SourceProtocol.MaxAudioBytes + 1) }),
+            Song("huge-chart", files: new[] { File("chart", "mid", SourceProtocol.MaxChartBytes + 1) }),
+            Song("huge-audio", files: new[] { File("chart", "mid"), File("song", "ogg", SourceProtocol.MaxAudioBytes + 1) }),
             Song("huge-package", files: new[] { File("package", "sng", SourceProtocol.MaxPackageBytes + 1) }),
-            Song("http-file", files: new[] { File("chart", "riffover", url: "http://cdn.example.com/chart.json") }),
-            Song("no-sha", files: new[] { File("chart", "riffover", sha: "abc") }),
-            Song("two-charts", files: new[] { File("chart", "riffover"), File("chart", "mid") }),
+            Song("http-file", files: new[] { File("chart", "mid", url: "http://cdn.example.com/notes.mid") }),
+            Song("no-sha", files: new[] { File("chart", "mid", sha: "abc") }),
+            Song("two-charts", files: new[] { File("chart", "mid"), File("chart", "chart") }),
             Song("no-chart", files: new[] { File("song", "ogg") }),
             new { id = 5, title = new[] { 1 } }), allowLocalHttp: false);
         Assert.Equal(new[] { "ok" }, page.Items.Select(i => i.Id));
@@ -72,7 +72,7 @@ public class SourceProtocolTests
     [Fact]
     public void Ignores_files_of_kinds_it_doesnt_use()
     {
-        var page = SourceProtocol.ParsePage(Page(Song("x", files: new[] { File("chart", "riffover"), File("video", "mp4"), File("song", "flac"), File("cover", "gif") })), false);
+        var page = SourceProtocol.ParsePage(Page(Song("x", files: new[] { File("chart", "mid"), File("video", "mp4"), File("song", "flac"), File("cover", "gif") })), false);
         Assert.Equal(new[] { "chart" }, page.Items[0].Files.Select(f => f.Role));
         Assert.Equal(ResultKind.ChartOnly, page.Items[0].Kind);
     }
@@ -89,7 +89,7 @@ public class SourceProtocolTests
     [Fact]
     public void Local_http_files_only_from_local_sources()
     {
-        var json = Page(Song("x", files: new[] { File("chart", "riffover", url: "http://localhost:3103/chart.json") }));
+        var json = Page(Song("x", files: new[] { File("chart", "mid", url: "http://localhost:3103/notes.mid") }));
         Assert.Empty(SourceProtocol.ParsePage(json, false).Items);
         Assert.Single(SourceProtocol.ParsePage(json, true).Items);
     }
