@@ -184,6 +184,12 @@ public partial class Main
                     break;
             }
         }
+
+        // Holding the strum bar keeps stepping, like holding an arrow key.
+        if (_controls.StrumRepeat(Now) is var held and not 0 && !edit.Playing)
+        {
+            edit.Edit.Step(held < 0 ? 1 : -1);
+        }
     }
 
     private void EditorFret(int lane, double at)

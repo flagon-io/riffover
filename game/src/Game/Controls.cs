@@ -195,10 +195,17 @@ public sealed class Controls
             var strum = bindings.Strum[i];
             if (Matches(strum, input))
             {
+                var dir = StrumDirection(strum, i);
                 if (pressed)
                 {
                     LastInputWasGuitar = true;
-                    _queue.Enqueue(new PlayInput(PlayInputKind.Strum, StrumDirection(strum, i), t, true));
+                    _queue.Enqueue(new PlayInput(PlayInputKind.Strum, dir, t, true));
+                    _strumHeld = dir;
+                    _strumRepeatAt = double.NaN; // set on the next StrumRepeat call, in its clock
+                }
+                else if (_strumHeld == dir)
+                {
+                    _strumHeld = 0;
                 }
 
                 return true;
@@ -206,6 +213,39 @@ public sealed class Controls
         }
 
         return false;
+    }
+
+    /// <summary>Menus: holding the strum bar repeats, like holding an arrow key.</summary>
+    public const double StrumRepeatDelay = 0.38, StrumRepeatEvery = 0.075;
+
+    private int _strumHeld;
+    private double _strumRepeatAt = double.NaN;
+
+    /// <summary>
+    /// The strum direction to step again now (-1 up, +1 down), or 0: after the bar's been held
+    /// <see cref="StrumRepeatDelay"/>, every <see cref="StrumRepeatEvery"/>. Call it each frame in menus.
+    /// </summary>
+    public int StrumRepeat(double now)
+    {
+        if (_strumHeld == 0)
+        {
+            return 0;
+        }
+
+        if (double.IsNaN(_strumRepeatAt))
+        {
+            _strumRepeatAt = now + StrumRepeatDelay;
+            return 0;
+        }
+
+        if (now < _strumRepeatAt)
+        {
+            return 0;
+        }
+
+        // A long frame repeats once, not in a burst.
+        _strumRepeatAt = Math.Max(_strumRepeatAt + StrumRepeatEvery, now);
+        return _strumHeld;
     }
 
     private bool HandleAxis(InputEventJoypadMotion motion, double t)

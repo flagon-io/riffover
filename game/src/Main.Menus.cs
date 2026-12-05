@@ -641,6 +641,11 @@ public partial class Main
                     break;
             }
         }
+
+        if (_controls.StrumRepeat(Now) is var held and not 0)
+        {
+            Nav(held);
+        }
     }
 
     private void OnUi(UiEvent e)
