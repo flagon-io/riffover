@@ -19,6 +19,14 @@ It writes, next to the audio:
 
 After writing, the file is read back with `MidiChart`, exactly as the game reads it, and the tool fails if any note was lost. `MidiChartWriterTests` checks the same round trip (generate, write, read back, same notes).
 
+## Export charts to the community format
+
+```sh
+dotnet run --project tools/chartgen -c Release -- export <chart.json>... --out <folder> [--format chart|mid|sng]
+```
+
+Converts Riffover charts (the game keeps learned charts in `user://charts/*.json`) into song folders the community's games and charting tools read: `<folder>/<Artist> - <Title>/` with `song.ini` and `notes.chart` (`--format mid`: `notes.mid`), or `<folder>/<Artist> - <Title>.sng`. It's the same exporter as the game's EXPORT CHART (F6 on the setlist); see [exporting charts](../../docs/importing-charts.md#exporting-charts). Only charts are written, never audio.
+
 ## Before publishing
 
 Skim the `chartgen.json` numbers. The batch in `docs/catalog-sources.md` dropped songs where:

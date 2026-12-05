@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using NVorbis;
 using Riffover.Charts;
+using Riffover.Charts.Export;
 using Riffover.Charts.Learn;
 
 // Usage: dotnet run --project tools/chartgen -c Release -- <song folder>... [--force]
@@ -12,9 +13,19 @@ using Riffover.Charts.Learn;
 // read back the way the game reads them to check nothing was lost. chartgen.json next to it
 // records the charter version and the chart's stats. An existing notes.mid is kept unless
 // --force is given.
+//
+//        dotnet run --project tools/chartgen -c Release -- export <chart.json>... --out <folder> [--format chart|mid|sng]
+//
+// Exports Riffover charts (the game's user://charts/*.json) to the community format: a song
+// folder with song.ini and notes.chart (or notes.mid), or a .sng, under <folder>. Charts only.
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+if (args.Length > 0 && args[0] == "export")
+{
+    return Export(args[1..]);
+}
 
 var folders = args.Where(a => !a.StartsWith("--")).ToList();
 bool force = args.Contains("--force");
@@ -175,4 +186,41 @@ static void Normalize(float[] mix)
             mix[i] /= peak;
         }
     }
+}
+
+static int Export(string[] args)
+{
+    string? Option(string name)
+    {
+        var i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    var outDir = Option("--out");
+    var formatName = Option("--format") ?? "chart";
+    var options = new HashSet<string?> { outDir, Option("--format") };
+    var files = args.Where(a => !a.StartsWith("--") && !options.Contains(a)).ToList();
+    if (outDir == null || files.Count == 0 || !Enum.TryParse<ExportFormat>(formatName, ignoreCase: true, out var format))
+    {
+        Console.Error.WriteLine("usage: chartgen export <chart.json>... --out <folder> [--format chart|mid|sng]");
+        return 2;
+    }
+
+    var failed = 0;
+    foreach (var file in files)
+    {
+        try
+        {
+            var chart = Chart.Load(file);
+            var path = ChartExporter.Export(chart, outDir, format);
+            Console.WriteLine($"{Path.GetFileName(file)} → {path}");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"{Path.GetFileName(file)}: {ex.Message}");
+            failed++;
+        }
+    }
+
+    return failed == 0 ? 0 : 1;
 }

@@ -159,7 +159,7 @@ public partial class Main
         m.Help = _phase switch
         {
             Phase.Menu => guitar ? "Strum ▲▼ choose · Green select" : "↑↓ choose · Enter select · F11 fullscreen",
-            Phase.Setlist => guitar ? "Strum ▲▼ choose · Green play · Red back · Orange sort · Start re-learn · Select forget" : "↑↓ choose · Enter play · type to search · Tab sort · F5 re-learn · Del forget · Esc back",
+            Phase.Setlist => guitar ? "Strum ▲▼ choose · Green play · Red back · Orange sort · Start re-learn · Select forget" : "↑↓ choose · Enter play · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
             Phase.Part => _partStep == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
@@ -214,7 +214,7 @@ public partial class Main
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen") },
             Phase.Setlist => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Play"), P("orange", "Sort"), P("start", "Re-learn"), P("select", "Forget"), P("red", "Back") }
-                : new[] { P("↑↓", "Choose"), P("Enter", "Play"), P("Tab", "Sort"), P("F5", "Re-learn"), P("Del", "Forget"), P("Esc", "Back") },
+                : new[] { P("↑↓", "Choose"), P("Enter", "Play"), P("Tab", "Sort"), P("F5", "Re-learn"), P("F6", "Export chart"), P("Del", "Forget"), P("Esc", "Back") },
             Phase.Part when _partStep == 0 => guitar
                 ? new[] { P("yellow/blue", "Instrument"), P("green", "Pick"), P("red", "Back") }
                 : new[] { P("◀▶", "Instrument"), P("Enter", "Pick"), P("Esc", "Back") },

@@ -405,6 +405,9 @@ public partial class Main
             case Key.F5 when !echo && _phase == Phase.Setlist:
                 RelearnSelected();
                 return true;
+            case Key.F6 when !echo && _phase == Phase.Setlist:
+                ExportSelected();
+                return true;
             case Key.Tab when !echo && _phase == Phase.Setlist:
                 CycleSort();
                 return true;

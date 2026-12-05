@@ -144,6 +144,9 @@ public sealed class Settings
     /// </summary>
     public List<string> SongFolders { get; set; } = new();
 
+    /// <summary>Where the last chart export went (the export folder picker opens there).</summary>
+    public string? ExportFolder { get; set; }
+
     /// <summary>
     /// DEV FLAG, not shown in the settings menu. Off (the default): the learn pass's audio stays
     /// in memory and is discarded; nothing is written. On: each pass's audio is also saved as a
