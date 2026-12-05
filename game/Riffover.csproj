@@ -25,6 +25,10 @@
   <ItemGroup>
     <!-- Ogg Vorbis decoding (MIT), to chart downloaded songs straight from their files. -->
     <PackageReference Include="NVorbis" Version="0.10.5" />
+    <!-- Opus decoding, to play imported songs' .opus stems: Concentus (BSD 3-clause, the Opus
+         codec's license) and its Ogg container reader Concentus.Oggfile (MIT). -->
+    <PackageReference Include="Concentus" Version="2.2.3" />
+    <PackageReference Include="Concentus.Oggfile" Version="1.0.7" />
   </ItemGroup>
 
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">

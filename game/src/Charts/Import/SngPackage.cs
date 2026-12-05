@@ -25,7 +25,8 @@ namespace Riffover.Charts.Import;
 /// </code>
 ///
 /// Only the metadata and the file index are read up front; a file's bytes are read (and
-/// unmasked) only when asked for, so the audio inside is never touched.
+/// unmasked) only when asked for: the chart when importing, the audio only when the song is
+/// played from its own audio (in memory, never written anywhere).
 /// </summary>
 public sealed class SngPackage
 {
@@ -90,12 +91,15 @@ public sealed class SngPackage
         return nested;
     }
 
-    /// <summary>A file's contents, unmasked.</summary>
-    public byte[] Read(Entry entry)
+    /// <summary>A chart file's contents, unmasked (at most <see cref="MaxChartBytes"/>).</summary>
+    public byte[] Read(Entry entry) => Read(entry, MaxChartBytes);
+
+    /// <summary>A file's contents, unmasked, if it's at most <paramref name="maxBytes"/> (audio stems allow more than charts).</summary>
+    public byte[] Read(Entry entry, long maxBytes)
     {
-        if (entry.Size > MaxChartBytes)
+        if (entry.Size > maxBytes)
         {
-            throw new InvalidDataException($"{entry.Name} is too big to be a chart");
+            throw new InvalidDataException(maxBytes == MaxChartBytes ? $"{entry.Name} is too big to be a chart" : $"{entry.Name} is too big to read");
         }
 
         var data = new byte[entry.Size];

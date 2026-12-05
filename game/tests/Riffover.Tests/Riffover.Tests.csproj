@@ -24,6 +24,7 @@
     <Compile Include="../../src/Charts/SongLibrary.Match.cs" Link="Linked/SongLibrary.Match.cs" />
     <!-- Community chart import (song.ini, notes.chart, .sng, the folder scanner). -->
     <Compile Include="../../src/Charts/Import/*.cs" Link="Linked/Import/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Audio/OpusFile.cs" Link="Linked/OpusFile.cs" />
     <Compile Include="../../src/Charts/MidiChartWriter.cs" Link="Linked/MidiChartWriter.cs" />
     <Compile Include="../../src/Catalog/CatalogIndex.cs" Link="Linked/CatalogIndex.cs" />
     <Compile Include="../../src/Catalog/SourceSong.cs" Link="Linked/SourceSong.cs" />
@@ -48,6 +49,9 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
+    <!-- Opus decoding for imported songs' stems (same packages as the game). -->
+    <PackageReference Include="Concentus" Version="2.2.3" />
+    <PackageReference Include="Concentus.Oggfile" Version="1.0.7" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
   </ItemGroup>
 
