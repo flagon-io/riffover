@@ -2,6 +2,7 @@ import { cacheLife } from "next/cache";
 import Link from "next/link";
 import { GemRow } from "@/components/ui";
 import Wordmark from "@/components/Wordmark";
+import FooterAccount from "./FooterAccount";
 import { site } from "@/lib/site";
 
 /** Cached into the static shell; the year refreshes on the next deploy. */
@@ -55,10 +56,7 @@ const groups: { id: string; heading: string; links: FooterLink[] }[] = [
   {
     id: "account",
     heading: "Account",
-    links: [
-      { href: "/sign-in", label: "Sign in" },
-      { href: "/sign-up", label: "Create account" },
-    ],
+    links: [], // FooterAccount: depends on whether you're signed in
   },
   {
     id: "flagon",
@@ -111,11 +109,15 @@ export default async function Footer() {
                 {g.heading}
               </h2>
               <ul aria-labelledby={`footer-${g.id}`} className="mt-3">
-                {g.links.map((l) => (
-                  <li key={l.href}>
-                    <FooterAnchor {...l} />
-                  </li>
-                ))}
+                {g.id === "account" ? (
+                  <FooterAccount />
+                ) : (
+                  g.links.map((l) => (
+                    <li key={l.href}>
+                      <FooterAnchor {...l} />
+                    </li>
+                  ))
+                )}
               </ul>
             </div>
           ))}

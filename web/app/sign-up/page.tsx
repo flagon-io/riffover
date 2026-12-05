@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { SignUpForm } from "@/components/account/AuthForms";
+import { SignedOutOnly } from "@/components/account/SignedOutOnly";
 import { SignUpSkeleton } from "@/components/account/AuthFormSkeletons";
 import { CardPage } from "@/components/forms";
 import { countryOptions, isCountryCode } from "@/lib/account-rules";
 
 export const metadata: Metadata = { title: "Create an account", robots: { index: false } };
 
-export default function SignUp() {
+export default function SignUp({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   return (
     <CardPage
       eyebrow="Riffover account"
@@ -16,7 +17,9 @@ export default function SignUp() {
       intro={<p>You don&apos;t need an account to play. It&apos;s for sharing songs and charts on Discover.</p>}
     >
       <Suspense fallback={<SignUpSkeleton />}>
-        <Form />
+        <SignedOutOnly searchParams={searchParams}>
+          <Form />
+        </SignedOutOnly>
       </Suspense>
     </CardPage>
   );

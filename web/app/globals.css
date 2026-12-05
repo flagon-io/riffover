@@ -836,3 +836,9 @@ details[open] .faq-icon {
     animation: none;
   }
 }
+
+/* Short pages: the footer sits at the bottom of the window, and the page's last section grows to meet it
+   (main is a flex column that fills the space; see app/layout.tsx), so no strip of other background shows. */
+#main > section:last-of-type {
+  flex-grow: 1;
+}

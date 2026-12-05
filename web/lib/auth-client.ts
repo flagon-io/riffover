@@ -28,7 +28,4 @@ export function authError(error: { message?: string; code?: string; status?: num
   return error.message || fallback;
 }
 
-/** Only follow `next` to a page on this site. */
-export function safeNext(next: string | null | undefined, fallback = "/settings") {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : fallback;
-}
+export { safeNext } from "./safe-next";
