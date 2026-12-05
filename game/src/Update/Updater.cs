@@ -187,15 +187,17 @@ public sealed class Updater : IDisposable
             }
         }
 
-        if (asset.Sha256.Length > 0)
+        // Never run an installer that can't be checked: CI always publishes the hash.
+        string hash;
+        await using (var check = File.OpenRead(file))
         {
-            await using var check = File.OpenRead(file);
-            var hash = Convert.ToHexString(await SHA256.HashDataAsync(check, _stop.Token));
-            if (!hash.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
-            {
-                File.Delete(file);
-                throw new InvalidDataException("the download didn't match its checksum");
-            }
+            hash = Convert.ToHexString(await SHA256.HashDataAsync(check, _stop.Token));
+        }
+
+        if (asset.Sha256.Length == 0 || !hash.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(file);
+            throw new InvalidDataException(asset.Sha256.Length == 0 ? "the new build came without a checksum" : "the download didn't match its checksum");
         }
     }
 
