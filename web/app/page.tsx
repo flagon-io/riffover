@@ -1,5 +1,4 @@
 import Closer from "@/components/sections/Closer";
-import Gameplay from "@/components/sections/Gameplay";
 import Hero from "@/components/sections/Hero";
 import Setlist from "@/components/sections/Setlist";
 import { Statement, WorksWith } from "@/components/sections/Statement";
@@ -18,7 +17,6 @@ export default function Home() {
       <WorksWith />
       <Setlist />
       <Steps />
-      <Gameplay />
       <Closer />
     </>
   );

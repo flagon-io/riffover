@@ -97,8 +97,8 @@ const fogUniforms = () => ({
   uFogDensity: { value: FOG_DENSITY },
 });
 
-/** hero: the landing shot. closeup: the gameplay section. game: the in-song camera the game uses. */
-export type Variant = "hero" | "closeup" | "game";
+/** hero: the landing shot. game: the in-song camera the game uses (the How it works card). */
+export type Variant = "hero" | "game";
 
 export default function Scene({ song, variant, lite }: { song: Song; variant: Variant; lite: boolean }) {
   useFrame((_, dt) => song.advance(dt));
@@ -166,14 +166,6 @@ function CameraRig({ variant }: { variant: Variant }) {
       cam.position.y += (3.4 + Math.sin(t * 0.23) * 0.05 - cam.position.y) * 0.04;
       cam.position.z = 9.5;
       _look.set(0, 0.2, -6);
-    } else {
-      cam.fov = portrait ? 64 : 40;
-      const base = portrait ? [0, 4.2, 12] : [0.4, 3.4, 9.5];
-      cam.position.x += (base[0] + Math.sin(t * 0.2) * 0.25 + p.x * 0.3 - cam.position.x) * 0.04;
-      cam.position.y += (base[1] - p.y * 0.15 - cam.position.y) * 0.04;
-      cam.position.z = base[2];
-      // Landscape: aim left of the runway so it sits to the right of the copy.
-      _look.set(portrait ? 0 : -2.6, portrait ? -0.6 : 0.2, -6);
     }
     cam.lookAt(_look);
     cam.updateProjectionMatrix();

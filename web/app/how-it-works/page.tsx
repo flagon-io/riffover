@@ -1,5 +1,4 @@
 import Closer from "@/components/sections/Closer";
-import Gameplay from "@/components/sections/Gameplay";
 import Steps from "@/components/sections/Steps";
 import { WorksWith } from "@/components/sections/Statement";
 import { pageMetadata } from "@/lib/meta";
@@ -16,7 +15,6 @@ export default function HowItWorks() {
   return (
     <>
       <Steps as="h1" />
-      <Gameplay />
       <WorksWith />
       <Closer />
     </>

@@ -98,9 +98,21 @@ export default function StageCanvas({ variant, onSong, onReady }: StageCanvasPro
   );
 }
 
+/**
+ * Fires onReady after `frames` frames drawn at the canvas's real size. Right after mounting, the canvas
+ * draws at the browser's default 300x150 until it has measured its box; counting those frames faded in
+ * a small picture stuck in the top-left corner.
+ */
 function ReadyAfter({ frames, onReady }: { frames: number; onReady?: () => void }) {
   const n = useRef(0);
-  useFrame(() => {
+  useFrame(({ gl, size }) => {
+    if (n.current >= frames) return;
+    const box = gl.domElement.parentElement;
+    const sized = !!box && size.width > 0 && Math.abs(size.width - box.clientWidth) <= 1 && Math.abs(size.height - box.clientHeight) <= 1;
+    if (!sized) {
+      n.current = 0;
+      return;
+    }
     if (++n.current === frames) onReady?.();
   });
   return null;

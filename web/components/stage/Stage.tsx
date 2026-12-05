@@ -22,7 +22,6 @@ export default function Stage({ variant, className = "" }: { variant: Variant; c
       <div className={`absolute inset-0 transition-opacity duration-[1400ms] ${ready ? "opacity-100" : "opacity-0"}`}>
         <StageCanvas variant={variant} onReady={onReady} onSong={onSong} />
       </div>
-      {variant === "closeup" && song && <Hud song={song} />}
       {variant === "game" && song && <GameHud song={song} />}
     </div>
   );
@@ -31,43 +30,6 @@ export default function Stage({ variant, className = "" }: { variant: Variant; c
 // The HUD numbers change every frame, so they're written straight to the DOM. Those spans have no
 // React children: React never owns the text nodes being replaced, so it can't trip over them later
 // (the "removeChild: not a child of this node" class of error).
-function Hud({ song }: { song: Song }) {
-  const score = useRef<HTMLSpanElement>(null);
-  const streak = useRef<HTMLSpanElement>(null);
-  const mult = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    let raf = 0;
-    const tick = () => {
-      if (score.current) score.current.textContent = song.score.toLocaleString("en-US").padStart(7, "0");
-      if (streak.current) streak.current.textContent = String(song.streak);
-      if (mult.current) mult.current.textContent = `${Math.min(4, 1 + Math.floor(song.streak / 10))}×`;
-      raf = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => cancelAnimationFrame(raf);
-  }, [song]);
-
-  return (
-    <div className="pointer-events-none absolute top-[16%] right-[5%] hidden flex-col items-end gap-2 font-mono text-white md:flex">
-      <div className="flex items-center gap-3 rounded-md border border-white/15 bg-black/55 px-3 py-1.5 backdrop-blur-sm">
-        <span className="text-[10px] uppercase tracking-[0.2em] text-white/50">Score</span>
-        <span ref={score} className="text-lg tabular-nums tracking-wider text-amber" />
-      </div>
-      <div className="flex items-center gap-2">
-        <span
-          ref={mult}
-          className="grid size-14 place-items-center rounded-full border-2 border-amber bg-black/60 font-display text-2xl text-amber shadow-[0_0_24px_rgba(255,178,46,0.45)]"
-        />
-        <div className="rounded-md border border-white/15 bg-black/55 px-3 py-1.5 backdrop-blur-sm">
-          <span className="block text-[10px] uppercase tracking-[0.2em] text-white/50">Streak</span>
-          <span ref={streak} className="text-lg tabular-nums" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** The game's in-song HUD (Hud.Play.cs), scaled to a card: progress bar, score, multiplier ring, streak. */
 function GameHud({ song }: { song: Song }) {
   const score = useRef<HTMLSpanElement>(null);
