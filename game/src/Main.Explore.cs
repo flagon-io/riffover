@@ -496,6 +496,7 @@ public partial class Main
                 }
 
                 _exploreDeleteArmed = "";
+                _exploreFocus = -1; // deleted: back to the list, not onto GET
                 UninstallOffer(o);
                 _crowd.MenuBack();
                 Toast($"Deleted “{Short(o.Result.Title)}”", "Your scores stay, for if you get it again.");
@@ -601,6 +602,7 @@ public partial class Main
                 }
 
                 _exploreDeleteArmed = "";
+                _exploreFocus = -1; // deleted: back to the list, not onto GET
                 if (LibraryEntryFor(song) is { } chart)
                 {
                     ChartLibrary.Delete(chart.Path);

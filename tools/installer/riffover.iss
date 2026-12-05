@@ -65,7 +65,7 @@ Type: filesandordirs; Name: "{app}\data_Riffover_windows_x86_64"
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Registry]
-; riffover:// links ("Open in Riffover" on www.riffover.com/marketplace) start the game with the link as
+; riffover:// links ("Open in Riffover" on www.riffover.com/explore) start the game with the link as
 ; its argument. Per-user, like the install. The game re-registers itself at startup if these go missing or
 ; point at another copy (game/src/Platform/UrlProtocol.cs); uninstalling removes them.
 Root: HKCU; Subkey: "Software\Classes\riffover"; ValueType: string; ValueName: ""; ValueData: "URL:Riffover"; Flags: uninsdeletekey

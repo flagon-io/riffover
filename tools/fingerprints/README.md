@@ -7,4 +7,4 @@ dotnet run --project tools/fingerprints                      # the published cat
 dotnet run --project tools/fingerprints -- path/to/catalog.json --out ranked.json
 ```
 
-Re-run it and commit the result whenever the catalog changes, or when the game's chart readers or the judge chart change (fingerprints change with them). Approved Discover uploads can be ranked by an admin from the scores review page. How fingerprints and verification work: [docs/accounts-and-scores.md](../../docs/accounts-and-scores.md).
+Re-run it and commit the result whenever the catalog changes, or when the game's chart readers or the judge chart change (fingerprints change with them). Approved Explore uploads can be ranked by an admin from the scores review page. How fingerprints and verification work: [docs/accounts-and-scores.md](../../docs/accounts-and-scores.md).

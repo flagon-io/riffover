@@ -34,7 +34,7 @@ What's inside:
 | `imported/` | `index.json`: a listing of the songs in your songs folders, which are read where they are and never copied |
 | `songs/` | Songs you downloaded, each with its audio, chart, license and credits |
 | `catalog/` | The last copy of Riffover's song list, so it shows even offline |
-| `discover/` | What you got from other sources (songs, charts, unpacked packages), and the last copy of each source's rows |
+| `explore/` | What you got from other sources (songs, charts, unpacked packages), and the last copy of each source's rows |
 | `scores.json`, `settings.json` | Your scores and settings |
 | `replays/` | A replay of each run, waiting to upload (or uploaded) if you sign in |
 | `account.bin` | Your sign-in, if you signed the game in, encrypted for your Windows user |

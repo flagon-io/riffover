@@ -547,7 +547,7 @@ public partial class Main
             }
         }
 
-        var first = Math.Max(0, entries.FindIndex(e => e.Item.Enabled));
+        var first = Math.Max(0, entries.FindIndex(e => Selectable(e.Item))); // the top row, even one that only says why it can't be used now
         if (_phase == Phase.Menu && _library.Count == 0)
         {
             // Nothing to play yet: start where songs come from.

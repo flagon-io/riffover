@@ -29,7 +29,7 @@ charts/
     notes.mid      the notes, written the community's way (game/src/Charts/Export/CommunityWriters.cs)
 ```
 
-Only the chart is written: Riffover never copies audio from your music app. Songs downloaded with their own audio (from the catalog or EXPLORE) are song folders too, kept with their audio in `songs/` and `discover/`.
+Only the chart is written: Riffover never copies audio from your music app. Songs downloaded with their own audio (from the catalog or EXPLORE) are song folders too, kept with their audio in `songs/` and `explore/`.
 
 Songs in your songs folders are never copied into the library: they're read where they are (see [importing community charts](importing-charts.md)).
 

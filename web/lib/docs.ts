@@ -110,7 +110,7 @@ export function listDocs(dir = DOCS_DIR): DocMeta[] {
   }
   const docs = names
     .filter(isDocFile)
-    .map((file) => readMeta(file, readFileSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, file), "utf8")))
+    .map((file) => readMeta(file, readFileSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, file), "utf8").replaceAll("\r\n", "\n")))
     .filter((d): d is DocMeta => d !== null);
   return sortDocs(docs);
 }
@@ -308,7 +308,7 @@ export async function loadDoc(slug: string, dir = DOCS_DIR): Promise<Doc | null>
   const docs = listDocs(dir);
   const meta = docs.find((d) => d.slug === slug);
   if (!meta) return null;
-  const source = readFileSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, meta.file), "utf8");
+  const source = readFileSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ dir, meta.file), "utf8").replaceAll("\r\n", "\n"); // a Windows checkout reads the same as any other
   const rendered = await renderMarkdown(source, new Set(docs.map((d) => d.slug)));
   return { ...meta, ...rendered, heading: rendered.heading || meta.title };
 }
