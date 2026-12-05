@@ -26,6 +26,7 @@ None of this needs an account, a login or a connection. Your files sit in the ga
 | `imported/` | Charts converted from your songs folder (the originals stay where they are) |
 | `songs/` | Songs you downloaded, each with its audio, chart, license and credits |
 | `catalog/` | The last copy of Riffover's song list, so it shows even offline |
+| `discover/` | What you got from other sources (songs, charts, unpacked packages), and the last copy of each source's rows |
 | `scores.json`, `settings.json` | Your scores and settings |
 
 They're plain files: back them up, move them to another PC, or open them in a text editor.
@@ -34,7 +35,7 @@ They're plain files: back them up, move them to another PC, or open them in a te
 
 Only two things, and both are optional:
 
-- **Riffover's song list.** Discover downloads the list of free songs from `content.riffover.com`. If that fails, it shows the saved copy, and says the live list can't be reached. Songs you've already downloaded keep playing.
+- **Discover's sources.** Discover asks Riffover's listings (`api.riffover.com/discover`) and any other sources you've added, and downloads the free song list from `content.riffover.com`. If one can't be reached, Discover says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → SOURCES. Songs you've already downloaded keep playing.
 - **Update checks** (dev builds). If the check fails, the game carries on with the version you have.
 
 ## If Riffover goes away
@@ -47,5 +48,5 @@ Only two things, and both are optional:
 
 We're working toward this; it isn't all built yet:
 
-- **More sources in Discover.** Today it reads Riffover's song list only. The source protocol is a draft, and the game will add support for other sources next.
-- **Signed song lists and updates.** These would mean that if one of our domains ever lapsed, nobody else could use it to push files to your game. Until then, every download is checked against the size and checksum the song list declares. Downloads are only charts, audio, images and text; nothing from the song list is ever run.
+- [x] **More sources in Discover.** Done: Discover reads any source that speaks the [source protocol](search-protocol.md), and Riffover's own is just the one it ships with.
+- [ ] **Signed song lists and updates.** These would mean that if one of our domains ever lapsed, nobody else could use it to push files to your game. Until then, every download is checked against the size and checksum the song list declares. Downloads are only charts, audio, images and text; nothing from the song list is ever run.

@@ -140,13 +140,13 @@ Your files go straight to storage, and then each one is read back and checked: t
 
 A checked upload is **pending** until a reviewer approves or rejects it. Your [account page](https://www.riffover.com/account) lists your uploads and their status, with the reviewer's note if one was rejected. You can have up to five packages waiting at a time. Approved packages are listed on Riffover's listings with their full credits and downloads. The [content policy](https://www.riffover.com/content-policy) says what's accepted and how takedowns work.
 
-At the time of writing, Discover in the game doesn't show uploaded listings yet: for now they're downloaded from the website. Its free songs come from Riffover's own catalog ([catalog sources](catalog-sources.md)).
+Approved uploads show in the game's Discover through Riffover's own source, next to the free songs from Riffover's catalog ([catalog sources](catalog-sources.md)).
 
 ## Running your own source
 
 If you run a store, a charting community, or just want to host your own songs, you can serve them yourself. A **source** is a small web service that answers a few JSON requests. Players add it by its address, and its songs show up in Discover next to everything else, marked with your name and your license.
 
-> **The source protocol is a draft.** The game doesn't connect to other sources yet, and field names may change before version 1 is final. [Source protocol](search-protocol.md) is the specification; build against it, and expect to adjust.
+[Source protocol](search-protocol.md) is the specification. Riffover's own source at `https://api.riffover.com/discover` implements all of it, so you can compare your answers with it.
 
 ### What you serve
 
@@ -198,7 +198,7 @@ my-source/
 `parts` counts the notes at each difficulty, `durationSec` is the length of the recording the chart follows, and `files` maps each [file role](search-protocol.md#song) to a path under `files/`. Leave out `song` for a chart-only listing.
 
 ```js
-// server.mjs: a minimal Riffover source (protocol draft v1). Run: BASE_URL=https://charts.example.com node server.mjs
+// server.mjs: a minimal Riffover source (riffover-source/1). Run: BASE_URL=https://charts.example.com node server.mjs
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -330,9 +330,9 @@ Try it locally with `node server.mjs`, then open `http://localhost:8787/songs?q=
 
 To put it online, run it anywhere that serves Node behind HTTPS, set `BASE_URL` to its public `https://` address, and fill in the manifest with your own name, links and policies. Riffover only talks to sources over HTTPS, apart from one the player explicitly adds as local. If you'd rather keep the files on a CDN or a storage bucket, point each file's `url` there instead; the size and SHA-256 still have to match the bytes exactly.
 
-### How players will add it
+### How players add it
 
-Once the game supports other sources, players will add yours by pasting its base URL in Riffover's settings, by opening a `riffover://add-source?url=…` link you publish (Riffover asks them to confirm), or from their account on the website, which suits players with only a guitar controller in hand. Riffover doesn't vet or approve sources: you're responsible for what yours distributes. Keep your `id`s stable, publish a content policy and honor takedown requests (they come to you, not to Riffover), and label every license honestly. The [protocol](search-protocol.md#what-a-source-is-responsible-for) has the full list, and what Riffover checks on every download.
+Players add yours by typing or pasting its base URL in Settings → SOURCES, or by opening a `riffover://add-source?url=…` link you publish. The game reads your manifest first and asks them to confirm, showing your name, description and policies. Riffover doesn't vet or approve sources: you're responsible for what yours distributes. Keep your `id`s stable, publish a content policy and honor takedown requests (they come to you, not to Riffover), and label every license honestly. The [protocol](search-protocol.md#what-a-source-is-responsible-for) has the full list, and what Riffover checks on every download.
 
 ## Before you publish
 

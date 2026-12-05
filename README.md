@@ -6,7 +6,7 @@ Riffover is a rhythm game that plays along with whatever music is playing on you
 
 Already have community charts (song folders with `song.ini` and `notes.chart` or `notes.mid`, or `.sng` files)? Point **Settings → Songs folder** at them and they join your setlist; play the same song in your music app to play along. Only the charts are read, never the audio. See [importing charts](docs/importing-charts.md).
 
-No music app? **DISCOVER**'s **Free songs** tab has free, openly licensed songs with hand-made charts: download one and it plays inside Riffover.
+No music app? **DISCOVER** has free, openly licensed songs with hand-made charts: download one and it plays inside Riffover.
 
 No music-service APIs, no logins. On Windows, Riffover reads the "now playing" state that apps publish to the system media controls (SMTC), the same thing the media flyout shows, and listens to that app's audio locally for analysis. The audio is deleted as soon as the chart is built.
 
@@ -107,7 +107,9 @@ Run Godot (.NET), click **Import**, select `game/project.godot`, then press **Bu
 3. Choose **PLAY** (or pick the song from **SETLIST**), then your part: an instrument (guitar or drums; vocals are coming), then a difficulty. Your last pick is offered first. Riffover pauses the app, rewinds the song to the top, the count-in clicks, and the song resumes with notes on the highway.
 4. After the song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks another. If your hits ran consistently early or late, **FIX MY TIMING** adjusts the audio offset to match. Songs charted by an older version of the charter are marked in the setlist: **RE-LEARN** (or `F5`) charts them again, keeping your scores.
 
-**Free songs:** **DISCOVER → FREE SONGS** lists free, openly licensed songs with hand-made charts. `Enter` downloads one (a few MB); once it's done it's in your setlist, and picking it plays it in Riffover's own player, no music app involved. The guitar stem drops out while you miss. `F5` swaps its hand-made chart for one Riffover's charter makes from the song's audio (and back), `Delete` twice removes it. Each song's credit line and license are on its listing and on the intro and results screens.
+**Discover:** **DISCOVER** opens on rows (New, Free songs, Hand-made, Generated, by instrument) from your sources: Riffover's own listings at `api.riffover.com/discover`, plus any [source](docs/search-protocol.md) you add in Settings → SOURCES or with a `riffover://add-source?url=…` link. Typing searches every source at once, with suggestions after two letters; `Tab` (orange) filters to songs with music, charts only, Creative Commons, guitar or drums. Each result shows its source and license, and the same song from several sources appears once (`F5` picks the source). When a song playing in your music app isn't in your setlist and a source has a chart for it, the main menu shows **GET CHART** next to LEARN.
+
+**Free songs:** the **Free songs** row and the **CATALOG** tab list free, openly licensed songs with hand-made charts. `Enter` downloads one (a few MB); once it's done it's in your setlist, and picking it plays it in Riffover's own player, no music app involved. The guitar stem drops out while you miss. `F5` swaps its hand-made chart for one Riffover's charter makes from the song's audio (and back), `Delete` twice removes it. Each song's credit line and license are on its listing and on the intro and results screens.
 
 **Open in Riffover:** every listing at [riffover.com/discover](https://www.riffover.com/discover) has an **Open in Riffover** button (`riffover://song/<id>` or `riffover://community/<id>`). It opens the song in DISCOVER, or starts Riffover first, and asks before downloading anything. The installer registers the link type; a running copy takes links from new ones and comes to the front.
 
@@ -127,7 +129,7 @@ Menus work with the mouse, the keyboard or a guitar.
 | Menu: move / select / back | `↑` `↓` / `Enter` / `Esc` | Strum / green / red |
 | Part select: instrument | `◀` `▶` | Strum or yellow / blue |
 | Setlist: search / sort / re-learn / forget | Type / `Tab` / `F5` / `Delete` twice | — / orange / Start / Select |
-| Discover: search / tab / scroll | Type / `◀` `▶` / mouse wheel | — / yellow, blue / strum |
+| Discover: search / row / filter / source / scroll | Type / `◀` `▶` / `Tab` / `F5` / mouse wheel | — / yellow, blue / orange / Start / strum |
 | Free songs: download or play / switch chart / delete | `Enter` / `F5` / `Delete` twice | Green / Start / Select |
 | Bind a guitar | `B` (main menu), or Settings → Bind guitar | Follow the prompts |
 | Audio offset | `[` / `]` (hold `Shift` for ±25ms) | |
@@ -181,7 +183,7 @@ flowchart LR
 
 Data lives in Godot's user directory: `%APPDATA%\Godot\app_userdata\Riffover\` (`charts\`, `imported\` for charts from your songs folder, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). The project used to be called Overdub: on first launch, Riffover copies those from `app_userdata\Overdub\` if its own folder has none, and leaves the old folder as it is. Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
 
-Details, including updates and controller detection: [docs/architecture.md](docs/architecture.md) and [docs/chart-format.md](docs/chart-format.md). The site's REST API (no resources yet) is described in [docs/api.md](docs/api.md).
+Details, including updates and controller detection: [docs/architecture.md](docs/architecture.md) and [docs/chart-format.md](docs/chart-format.md). The site's REST API, including the Discover source at `api.riffover.com/discover`, is described in [docs/api.md](docs/api.md).
 
 ## First-run checklist
 
@@ -245,7 +247,8 @@ npm run build
 - [ ] Drum kit controllers
 - [ ] Vocals (microphone, scored on pitch)
 - [x] Free songs: download freely licensed songs with hand-made charts in-game, and play them without a music app
-- [ ] Shared charts on Discover: share and download vetted charts for songs you play in your own app (charts only, never audio). Those tabs are a preview for now
+- [x] Discover across sources: Riffover's listings plus any source you add, searched together, with GET CHART for the song that's playing
+- [ ] Shared charts on Discover: share and download vetted charts for songs you play in your own app (charts only, never audio)
 - [ ] Online: accounts, leaderboards, multiplayer (the game is built around per-player slots for this)
 - [ ] Results screen with per-section accuracy
 - [ ] macOS bridge (the system now-playing info, plus ScreenCaptureKit to capture the now-playing app's audio), Linux (MPRIS for any player, plus a PipeWire monitor)

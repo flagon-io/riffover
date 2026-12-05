@@ -1,13 +1,13 @@
 ---
-title: Source protocol (draft)
-description: "The draft HTTP protocol for running your own source of songs and charts that players can add to Riffover."
+title: Riffover source protocol
+description: "The HTTP protocol for running your own source of songs and charts that players can add to Riffover."
 section: Reference
 order: 2
 ---
 
-# Riffover source protocol (draft, v1)
+# Riffover source protocol
 
-> **Status: draft.** Nothing implements this yet. Riffover's official source (its listings) will be the first, built against this document. Field names may change before v1 is final.
+Riffover's official source implements this protocol at `https://api.riffover.com/discover` (the website's `/api/discover` routes, see [api.md](api.md)), and the game's Discover reads any source that speaks it. The protocol identifier is `riffover-source/1`.
 
 A **source** is a web service that Riffover can search for songs. Riffover's official source is one; anyone else (a charting community, a label, a store, a friend with a folder of charts) can run another. Players add a source by its URL, and its results appear in Discover next to everything else, marked with the source's name.
 
@@ -16,7 +16,7 @@ A source can return either of these:
 - **Chart only:** the notes (frets, timing, sustains). The player plays the song from their own music app, the way Riffover always works.
 - **Full package:** the chart plus the audio and artwork. Riffover then plays the song itself, which is the only way a song works on a machine without a music app.
 
-All endpoints are plain HTTPS `GET` requests that return JSON (`application/json; charset=utf-8`). There are no cookies and no sessions, and v1 needs no authentication.
+All endpoints are plain HTTPS `GET` requests that return JSON (`application/json; charset=utf-8`). There are no cookies, no sessions and no authentication. Sources should answer CORS requests from any origin and send `Cache-Control` headers.
 
 ## Discovery: `GET {base}/`
 
@@ -39,7 +39,11 @@ The base URL returns the source's manifest. Riffover fetches it when the player 
 }
 ```
 
-Riffover ignores fields it doesn't know. A source must implement `search`; every other endpoint is optional.
+Riffover ignores fields it doesn't know. A source must implement `search`; every other endpoint is optional. Without `browse`, Discover's front page falls back to `/songs?sort=new`.
+
+Bodies use camelCase and the `{ "items", "next" }` shape below, unlike the snake_case, envelope-free Riffover REST API: a source is anyone's server, and the protocol keeps its own small, fixed shape so the game can read every source the same way.
+
+A parameter the source can't accept (an unknown `part`, a negative `limit`, a cursor it didn't issue) gets a `422` with a JSON `message`. An unknown `sort` is ignored instead.
 
 ## Search: `GET {base}/songs`
 
@@ -67,7 +71,9 @@ Response:
 
 The core use: the player is already listening to something, so Riffover asks every source for charts of that exact recording. No typing involved.
 
-Parameters: `artist`, `title`, `duration_sec` (the music app's reported length) and optionally `album`. Return the best matches first, in the same shape as search. Treat a length within ±2 seconds as the same recording, the same tolerance Riffover's track keys use.
+Parameters: `artist`, `title` (required), `duration_sec` (the music app's reported length) and optionally `album`. Return the best matches first, in the same shape as search. Treat a length within ±2 seconds as the same recording, the same tolerance Riffover's track keys use; the game drops results further off than that.
+
+Compare names the way Riffover's track keys do, so "Song (Remastered 2011)" by "Artist feat. Guest" matches "Song" by "Artist": `tools/fixtures/track-keys.json` lists the cases, and the game's `TrackKeys` and the website's `web/lib/discover/track-keys.ts` both pass it. The official source tries exact normalized names first, then a looser pass (similar names within ±2 s, or the same names on a listing whose length isn't known).
 
 ## Suggest: `GET {base}/suggest?q=`
 
@@ -78,8 +84,10 @@ Autocomplete for the on-screen keyboard: `{ "suggestions": ["Artist — Title", 
 Rows for Discover's front page, so players with a guitar controller can find songs without typing:
 
 ```jsonc
-{ "rows": [ { "id": "new", "title": "New this week", "items": [ /* Song */ ] } ] }
+{ "rows": [ { "id": "new", "title": "New", "items": [ /* Song */ ] } ] }
 ```
+
+Row ids are the source's own, but these are recommended so rows mean the same thing on every source: `new`, `free` (openly licensed, free to keep), `authored` (charts made by a person), `generated`, and `part-guitar`, `part-bass`, `part-drums`, `part-vocals`. Leave out empty rows. The game shows at most 12 rows.
 
 ## Song
 
@@ -89,7 +97,7 @@ Rows for Discover's front page, so players with a guitar controller can find son
   "title": "Song Title",
   "artist": "Artist",
   "album": "Album",                     // optional
-  "durationSec": 215.4,                 // length of the recording the chart follows
+  "durationSec": 215.4,                 // length of the recording the chart follows; 0 when unknown
   "recording": "https://…",             // optional: a page identifying the exact recording
   "charter": "Name",                    // who made the chart
   "chartOrigin": "authored",            // "authored" (made by a person) or "generated"
@@ -98,6 +106,7 @@ Rows for Discover's front page, so players with a guitar controller can find son
   },
   "license": {                          // license of what's delivered
     "id": "CC-BY-SA-4.0",               // SPDX id, or "proprietary"
+    "name": "CC BY-SA 4.0",             // optional: how to show it; the id when missing
     "url": "https://creativecommons.org/licenses/by-sa/4.0/",
     "credit": "\"Song\" by Artist, CC BY-SA 4.0. Chart by Name."
   },
@@ -151,10 +160,13 @@ A source is untrusted input, and the client treats it that way:
 
 - **Nothing downloads without the player confirming.** The confirm shows the song, the source, the size and the license.
 - **Every file is checked.** Its size and sha256 must match what the result declared. A chart must parse with Riffover's own readers. Audio must be a valid stream in a supported format. Images must be real PNG or JPEG. Packages are unpacked with the archive checks above. Anything else is rejected and deleted.
-- **Limits:** 1 MB per chart, 50 MB per audio file, 5 MB per image, 200 MB per package (`sng` or `zip`), 25 results per page. A source that times out (5 s) or errors is skipped. One broken source never breaks Discover.
-- **HTTPS only.** No redirects to `http:`, and no private or local addresses (localhost, 10.x, 192.168.x and so on), except a source the player explicitly added as local.
+- **Limits:**
+  - Files: 2 MB per chart (the same limit as uploads to Riffover), 50 MB per audio file, 5 MB per image, 256 KB per text file (`license`, `readme`), 200 MB per package (`sng` or `zip`), 16 files per song.
+  - Responses: 64 KB for the manifest, 32 KB for `/suggest`, 1 MB for a page of `/songs` or `/match`, 2 MB for `/browse`. 25 results per page, 10 suggestions, 12 rows.
+  - A source that times out (5 s), errors or goes past a limit is skipped. One broken source never breaks Discover, and its last answer stays on screen, marked as saved.
+- **HTTPS only.** No redirects to `http:`, at most 3 redirects, and no private or local addresses (localhost, 10.x, 192.168.x and so on), checked against what the host name actually resolves to. The exception is a source the player explicitly added as local, by typing its address in settings.
 - **Every result shows where it came from and its license.** The same song from several sources appears once, with a choice of source. Openly licensed results (Creative Commons, CC0, public domain) get a clear badge saying the files are free to download and keep. Any other license is shown as the source states it, with a link to the source's terms.
-- **Sources are the player's choice.** Riffover ships with its own source and doesn't vet, approve or restrict which others a player adds; it publishes none of them. The player adds others by pasting a URL in settings, by a `riffover://add-source?url=…` link (which asks for confirmation), or from their account on the website. The account option works for players who only have a guitar controller in hand.
+- **Sources are the player's choice.** Riffover ships with its own source and doesn't vet, approve or restrict which others a player adds; it publishes none of them. The player adds others by typing or pasting a URL in Settings → SOURCES, or by a `riffover://add-source?url=…` link. Either way the game reads the manifest first and shows the source's name, description and policies; nothing is added until the player confirms. Links can't add local sources. The official source can be turned off and back on, but not removed.
 
 ## What a source is responsible for
 
@@ -162,7 +174,9 @@ A source is untrusted input, and the client treats it that way:
 - **Takedowns.** Publish a content policy and honor it; rights holders contact you, not Riffover.
 - **Stability.** Keep `id`s stable and `sha256` values accurate. Send `Cache-Control` headers; Riffover respects them.
 
-## Later (not in v1)
+## Later
 
+- **Adding sources from a Riffover account** on the website, for players who only have a guitar controller in hand.
+- **Signed listings**, so a player can tell a source's results haven't been changed on the way.
 - **Accounts** for paid or private catalogs: the OAuth 2.0 device flow. The game shows a short code, and the player approves it on their phone. No typing on a guitar.
 - **Ratings and play counts** reported back to the source.
