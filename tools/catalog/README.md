@@ -78,12 +78,10 @@ Only songs whose license allows redistribution in a game that may be sold: CC0, 
 
 ## Current songs
 
-10 songs, all with hand-made charts from Frets on Fire packs. Two of Fervi's charts were retimed to their audio (offset and drift only; notes unchanged).
+8 songs, all with hand-made charts: the Frets on Fire packs.
 
 | Artist | Songs | License | Chart |
 | --- | --- | --- | --- |
 | Muldjord (El Senator) | 4 | CC BY-SA 3.0 | hand-made |
 | Sectoid | 4 | MIT | hand-made |
-| SackJo22 (with Blue_Wave_Theory) | 1 | CC BY 3.0 | hand-made by Fervi, retimed |
-| Admiral Bob | 1 | CC BY-SA 3.0 | hand-made by Fervi, retimed |
 

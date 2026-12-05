@@ -21,7 +21,7 @@ Every song in the free catalog (`tools/catalog/songs.json`, served from cdn.riff
 - Credit the way the artist asks (the exact attribution text when they give one). The credit is in `songs.json` and in the song's `readme.txt`; the full license text is its `license.txt`. Both ship with the song.
 - Say what changed: the audio is converted to Ogg Vorbis and, if it would clip, its level lowered; the readme says so.
 - **Charts are hand-made, and licensed too.** A person charted it, and the chart carries a license that allows redistribution (or the charter's written permission, recorded). "No license stated" isn't enough. Credit the charter next to the artist. Riffover's own charter doesn't make catalog charts: it's for songs players learn themselves.
-- **Retimed charts:** when a hand-made chart is out of step with the audio, Riffover may retime it with an offset and a linear drift, and nothing else: only the MIDI tempo map is rewritten, and every note, lane, length and difficulty stays as charted. The retimed chart must line up as well as the Frets on Fire packs' charts do (within about -30 to +35 ms in every minute of the song, by onset alignment); one that needs more than offset and drift stays out. The credit, the readme and the table below say "retimed", with the numbers.
+- **Charts play as charted.** A chart that's out of step with its audio stays out, even if a retime looks close: Discover lists only charts we're sure of. The fix belongs to the charter (or a player who resyncs it by ear and shares it).
 - **Share-alike:** a chart is an adaptation of the song, so for a CC BY-SA song the chart is shared under the same license, and the credit says so.
 - Covers: the release's own cover only when its license clearly covers the artwork; otherwise a plain generated cover (title and artist on a colour field). Never images from elsewhere.
 - Download politely: one file at a time, with pauses, following each site's terms and robots rules.
@@ -29,7 +29,7 @@ Every song in the free catalog (`tools/catalog/songs.json`, served from cdn.riff
 
 ## The songs
 
-10 songs, all with hand-made charts: 8 from the Debian Frets on Fire song packs, and 2 from Fervi's Frets on Fire pack, retimed by Riffover to line up with the audio. Licenses were checked on 2026-12-05.
+8 songs, all with hand-made charts from the Debian Frets on Fire song packs. Licenses were checked on 2026-12-05.
 
 | Song | Artist | License | Chart | Page | Credit |
 | --- | --- | --- | --- | --- | --- |
@@ -41,8 +41,6 @@ Every song in the free catalog (`tools/catalog/songs.json`, served from cdn.riff
 | Feelings | Sectoid | [MIT](https://opensource.org/license/mit) | hand-made | Debian package | "Feelings" composed and performed by Sectoid. Copyright (c) 2007 Sectoid, MIT License. |
 | Metal Madness | Sectoid | [MIT](https://opensource.org/license/mit) | hand-made | Debian package | "Metal Madness" composed and performed by Sectoid. Copyright (c) 2007 Sectoid, MIT License. |
 | War of Freedom | Sectoid | [MIT](https://opensource.org/license/mit) | hand-made | Debian package | "War of Freedom" composed and performed by Sectoid. Copyright (c) 2007 Sectoid, MIT License. |
-| All the Time (The Hayburner Mix) | SackJo22 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | hand-made by Fervi, retimed (offset -116 ms, drift -19 ms/min; notes unchanged) | [source](https://ccmixter.org/files/SackJo22/54441) | "All The Time: The Hayburner Mix (with Blue Wave Theory)" by SackJo22 (ccmixter.org), using "Hayburner" by Blue_Wave_Theory. CC BY 3.0. Hand-made chart by Fervi (IntinteDAO), CC BY 3.0, retimed by Riffover (offset -116 ms, drift -19 ms/min; notes unchanged). |
-| Recycle Our Love | Admiral Bob | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (audio CC BY 3.0) | hand-made by Fervi, retimed (offset -166 ms, drift -1.5 ms/min; notes unchanged) | [source](https://ccmixter.org/files/admiralbob77/24676) | "Recycle Our Love" by Admiral Bob (ccmixter.org). Audio CC BY 3.0. Hand-made chart by Fervi (IntinteDAO), retimed by Riffover (offset -166 ms, drift -1.5 ms/min; notes unchanged); the chart shares its license, CC BY-SA 3.0. |
 
 ### By source
 
@@ -50,7 +48,6 @@ Every song in the free catalog (`tools/catalog/songs.json`, served from cdn.riff
 | --- | --- | --- | --- |
 | Frets on Fire song pack by Muldjord (Debian `fretsonfire-songs-muldjord`) | 4 | CC BY-SA 3.0 | The pack's readme and license files |
 | Frets on Fire song pack by Sectoid (Debian `fretsonfire-songs-sectoid`) | 4 | MIT | The pack's license file |
-| [Frets on Fire song pack by Fervi (IntinteDAO)](https://github.com/IntinteDAO/FretsOnFire-Songs-GuitarMaster), audio from [ccMixter](https://ccmixter.org/) | 2 | Audio CC BY 3.0; charts CC BY 3.0 and CC BY-SA 3.0 | Each pack folder's `LICENSE.md` (the chart); each ccMixter page, and every source it samples (the audio) |
 
 ## Looked at and left out
 
@@ -59,7 +56,7 @@ The audio sources below were checked for licensing. Openly licensed audio with n
 | What | Why |
 | --- | --- |
 | Other Frets on Fire / rhythm-game song packs | Besides the Debian packs and Fervi's, no pack with hand-made charts and a clear CC or permissive license turned up. Community chart sites state no license (or "all rights reserved"). The original Frets on Fire songs may not be distributed, modified or used commercially (its copying.txt), and its GPL tutorial is a narrated lesson, not a song. The YARG setlist is licensed for YARG only |
-| Fervi's Frets on Fire pack: 11 more ccMixter songs (Astronaut, Traveling Lights, Unbutton, Your Day, Wanderer, Tell Somebody, Things Change, My Kinda Girl, Fish In The Sea, The Singularity, City Life) | Audio (CC BY 3.0) and charts are licensed, but none can be resynced with confidence. One offset and drift leaves some minutes 150 to 300 ms off. A section-by-section tempo map (fitted by onset cross-correlation) still leaves Astronaut, Traveling Lights, Unbutton, Your Day, Wanderer, Tell Somebody, Things Change and Fish In The Sea with minutes 200 to 390 ms off. City Life's fit would put its first note before the audio starts. My Kinda Girl and The Singularity passed on the original audio, but a second detector disagreed on My Kinda Girl (+230 ms), and The Singularity's reading flipped to -340 ms in its first minute once its too-hot audio was brought under full scale. The deeper problem: Fervi charted on a fixed 118 BPM grid, and onsets alone can't tell a section that's right from one that's a whole 8th note off (on Armygeddon, a known-good chart, the same fit locks onto -355 ms). They need a person to resync by ear, or the charter |
+| Fervi's Frets on Fire pack: 13 ccMixter songs (All the Time (The Hayburner Mix), Recycle Our Love, Astronaut, Traveling Lights, Unbutton, Your Day, Wanderer, Tell Somebody, Things Change, My Kinda Girl, Fish In The Sea, The Singularity, City Life) | Audio (CC BY 3.0) and charts are licensed, but none lines up as charted, and none can be resynced with confidence. All the Time and Recycle Our Love came into range with one offset and drift (-116 ms and -19 ms/min; -166 ms and -1.5 ms/min), but a second detector found their alignment nearly flat, which isn't the confirmation the catalog asks for. For the rest, one offset and drift leaves some minutes 150 to 300 ms off. A section-by-section tempo map (fitted by onset cross-correlation) still leaves Astronaut, Traveling Lights, Unbutton, Your Day, Wanderer, Tell Somebody, Things Change and Fish In The Sea with minutes 200 to 390 ms off. City Life's fit would put its first note before the audio starts. My Kinda Girl and The Singularity passed on the original audio, but a second detector disagreed on My Kinda Girl (+230 ms), and The Singularity's reading flipped to -340 ms in its first minute once its too-hot audio was brought under full scale. The deeper problem: Fervi charted on a fixed 118 BPM grid, and onsets alone can't tell a section that's right from one that's a whole 8th note off (on Armygeddon, a known-good chart, the same fit locks onto -355 ms). They need a person to resync by ear, or the charter |
 | Fervi's pack: Josh Woodward songs (12) | Josh Woodward's FAQ adds terms beyond CC BY (see below) |
 | Fervi's pack: Obsidian Shell (Vermocsar, Starfall, Ezer Ev, Farewell) | The pack says CC BY-SA 3.0, but the albums on the Internet Archive (Angelic Asylum, Elysia) are CC BY-NC-ND |
 | Fervi's pack: "Collides" (Destinazione Altrove), "Kinda Feeling It" (masterakuma99) | The ccMixter page for "Collides" is gone, and the audio site for "Kinda Feeling It" refuses automated requests, so neither license could be checked |
