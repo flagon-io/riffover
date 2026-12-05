@@ -1,11 +1,11 @@
 using System.Net;
 using System.Text.Json;
-using Riffover.Discover;
-using static Riffover.Tests.Discover.ProtocolFixtures;
+using Riffover.Explore;
+using static Riffover.Tests.Explore.ProtocolFixtures;
 
-namespace Riffover.Tests.Discover;
+namespace Riffover.Tests.Explore;
 
-public sealed class DiscoverHubTests : IDisposable
+public sealed class ExploreHubTests : IDisposable
 {
     private readonly string _cache = Directory.CreateTempSubdirectory("riffover-hub-").FullName;
 
@@ -42,7 +42,7 @@ public sealed class DiscoverHubTests : IDisposable
                 ? Browse(Song(u.Host == "api.riffover.com" ? "r1" : "o1", u.Host == "api.riffover.com" ? "Riff Song" : "Other Song"))
                 : Manifest(u.Host == "api.riffover.com" ? "Riffover" : "Other")));
         });
-        using (var hub = new DiscoverHub(new SourceClient("t", handler), _cache))
+        using (var hub = new ExploreHub(new SourceClient("t", handler), _cache))
         {
             hub.SetSources(new[] { Official, Other });
             hub.RefreshBrowse(force: true);
@@ -53,7 +53,7 @@ public sealed class DiscoverHubTests : IDisposable
 
         // Next session, Riffover is down: its saved row still shows, marked, and the other source works.
         officialUp = false;
-        using var hub2 = new DiscoverHub(new SourceClient("t", handler), _cache);
+        using var hub2 = new ExploreHub(new SourceClient("t", handler), _cache);
         hub2.SetSources(new[] { Official, Other });
         Assert.Equal(2, hub2.Rows().Single().Items.Count); // from the saved copies, before any network
         hub2.RefreshBrowse(force: true);
@@ -70,7 +70,7 @@ public sealed class DiscoverHubTests : IDisposable
         FakeHandler handler = new(r => Task.FromResult(r.RequestUri!.Host == "other.example.com"
             ? FakeHandler.Json("{}", HttpStatusCode.InternalServerError)
             : FakeHandler.Json(Page(Song("1", "Found It")))));
-        using var hub = new DiscoverHub(new SourceClient("t", handler), _cache);
+        using var hub = new ExploreHub(new SourceClient("t", handler), _cache);
         hub.SetSources(new[] { Official, Other });
         hub.Search("found");
         await Until(() => hub.SearchResults("found") is { Pending: false });
@@ -83,7 +83,7 @@ public sealed class DiscoverHubTests : IDisposable
         FakeHandler handler = new(r => Task.FromResult(FakeHandler.Json(r.RequestUri!.AbsolutePath.EndsWith("/match")
             ? Page(Song("near", durationSec: 201.5), Song("far", durationSec: 210))
             : r.RequestUri!.AbsolutePath.EndsWith("/browse") ? Browse(Song("x")) : Manifest())));
-        using var hub = new DiscoverHub(new SourceClient("t", handler), _cache);
+        using var hub = new ExploreHub(new SourceClient("t", handler), _cache);
         hub.SetSources(new[] { Official });
         hub.RefreshBrowse(force: true);
         await Until(() => !hub.Loading);
@@ -95,7 +95,7 @@ public sealed class DiscoverHubTests : IDisposable
     public void Disabled_sources_are_off_and_not_asked()
     {
         var handler = new FakeHandler(_ => Task.FromResult(FakeHandler.Json(Manifest())));
-        using var hub = new DiscoverHub(new SourceClient("t", handler), _cache);
+        using var hub = new ExploreHub(new SourceClient("t", handler), _cache);
         hub.SetSources(new[] { new SourceConfig { Url = Official.Url, Official = true, Enabled = false } });
         hub.RefreshBrowse(force: true);
         hub.Search("x");

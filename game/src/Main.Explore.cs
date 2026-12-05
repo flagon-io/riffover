@@ -4,13 +4,13 @@ using System.Linq;
 using Riffover.Bridge;
 using Riffover.Catalog;
 using Riffover.Charts;
-using Riffover.Discover;
+using Riffover.Explore;
 using Riffover.UI;
 
 namespace Riffover;
 
 /// <summary>
-/// EXPLORE (Phase.Market in code): songs and charts from the player's sources (Main.Discover.cs), browse
+/// EXPLORE (Phase.Explore in code): songs and charts from the player's sources (Main.Explore.cs), browse
 /// first, because players often hold a guitar and can't type.
 ///
 /// Tabs, switched with ◀ ▶ (yellow/blue):
@@ -35,14 +35,14 @@ public partial class Main
     private const string RowPrefix = "row:";
 
     /// <summary>Tabs on screen at once; the strip scrolls with the selection.</summary>
-    private const int MarketTabsShown = 6;
+    private const int ExploreTabsShown = 6;
 
     // Detail-card buttons (also F5 / Delete, Start / Select).
-    private const int MarketActionPrimary = 0;
-    private const int MarketActionChart = 1;
-    private const int MarketActionDelete = 2;
+    private const int ExploreActionPrimary = 0;
+    private const int ExploreActionChart = 1;
+    private const int ExploreActionDelete = 2;
 
-    private enum MarketFilter
+    private enum ExploreFilter
     {
         All,
         Songs,
@@ -52,30 +52,30 @@ public partial class Main
         Drums,
     }
 
-    private static readonly string[] MarketFilterNames = { "ALL", "SONGS WITH MUSIC", "CHARTS ONLY", "CREATIVE COMMONS", "GUITAR", "DRUMS" };
+    private static readonly string[] ExploreFilterNames = { "ALL", "SONGS WITH MUSIC", "CHARTS ONLY", "CREATIVE COMMONS", "GUITAR", "DRUMS" };
 
-    private const int MarketVisibleRows = Hud.MarketVisible;
+    private const int ExploreVisibleRows = Hud.ExploreVisible;
 
     /// <summary>The tab by id; "" follows the first tab until the player picks one (rows can arrive late).</summary>
-    private string _marketTabId = "";
-    private string _marketTabBeforeSearch = "";
-    private int _marketIndex;
-    private int _marketTop;
-    private string _marketQuery = "";
-    private string _marketDeleteArmed = "";
+    private string _exploreTabId = "";
+    private string _exploreTabBeforeSearch = "";
+    private int _exploreIndex;
+    private int _exploreTop;
+    private string _exploreQuery = "";
+    private string _exploreDeleteArmed = "";
 
     /// <summary>
     /// Which of the selected item's buttons has focus, or -1 while choosing in the list. EXPLORE is for finding and
     /// managing songs, so Enter / Green (or clicking the selected row) opens the item's buttons; it never plays straight away.
     /// </summary>
-    private int _marketFocus = -1;
-    private MarketFilter _marketFilter = MarketFilter.All;
+    private int _exploreFocus = -1;
+    private ExploreFilter _exploreFilter = ExploreFilter.All;
 
     /// <summary>Which source each merged song uses (by item key), when the player switched it.</summary>
     private readonly Dictionary<string, int> _offerChoice = new();
 
     /// <summary>GET CHART with several matches: the song playing and its charts.</summary>
-    private (MediaSnapshot Snap, IReadOnlyList<Offer> Offers)? _marketMatch;
+    private (MediaSnapshot Snap, IReadOnlyList<Offer> Offers)? _exploreMatch;
 
     // Search, sent to the sources a moment after typing stops.
     private string _searchSent = "";
@@ -83,32 +83,32 @@ public partial class Main
     private double _queryChangedAt;
 
     /// <summary>A line of the list: a merged song, or (in SEARCH) a suggestion to search for.</summary>
-    private sealed record MarketEntry(DiscoverItem? Item, string? Suggestion);
+    private sealed record ExploreEntry(ExploreItem? Item, string? Suggestion);
 
-    private void EnterMarket()
+    private void EnterExplore()
     {
         DeactivateLocal();
-        _phase = Phase.Market;
-        _marketTabId = "";
-        _marketIndex = 0;
-        _marketTop = 0;
-        _marketFocus = -1;
-        _marketQuery = "";
-        _marketDeleteArmed = "";
-        _marketMatch = null;
+        _phase = Phase.Explore;
+        _exploreTabId = "";
+        _exploreIndex = 0;
+        _exploreTop = 0;
+        _exploreFocus = -1;
+        _exploreQuery = "";
+        _exploreDeleteArmed = "";
+        _exploreMatch = null;
         _catalog.Refresh();
         _hub.RefreshBrowse();
     }
 
     private bool MatchesQuery(string title, string artist)
     {
-        var words = _marketQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var words = _exploreQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return words.All(w => title.Contains(w, StringComparison.OrdinalIgnoreCase) || artist.Contains(w, StringComparison.OrdinalIgnoreCase));
     }
 
     // --- Tabs --------------------------------------------------------------------------
 
-    private static string RowLabel(DiscoverRow r) => r.Id switch
+    private static string RowLabel(BrowseRow r) => r.Id switch
     {
         "new" => "NEW",
         "free" => "FREE (CC)",
@@ -121,77 +121,77 @@ public partial class Main
         _ => SourceProtocol.Clip(r.Title.ToUpperInvariant(), 16),
     };
 
-    private List<(string Id, string Title)> MarketTabList()
+    private List<(string Id, string Title)> ExploreTabList()
     {
         var tabs = new List<(string, string)>();
-        if (_marketMatch != null)
+        if (_exploreMatch != null)
         {
             tabs.Add((TabMatch, "FOR THIS SONG"));
         }
 
-        if (_marketQuery.Length > 0)
+        if (_exploreQuery.Length > 0)
         {
             tabs.Add((TabSearch, "SEARCH"));
         }
 
-        tabs.AddRange(DiscoverRows.Take(SourceProtocol.MaxRows).Select(r => (RowPrefix + r.Id, RowLabel(r))));
+        tabs.AddRange(BrowseRows.Take(SourceProtocol.MaxRows).Select(r => (RowPrefix + r.Id, RowLabel(r))));
         tabs.Add((TabCatalog, "CATALOG"));
         tabs.Add((TabYours, "ON THIS PC"));
         return tabs;
     }
 
     /// <summary>The current tab's id (the first tab when none is picked or the picked one went away).</summary>
-    private string MarketTab
+    private string ExploreTab
     {
         get
         {
-            var tabs = MarketTabList();
-            return tabs.Any(t => t.Id == _marketTabId) ? _marketTabId : tabs[0].Id;
+            var tabs = ExploreTabList();
+            return tabs.Any(t => t.Id == _exploreTabId) ? _exploreTabId : tabs[0].Id;
         }
     }
 
-    private bool OnCatalogTab => MarketTab == TabCatalog;
+    private bool OnCatalogTab => ExploreTab == TabCatalog;
 
-    private void MarketSetTab(string id)
+    private void ExploreSetTab(string id)
     {
-        if (id == MarketTab)
+        if (id == ExploreTab)
         {
             return;
         }
 
-        _marketTabId = id;
-        _marketIndex = 0;
-        _marketTop = 0;
-        _marketFocus = -1;
-        _marketDeleteArmed = "";
+        _exploreTabId = id;
+        _exploreIndex = 0;
+        _exploreTop = 0;
+        _exploreFocus = -1;
+        _exploreDeleteArmed = "";
         _crowd.MenuMove();
     }
 
     /// <summary>◀ ▶: the next or previous tab.</summary>
-    private void MarketStepTab(int dir)
+    private void ExploreStepTab(int dir)
     {
-        var tabs = MarketTabList();
-        var i = tabs.FindIndex(t => t.Id == MarketTab);
-        MarketSetTab(tabs[Math.Clamp(i + dir, 0, tabs.Count - 1)].Id);
+        var tabs = ExploreTabList();
+        var i = tabs.FindIndex(t => t.Id == ExploreTab);
+        ExploreSetTab(tabs[Math.Clamp(i + dir, 0, tabs.Count - 1)].Id);
     }
 
-    private void CycleMarketFilter()
+    private void CycleExploreFilter()
     {
-        _marketFilter = (MarketFilter)(((int)_marketFilter + 1) % MarketFilterNames.Length);
-        _marketIndex = 0;
-        _marketTop = 0;
-        _marketFocus = -1;
+        _exploreFilter = (ExploreFilter)(((int)_exploreFilter + 1) % ExploreFilterNames.Length);
+        _exploreIndex = 0;
+        _exploreTop = 0;
+        _exploreFocus = -1;
         _crowd.MenuMove();
-        Toast($"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}", _controls.LastInputWasGuitar ? "Orange changes it." : "Tab changes it.");
+        Toast($"Filter: {ExploreFilterNames[(int)_exploreFilter].ToLowerInvariant()}", _controls.LastInputWasGuitar ? "Orange changes it." : "Tab changes it.");
     }
 
-    private bool PassesFilter(DiscoverItem item) => item.Offers.Any(o => _marketFilter switch
+    private bool PassesFilter(ExploreItem item) => item.Offers.Any(o => _exploreFilter switch
     {
-        MarketFilter.Songs => o.Result.Kind != ResultKind.ChartOnly,
-        MarketFilter.Charts => o.Result.Kind == ResultKind.ChartOnly,
-        MarketFilter.Free => o.Result.FreeToKeep,
-        MarketFilter.Guitar => o.Result.Song.Parts?.ContainsKey("guitar") == true,
-        MarketFilter.Drums => o.Result.Song.Parts?.ContainsKey("drums") == true,
+        ExploreFilter.Songs => o.Result.Kind != ResultKind.ChartOnly,
+        ExploreFilter.Charts => o.Result.Kind == ResultKind.ChartOnly,
+        ExploreFilter.Free => o.Result.FreeToKeep,
+        ExploreFilter.Guitar => o.Result.Song.Parts?.ContainsKey("guitar") == true,
+        ExploreFilter.Drums => o.Result.Song.Parts?.ContainsKey("drums") == true,
         _ => true,
     });
 
@@ -199,35 +199,35 @@ public partial class Main
 
     /// <summary>CATALOG: the free song catalog plus anything installed, filtered by the search.</summary>
     private List<CatalogSong> FreeSongs =>
-        MarketTab != TabCatalog
+        ExploreTab != TabCatalog
             ? new List<CatalogSong>()
             : _catalog.AllSongs().Where(s => MatchesQuery(s.Title, s.Artist))
                 .OrderBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>The source tabs' lines: a browse row, search suggestions and results, or GET CHART's matches.</summary>
-    private List<MarketEntry> MarketEntries
+    private List<ExploreEntry> ExploreEntries
     {
         get
         {
-            var tab = MarketTab;
-            if (tab == TabMatch && _marketMatch is { } m)
+            var tab = ExploreTab;
+            if (tab == TabMatch && _exploreMatch is { } m)
             {
                 // Every chart separately here (no merging): the player is picking between them.
-                return m.Offers.Select(o => new MarketEntry(new DiscoverItem(o.Key, new[] { o }), null)).ToList();
+                return m.Offers.Select(o => new ExploreEntry(new ExploreItem(o.Key, new[] { o }), null)).ToList();
             }
 
             if (tab == TabSearch)
             {
-                var list = new List<MarketEntry>();
+                var list = new List<ExploreEntry>();
                 if (_suggestSent.Length >= 2)
                 {
-                    list.AddRange(_hub.Suggestions(_suggestSent).Where(s => !s.Equals(_marketQuery.Trim(), StringComparison.OrdinalIgnoreCase)).Take(4)
-                        .Select(s => new MarketEntry(null, s)));
+                    list.AddRange(_hub.Suggestions(_suggestSent).Where(s => !s.Equals(_exploreQuery.Trim(), StringComparison.OrdinalIgnoreCase)).Take(4)
+                        .Select(s => new ExploreEntry(null, s)));
                 }
 
                 if (_hub.SearchResults(_searchSent) is { } results)
                 {
-                    list.AddRange(results.Items.Where(PassesFilter).Select(i => new MarketEntry(i, null)));
+                    list.AddRange(results.Items.Where(PassesFilter).Select(i => new ExploreEntry(i, null)));
                 }
 
                 return list;
@@ -235,58 +235,58 @@ public partial class Main
 
             if (tab.StartsWith(RowPrefix, StringComparison.Ordinal))
             {
-                var row = DiscoverRows.FirstOrDefault(r => RowPrefix + r.Id == tab);
-                return row == null ? new List<MarketEntry>() : row.Items.Where(PassesFilter).Select(i => new MarketEntry(i, null)).ToList();
+                var row = BrowseRows.FirstOrDefault(r => RowPrefix + r.Id == tab);
+                return row == null ? new List<ExploreEntry>() : row.Items.Where(PassesFilter).Select(i => new ExploreEntry(i, null)).ToList();
             }
 
-            return new List<MarketEntry>();
+            return new List<ExploreEntry>();
         }
     }
 
-    private int MarketCount => MarketTab switch
+    private int ExploreCount => ExploreTab switch
     {
         TabCatalog => FreeSongs.Count,
         TabYours => OnThisPcSongs.Count,
-        _ => MarketEntries.Count,
+        _ => ExploreEntries.Count,
     };
 
-    private CatalogSong? SelectedFreeSong => FreeSongs is var list && _marketIndex < list.Count ? list[_marketIndex] : null;
+    private CatalogSong? SelectedFreeSong => FreeSongs is var list && _exploreIndex < list.Count ? list[_exploreIndex] : null;
 
-    private MarketEntry? SelectedEntry => MarketEntries is var list && _marketIndex < list.Count ? list[_marketIndex] : null;
+    private ExploreEntry? SelectedEntry => ExploreEntries is var list && _exploreIndex < list.Count ? list[_exploreIndex] : null;
 
     /// <summary>The offer a merged song uses now: the player's pick, else the first (Riffover's own first).</summary>
-    private Offer Chosen(DiscoverItem item) =>
+    private Offer Chosen(ExploreItem item) =>
         item.Offers[Math.Clamp(_offerChoice.GetValueOrDefault(item.Key), 0, item.Offers.Count - 1)];
 
-    private void MarketSetQuery(string q)
+    private void ExploreSetQuery(string q)
     {
-        if (q.Length > 0 && _marketQuery.Length == 0)
+        if (q.Length > 0 && _exploreQuery.Length == 0)
         {
-            _marketTabBeforeSearch = MarketTab;
-            _marketTabId = TabSearch;
+            _exploreTabBeforeSearch = ExploreTab;
+            _exploreTabId = TabSearch;
         }
-        else if (q.Length == 0 && _marketQuery.Length > 0 && MarketTab == TabSearch)
+        else if (q.Length == 0 && _exploreQuery.Length > 0 && ExploreTab == TabSearch)
         {
-            _marketTabId = _marketTabBeforeSearch;
+            _exploreTabId = _exploreTabBeforeSearch;
         }
 
-        _marketQuery = q;
+        _exploreQuery = q;
         _queryChangedAt = Now;
-        _marketIndex = 0;
-        _marketTop = 0;
-        _marketFocus = -1;
-        _marketDeleteArmed = "";
+        _exploreIndex = 0;
+        _exploreTop = 0;
+        _exploreFocus = -1;
+        _exploreDeleteArmed = "";
     }
 
     /// <summary>Per frame in EXPLORE: suggestions a moment after typing (two letters on), the search a moment later.</summary>
-    private void TickMarketSearch()
+    private void TickExploreSearch()
     {
-        if (_phase != Phase.Market)
+        if (_phase != Phase.Explore)
         {
             return;
         }
 
-        var q = _marketQuery.Trim();
+        var q = _exploreQuery.Trim();
         if (q.Length >= 2 && q != _suggestSent && Now - _queryChangedAt > 0.15)
         {
             _suggestSent = q;
@@ -301,60 +301,60 @@ public partial class Main
     }
 
     /// <summary>Mouse wheel over the list: scroll a row, keeping the selection on screen.</summary>
-    private void MarketScroll(int dir)
+    private void ExploreScroll(int dir)
     {
-        var count = MarketCount;
-        _marketTop = Math.Clamp(_marketTop + dir, 0, Math.Max(0, count - MarketVisibleRows));
-        _marketIndex = Math.Clamp(_marketIndex, _marketTop, Math.Max(_marketTop, Math.Min(count - 1, _marketTop + MarketVisibleRows - 1)));
+        var count = ExploreCount;
+        _exploreTop = Math.Clamp(_exploreTop + dir, 0, Math.Max(0, count - ExploreVisibleRows));
+        _exploreIndex = Math.Clamp(_exploreIndex, _exploreTop, Math.Max(_exploreTop, Math.Min(count - 1, _exploreTop + ExploreVisibleRows - 1)));
     }
 
-    private void MarketNav(int delta)
+    private void ExploreNav(int delta)
     {
-        var count = MarketCount;
+        var count = ExploreCount;
         if (count == 0)
         {
             return;
         }
 
-        var next = Math.Clamp(_marketIndex + delta, 0, count - 1);
-        if (next != _marketIndex)
+        var next = Math.Clamp(_exploreIndex + delta, 0, count - 1);
+        if (next != _exploreIndex)
         {
-            _marketIndex = next;
-            _marketDeleteArmed = "";
-            _marketFocus = -1;
+            _exploreIndex = next;
+            _exploreDeleteArmed = "";
+            _exploreFocus = -1;
             _crowd.MenuMove();
         }
 
-        if (_marketIndex < _marketTop)
+        if (_exploreIndex < _exploreTop)
         {
-            _marketTop = _marketIndex;
+            _exploreTop = _exploreIndex;
         }
-        else if (_marketIndex >= _marketTop + MarketVisibleRows)
+        else if (_exploreIndex >= _exploreTop + ExploreVisibleRows)
         {
-            _marketTop = _marketIndex - MarketVisibleRows + 1;
+            _exploreTop = _exploreIndex - ExploreVisibleRows + 1;
         }
     }
 
     /// <summary>
     /// Enter / Green: in the list, opens the selected item's buttons (a suggestion searches instead); on a button, presses it.
     /// </summary>
-    private void MarketConfirm()
+    private void ExploreConfirm()
     {
-        var tab = MarketTab;
+        var tab = ExploreTab;
         if (tab != TabCatalog && tab != TabYours && SelectedEntry is { Suggestion: { } suggestion })
         {
             _crowd.MenuConfirm();
-            MarketSetQuery(suggestion);
+            ExploreSetQuery(suggestion);
             _queryChangedAt = Now - 1; // search right away: it was picked, not typed
             return;
         }
 
-        var actions = SelectedMarketDetail()?.Actions;
-        var focus = MarketFocusIn(actions);
-        if (_marketFocus < 0 || focus < 0)
+        var actions = SelectedExploreDetail()?.Actions;
+        var focus = ExploreFocusIn(actions);
+        if (_exploreFocus < 0 || focus < 0)
         {
-            _marketFocus = MarketFirstEnabled(actions);
-            if (_marketFocus >= 0)
+            _exploreFocus = ExploreFirstEnabled(actions);
+            if (_exploreFocus >= 0)
             {
                 _crowd.MenuConfirm();
             }
@@ -362,26 +362,26 @@ public partial class Main
             return;
         }
 
-        _marketFocus = focus;
-        MarketAction(focus);
+        _exploreFocus = focus;
+        ExploreAction(focus);
     }
 
     /// <summary>Leaves the buttons for the list (Esc / Red).</summary>
-    private void MarketUnfocus()
+    private void ExploreUnfocus()
     {
-        _marketFocus = -1;
-        _marketDeleteArmed = "";
+        _exploreFocus = -1;
+        _exploreDeleteArmed = "";
         _crowd.MenuBack();
     }
 
     /// <summary>◀ ▶ (or ↑↓, strum) on the buttons: the next enabled one that way.</summary>
-    private void MarketFocusStep(int dir)
+    private void ExploreFocusStep(int dir)
     {
-        var actions = SelectedMarketDetail()?.Actions;
-        var at = MarketFocusIn(actions);
+        var actions = SelectedExploreDetail()?.Actions;
+        var at = ExploreFocusIn(actions);
         if (actions == null || at < 0)
         {
-            _marketFocus = -1;
+            _exploreFocus = -1;
             return;
         }
 
@@ -389,52 +389,52 @@ public partial class Main
         {
             if (actions[i].Enabled)
             {
-                _marketFocus = i;
-                _marketDeleteArmed = "";
+                _exploreFocus = i;
+                _exploreDeleteArmed = "";
                 _crowd.MenuMove();
                 return;
             }
         }
     }
 
-    private static int MarketFirstEnabled((string Label, bool Enabled)[]? actions) =>
+    private static int ExploreFirstEnabled((string Label, bool Enabled)[]? actions) =>
         actions == null ? -1 : Array.FindIndex(actions, a => a.Enabled);
 
     /// <summary>The focused button, kept on an enabled one when the buttons change (e.g. DOWNLOAD becomes PLAY); -1 in the list.</summary>
-    private int MarketFocusIn((string Label, bool Enabled)[]? actions)
+    private int ExploreFocusIn((string Label, bool Enabled)[]? actions)
     {
-        if (_marketFocus < 0 || actions == null)
+        if (_exploreFocus < 0 || actions == null)
         {
             return -1;
         }
 
-        return _marketFocus < actions.Length && actions[_marketFocus].Enabled ? _marketFocus : MarketFirstEnabled(actions);
+        return _exploreFocus < actions.Length && actions[_exploreFocus].Enabled ? _exploreFocus : ExploreFirstEnabled(actions);
     }
 
     /// <summary>The selected item's detail (with its buttons), or null when the list is empty.</summary>
-    private MarketDetail? SelectedMarketDetail()
+    private ExploreDetail? SelectedExploreDetail()
     {
-        var tab = MarketTab;
+        var tab = ExploreTab;
         if (tab == TabCatalog)
         {
             var free = FreeSongs;
-            return _marketIndex < free.Count ? FreeDetail(free[_marketIndex]) : null;
+            return _exploreIndex < free.Count ? FreeDetail(free[_exploreIndex]) : null;
         }
 
         if (tab == TabYours)
         {
             var songs = OnThisPcSongs;
-            return _marketIndex < songs.Count ? OnThisPcDetail(songs[_marketIndex], songs) : null;
+            return _exploreIndex < songs.Count ? OnThisPcDetail(songs[_exploreIndex], songs) : null;
         }
 
-        var entries = MarketEntries;
-        return _marketIndex < entries.Count
-            ? entries[_marketIndex].Item is { } sel ? DiscoverDetail(sel, tab == TabMatch) : SuggestionDetail(entries[_marketIndex].Suggestion!)
+        var entries = ExploreEntries;
+        return _exploreIndex < entries.Count
+            ? entries[_exploreIndex].Item is { } sel ? SourceDetail(sel, tab == TabMatch) : SuggestionDetail(entries[_exploreIndex].Suggestion!)
             : null;
     }
 
     /// <summary>A source result's buttons: get / play, switch source, delete.</summary>
-    private void DiscoverAction(int action)
+    private void SourceAction(int action)
     {
         if (SelectedEntry?.Item is not { } item)
         {
@@ -446,7 +446,7 @@ public partial class Main
         var busy = OfferBusy(o) != null;
         switch (action)
         {
-            case MarketActionPrimary when busy:
+            case ExploreActionPrimary when busy:
                 if (CatalogIdFor(o) is { } cid)
                 {
                     _crowd.MenuBack();
@@ -454,7 +454,7 @@ public partial class Main
                 }
 
                 break;
-            case MarketActionPrimary when installed:
+            case ExploreActionPrimary when installed:
                 if (LibraryEntryForOffer(o) is not { } entry)
                 {
                     RefreshLibrary();
@@ -469,17 +469,17 @@ public partial class Main
                 }
 
                 _crowd.MenuConfirm();
-                EnterPartSelect(entry, Phase.Market);
+                EnterPartSelect(entry, Phase.Explore);
                 break;
-            case MarketActionPrimary:
-                InstallOffer(o, MarketTab == TabMatch ? _marketMatch?.Snap : null);
+            case ExploreActionPrimary:
+                InstallOffer(o, ExploreTab == TabMatch ? _exploreMatch?.Snap : null);
                 break;
-            case MarketActionChart when item.Offers.Count > 1:
+            case ExploreActionChart when item.Offers.Count > 1:
                 _offerChoice[item.Key] = (_offerChoice.GetValueOrDefault(item.Key) + 1) % item.Offers.Count;
-                _marketDeleteArmed = "";
+                _exploreDeleteArmed = "";
                 _crowd.MenuMove();
                 break;
-            case MarketActionDelete when busy:
+            case ExploreActionDelete when busy:
                 if (CatalogIdFor(o) is { } downloading)
                 {
                     _crowd.MenuBack();
@@ -487,15 +487,15 @@ public partial class Main
                 }
 
                 break;
-            case MarketActionDelete when installed:
-                if (_marketDeleteArmed != o.Key)
+            case ExploreActionDelete when installed:
+                if (_exploreDeleteArmed != o.Key)
                 {
-                    _marketDeleteArmed = o.Key;
+                    _exploreDeleteArmed = o.Key;
                     _crowd.MenuBack();
                     return;
                 }
 
-                _marketDeleteArmed = "";
+                _exploreDeleteArmed = "";
                 UninstallOffer(o);
                 _crowd.MenuBack();
                 Toast($"Deleted “{Short(o.Result.Title)}”", "Your scores stay, for if you get it again.");
@@ -504,21 +504,21 @@ public partial class Main
     }
 
     /// <summary>A detail button (or F5 / Delete): on CATALOG the free song's actions, on source tabs the result's.</summary>
-    private void MarketAction(int action)
+    private void ExploreAction(int action)
     {
         if (!OnCatalogTab)
         {
-            if (SelectedEntry is { Suggestion: not null } && action == MarketActionPrimary)
+            if (SelectedEntry is { Suggestion: not null } && action == ExploreActionPrimary)
             {
-                MarketConfirm();
+                ExploreConfirm();
             }
-            else if (MarketTab == TabYours)
+            else if (ExploreTab == TabYours)
             {
                 OnThisPcAction(action);
             }
             else
             {
-                DiscoverAction(action);
+                SourceAction(action);
             }
 
             return;
@@ -533,11 +533,11 @@ public partial class Main
         var busy = _catalog.DownloadingId == song.Id || _catalog.IsQueued(song.Id);
         switch (action)
         {
-            case MarketActionPrimary when busy:
+            case ExploreActionPrimary when busy:
                 _crowd.MenuBack();
                 Toast($"Downloading “{Short(song.Title)}”", "Press Delete (or Select) to cancel.");
                 break;
-            case MarketActionPrimary when installed:
+            case ExploreActionPrimary when installed:
                 if (LibraryEntryFor(song) is not { } entry)
                 {
                     RefreshLibrary();
@@ -552,9 +552,9 @@ public partial class Main
                 }
 
                 _crowd.MenuConfirm();
-                EnterPartSelect(entry, Phase.Market);
+                EnterPartSelect(entry, Phase.Explore);
                 break;
-            case MarketActionPrimary:
+            case ExploreActionPrimary:
                 if (_catalog.Download(song))
                 {
                     _crowd.MenuConfirm();
@@ -568,7 +568,7 @@ public partial class Main
                 }
 
                 break;
-            case MarketActionChart when installed:
+            case ExploreActionChart when installed:
                 _crowd.MenuConfirm();
                 if (!IsCatalogChart(LibraryEntryFor(song), song))
                 {
@@ -588,19 +588,19 @@ public partial class Main
                 }
 
                 break;
-            case MarketActionDelete when busy:
+            case ExploreActionDelete when busy:
                 _crowd.MenuBack();
                 _catalog.Cancel(song.Id);
                 break;
-            case MarketActionDelete when installed:
-                if (_marketDeleteArmed != song.Id)
+            case ExploreActionDelete when installed:
+                if (_exploreDeleteArmed != song.Id)
                 {
-                    _marketDeleteArmed = song.Id;
+                    _exploreDeleteArmed = song.Id;
                     _crowd.MenuBack();
                     return;
                 }
 
-                _marketDeleteArmed = "";
+                _exploreDeleteArmed = "";
                 if (LibraryEntryFor(song) is { } chart)
                 {
                     ChartLibrary.Delete(chart.Path);
@@ -614,53 +614,53 @@ public partial class Main
         }
     }
 
-    private void MarketPointer(UiEvent e)
+    private void ExplorePointer(UiEvent e)
     {
         switch (e.Kind)
         {
-            case UiKind.MarketTab:
-                var (tabs, first) = MarketTabWindow();
+            case UiKind.ExploreTab:
+                var (tabs, first) = ExploreTabWindow();
                 if (first + e.Index < tabs.Count)
                 {
-                    MarketSetTab(tabs[first + e.Index].Id);
+                    ExploreSetTab(tabs[first + e.Index].Id);
                 }
 
                 break;
-            case UiKind.MarketHover when e.Index != _marketIndex:
-                MarketNav(e.Index - _marketIndex);
+            case UiKind.ExploreHover when e.Index != _exploreIndex:
+                ExploreNav(e.Index - _exploreIndex);
                 break;
-            case UiKind.MarketActivate:
-                if (e.Index == _marketIndex)
+            case UiKind.ExploreActivate:
+                if (e.Index == _exploreIndex)
                 {
-                    if (_marketFocus < 0)
+                    if (_exploreFocus < 0)
                     {
-                        MarketConfirm(); // the selected row again: its buttons
+                        ExploreConfirm(); // the selected row again: its buttons
                     }
                 }
                 else
                 {
-                    MarketNav(e.Index - _marketIndex);
+                    ExploreNav(e.Index - _exploreIndex);
                 }
 
                 break;
-            case UiKind.MarketAction:
-                _marketFocus = e.Index;
-                MarketAction(e.Index);
+            case UiKind.ExploreAction:
+                _exploreFocus = e.Index;
+                ExploreAction(e.Index);
                 break;
         }
     }
 
-    /// <summary>The tabs on screen: at most <see cref="MarketTabsShown"/>, scrolled to keep the current one in view.</summary>
-    private (List<(string Id, string Title)> Tabs, int First) MarketTabWindow()
+    /// <summary>The tabs on screen: at most <see cref="ExploreTabsShown"/>, scrolled to keep the current one in view.</summary>
+    private (List<(string Id, string Title)> Tabs, int First) ExploreTabWindow()
     {
-        var tabs = MarketTabList();
-        var i = Math.Max(0, tabs.FindIndex(t => t.Id == MarketTab));
-        var first = Math.Clamp(i - MarketTabsShown / 2, 0, Math.Max(0, tabs.Count - MarketTabsShown));
+        var tabs = ExploreTabList();
+        var i = Math.Max(0, tabs.FindIndex(t => t.Id == ExploreTab));
+        var first = Math.Clamp(i - ExploreTabsShown / 2, 0, Math.Max(0, tabs.Count - ExploreTabsShown));
         return (tabs, first);
     }
 
     /// <summary>The note beside the title: sources, which are unreachable (Riffover's own said plainly), and the filter.</summary>
-    private string MarketBadge()
+    private string ExploreBadge()
     {
         var statuses = _hub.Statuses;
         var on = statuses.Count(s => s.Config.Enabled);
@@ -685,77 +685,77 @@ public partial class Main
             text += $" · {down} OTHER{(down == 1 ? "" : "S")} UNREACHABLE";
         }
 
-        return _marketFilter == MarketFilter.All ? text : $"{text} · {MarketFilterNames[(int)_marketFilter]}";
+        return _exploreFilter == ExploreFilter.All ? text : $"{text} · {ExploreFilterNames[(int)_exploreFilter]}";
     }
 
-    private void BuildMarket(HudModel m)
+    private void BuildExplore(HudModel m)
     {
-        BuildMarketLists(m);
-        if (m.MarketDetail is { } d)
+        BuildExploreLists(m);
+        if (m.ExploreDetail is { } d)
         {
-            m.MarketDetail = d with { Focus = MarketFocusIn(d.Actions) };
+            m.ExploreDetail = d with { Focus = ExploreFocusIn(d.Actions) };
         }
 
-        m.MarketFocused = m.MarketDetail?.Focus >= 0;
+        m.ExploreFocused = m.ExploreDetail?.Focus >= 0;
     }
 
-    private void BuildMarketLists(HudModel m)
+    private void BuildExploreLists(HudModel m)
     {
-        var (tabs, first) = MarketTabWindow();
-        var shown = tabs.Skip(first).Take(MarketTabsShown).ToList();
-        m.MarketTabs = shown.Select(t => t.Title).ToList();
-        m.MarketTab = shown.FindIndex(t => t.Id == MarketTab);
-        m.MarketIndex = _marketIndex;
-        m.MarketTop = _marketTop;
-        m.MarketQuery = _marketQuery;
+        var (tabs, first) = ExploreTabWindow();
+        var shown = tabs.Skip(first).Take(ExploreTabsShown).ToList();
+        m.ExploreTabs = shown.Select(t => t.Title).ToList();
+        m.ExploreTab = shown.FindIndex(t => t.Id == ExploreTab);
+        m.ExploreIndex = _exploreIndex;
+        m.ExploreTop = _exploreTop;
+        m.ExploreQuery = _exploreQuery;
         // If Riffover's servers are down (or gone), say so plainly; nothing else in the game depends on them.
-        m.MarketBadge = MarketBadge();
+        m.ExploreBadge = ExploreBadge();
 
-        var tab = MarketTab;
+        var tab = ExploreTab;
         if (tab == TabCatalog)
         {
             var free = FreeSongs;
-            m.MarketEmpty = _marketQuery.Length > 0 && _catalog.AllSongs().Count > 0
-                ? $"No songs match “{_marketQuery}”.\n\nBackspace to edit the search, Esc to clear it."
+            m.ExploreEmpty = _exploreQuery.Length > 0 && _catalog.AllSongs().Count > 0
+                ? $"No songs match “{_exploreQuery}”.\n\nBackspace to edit the search, Esc to clear it."
                 : _catalog.Status == CatalogStatus.Failed
                     ? "Riffover's listings can't be reached right now.\n\nEverything else still works: your setlist, downloaded songs, STUDIO, your songs folders and other sources. "
                       + $"It tries again when you come back here.\n\nLast error: {_catalog.LastError}"
                     : "Loading the free song list…";
-            m.MarketRows = free.Select(FreeRow).ToList();
-            m.MarketDetail = _marketIndex < free.Count ? FreeDetail(free[_marketIndex]) : null;
+            m.ExploreRows = free.Select(FreeRow).ToList();
+            m.ExploreDetail = _exploreIndex < free.Count ? FreeDetail(free[_exploreIndex]) : null;
             return;
         }
 
         if (tab == TabYours)
         {
             var songs = OnThisPcSongs;
-            m.MarketEmpty = _marketQuery.Length > 0
-                ? $"Nothing on this PC matches “{_marketQuery}”.\n\nBackspace to edit the search, Esc to clear it."
+            m.ExploreEmpty = _exploreQuery.Length > 0
+                ? $"Nothing on this PC matches “{_exploreQuery}”.\n\nBackspace to edit the search, Esc to clear it."
                 : "Nothing here yet.\n\nSongs you download, get from a source or chart in STUDIO show up here, biggest first, ready to play or delete.";
-            m.MarketRows = songs.Select(OnThisPcRow).ToList();
-            m.MarketDetail = _marketIndex < songs.Count ? OnThisPcDetail(songs[_marketIndex], songs) : null;
+            m.ExploreRows = songs.Select(OnThisPcRow).ToList();
+            m.ExploreDetail = _exploreIndex < songs.Count ? OnThisPcDetail(songs[_exploreIndex], songs) : null;
             return;
         }
 
-        var entries = MarketEntries;
-        m.MarketRows = entries.Select(e => e.Item is { } item ? DiscoverRowFor(item, tab == TabMatch) : SuggestionRow(e.Suggestion!)).ToList();
-        m.MarketDetail = _marketIndex < entries.Count
-            ? entries[_marketIndex].Item is { } sel ? DiscoverDetail(sel, tab == TabMatch) : SuggestionDetail(entries[_marketIndex].Suggestion!)
+        var entries = ExploreEntries;
+        m.ExploreRows = entries.Select(e => e.Item is { } item ? SourceRowFor(item, tab == TabMatch) : SuggestionRow(e.Suggestion!)).ToList();
+        m.ExploreDetail = _exploreIndex < entries.Count
+            ? entries[_exploreIndex].Item is { } sel ? SourceDetail(sel, tab == TabMatch) : SuggestionDetail(entries[_exploreIndex].Suggestion!)
             : null;
-        m.MarketEmpty = MarketEmptyFor(tab);
+        m.ExploreEmpty = ExploreEmptyFor(tab);
     }
 
-    private string MarketEmptyFor(string tab)
+    private string ExploreEmptyFor(string tab)
     {
-        var filtered = _marketFilter != MarketFilter.All
-            ? $"\n\nThe filter is on: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}. {(_controls.LastInputWasGuitar ? "Orange" : "Tab")} changes it."
+        var filtered = _exploreFilter != ExploreFilter.All
+            ? $"\n\nThe filter is on: {ExploreFilterNames[(int)_exploreFilter].ToLowerInvariant()}. {(_controls.LastInputWasGuitar ? "Orange" : "Tab")} changes it."
             : "";
         if (tab == TabSearch)
         {
             var results = _hub.SearchResults(_searchSent);
-            return results is null or { Pending: true } || _searchSent != _marketQuery.Trim()
-                ? $"Searching your sources for “{_marketQuery}”…"
-                : $"No results for “{_marketQuery}” on your sources.{filtered}\n\nBackspace to edit the search, Esc to clear it.";
+            return results is null or { Pending: true } || _searchSent != _exploreQuery.Trim()
+                ? $"Searching your sources for “{_exploreQuery}”…"
+                : $"No results for “{_exploreQuery}” on your sources.{filtered}\n\nBackspace to edit the search, Esc to clear it.";
         }
 
         if (_hub.Loading)
@@ -789,7 +789,7 @@ public partial class Main
         _ => "",
     };
 
-    /// <summary>The difficulties Discover shows, easiest first: the standard four, then Expert+ (2x kick).</summary>
+    /// <summary>The difficulties Explore shows, easiest first: the standard four, then Expert+ (2x kick).</summary>
     private static readonly string[] ShownDifficulties = [.. SourceProtocol.Difficulties, Chart.Key(Difficulty.ExpertPlus)];
 
     /// <summary>A difficulty's short label: E, M, H, X, and X+ for Expert+.</summary>
@@ -802,7 +802,7 @@ public partial class Main
         return string.Join(" ", ShownDifficulties.Where(all.Contains).Select(DifficultyLetter));
     }
 
-    private MarketRow DiscoverRowFor(DiscoverItem item, bool match)
+    private ExploreRow SourceRowFor(ExploreItem item, bool match)
     {
         var o = Chosen(item);
         var r = o.Result;
@@ -825,7 +825,7 @@ public partial class Main
         tags.Add(KindLabel(r.Kind));
         var state = OfferBusy(o) ?? (OfferInstalled(o) ? "IN SETLIST" : r.FreeToKeep ? "CC · FREE TO KEEP" : "");
         var stat = r.Kind == ResultKind.ChartOnly ? FormatTime(r.DurationSec) : SongInstall.FormatSize(r.TotalSize);
-        return new MarketRow(r.Title, r.Artist, by, tags.ToArray(), state, stat);
+        return new ExploreRow(r.Title, r.Artist, by, tags.ToArray(), state, stat);
     }
 
     /// <summary>"94% ▲ · 210" from the source's vote counts, or "".</summary>
@@ -835,9 +835,9 @@ public partial class Main
     private static List<Offer> BestRatedFirst(IEnumerable<Offer> offers) =>
         offers.OrderByDescending(o => o.Result.Song.Rating is { } v ? Online.Ratings.Rank(v.Up, v.Down) : 0).ThenByDescending(o => o.Official).ToList();
 
-    private static MarketRow SuggestionRow(string s) => new(s, "", "Suggestion", new[] { "SEARCH FOR THIS" }, "", "");
+    private static ExploreRow SuggestionRow(string s) => new(s, "", "Suggestion", new[] { "SEARCH FOR THIS" }, "", "");
 
-    private MarketDetail SuggestionDetail(string s) =>
+    private ExploreDetail SuggestionDetail(string s) =>
         new(s, "", "A suggestion from your sources", Array.Empty<(string, string)>(), Array.Empty<string>(), "")
         {
             Eyebrow = "Suggestion",
@@ -845,7 +845,7 @@ public partial class Main
             Footer = _controls.LastInputWasGuitar ? "Green searches for it." : "Enter searches for it; keep typing to narrow it down.",
         };
 
-    private MarketDetail DiscoverDetail(DiscoverItem item, bool match)
+    private ExploreDetail SourceDetail(ExploreItem item, bool match)
     {
         var o = Chosen(item);
         var r = o.Result;
@@ -879,12 +879,12 @@ public partial class Main
         var keep = r.FreeToKeep
             ? new Catalog.CatalogLicense { Id = r.Song.License.Id }.KeepBadge.ToUpperInvariant()
             : $"License as {o.SourceName} states it: {LicenseLabel(r)}.{(status?.Manifest?.Terms is { Length: > 0 } terms ? $" Terms: {terms}" : "")}";
-        var armed = _marketDeleteArmed == o.Key;
+        var armed = _exploreDeleteArmed == o.Key;
         var primary = busy != null
             ? (CatalogIdFor(o) != null ? "CANCEL" : "INSTALLING…", CatalogIdFor(o) != null)
             : installed ? ("PLAY", true)
             : (r.Kind == ResultKind.ChartOnly ? $"GET CHART · {SongInstall.FormatSize(r.TotalSize)}" : $"GET · {SongInstall.FormatSize(r.TotalSize)}", true);
-        return new MarketDetail(r.Title, r.Artist, r.Song.License.Credit.Length > 0 ? r.Song.License.Credit : $"From {o.SourceName}", facts.ToArray(), lines.ToArray(), keep)
+        return new ExploreDetail(r.Title, r.Artist, r.Song.License.Credit.Length > 0 ? r.Song.License.Credit : $"From {o.SourceName}", facts.ToArray(), lines.ToArray(), keep)
         {
             Eyebrow = match ? $"Chart for what's playing · {o.SourceName}" : r.Kind switch
             {
@@ -909,17 +909,17 @@ public partial class Main
         : _catalog.Installed.ContainsKey(s.Id) ? "DOWNLOADED"
         : "FREE";
 
-    private MarketRow FreeRow(CatalogSong s)
+    private ExploreRow FreeRow(CatalogSong s)
     {
         var installed = _catalog.Installed.ContainsKey(s.Id);
         var entry = installed ? LibraryEntryFor(s) : null;
         var generated = entry != null ? entry.Provenance?.Origin == ChartOrigin.Generated : s.ChartIsGenerated;
         var chips = new List<string> { "GUITAR", generated ? "RIFFOVER CHART" : "HAND-MADE CHART" };
-        return new MarketRow(s.Title, s.Artist, $"{FormatTime(s.DurationSec)}  ·  {s.License.Name}", chips.ToArray(), FreeState(s),
+        return new ExploreRow(s.Title, s.Artist, $"{FormatTime(s.DurationSec)}  ·  {s.License.Name}", chips.ToArray(), FreeState(s),
             installed ? "IN SETLIST" : SongInstall.FormatSize(s.TotalSize));
     }
 
-    private MarketDetail FreeDetail(CatalogSong s)
+    private ExploreDetail FreeDetail(CatalogSong s)
     {
         var installed = _catalog.Installed.ContainsKey(s.Id);
         var busy = _catalog.DownloadingId == s.Id || _catalog.IsQueued(s.Id);
@@ -957,14 +957,14 @@ public partial class Main
         var status = busy ? $"{FreeState(s)[0]}{FreeState(s)[1..].ToLowerInvariant()}… Press Delete to cancel."
             : installed ? "Ready to play right here, no music app needed. Your guitar drops out when you miss."
             : "Download it and play it right here, no music app needed.";
-        var armed = _marketDeleteArmed == s.Id;
+        var armed = _exploreDeleteArmed == s.Id;
         var actions = new (string, bool)[]
         {
             (busy ? "CANCEL" : installed ? "PLAY" : $"DOWNLOAD · {SongInstall.FormatSize(s.TotalSize)}", true),
             (IsCatalogChart(entry, s) || entry == null ? "GENERATE CHART" : s.ChartIsGenerated ? "SONG'S OWN CHART" : "HAND-MADE CHART", installed),
             (armed ? "PRESS AGAIN TO DELETE" : "DELETE", installed),
         };
-        return LinkConfirmDetail(s, new MarketDetail(s.Title, s.Artist, s.Credit, facts.ToArray(), parts, status)
+        return LinkConfirmDetail(s, new ExploreDetail(s.Title, s.Artist, s.Credit, facts.ToArray(), parts, status)
         {
             Eyebrow = "Free song",
             Actions = actions,
@@ -992,7 +992,7 @@ public partial class Main
         return p.Generator is { } g ? $"Riffover charter {g.Version}" : "Generated";
     }
 
-    private static MarketDetail MarketDetailFor(SongEntry s)
+    private static ExploreDetail ExploreDetailFor(SongEntry s)
     {
         var p = s.Provenance;
         var src = p?.Source;
@@ -1014,7 +1014,7 @@ public partial class Main
                 : $"{name} not in this chart";
         }).ToArray();
 
-        return new MarketDetail(s.Title, s.Artist, ChartByLine(s), facts.ToArray(), lines,
+        return new ExploreDetail(s.Title, s.Artist, ChartByLine(s), facts.ToArray(), lines,
             $"Shared, it would be listed as “Generated from {(src is { App.Length: > 0 } ? src.App : "your music app")}”, for the {FormatTime(s.DurationSec)} recording.");
     }
 }

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Riffover.Discover;
+namespace Riffover.Explore;
 
 /// <summary>One source the player has, as saved in settings.json ("sources").</summary>
 public sealed class SourceConfig

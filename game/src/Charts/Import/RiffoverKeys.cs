@@ -17,7 +17,7 @@ namespace Riffover.Charts.Import;
 ///   charter made a generated chart, so Riffover can offer a re-learn when its charter improves.
 /// - <c>riffover_source_app</c>, <c>riffover_source_url</c>: where the recording played, and a link to it when known.
 /// - <c>riffover_created</c>: when the chart was made (ISO 8601, UTC).
-/// - <c>riffover_listing</c>: the Discover listing it came from, for downloaded songs.
+/// - <c>riffover_listing</c>: the Explore listing it came from, for downloaded songs.
 /// - <c>riffover_chart_start</c>: milliseconds into the song where learning started; there are no
 ///   notes before it, and the intro rewinds to it.
 ///

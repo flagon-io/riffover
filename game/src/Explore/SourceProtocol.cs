@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Riffover.Catalog;
 
-namespace Riffover.Discover;
+namespace Riffover.Explore;
 
 /// <summary>What a result delivers (docs/search-protocol.md).</summary>
 public enum ResultKind

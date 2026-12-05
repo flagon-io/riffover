@@ -108,9 +108,9 @@ public partial class Main
         list.Add(new MenuEntry("studio", new MenuItem("STUDIO", "",
             "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."), EnterStudioMenu));
 
-        list.Add(new MenuEntry("market", new MenuItem("EXPLORE", "",
+        list.Add(new MenuEntry("explore", new MenuItem("EXPLORE", "",
             "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."),
-            EnterMarket));
+            EnterExplore));
         if (UpdateEntry() is { } update)
         {
             // The main menu keeps its rows to labels: the build number or progress rides in the badge.
@@ -277,7 +277,7 @@ public partial class Main
         var record = StudioSoon.First(t => t.Id == "record");
         list.Add(new MenuEntry("record", new MenuItem(record.Label, Hint: record.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool("record")));
 
-        // Charts on Discover for what's playing, when it isn't in the setlist yet (Main.Discover.cs). Never waits for the sources.
+        // Charts on Explore for what's playing, when it isn't in the setlist yet (Main.Explore.cs). Never waits for the sources.
         if (snap.HasTrack && FindSong(snap) == null && MatchesFor(snap) is { Count: > 0 } matches)
         {
             list.Add(new MenuEntry("getchart", new MenuItem("GET CHART", Badge: $"{matches.Count} ON EXPLORE",
@@ -551,7 +551,7 @@ public partial class Main
         if (_phase == Phase.Menu && _library.Count == 0)
         {
             // Nothing to play yet: start where songs come from.
-            first = Math.Max(first, entries.FindIndex(e => e.Id == "market"));
+            first = Math.Max(first, entries.FindIndex(e => e.Id == "explore"));
         }
 
         if (_phase == Phase.Results)
@@ -611,8 +611,8 @@ public partial class Main
             case Key.Backspace when _phase == Phase.Setlist && _query.Length > 0:
                 SetQuery(_query[..^1]);
                 return true;
-            case Key.Backspace when _phase == Phase.Market && _marketQuery.Length > 0:
-                MarketSetQuery(_marketQuery[..^1]);
+            case Key.Backspace when _phase == Phase.Explore && _exploreQuery.Length > 0:
+                ExploreSetQuery(_exploreQuery[..^1]);
                 return true;
             case Key.Backspace when !echo:
                 Back();
@@ -629,22 +629,22 @@ public partial class Main
             case Key.Tab when !echo && _phase == Phase.Setlist:
                 CycleSort();
                 return true;
-            case Key.Tab when !echo && _phase == Phase.Market:
-                CycleMarketFilter();
+            case Key.Tab when !echo && _phase == Phase.Explore:
+                CycleExploreFilter();
                 return true;
-            case Key.Delete when !echo && _phase == Phase.Market:
-                MarketAction(MarketActionDelete);
+            case Key.Delete when !echo && _phase == Phase.Explore:
+                ExploreAction(ExploreActionDelete);
                 return true;
-            case Key.F5 when !echo && _phase == Phase.Market:
-                MarketAction(MarketActionChart);
+            case Key.F5 when !echo && _phase == Phase.Explore:
+                ExploreAction(ExploreActionChart);
                 return true;
-            case Key.F4 when !echo && _phase == Phase.Market:
-                OpenSourcesFromDiscover();
+            case Key.F4 when !echo && _phase == Phase.Explore:
+                OpenSourcesFromExplore();
                 return true;
         }
 
         // Typing searches the setlist and EXPLORE.
-        if (_phase is Phase.Setlist or Phase.Market && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
+        if (_phase is Phase.Setlist or Phase.Explore && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
         {
             var c = char.ConvertFromUtf32((int)key.Unicode);
             if (_phase == Phase.Setlist)
@@ -653,7 +653,7 @@ public partial class Main
             }
             else
             {
-                MarketSetQuery(_marketQuery + c);
+                ExploreSetQuery(_exploreQuery + c);
             }
 
             return true;
@@ -696,8 +696,8 @@ public partial class Main
                 case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Setlist:
                     CycleSort();
                     break;
-                case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Market:
-                    CycleMarketFilter();
+                case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Explore:
+                    CycleExploreFilter();
                     break;
             }
         }
@@ -755,8 +755,8 @@ public partial class Main
                 }
 
                 break;
-            case UiKind.Scroll when _phase == Phase.Market:
-                MarketScroll(e.Dir);
+            case UiKind.Scroll when _phase == Phase.Explore:
+                ExploreScroll(e.Dir);
                 break;
             case UiKind.Scroll when _phase == Phase.Setlist:
                 _setTop = Math.Clamp(_setTop + e.Dir, 0, Math.Max(0, _filtered.Count - SetlistVisible));
@@ -774,8 +774,8 @@ public partial class Main
             case UiKind.PartHover or UiKind.PartActivate when _phase == Phase.Part:
                 PartPointer(e);
                 break;
-            case UiKind.MarketTab or UiKind.MarketHover or UiKind.MarketActivate or UiKind.MarketAction when _phase == Phase.Market:
-                MarketPointer(e);
+            case UiKind.ExploreTab or UiKind.ExploreHover or UiKind.ExploreActivate or UiKind.ExploreAction when _phase == Phase.Explore:
+                ExplorePointer(e);
                 break;
         }
     }
@@ -788,15 +788,15 @@ public partial class Main
             return;
         }
 
-        if (_phase == Phase.Market)
+        if (_phase == Phase.Explore)
         {
-            if (_marketFocus >= 0)
+            if (_exploreFocus >= 0)
             {
-                MarketFocusStep(delta);
+                ExploreFocusStep(delta);
             }
             else
             {
-                MarketNav(delta);
+                ExploreNav(delta);
             }
 
             return;
@@ -855,8 +855,8 @@ public partial class Main
             case Phase.Part:
                 PartConfirm();
                 return;
-            case Phase.Market:
-                MarketConfirm();
+            case Phase.Explore:
+                ExploreConfirm();
                 return;
             case Phase.Cue:
                 if (PinnedMissing)
@@ -896,15 +896,15 @@ public partial class Main
             return;
         }
 
-        if (_phase == Phase.Market)
+        if (_phase == Phase.Explore)
         {
-            if (_marketFocus >= 0)
+            if (_exploreFocus >= 0)
             {
-                MarketFocusStep(dir);
+                ExploreFocusStep(dir);
             }
             else
             {
-                MarketStepTab(dir);
+                ExploreStepTab(dir);
             }
 
             return;
@@ -930,11 +930,11 @@ public partial class Main
             case Phase.Setlist when _query.Length > 0:
                 SetQuery("");
                 break;
-            case Phase.Market when _marketFocus >= 0:
-                MarketUnfocus();
+            case Phase.Explore when _exploreFocus >= 0:
+                ExploreUnfocus();
                 break;
-            case Phase.Market when _marketQuery.Length > 0:
-                MarketSetQuery("");
+            case Phase.Explore when _exploreQuery.Length > 0:
+                ExploreSetQuery("");
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Sources:
                 SourcesBack();
@@ -968,15 +968,15 @@ public partial class Main
                 _phase = Phase.Menu;
                 _menuSel[Phase.Menu] = "studio";
                 break;
-            case Phase.Market:
+            case Phase.Explore:
                 _crowd.MenuBack();
-                _marketMatch = null;
+                _exploreMatch = null;
                 _phase = Phase.Menu;
                 break;
             case Phase.Part:
                 PartBack();
                 break;
-            case Phase.Setlist or Phase.Settings or Phase.Market:
+            case Phase.Setlist or Phase.Settings or Phase.Explore:
                 _crowd.MenuBack();
                 _phase = Phase.Menu;
                 break;

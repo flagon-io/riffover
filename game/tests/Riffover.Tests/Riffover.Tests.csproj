@@ -28,8 +28,8 @@
     <Compile Include="../../src/Audio/OpusFile.cs" Link="Linked/OpusFile.cs" />
     <Compile Include="../../src/Catalog/CatalogIndex.cs" Link="Linked/CatalogIndex.cs" />
     <Compile Include="../../src/Catalog/SourceSong.cs" Link="Linked/SourceSong.cs" />
-    <!-- Discover's sources: URL checks, the protocol parser, merging, packages, the client and the hub. -->
-    <Compile Include="../../src/Discover/*.cs" Link="Linked/Discover/%(Filename)%(Extension)" />
+    <!-- Explore's sources: URL checks, the protocol parser, merging, packages, the client and the hub. -->
+    <Compile Include="../../src/Explore/*.cs" Link="Linked/Explore/%(Filename)%(Extension)" />
     <Compile Include="../../src/Charts/AuthoredChart.cs" Link="Linked/AuthoredChart.cs" />
     <!-- riffover:// links: parsing, the single-instance pipe and the protocol registration. -->
     <Compile Include="../../src/Platform/DeepLink.cs" Link="Linked/DeepLink.cs" />

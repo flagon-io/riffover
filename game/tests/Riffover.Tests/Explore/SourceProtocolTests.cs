@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Riffover.Discover;
-using static Riffover.Tests.Discover.ProtocolFixtures;
+using Riffover.Explore;
+using static Riffover.Tests.Explore.ProtocolFixtures;
 
-namespace Riffover.Tests.Discover;
+namespace Riffover.Tests.Explore;
 
 public class SourceProtocolTests
 {

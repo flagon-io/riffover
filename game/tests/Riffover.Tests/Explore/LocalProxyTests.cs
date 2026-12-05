@@ -1,7 +1,7 @@
 using System.Net;
-using Riffover.Discover;
+using Riffover.Explore;
 
-namespace Riffover.Tests.Discover;
+namespace Riffover.Tests.Explore;
 
 /// <summary>Settings → EXPLORE SOURCES → LOCAL PROXY lets only the system proxy itself be a local address.</summary>
 public class LocalProxyTests

@@ -1,9 +1,9 @@
 using System.Net;
 using System.Security.Cryptography;
-using Riffover.Discover;
-using static Riffover.Tests.Discover.ProtocolFixtures;
+using Riffover.Explore;
+using static Riffover.Tests.Explore.ProtocolFixtures;
 
-namespace Riffover.Tests.Discover;
+namespace Riffover.Tests.Explore;
 
 /// <summary>A handler that answers from a function, so the client's rules run without a network.</summary>
 internal sealed class FakeHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler

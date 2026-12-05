@@ -4,7 +4,7 @@ using Riffover.Charts;
 namespace Riffover.Tests;
 
 /// <summary>
-/// tools/fixtures/track-keys.json is shared with the website's search API (web/lib/discover/track-keys.ts):
+/// tools/fixtures/track-keys.json is shared with the website's search API (web/lib/explore/track-keys.ts):
 /// /match finds charts for what's playing by the same keys, so both sides must agree on every case.
 /// </summary>
 public class TrackKeysFixtureTests

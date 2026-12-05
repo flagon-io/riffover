@@ -10,7 +10,7 @@ public enum Screen
     Studio,
     Setlist,
     Part,
-    Market,
+    Explore,
     Settings,
     Cue,
     Cueing,
@@ -58,17 +58,17 @@ public enum UiKind
     /// <summary>A part-select choice clicked (same Index as <see cref="PartHover"/>).</summary>
     PartActivate,
 
-    /// <summary>A marketplace tab clicked (Index).</summary>
-    MarketTab,
+    /// <summary>An EXPLORE tab clicked (Index).</summary>
+    ExploreTab,
 
-    /// <summary>Pointer over a marketplace listing (Index into the full list).</summary>
-    MarketHover,
+    /// <summary>Pointer over an EXPLORE listing (Index into the full list).</summary>
+    ExploreHover,
 
-    /// <summary>A marketplace listing clicked.</summary>
-    MarketActivate,
+    /// <summary>An EXPLORE listing clicked.</summary>
+    ExploreActivate,
 
-    /// <summary>A button on the marketplace's detail card clicked (Index: which button).</summary>
-    MarketAction,
+    /// <summary>A button on EXPLORE's detail card clicked (Index: which button).</summary>
+    ExploreAction,
 }
 
 /// <summary>A mouse interaction, reported to Main (keyboard and guitar are handled there directly).</summary>
@@ -201,21 +201,21 @@ public sealed class HudModel
     public IReadOnlyList<PartRow> PartRows = Array.Empty<PartRow>();
     public int PartDifficulty;
 
-    // Marketplace: free songs, and the preview of player-shared charts.
-    public IReadOnlyList<string> MarketTabs = Array.Empty<string>();
-    public int MarketTab;
-    public IReadOnlyList<MarketRow> MarketRows = Array.Empty<MarketRow>();
-    public int MarketIndex;
-    public int MarketTop;
+    // Explore: free songs, and the preview of player-shared charts.
+    public IReadOnlyList<string> ExploreTabs = Array.Empty<string>();
+    public int ExploreTab;
+    public IReadOnlyList<ExploreRow> ExploreRows = Array.Empty<ExploreRow>();
+    public int ExploreIndex;
+    public int ExploreTop;
 
     /// <summary>EXPLORE's focus is on the selected item's buttons, not the list (the list's highlight dims).</summary>
-    public bool MarketFocused;
-    public string MarketQuery = "";
-    public MarketDetail? MarketDetail;
-    public string MarketEmpty = "";
+    public bool ExploreFocused;
+    public string ExploreQuery = "";
+    public ExploreDetail? ExploreDetail;
+    public string ExploreEmpty = "";
 
-    /// <summary>The note beside the marketplace title ("RIFFOVER SOURCE · FREE SONGS · PLAYER CHARTS SOON").</summary>
-    public string MarketBadge = "";
+    /// <summary>The note beside the EXPLORE title ("RIFFOVER SOURCE · FREE SONGS · PLAYER CHARTS SOON").</summary>
+    public string ExploreBadge = "";
 
     // Waiting for the music app to play the picked song.
     public string CueStatus = "";
@@ -437,7 +437,7 @@ public partial class Hud : CanvasLayer
         BuildStudio(root);
         BuildSetlist(root);
         BuildPart(root);
-        BuildMarket(root);
+        BuildExplore(root);
         BuildSettings(root);
         BuildCue(root);
         BuildLearn(root);
@@ -454,7 +454,7 @@ public partial class Hud : CanvasLayer
         _groups[Screen.Studio] = _studio;
         _groups[Screen.Setlist] = _setlist;
         _groups[Screen.Part] = _part;
-        _groups[Screen.Market] = _market;
+        _groups[Screen.Explore] = _explore;
         _groups[Screen.Settings] = _settings;
         _groups[Screen.Cue] = _cue;
         _groups[Screen.Analyzing] = _analyze;
@@ -576,7 +576,7 @@ public partial class Hud : CanvasLayer
 
     private static Drawn Paint(Vector2 size, Action<Drawn> paint) => new() { CustomMinimumSize = size, Paint = paint, MouseFilter = Control.MouseFilterEnum.Ignore };
 
-    /// <summary>A search field in the small cut: a dark box with a hairline border, like the site's Discover search.</summary>
+    /// <summary>A search field in the small cut: a dark box with a hairline border, like the site's Explore search.</summary>
     private static PanelContainer SearchField(Control text)
     {
         var box = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -1383,7 +1383,7 @@ public partial class Hud : CanvasLayer
         _studio.Visible = s == Screen.Studio;
         _setlist.Visible = s == Screen.Setlist;
         _part.Visible = s == Screen.Part;
-        _market.Visible = s == Screen.Market;
+        _explore.Visible = s == Screen.Explore;
         _settings.Visible = s == Screen.Settings;
         _cue.Visible = s == Screen.Cue;
         _learn.Visible = s is Screen.Learning or Screen.Cueing;
@@ -1407,7 +1407,7 @@ public partial class Hud : CanvasLayer
             Screen.Playing or Screen.Intro => 0f,
             Screen.Menu => 0.22f,
             Screen.Paused => 0.35f,
-            Screen.Setlist or Screen.Market or Screen.Settings or Screen.Results or Screen.Part or Screen.Studio => 0.55f,
+            Screen.Setlist or Screen.Explore or Screen.Settings or Screen.Results or Screen.Part or Screen.Studio => 0.55f,
             _ => 0.45f,
         };
         ((ShaderMaterial)_post.Material).SetShaderParameter("dim", dim);
@@ -1426,8 +1426,8 @@ public partial class Hud : CanvasLayer
             case Screen.Part:
                 ApplyPart();
                 break;
-            case Screen.Market:
-                ApplyMarket(delta);
+            case Screen.Explore:
+                ApplyExplore(delta);
                 break;
             case Screen.Settings:
                 ApplySettings();

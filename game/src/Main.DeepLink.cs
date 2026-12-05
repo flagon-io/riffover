@@ -116,7 +116,7 @@ public partial class Main
             BringWindowToFront();
         }
 
-        if (_linkConfirmId.Length > 0 && (_phase != Phase.Market || SelectedFreeSong?.Id != _linkConfirmId
+        if (_linkConfirmId.Length > 0 && (_phase != Phase.Explore || SelectedFreeSong?.Id != _linkConfirmId
                 || _catalog.Installed.ContainsKey(_linkConfirmId) || _catalog.DownloadingId == _linkConfirmId || _catalog.IsQueued(_linkConfirmId)))
         {
             _linkConfirmId = "";
@@ -128,7 +128,7 @@ public partial class Main
         }
 
         // Never interrupt a song (or a learn): the link waits for the menus.
-        if (_phase is not (Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Market or Phase.Settings or Phase.Results))
+        if (_phase is not (Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Results))
         {
             if (!_linkWaitToasted && _phase is Phase.Playing or Phase.Intro or Phase.Paused)
             {
@@ -191,14 +191,14 @@ public partial class Main
     /// <summary>Show the song in FREE SONGS, selected, with the download confirm on its card.</summary>
     private void OpenLinkedSong(CatalogSong song, bool community)
     {
-        if (_phase != Phase.Market)
+        if (_phase != Phase.Explore)
         {
-            EnterMarket();
+            EnterExplore();
         }
         else
         {
-            MarketSetTab(TabCatalog);
-            MarketSetQuery("");
+            ExploreSetTab(TabCatalog);
+            ExploreSetQuery("");
         }
 
         var i = FreeSongs.FindIndex(s => s.Id == song.Id);
@@ -208,7 +208,7 @@ public partial class Main
             return;
         }
 
-        MarketNav(i - _marketIndex);
+        ExploreNav(i - _exploreIndex);
         _crowd.MenuConfirm();
         if (_catalog.Installed.ContainsKey(song.Id))
         {
@@ -221,7 +221,7 @@ public partial class Main
     }
 
     /// <summary>The selected song's card, turned into the confirm while it's the song a link opened.</summary>
-    private MarketDetail LinkConfirmDetail(CatalogSong s, MarketDetail detail)
+    private ExploreDetail LinkConfirmDetail(CatalogSong s, ExploreDetail detail)
     {
         if (_linkConfirmId != s.Id || _catalog.Installed.ContainsKey(s.Id) || _catalog.DownloadingId == s.Id || _catalog.IsQueued(s.Id))
         {
@@ -309,7 +309,7 @@ public partial class Main
     {
         if (!song.Id.StartsWith(DeepLink.CommunityPrefix, StringComparison.Ordinal) || song.Files.Values.Any(f => f.Url?.Contains("/files/", StringComparison.Ordinal) == true))
         {
-            // Songs from Discover's sources: their links don't expire (Riffover's own source links a redirect that signs on each use).
+            // Songs from Explore's sources: their links don't expire (Riffover's own source links a redirect that signs on each use).
             return Task.FromResult(song);
         }
 

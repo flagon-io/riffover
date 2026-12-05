@@ -39,7 +39,7 @@ public partial class Main
             return;
         }
 
-        // The player's songs folders, plus the folder Discover installs song folders and packages into.
+        // The player's songs folders, plus the folder Explore installs song folders and packages into.
         var roots = _settings.SongFolders.Append(PackagesDir).ToList();
         var dir = ChartLibrary.ImportedDir;
         _importManual = manual;

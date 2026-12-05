@@ -1,7 +1,7 @@
 using System.IO.Compression;
-using Riffover.Discover;
+using Riffover.Explore;
 
-namespace Riffover.Tests.Discover;
+namespace Riffover.Tests.Explore;
 
 public sealed class PackageArchiveTests : IDisposable
 {

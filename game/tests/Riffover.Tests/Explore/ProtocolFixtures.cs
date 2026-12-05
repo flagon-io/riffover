@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Riffover.Tests.Discover;
+namespace Riffover.Tests.Explore;
 
 /// <summary>Source protocol JSON for tests.</summary>
 internal static class ProtocolFixtures

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
-using Riffover.Discover;
+using Riffover.Explore;
 
 namespace Riffover.Platform;
 
@@ -15,7 +15,7 @@ public enum DeepLinkKind
     Community,
 
     /// <summary>
-    /// Add a source to Discover: riffover://add-source?url=&lt;percent-encoded https base URL&gt;. <see cref="DeepLink.Id"/>
+    /// Add a source to Explore: riffover://add-source?url=&lt;percent-encoded https base URL&gt;. <see cref="DeepLink.Id"/>
     /// holds the normalized URL. It only ever opens a confirm screen.
     /// </summary>
     AddSource,
@@ -32,7 +32,7 @@ public enum DeepLinkKind
 /// A single trailing slash is tolerated (some browsers add one); a query, fragment, user info, port,
 /// percent-escapes, whitespace inside or anything non-ASCII is not.
 ///
-/// One more shape, for adding a Discover source: riffover://add-source?url=https%3A%2F%2Fcharts.example.com.
+/// One more shape, for adding a Explore source: riffover://add-source?url=https%3A%2F%2Fcharts.example.com.
 /// Its only query parameter is url, decoded once and checked like a typed source address, except that a link
 /// can never add a local (private-address or plain http) source.
 /// </summary>

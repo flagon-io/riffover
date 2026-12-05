@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Riffover.Charts;
 
-namespace Riffover.Discover;
+namespace Riffover.Explore;
 
 /// <summary>A result as one source offers it.</summary>
 public sealed record Offer(string SourceUrl, string SourceName, bool Official, SourceResult Result)
@@ -14,8 +14,8 @@ public sealed record Offer(string SourceUrl, string SourceName, bool Official, S
     public string Key => $"{SourceKey}:{Result.Id}";
 }
 
-/// <summary>One song in Discover, however many sources offer it. The first offer is the default choice.</summary>
-public sealed record DiscoverItem(string Key, IReadOnlyList<Offer> Offers)
+/// <summary>One song in Explore, however many sources offer it. The first offer is the default choice.</summary>
+public sealed record ExploreItem(string Key, IReadOnlyList<Offer> Offers)
 {
     public Offer First => Offers[0];
 }
@@ -26,14 +26,14 @@ public sealed record DiscoverItem(string Key, IReadOnlyList<Offer> Offers)
 /// own source comes first among offers; results are interleaved by rank across sources so one big source
 /// can't bury the rest.
 /// </summary>
-public static class DiscoverMerge
+public static class ExploreMerge
 {
     public static string NameKey(SourceResult r) => $"{TrackKeys.NormalizeArtist(r.Artist)}|{TrackKeys.NormalizeTitle(r.Title)}";
 
     public static bool SameRecording(double a, double b) => a <= 0 || b <= 0 || Math.Abs(a - b) <= TrackKeys.DurationToleranceSec;
 
     /// <summary>Lists from each source, in the player's source order, merged.</summary>
-    public static List<DiscoverItem> Merge(IReadOnlyList<IReadOnlyList<Offer>> perSource)
+    public static List<ExploreItem> Merge(IReadOnlyList<IReadOnlyList<Offer>> perSource)
     {
         var groups = new List<(string Name, double Duration, List<Offer> Offers)>();
         var longest = perSource.Count == 0 ? 0 : perSource.Max(l => l.Count);
@@ -67,7 +67,7 @@ public static class DiscoverMerge
         return groups.Select(g =>
         {
             var offers = g.Offers.OrderByDescending(o => o.Official).ToList(); // stable: otherwise source order
-            return new DiscoverItem($"{g.Name}|{TrackKeys.Seconds(g.Duration)}", offers);
+            return new ExploreItem($"{g.Name}|{TrackKeys.Seconds(g.Duration)}", offers);
         }).ToList();
     }
 }

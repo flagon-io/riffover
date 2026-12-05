@@ -1,7 +1,7 @@
 using System.Net;
-using Riffover.Discover;
+using Riffover.Explore;
 
-namespace Riffover.Tests.Discover;
+namespace Riffover.Tests.Explore;
 
 public class SourceUrlTests
 {

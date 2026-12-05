@@ -5,18 +5,18 @@ using Godot;
 
 namespace Riffover.UI;
 
-/// <summary>A chart as the marketplace lists it: the song, who made it, from what, and which parts.</summary>
+/// <summary>A chart as EXPLORE lists it: the song, who made it, from what, and which parts.</summary>
 /// <param name="Parts">Short part tags ("GUITAR", "DRUMS").</param>
 /// <param name="Badge">"VETTED" for checked listings, "YOURS" for your own charts in the preview.</param>
-public sealed record MarketRow(string Title, string Artist, string ByLine, string[] Parts, string Badge, string Stat);
+public sealed record ExploreRow(string Title, string Artist, string ByLine, string[] Parts, string Badge, string Stat);
 
 /// <summary>The selected listing: provenance and what downloading it would give you.</summary>
-public sealed record MarketDetail(string Title, string Artist, string ByLine, (string Label, string Value)[] Facts, string[] PartLines, string Match)
+public sealed record ExploreDetail(string Title, string Artist, string ByLine, (string Label, string Value)[] Facts, string[] PartLines, string Match)
 {
     /// <summary>Small heading over the details.</summary>
     public string Eyebrow { get; init; } = "Listing";
 
-    /// <summary>The detail's buttons, left to right; clicking one sends <see cref="UiKind.MarketAction"/> with its index. Null: the preview's disabled buttons.</summary>
+    /// <summary>The detail's buttons, left to right; clicking one sends <see cref="UiKind.ExploreAction"/> with its index. Null: the preview's disabled buttons.</summary>
     public (string Label, bool Enabled)[]? Actions { get; init; }
 
     /// <summary>The button with keyboard / controller focus (solid amber), or -1 while choosing in the list (all dark).</summary>
@@ -26,103 +26,103 @@ public sealed record MarketDetail(string Title, string Artist, string ByLine, (s
 }
 
 /// <summary>
-/// The marketplace: a tab strip, a list and a fixed details column. The FREE SONGS tab is live
+/// The explore: a tab strip, a list and a fixed details column. The FREE SONGS tab is live
 /// (download, play, switch chart, delete); the player-chart tabs are a preview, and the header says so.
 /// </summary>
 public partial class Hud
 {
     /// <summary>Listings on screen at once; the rest scroll (wheel, arrows, Page Up/Down).</summary>
-    public const int MarketVisible = 6;
+    public const int ExploreVisible = 6;
 
-    private const float MarketTop = 178;
-    private const float MarketRowHeight = 78;
-    private const int MarketFacts = 6;
+    private const float ExploreTop = 178;
+    private const float ExploreRowHeight = 78;
+    private const int ExploreFacts = 6;
 
-    private Control _market = null!;
-    private HBoxContainer _marketTabs = null!;
-    private readonly List<(Control Tab, Label Text, ColorRect Line)> _marketTabPool = new();
-    private Control _marketClip = null!, _marketRowsHost = null!, _marketDetailBox = null!;
-    private FocusBand _marketBand = null!;
-    private Drawn _marketScroll = null!;
-    private Label _marketEmpty = null!;
-    private Label _marketSearch = null!;
-    private Label _marketCount = null!;
-    private Label _mdArtist = null!, _mdBy = null!, _mdMatch = null!, _mdParts = null!, _mdEyebrow = null!, _mdFooter = null!, _marketBadge = null!;
+    private Control _explore = null!;
+    private HBoxContainer _exploreTabs = null!;
+    private readonly List<(Control Tab, Label Text, ColorRect Line)> _exploreTabPool = new();
+    private Control _exploreClip = null!, _exploreRowsHost = null!, _exploreDetailBox = null!;
+    private FocusBand _exploreBand = null!;
+    private Drawn _exploreScroll = null!;
+    private Label _exploreEmpty = null!;
+    private Label _exploreSearch = null!;
+    private Label _exploreCount = null!;
+    private Label _mdArtist = null!, _mdBy = null!, _mdMatch = null!, _mdParts = null!, _mdEyebrow = null!, _mdFooter = null!, _exploreBadge = null!;
     private Marquee _mdTitle = null!;
     private HBoxContainer _mdActions = null!;
     private readonly List<(PanelContainer Pill, Label Text)> _mdActionPool = new();
     private readonly List<(Control Row, Label Label, Label Value)> _mdFacts = new();
-    private readonly List<(Control Row, Marquee Title, Label Sub, Label Tags, Label Badge, Label Stat)> _marketPool = new();
-    private float _marketOffset;
-    private int _marketLastTop = -1;
+    private readonly List<(Control Row, Marquee Title, Label Sub, Label Tags, Label Badge, Label Stat)> _explorePool = new();
+    private float _exploreOffset;
+    private int _exploreLastTop = -1;
 
-    private void BuildMarket(Control root)
+    private void BuildExplore(Control root)
     {
-        _market = Group(root);
-        Backdrop(_market, 0.86f, 0.82f, 0.62f);
-        Header(_market, "Songs and charts from your sources", "EXPLORE", out var eyebrowRow);
-        _marketBadge = Brand.Text("", Brand.Tracked, 11, new Color("ff8ac0"));
-        _marketBadge.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        _explore = Group(root);
+        Backdrop(_explore, 0.86f, 0.82f, 0.62f);
+        Header(_explore, "Songs and charts from your sources", "EXPLORE", out var eyebrowRow);
+        _exploreBadge = Brand.Text("", Brand.Tracked, 11, new Color("ff8ac0"));
+        _exploreBadge.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         eyebrowRow.AddChild(Brand.Text("·", Brand.Tracked, 13, Brand.Faint));
-        eyebrowRow.AddChild(_marketBadge);
+        eyebrowRow.AddChild(_exploreBadge);
 
         // Search, top right: just start typing.
-        var search = SearchField(_marketSearch = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Faint), 260));
-        Place(_market, search, Control.LayoutPreset.TopRight, new Vector2(-Margin, 66), growLeft: true);
+        var search = SearchField(_exploreSearch = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Faint), 260));
+        Place(_explore, search, Control.LayoutPreset.TopRight, new Vector2(-Margin, 66), growLeft: true);
 
         // Tabs: plain type on the header line, the current one lit with an amber underline.
         var tabRow = Row(14);
         tabRow.AddChild(Glyphs.Make("◀", 22));
-        _marketTabs = Row(30);
-        tabRow.AddChild(_marketTabs);
+        _exploreTabs = Row(30);
+        tabRow.AddChild(_exploreTabs);
         tabRow.AddChild(Glyphs.Make("▶", 22));
-        Place(_market, tabRow, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop - 6));
+        Place(_explore, tabRow, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop - 6));
 
-        _marketCount = Brand.Text("", Brand.MonoTracked, 11, Brand.Faint, HorizontalAlignment.Right);
-        _marketCount.CustomMinimumSize = new Vector2(220, 0);
-        Place(_market, _marketCount, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth - 220 - 10, MarketTop + MarketVisible * MarketRowHeight + 4));
+        _exploreCount = Brand.Text("", Brand.MonoTracked, 11, Brand.Faint, HorizontalAlignment.Right);
+        _exploreCount.CustomMinimumSize = new Vector2(220, 0);
+        Place(_explore, _exploreCount, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth - 220 - 10, ExploreTop + ExploreVisible * ExploreRowHeight + 4));
 
-        _marketClip = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(SetListWidth + 40, MarketVisible * MarketRowHeight) };
-        _marketClip.GuiInput += e =>
+        _exploreClip = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(SetListWidth + 40, ExploreVisible * ExploreRowHeight) };
+        _exploreClip.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: true } mb && mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
             {
                 Emit(UiKind.Scroll, 0, mb.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
-                _marketClip.AcceptEvent();
+                _exploreClip.AcceptEvent();
             }
         };
-        _marketBand = new FocusBand { CutSize = Cut.Lg, FlushLeft = true };
-        _marketBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _marketClip.AddChild(_marketBand);
-        _marketRowsHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
-        _marketRowsHost.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        _marketClip.AddChild(_marketRowsHost);
-        for (var i = 0; i < MarketVisible; i++)
+        _exploreBand = new FocusBand { CutSize = Cut.Lg, FlushLeft = true };
+        _exploreBand.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _exploreClip.AddChild(_exploreBand);
+        _exploreRowsHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _exploreRowsHost.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _exploreClip.AddChild(_exploreRowsHost);
+        for (var i = 0; i < ExploreVisible; i++)
         {
-            _marketPool.Add(MakeMarketRow(i));
+            _explorePool.Add(MakeExploreRow(i));
         }
 
-        Place(_market, _marketClip, Control.LayoutPreset.TopLeft, new Vector2(0, MarketTop));
+        Place(_explore, _exploreClip, Control.LayoutPreset.TopLeft, new Vector2(0, ExploreTop));
 
-        _marketScroll = Paint(new Vector2(3, MarketVisible * MarketRowHeight - 16), d =>
+        _exploreScroll = Paint(new Vector2(3, ExploreVisible * ExploreRowHeight - 16), d =>
         {
-            var total = _m.MarketRows.Count;
-            if (total <= MarketVisible)
+            var total = _m.ExploreRows.Count;
+            if (total <= ExploreVisible)
             {
                 return;
             }
 
             d.DrawRect(new Rect2(Vector2.Zero, d.Size), new Color(1, 1, 1, 0.08f));
-            d.DrawRect(new Rect2(0, d.Size.Y * _m.MarketTop / total, d.Size.X, d.Size.Y * MarketVisible / total), Brand.Amber);
+            d.DrawRect(new Rect2(0, d.Size.Y * _m.ExploreTop / total, d.Size.X, d.Size.Y * ExploreVisible / total), Brand.Amber);
         });
-        Place(_market, _marketScroll, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth + 34, MarketTop + 8));
+        Place(_explore, _exploreScroll, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth + 34, ExploreTop + 8));
 
-        _marketEmpty = Wrap(Brand.Text("", Brand.Sans, 20, Brand.Dim), 560);
-        Place(_market, _marketEmpty, Control.LayoutPreset.TopLeft, new Vector2(Margin, MarketTop + 10));
+        _exploreEmpty = Wrap(Brand.Text("", Brand.Sans, 20, Brand.Dim), 560);
+        Place(_explore, _exploreEmpty, Control.LayoutPreset.TopLeft, new Vector2(Margin, ExploreTop + 10));
 
         // The selected listing: a fixed column. Actions sit at the bottom whatever's above them.
         var (box, d) = Fixed(ColumnWidth, 480, 2);
-        _marketDetailBox = box;
+        _exploreDetailBox = box;
         _mdEyebrow = Brand.Eyebrow("Listing");
         d.AddChild(_mdEyebrow);
         _mdTitle = new Marquee(Brand.Text("", Brand.Display, 38), ColumnWidth) { Active = true };
@@ -137,7 +137,7 @@ public partial class Hud
         d.AddChild(_mdBy);
         d.AddChild(Gap(6));
         d.AddChild(Hairline(ColumnWidth, 0.14f));
-        for (var i = 0; i < MarketFacts; i++)
+        for (var i = 0; i < ExploreFacts; i++)
         {
             var row = Row(10);
             row.CustomMinimumSize = new Vector2(0, 23);
@@ -169,13 +169,13 @@ public partial class Hud
         d.AddChild(Gap(2));
         _mdFooter = Lines(Brand.Text("", Brand.Sans, 12, Brand.Faint), ColumnWidth, 2);
         d.AddChild(_mdFooter);
-        Place(_market, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, MarketTop), growLeft: true);
+        Place(_explore, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ExploreTop), growLeft: true);
     }
 
-    private (Control Row, Marquee Title, Label Sub, Label Tags, Label Badge, Label Stat) MakeMarketRow(int slot)
+    private (Control Row, Marquee Title, Label Sub, Label Tags, Label Badge, Label Stat) MakeExploreRow(int slot)
     {
-        var row = new Control { Position = new Vector2(0, slot * MarketRowHeight), Size = new Vector2(SetListWidth, MarketRowHeight) };
-        Clickable(row, () => Emit(UiKind.MarketActivate, _m.MarketTop + slot), () => Emit(UiKind.MarketHover, _m.MarketTop + slot));
+        var row = new Control { Position = new Vector2(0, slot * ExploreRowHeight), Size = new Vector2(SetListWidth, ExploreRowHeight) };
+        Clickable(row, () => Emit(UiKind.ExploreActivate, _m.ExploreTop + slot), () => Emit(UiKind.ExploreHover, _m.ExploreTop + slot));
         var title = new Marquee(Brand.Text("", Brand.Display, 28), 430) { Position = new Vector2(Margin, 6) };
         title.Size = new Vector2(430, 42);
         row.AddChild(title);
@@ -198,14 +198,14 @@ public partial class Hud
         stat.Position = new Vector2(SetListWidth - 230, 40);
         stat.Size = new Vector2(200, 18);
         row.AddChild(stat);
-        _marketRowsHost.AddChild(row);
+        _exploreRowsHost.AddChild(row);
         return (row, title, sub, tags, badge, stat);
     }
 
     private static readonly (string, bool)[] PreviewActions = { ("GET CHART", false), ("RATE", false), ("REPORT", false) };
 
     /// <summary>The detail's buttons: the focused one is solid amber, the rest dark; disabled ones are dimmed and ignore clicks.</summary>
-    private void ApplyMarketActions((string Label, bool Enabled)[] actions)
+    private void ApplyExploreActions((string Label, bool Enabled)[] actions)
     {
         while (_mdActionPool.Count < actions.Length)
         {
@@ -217,16 +217,16 @@ public partial class Hud
             var index = _mdActionPool.Count;
             Clickable(pill, () =>
             {
-                if (_m.MarketDetail?.Actions is { } a && index < a.Length && a[index].Enabled)
+                if (_m.ExploreDetail?.Actions is { } a && index < a.Length && a[index].Enabled)
                 {
-                    Emit(UiKind.MarketAction, index);
+                    Emit(UiKind.ExploreAction, index);
                 }
             });
             _mdActions.AddChild(pill);
             _mdActionPool.Add((pill, text));
         }
 
-        var live = _m.MarketDetail?.Actions != null;
+        var live = _m.ExploreDetail?.Actions != null;
         for (var i = 0; i < _mdActionPool.Count; i++)
         {
             var (pill, text) = _mdActionPool[i];
@@ -237,7 +237,7 @@ public partial class Hud
             }
 
             var (label, enabled) = actions[i];
-            var primary = live && enabled && i == (_m.MarketDetail?.Focus ?? -1);
+            var primary = live && enabled && i == (_m.ExploreDetail?.Focus ?? -1);
             text.Text = label;
             var s = Cut.Box(primary ? Brand.Amber : enabled && live ? new Color(1, 1, 1, 0.12f) : new Color(1, 1, 1, 0.04f), Cut.Sm);
             s.ContentMarginLeft = 14;
@@ -250,80 +250,80 @@ public partial class Hud
         }
     }
 
-    private void ApplyMarket(double delta)
+    private void ApplyExplore(double delta)
     {
         var m = _m;
-        while (_marketTabPool.Count < m.MarketTabs.Count)
+        while (_exploreTabPool.Count < m.ExploreTabs.Count)
         {
             var tab = Col(6);
             var text = Brand.Text("", Brand.Tracked, 13);
             tab.AddChild(text);
             var line = new ColorRect { Color = Brand.Amber, CustomMinimumSize = new Vector2(0, 3), MouseFilter = Control.MouseFilterEnum.Ignore };
             tab.AddChild(line);
-            var index = _marketTabPool.Count;
-            Clickable(tab, () => Emit(UiKind.MarketTab, index));
-            _marketTabs.AddChild(tab);
-            _marketTabPool.Add((tab, text, line));
+            var index = _exploreTabPool.Count;
+            Clickable(tab, () => Emit(UiKind.ExploreTab, index));
+            _exploreTabs.AddChild(tab);
+            _exploreTabPool.Add((tab, text, line));
         }
 
-        for (var i = 0; i < _marketTabPool.Count; i++)
+        for (var i = 0; i < _exploreTabPool.Count; i++)
         {
-            var (tab, text, line) = _marketTabPool[i];
-            tab.Visible = i < m.MarketTabs.Count;
+            var (tab, text, line) = _exploreTabPool[i];
+            tab.Visible = i < m.ExploreTabs.Count;
             if (!tab.Visible)
             {
                 continue;
             }
 
-            var on = i == m.MarketTab;
-            text.Text = m.MarketTabs[i];
+            var on = i == m.ExploreTab;
+            text.Text = m.ExploreTabs[i];
             text.AddThemeColorOverride("font_color", on ? Colors.White : Brand.Faint);
             line.Color = on ? Brand.Amber : new Color(0, 0, 0, 0);
         }
 
-        _marketBadge.Text = m.MarketBadge;
-        _marketSearch.Text = m.MarketQuery.Length > 0
-            ? $"⌕ {m.MarketQuery}{((int)(_clock * 2) % 2 == 0 ? "_" : " ")}"
+        _exploreBadge.Text = m.ExploreBadge;
+        _exploreSearch.Text = m.ExploreQuery.Length > 0
+            ? $"⌕ {m.ExploreQuery}{((int)(_clock * 2) % 2 == 0 ? "_" : " ")}"
             : "⌕ Type to search";
-        _marketSearch.AddThemeColorOverride("font_color", m.MarketQuery.Length > 0 ? Colors.White : Brand.Faint);
-        var total = m.MarketRows.Count;
-        _marketCount.Text = total > 0 ? $"{m.MarketIndex + 1} / {total}" : "";
+        _exploreSearch.AddThemeColorOverride("font_color", m.ExploreQuery.Length > 0 ? Colors.White : Brand.Faint);
+        var total = m.ExploreRows.Count;
+        _exploreCount.Text = total > 0 ? $"{m.ExploreIndex + 1} / {total}" : "";
 
         var empty = total == 0;
-        _marketClip.Visible = !empty;
-        _marketScroll.Visible = !empty;
-        _marketEmpty.Visible = empty;
-        _marketEmpty.Text = m.MarketEmpty;
-        _marketDetailBox.Visible = !empty && m.MarketDetail != null;
-        _marketScroll.QueueRedraw();
+        _exploreClip.Visible = !empty;
+        _exploreScroll.Visible = !empty;
+        _exploreEmpty.Visible = empty;
+        _exploreEmpty.Text = m.ExploreEmpty;
+        _exploreDetailBox.Visible = !empty && m.ExploreDetail != null;
+        _exploreScroll.QueueRedraw();
 
-        if (_marketLastTop >= 0 && m.MarketTop != _marketLastTop)
+        if (_exploreLastTop >= 0 && m.ExploreTop != _exploreLastTop)
         {
-            _marketOffset += (m.MarketTop - _marketLastTop) * MarketRowHeight;
-            _marketOffset = Math.Clamp(_marketOffset, -MarketRowHeight * 2, MarketRowHeight * 2);
+            _exploreOffset += (m.ExploreTop - _exploreLastTop) * ExploreRowHeight;
+            _exploreOffset = Math.Clamp(_exploreOffset, -ExploreRowHeight * 2, ExploreRowHeight * 2);
         }
 
-        _marketLastTop = m.MarketTop;
-        _marketOffset *= MathF.Exp(-(float)delta * 22f);
-        if (MathF.Abs(_marketOffset) < 0.5f)
+        _exploreLastTop = m.ExploreTop;
+        _exploreOffset *= MathF.Exp(-(float)delta * 22f);
+        if (MathF.Abs(_exploreOffset) < 0.5f)
         {
-            _marketOffset = 0;
+            _exploreOffset = 0;
         }
 
-        _marketRowsHost.Position = new Vector2(0, _marketOffset);
+        _exploreRowsHost.Position = new Vector2(0, _exploreOffset);
         var ink = new Color(0.04f, 0.03f, 0.06f);
-        for (var i = 0; i < _marketPool.Count; i++)
+        for (var i = 0; i < _explorePool.Count; i++)
         {
-            var (row, title, sub, tags, badge, stat) = _marketPool[i];
-            var index = m.MarketTop + i;
+            var (row, title, sub, tags, badge, stat) = _explorePool[i];
+            var index = m.ExploreTop + i;
             row.Visible = index < total;
             if (!row.Visible)
             {
                 continue;
             }
 
-            var r = m.MarketRows[index];
-            var on = index == m.MarketIndex;
+            var r = m.ExploreRows[index];
+            var on = index == m.ExploreIndex;
             title.Text = r.Title;
             title.Active = on;
             title.Label.AddThemeColorOverride("font_color", on ? ink : Colors.White);
@@ -337,20 +337,20 @@ public partial class Hud
             stat.AddThemeColorOverride("font_color", on ? new Color(ink, 0.7f) : Brand.Faint);
         }
 
-        var sel = m.MarketIndex - m.MarketTop;
-        _marketBand.Show(!empty && sel >= 0 && sel < MarketVisible
-            ? new Rect2(0, sel * MarketRowHeight + _marketOffset + 4, SetListWidth - 20, MarketRowHeight - 8)
+        var sel = m.ExploreIndex - m.ExploreTop;
+        _exploreBand.Show(!empty && sel >= 0 && sel < ExploreVisible
+            ? new Rect2(0, sel * ExploreRowHeight + _exploreOffset + 4, SetListWidth - 20, ExploreRowHeight - 8)
             : null);
-        _marketBand.Modulate = new Color(1, 1, 1, m.MarketFocused ? 0.45f : 1f); // focus is on the buttons
+        _exploreBand.Modulate = new Color(1, 1, 1, m.ExploreFocused ? 0.45f : 1f); // focus is on the buttons
 
-        if (m.MarketDetail is not { } det)
+        if (m.ExploreDetail is not { } det)
         {
             return;
         }
 
         _mdEyebrow.Text = det.Eyebrow.ToUpperInvariant();
         _mdFooter.Text = det.Footer;
-        ApplyMarketActions(det.Actions ?? PreviewActions);
+        ApplyExploreActions(det.Actions ?? PreviewActions);
         _mdTitle.Text = det.Title;
         _mdArtist.Text = det.Artist;
         _mdBy.Text = det.ByLine;

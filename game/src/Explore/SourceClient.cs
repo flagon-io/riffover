@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Riffover.Discover;
+namespace Riffover.Explore;
 
 /// <summary>A source answered with an error status, or broke a rule (size, scheme, address).</summary>
 public sealed class SourceException(string message, HttpStatusCode? status = null) : Exception(message)

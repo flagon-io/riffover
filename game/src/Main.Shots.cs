@@ -12,8 +12,8 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|market-onpc|market-onpc-armed|discover|discover-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
-/// The Discover shots (discover, discover-search, menu-getchart, settings-sources) wait for the sources to
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|explore|explore-installed|explore-onpc|explore-onpc-armed|explore|explore-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
+/// The Explore shots (explore, explore-search, menu-getchart, settings-sources) wait for the sources to
 /// answer (up to 15 s); point Riffover's source at a local copy of the website with --official-source=….
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
 /// --size sets the window size (default: the project's 1280x720), to check the layout from a small
@@ -171,14 +171,11 @@ public partial class Main
             case "setlist" or "setlist-long":
                 EnterSetlist();
                 break;
-            case "market":
-                EnterMarket();
+            case "explore":
+                EnterExplore();
                 break;
-            case "discover":
-                EnterMarket();
-                break;
-            case "discover-search":
-                EnterMarket();
+            case "explore-search":
+                EnterExplore();
                 _shotQuery = "armygedon"; // typed once the sources have answered, typo and all
                 break;
             case "settings-sources":
@@ -186,7 +183,7 @@ public partial class Main
                 break;
             case "settings-source":
                 EnterSourcesPage();
-                OpenSource(Discover.SourceList.OfficialUrl);
+                OpenSource(Explore.SourceList.OfficialUrl);
                 break;
             case "settings-graphics" or "settings-graphics-end":
                 EnterGraphicsPage();
@@ -259,25 +256,25 @@ public partial class Main
                 OpenLearnPage();
                 _shotMatchPending = true;
                 break;
-            case "market-onpc" or "market-onpc-armed" or "market-onpc-focus":
+            case "explore-onpc" or "explore-onpc-armed" or "explore-onpc-focus":
                 // ON THIS PC: everything Riffover keeps, biggest first; -armed after one Delete press.
-                EnterMarket();
-                MarketSetTab(TabYours);
-                if (_shot == "market-onpc-armed" && OnThisPcSongs is { Count: > 0 } kept)
+                EnterExplore();
+                ExploreSetTab(TabYours);
+                if (_shot == "explore-onpc-armed" && OnThisPcSongs is { Count: > 0 } kept)
                 {
-                    _marketDeleteArmed = kept[0].TrackKey;
+                    _exploreDeleteArmed = kept[0].TrackKey;
                 }
 
-                if (_shot == "market-onpc-focus")
+                if (_shot == "explore-onpc-focus")
                 {
-                    _marketFocus = 2; // the buttons, on DELETE
+                    _exploreFocus = 2; // the buttons, on DELETE
                 }
 
                 break;
-            case "market-installed":
+            case "explore-installed":
                 // FREE SONGS with the first downloaded song selected (download one first).
-                EnterMarket();
-                MarketNav(Math.Max(0, FreeSongs.FindIndex(s => _catalog.Installed.ContainsKey(s.Id))));
+                EnterExplore();
+                ExploreNav(Math.Max(0, FreeSongs.FindIndex(s => _catalog.Installed.ContainsKey(s.Id))));
                 break;
             case "part" or "part-difficulty" or "part-soon" when song != null:
                 EnterPartSelect(song, Phase.Setlist);
@@ -429,16 +426,16 @@ public partial class Main
 
     private string _shotQuery = "";
     private bool _shotMatchPending;
-    private Task<IReadOnlyList<Discover.Offer>>? _shotMatch;
+    private Task<IReadOnlyList<Explore.Offer>>? _shotMatch;
 
-    /// <summary>Discover shots: whether the sources have answered what the shot shows.</summary>
+    /// <summary>Explore shots: whether the sources have answered what the shot shows.</summary>
     private bool ShotReady()
     {
         switch (_shot)
         {
-            case "discover" or "settings-sources" or "settings-source":
-                return !_hub.Loading && (_shot != "discover" || DiscoverRows.Count > 0);
-            case "discover-search":
+            case "explore" or "settings-sources" or "settings-source":
+                return !_hub.Loading && (_shot != "explore" || BrowseRows.Count > 0);
+            case "explore-search":
                 if (_hub.Loading)
                 {
                     return false;
@@ -448,14 +445,14 @@ public partial class Main
                 {
                     foreach (var c in _shotQuery)
                     {
-                        MarketSetQuery(_marketQuery + c);
+                        ExploreSetQuery(_exploreQuery + c);
                     }
 
                     _shotQuery = "";
                     return false;
                 }
 
-                return _hub.SearchResults(_marketQuery) is { Pending: false } && _hub.Suggestions(_marketQuery).Count > 0;
+                return _hub.SearchResults(_exploreQuery) is { Pending: false } && _hub.Suggestions(_exploreQuery).Count > 0;
             case "studio-getchart":
                 if (_hub.Loading)
                 {

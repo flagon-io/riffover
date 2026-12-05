@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Riffover.Catalog;
 
-namespace Riffover.Discover;
+namespace Riffover.Explore;
 
 /// <summary>Something installed from a source other than the catalog path: a chart in the library, or a song folder for the importer.</summary>
 public sealed class InstallRecord
@@ -32,14 +32,14 @@ public sealed class InstallRecord
     public DateTime InstalledAt { get; set; }
 }
 
-/// <summary>user://discover/installed.json: what came from which source, so Discover shows it as installed and can delete it.</summary>
-public sealed class DiscoverInstalls
+/// <summary>user://explore/installed.json: what came from which source, so Explore shows it as installed and can delete it.</summary>
+public sealed class ExploreInstalls
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private readonly string _path;
     private Dictionary<string, InstallRecord> _records = new();
 
-    public DiscoverInstalls(string path)
+    public ExploreInstalls(string path)
     {
         _path = path;
         try
@@ -94,7 +94,7 @@ public sealed class DiscoverInstalls
 ///  - packages (.sng or .zip) are checked and unpacked into their own folder for the importer.
 /// Every download is limited to its declared size and checked against its sha256 before it's used.
 /// </summary>
-public static class DiscoverInstaller
+public static class ExploreInstaller
 {
     /// <summary>A folder- and catalog-safe id for a result: "s&lt;source key&gt;-&lt;12 hex of the id&gt;".</summary>
     public static string InstallIdOf(Offer o) =>
@@ -119,7 +119,7 @@ public static class DiscoverInstaller
             var name = SourceSong.LocalName(f.Role, f.Format);
             if (name != null)
             {
-                files[f.Role] = new CatalogFile { Path = $"discover/{catalogId}/{name}", Size = f.Size, Sha256 = f.Sha256, Url = f.Url };
+                files[f.Role] = new CatalogFile { Path = $"explore/{catalogId}/{name}", Size = f.Size, Sha256 = f.Sha256, Url = f.Url };
             }
         }
 

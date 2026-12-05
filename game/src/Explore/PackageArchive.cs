@@ -4,7 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 
-namespace Riffover.Discover;
+namespace Riffover.Explore;
 
 /// <summary>
 /// Unpacking community song packages from sources (docs/search-protocol.md, "Community song folders and

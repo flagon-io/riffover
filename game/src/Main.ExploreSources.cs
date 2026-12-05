@@ -9,21 +9,21 @@ using Godot;
 using Riffover.Bridge;
 using Riffover.Catalog;
 using Riffover.Charts;
-using Riffover.Discover;
+using Riffover.Explore;
 using Riffover.Platform;
 
 namespace Riffover;
 
 /// <summary>
-/// Discover's sources (docs/search-protocol.md): Riffover's own (preinstalled) and any the player adds in
-/// Settings → EXPLORE SOURCES or with a riffover://add-source link. <see cref="DiscoverHub"/> asks them all, each on
+/// Explore's sources (docs/search-protocol.md): Riffover's own (preinstalled) and any the player adds in
+/// Settings → EXPLORE SOURCES or with a riffover://add-source link. <see cref="ExploreHub"/> asks them all, each on
 /// its own, so one that's down never breaks the rest (docs/works-without-riffover.md).
 ///
 /// Installing a result:
 ///  - a catalog song from Riffover's source: the catalog's own download (Main.Local.cs);
 ///  - any other full song (chart + Ogg audio): the same verified download, as a catalog song with its own URLs;
 ///  - a chart only: a Riffover chart goes straight into the library; a notes.mid / notes.chart becomes a song
-///    folder (with a song.ini from the listing) under user://discover/packages;
+///    folder (with a song.ini from the listing) under user://explore/packages;
 ///  - a .sng or .zip package: checked and unpacked there too.
 /// That folder is one of the community importer's roots (Main.Import.cs), so what's in it plays like any
 /// imported chart, along with the music app.
@@ -33,33 +33,33 @@ namespace Riffover;
 /// </summary>
 public partial class Main
 {
-    private DiscoverHub _hub = null!;
+    private ExploreHub _hub = null!;
     private SourceClient _installClient = null!;
-    private DiscoverInstalls _installs = null!;
-    private readonly ConcurrentQueue<Action> _discoverDone = new();
+    private ExploreInstalls _installs = null!;
+    private readonly ConcurrentQueue<Action> _exploreDone = new();
 
     /// <summary>Installs running now, by install id: what to show on the row.</summary>
     private readonly Dictionary<string, float> _installing = new();
 
-    private static string DiscoverDir => ProjectSettings.GlobalizePath("user://discover");
+    private static string ExploreDir => ProjectSettings.GlobalizePath("user://explore");
 
     /// <summary>Song folders made or unpacked from sources: one of the importer's roots.</summary>
-    private static string PackagesDir => System.IO.Path.Combine(DiscoverDir, "packages");
+    private static string PackagesDir => System.IO.Path.Combine(ExploreDir, "packages");
 
-    private void InitDiscover()
+    private void InitExplore()
     {
         Directory.CreateDirectory(PackagesDir);
         var agent = $"Riffover/{ThisBuild.Label}";
-        _hub = new DiscoverHub(new SourceClient(agent) { AllowLocalProxy = () => _settings.AllowLocalProxy }, System.IO.Path.Combine(DiscoverDir, "cache"), msg => GD.Print(msg));
+        _hub = new ExploreHub(new SourceClient(agent) { AllowLocalProxy = () => _settings.AllowLocalProxy }, System.IO.Path.Combine(ExploreDir, "cache"), msg => GD.Print(msg));
         _installClient = new SourceClient(agent) { AllowLocalProxy = () => _settings.AllowLocalProxy };
-        _installs = new DiscoverInstalls(System.IO.Path.Combine(DiscoverDir, "installed.json"));
+        _installs = new ExploreInstalls(System.IO.Path.Combine(ExploreDir, "installed.json"));
 
-        // Testing against a local copy of the website: --official-source=http://localhost:3103/api/discover (not in exported builds).
+        // Testing against a local copy of the website: --official-source=http://localhost:3103/api/explore (not in exported builds).
         if (!OS.HasFeature("template") && AllCmdlineArgs().FirstOrDefault(a => a.StartsWith("--official-source=", StringComparison.Ordinal)) is { } arg
             && SourceUrl.TryNormalize(arg["--official-source=".Length..], allowLocal: true, out var url, out _, out _))
         {
             _officialOverride = url;
-            GD.Print($"[discover] Riffover's source from {url}");
+            GD.Print($"[explore] Riffover's source from {url}");
         }
 
         _hub.SetSources(EffectiveSources());
@@ -74,7 +74,7 @@ public partial class Main
         ? _settings.Sources
         : _settings.Sources.Select(s => s.Official ? new SourceConfig { Url = _officialOverride, Name = s.Name, Enabled = s.Enabled, Official = true, Local = true } : s).ToList();
 
-    private void DisposeDiscover()
+    private void DisposeExplore()
     {
         _hub?.Dispose();
         _installClient?.Dispose();
@@ -91,25 +91,25 @@ public partial class Main
         _rowsAt = -1;
     }
 
-    private void TickDiscover(MediaSnapshot snap)
+    private void TickExplore(MediaSnapshot snap)
     {
-        while (_discoverDone.TryDequeue(out var done))
+        while (_exploreDone.TryDequeue(out var done))
         {
             done();
         }
 
-        TickMarketSearch();
+        TickExploreSearch();
         TickMatch(snap);
         TickAddSource();
     }
 
     // --- Rows ------------------------------------------------------------------------
 
-    private IReadOnlyList<DiscoverRow> _rows = Array.Empty<DiscoverRow>();
+    private IReadOnlyList<BrowseRow> _rows = Array.Empty<BrowseRow>();
     private double _rowsAt = -1;
 
     /// <summary>The merged browse rows, recomputed a few times a second at most.</summary>
-    private IReadOnlyList<DiscoverRow> DiscoverRows
+    private IReadOnlyList<BrowseRow> BrowseRows
     {
         get
         {
@@ -141,14 +141,14 @@ public partial class Main
         // A full song the catalog path can't take (a notes.chart, audio other than Ogg, its own song.ini) installs as a song folder.
         var id = o.Official && Guid.TryParse(o.Result.Id, out var g)
             ? DeepLink.CommunityPrefix + g.ToString("D") // the same id a riffover://community link installs under
-            : DiscoverInstaller.InstallIdOf(o);
-        return DiscoverInstaller.ToCatalogSong(o, id) != null ? id : null;
+            : ExploreInstaller.InstallIdOf(o);
+        return ExploreInstaller.ToCatalogSong(o, id) != null ? id : null;
     }
 
     private CatalogSong? CatalogSongById(string id) => _catalog.AllSongs().FirstOrDefault(s => s.Id == id);
 
     private bool OfferInstalled(Offer o) =>
-        CatalogIdFor(o) is { } cid ? _catalog.Installed.ContainsKey(cid) : _installs.Get(DiscoverInstaller.InstallIdOf(o)) != null;
+        CatalogIdFor(o) is { } cid ? _catalog.Installed.ContainsKey(cid) : _installs.Get(ExploreInstaller.InstallIdOf(o)) != null;
 
     /// <summary>"DOWNLOADING 42%", "QUEUED", "INSTALLING…", or null when nothing's going on.</summary>
     private string? OfferBusy(Offer o)
@@ -158,7 +158,7 @@ public partial class Main
             return _catalog.DownloadingId == cid ? $"DOWNLOADING {_catalog.Progress * 100:0}%" : _catalog.IsQueued(cid) ? "QUEUED" : null;
         }
 
-        return _installing.TryGetValue(DiscoverInstaller.InstallIdOf(o), out var p) ? p > 0 ? $"DOWNLOADING {p * 100:0}%" : "INSTALLING…" : null;
+        return _installing.TryGetValue(ExploreInstaller.InstallIdOf(o), out var p) ? p > 0 ? $"DOWNLOADING {p * 100:0}%" : "INSTALLING…" : null;
     }
 
     /// <summary>
@@ -178,7 +178,7 @@ public partial class Main
             var song = CatalogSongById(cid);
             if (song == null)
             {
-                song = DiscoverInstaller.ToCatalogSong(o, cid)!;
+                song = ExploreInstaller.ToCatalogSong(o, cid)!;
                 _catalog.AddLinked(song);
             }
 
@@ -196,14 +196,14 @@ public partial class Main
             return;
         }
 
-        var id = DiscoverInstaller.InstallIdOf(o);
+        var id = ExploreInstaller.InstallIdOf(o);
         var title = playAs?.Title ?? r.Title;
         var artist = playAs?.Artist ?? r.Artist;
         var duration = playAs?.DurationSec ?? r.DurationSec;
         _installing[id] = 0;
         _crowd.MenuConfirm();
         Toast($"Getting “{Short(r.Title)}”", $"{SongInstall.FormatSize(r.TotalSize)} from {o.SourceName}. Every file is checked before it's installed.");
-        GD.Print($"[discover] installing {o.Key} ({r.Kind}) as {id}");
+        GD.Print($"[explore] installing {o.Key} ({r.Kind}) as {id}");
         _ = Task.Run(async () =>
         {
             try
@@ -225,14 +225,14 @@ public partial class Main
                 var folder = System.IO.Path.Combine(PackagesDir, id);
                 if (r.Kind == ResultKind.Package)
                 {
-                    await DiscoverInstaller.InstallPackageAsync(_installClient, o, folder, read => _discoverDone.Enqueue(() => _installing[id] = (float)(read / (double)Math.Max(1, r.TotalSize))), CancellationToken.None);
+                    await ExploreInstaller.InstallPackageAsync(_installClient, o, folder, read => _exploreDone.Enqueue(() => _installing[id] = (float)(read / (double)Math.Max(1, r.TotalSize))), CancellationToken.None);
                     record.Kind = "folder";
                     record.Path = folder;
-                    _discoverDone.Enqueue(() => FinishFolderInstall(record, withAudio: true));
+                    _exploreDone.Enqueue(() => FinishFolderInstall(record, withAudio: true));
                     return;
                 }
 
-                var temp = System.IO.Path.Combine(DiscoverDir, "tmp", id);
+                var temp = System.IO.Path.Combine(ExploreDir, "tmp", id);
                 if (Directory.Exists(temp))
                 {
                     Directory.Delete(temp, recursive: true);
@@ -240,8 +240,8 @@ public partial class Main
 
                 // notes.mid / notes.chart with whatever else the source has (song.ini, stems, cover): a song folder for
                 // the importer, named by the listing (or what's playing).
-                await DiscoverInstaller.DownloadFolderAsync(_installClient, o, temp, read => _discoverDone.Enqueue(() => _installing[id] = (float)(read / (double)Math.Max(1, r.TotalSize))), CancellationToken.None);
-                DiscoverInstaller.WriteSongIni(temp, title, artist, r.Song.Charter ?? "", duration);
+                await ExploreInstaller.DownloadFolderAsync(_installClient, o, temp, read => _exploreDone.Enqueue(() => _installing[id] = (float)(read / (double)Math.Max(1, r.TotalSize))), CancellationToken.None);
+                ExploreInstaller.WriteSongIni(temp, title, artist, r.Song.Charter ?? "", duration);
                 if (Directory.Exists(folder))
                 {
                     Directory.Delete(folder, recursive: true);
@@ -250,13 +250,13 @@ public partial class Main
                 Directory.Move(temp, folder);
                 record.Kind = "folder";
                 record.Path = folder;
-                _discoverDone.Enqueue(() => FinishFolderInstall(record, withAudio: r.Kind == ResultKind.FullSong));
+                _exploreDone.Enqueue(() => FinishFolderInstall(record, withAudio: r.Kind == ResultKind.FullSong));
             }
             catch (Exception ex)
             {
-                GD.PrintErr($"[discover] install of {o.Key} failed: {ex.Message}");
+                GD.PrintErr($"[explore] install of {o.Key} failed: {ex.Message}");
                 var why = ex is SourceException or InvalidDataException ? ex.Message : $"something went wrong ({ex.Message})";
-                _discoverDone.Enqueue(() =>
+                _exploreDone.Enqueue(() =>
                 {
                     _installing.Remove(id);
                     Toast($"Couldn't get “{Short(r.Title)}”", $"From {o.SourceName}: {why}. Nothing was installed.");
@@ -282,7 +282,7 @@ public partial class Main
             return _catalog.Installed.TryGetValue(cid, out var song) ? LibraryEntryFor(song) : null;
         }
 
-        var rec = _installs.Get(DiscoverInstaller.InstallIdOf(o));
+        var rec = _installs.Get(ExploreInstaller.InstallIdOf(o));
         if (rec == null)
         {
             return null;
@@ -305,7 +305,7 @@ public partial class Main
                 _catalog.Uninstall(cid);
             }
         }
-        else if (_installs.Get(DiscoverInstaller.InstallIdOf(o)) is { } rec)
+        else if (_installs.Get(ExploreInstaller.InstallIdOf(o)) is { } rec)
         {
             if (IsUnder(rec.Path, PackagesDir))
             {
@@ -334,7 +334,7 @@ public partial class Main
         }
         catch (Exception ex)
         {
-            GD.PrintErr($"[discover] couldn't delete {dir}: {ex.Message}");
+            GD.PrintErr($"[explore] couldn't delete {dir}: {ex.Message}");
         }
     }
 
@@ -382,7 +382,7 @@ public partial class Main
         _matchTask = _hub.MatchAsync(snap.Artist, snap.Title, snap.DurationSec, snap.Album, CancellationToken.None);
     }
 
-    /// <summary>Charts on Discover for the song playing now, if the sources have answered; empty otherwise.</summary>
+    /// <summary>Charts on Explore for the song playing now, if the sources have answered; empty otherwise.</summary>
     private IReadOnlyList<Offer> MatchesFor(MediaSnapshot snap) =>
         snap.HasTrack && _matchCache.TryGetValue(snap.TrackKey, out var m) ? m.Offers : Array.Empty<Offer>();
 
@@ -401,8 +401,8 @@ public partial class Main
             return;
         }
 
-        EnterMarket();
-        _marketMatch = (snap, BestRatedFirst(offers)); // picking between charts of one song: the best rated first
-        _marketTabId = TabMatch;
+        EnterExplore();
+        _exploreMatch = (snap, BestRatedFirst(offers)); // picking between charts of one song: the best rated first
+        _exploreTabId = TabMatch;
     }
 }

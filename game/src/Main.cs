@@ -34,7 +34,7 @@ public partial class Main : Node
         Studio,
         Setlist,
         Part,
-        Market,
+        Explore,
         Settings,
         Cue,
         Learning,
@@ -191,7 +191,7 @@ public partial class Main : Node
         system.PinnedAppId = _settings.PinnedPlayerAppId;
         system.Start();
         InitCatalog(system);
-        InitDiscover();
+        InitExplore();
         InitImport();
         _bridge = _switch; // the music app, or the game's own player for downloaded songs
         _recorder = AudioRecorderFactory.Create();
@@ -278,7 +278,7 @@ public partial class Main : Node
         _extras?.Dispose();
         _updater?.Dispose();
         _catalog?.Dispose();
-        DisposeDiscover();
+        DisposeExplore();
         DisposeDeepLinks();
         DisposeAccount();
         _recorder?.Dispose();
@@ -360,10 +360,10 @@ public partial class Main : Node
             }
 
             // In EXPLORE, Start switches a downloaded song's chart and Select deletes it.
-            if (_phase == Phase.Market && e is InputEventJoypadButton { Pressed: true } marketPad
-                && marketPad.ButtonIndex is JoyButton.Back or JoyButton.Start)
+            if (_phase == Phase.Explore && e is InputEventJoypadButton { Pressed: true } explorePad
+                && explorePad.ButtonIndex is JoyButton.Back or JoyButton.Start)
             {
-                MarketAction(marketPad.ButtonIndex == JoyButton.Start ? MarketActionChart : MarketActionDelete);
+                ExploreAction(explorePad.ButtonIndex == JoyButton.Start ? ExploreActionChart : ExploreActionDelete);
                 MarkHandled();
                 return;
             }
@@ -479,7 +479,7 @@ public partial class Main : Node
     /// <summary>"0.1.0-dev.42" on development builds, "0.1.0 (local)" otherwise: recorded in charts.</summary>
     private static string GameVersion => ThisBuild.Label;
 
-    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Market or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results;
+    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results;
 
     private bool HandleGlobalKey(InputEventKey key)
     {
@@ -616,7 +616,7 @@ public partial class Main : Node
         TickAccount();
         TickGraphics(delta);
         var snap = _bridge.Current;
-        TickDiscover(snap);
+        TickExplore(snap);
         if (_libraryDirty && IsMenuPhase)
         {
             RefreshLibrary();
@@ -637,7 +637,7 @@ public partial class Main : Node
 
         switch (_phase)
         {
-            case Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Market or Phase.Settings or Phase.Paused or Phase.Results:
+            case Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Paused or Phase.Results:
                 DrainMenuInputs();
                 TickPendingStart(snap);
                 break;

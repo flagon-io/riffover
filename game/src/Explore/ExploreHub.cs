@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Riffover.Discover;
+namespace Riffover.Explore;
 
 public enum SourceHealth
 {
@@ -26,16 +26,16 @@ public sealed record SourceStatus(SourceConfig Config, SourceManifest? Manifest,
 }
 
 /// <summary>A browse row merged across sources.</summary>
-public sealed record DiscoverRow(string Id, string Title, IReadOnlyList<DiscoverItem> Items);
+public sealed record BrowseRow(string Id, string Title, IReadOnlyList<ExploreItem> Items);
 
 /// <summary>
-/// Discover's sources, all at once: fetches each enabled source's manifest, browse rows, search results,
+/// Explore's sources, all at once: fetches each enabled source's manifest, browse rows, search results,
 /// suggestions and matches in parallel, each source on its own, so one that's slow, broken or gone never
 /// holds up or breaks the rest (docs/works-without-riffover.md). The last browse rows of every source are
 /// saved to disk and shown, marked as saved, while it can't be reached. Engine-free: the game calls it from
 /// the main thread and reads snapshots; the network runs on the thread pool.
 /// </summary>
-public sealed class DiscoverHub : IDisposable
+public sealed class ExploreHub : IDisposable
 {
     private static readonly TimeSpan BrowseEvery = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan ManifestEvery = TimeSpan.FromHours(24);
@@ -65,7 +65,7 @@ public sealed class DiscoverHub : IDisposable
     private readonly Dictionary<string, Dictionary<string, IReadOnlyList<Offer>?>> _searches = new();
     private readonly Dictionary<string, Dictionary<string, IReadOnlyList<string>?>> _suggestions = new();
 
-    public DiscoverHub(SourceClient client, string cacheDir, Action<string>? log = null)
+    public ExploreHub(SourceClient client, string cacheDir, Action<string>? log = null)
     {
         _client = client;
         _cacheDir = cacheDir;
@@ -188,7 +188,7 @@ public sealed class DiscoverHub : IDisposable
             }
 
             Save(config, "browse", JsonSerializer.Serialize(new SavedRows { Kind = kind, Json = raw }));
-            _log($"[discover] {config.Url}: {rows.Count} rows");
+            _log($"[explore] {config.Url}: {rows.Count} rows");
         }
         catch (Exception ex) when (!_stop.IsCancellationRequested)
         {
@@ -199,7 +199,7 @@ public sealed class DiscoverHub : IDisposable
                 s.RowsSaved = s.Rows.Count > 0;
             }
 
-            _log($"[discover] {config.Url} unreachable: {ex.Message}");
+            _log($"[explore] {config.Url} unreachable: {ex.Message}");
         }
     }
 
@@ -227,7 +227,7 @@ public sealed class DiscoverHub : IDisposable
     public Task<SourceManifest> ProbeAsync(SourceConfig candidate, CancellationToken token) => _client.ManifestAsync(candidate, token);
 
     /// <summary>Every source's rows merged by row id, in the order the sources (and their rows) come.</summary>
-    public IReadOnlyList<DiscoverRow> Rows()
+    public IReadOnlyList<BrowseRow> Rows()
     {
         List<(SourceConfig Config, string Name, IReadOnlyList<SourceRow> Rows)> sources;
         lock (_lock)
@@ -248,7 +248,7 @@ public sealed class DiscoverHub : IDisposable
             }
         }
 
-        return order.Select(o => new DiscoverRow(o.Id, o.Title, DiscoverMerge.Merge(sources
+        return order.Select(o => new BrowseRow(o.Id, o.Title, ExploreMerge.Merge(sources
                 .Select(s => (IReadOnlyList<Offer>)(s.Rows.FirstOrDefault(r => r.Id == o.Id)?.Items ?? Array.Empty<SourceResult>())
                     .Select(i => new Offer(s.Config.Url, s.Name, s.Config.Official, i)).ToList())
                 .ToList())))
@@ -289,7 +289,7 @@ public sealed class DiscoverHub : IDisposable
                 }
                 catch (Exception ex) when (!_stop.IsCancellationRequested)
                 {
-                    _log($"[discover] search on {state.Config.Url} failed: {ex.Message}");
+                    _log($"[explore] search on {state.Config.Url} failed: {ex.Message}");
                     offers = Array.Empty<Offer>();
                 }
 
@@ -305,7 +305,7 @@ public sealed class DiscoverHub : IDisposable
     }
 
     /// <summary>A search's merged results so far, and whether any source is still answering. Null when it was never started.</summary>
-    public (IReadOnlyList<DiscoverItem> Items, bool Pending)? SearchResults(string query, string? delivers = null)
+    public (IReadOnlyList<ExploreItem> Items, bool Pending)? SearchResults(string query, string? delivers = null)
     {
         lock (_lock)
         {
@@ -315,7 +315,7 @@ public sealed class DiscoverHub : IDisposable
             }
 
             var lists = _states.Where(s => per.ContainsKey(s.Config.Url)).Select(s => per[s.Config.Url] ?? Array.Empty<Offer>()).ToList();
-            return (DiscoverMerge.Merge(lists), per.Values.Any(v => v == null));
+            return (ExploreMerge.Merge(lists), per.Values.Any(v => v == null));
         }
     }
 
@@ -402,12 +402,12 @@ public sealed class DiscoverHub : IDisposable
             {
                 var page = await _client.MatchAsync(s.Config, artist, title, durationSec, album, token);
                 var name = s.Manifest?.Name ?? s.Config.Name;
-                return page.Items.Where(i => DiscoverMerge.SameRecording(i.DurationSec, durationSec))
+                return page.Items.Where(i => ExploreMerge.SameRecording(i.DurationSec, durationSec))
                     .Select(i => new Offer(s.Config.Url, name, s.Config.Official, i)).ToList();
             }
             catch (Exception ex) when (!token.IsCancellationRequested)
             {
-                _log($"[discover] match on {s.Config.Url} failed: {ex.Message}");
+                _log($"[explore] match on {s.Config.Url} failed: {ex.Message}");
                 return new List<Offer>();
             }
         }).ToList();
@@ -435,11 +435,11 @@ public sealed class DiscoverHub : IDisposable
         }
         catch (Exception ex)
         {
-            _log($"[discover] couldn't save {what} for {c.Url}: {ex.Message}");
+            _log($"[explore] couldn't save {what} for {c.Url}: {ex.Message}");
         }
     }
 
-    /// <summary>A source's state from its saved manifest and rows, so Discover shows something before (or without) the network.</summary>
+    /// <summary>A source's state from its saved manifest and rows, so Explore shows something before (or without) the network.</summary>
     private State LoadSaved(SourceConfig c)
     {
         var s = new State { Config = c };
@@ -462,7 +462,7 @@ public sealed class DiscoverHub : IDisposable
         }
         catch (Exception ex)
         {
-            _log($"[discover] ignoring saved copy for {c.Url}: {ex.Message}");
+            _log($"[explore] ignoring saved copy for {c.Url}: {ex.Message}");
         }
 
         return s;

@@ -4,13 +4,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
-using Riffover.Discover;
+using Riffover.Explore;
 using Riffover.UI;
 
 namespace Riffover;
 
 /// <summary>
-/// Settings → EXPLORE SOURCES: the sources Discover asks (docs/search-protocol.md). Riffover's own is preinstalled;
+/// Settings → EXPLORE SOURCES: the sources Explore asks (docs/search-protocol.md). Riffover's own is preinstalled;
 /// it can be turned off and back on, never removed. Others are added by typing or pasting their address
 /// (a local address here counts as explicitly local), or from a riffover://add-source link, which can't add
 /// local ones. Either way the source's manifest is read first and a confirm shows its name, description and
@@ -48,19 +48,19 @@ public partial class Main
     }
 
     /// <summary>The sources page was opened from EXPLORE (F4), so BACK returns there.</summary>
-    private bool _sourcesFromDiscover;
+    private bool _sourcesFromExplore;
 
     /// <summary>EXPLORE → F4: add or manage sources without a trip through Settings.</summary>
-    private void OpenSourcesFromDiscover()
+    private void OpenSourcesFromExplore()
     {
         _crowd.MenuConfirm();
         EnterSourcesPage();
-        _sourcesFromDiscover = true;
+        _sourcesFromExplore = true;
     }
 
     private void EnterSourcesPage()
     {
-        _sourcesFromDiscover = false;
+        _sourcesFromExplore = false;
         _phase = Phase.Settings;
         _settingsPage = SettingsPage.Sources;
         _menuSel.Remove(Phase.Settings);
@@ -333,10 +333,10 @@ public partial class Main
 
         _settingsPage = SettingsPage.Main;
         _menuSel[Phase.Settings] = "sources";
-        if (_sourcesFromDiscover)
+        if (_sourcesFromExplore)
         {
-            _sourcesFromDiscover = false;
-            _phase = Phase.Market;
+            _sourcesFromExplore = false;
+            _phase = Phase.Explore;
             _hub.RefreshBrowse();
         }
     }

@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using Riffover.Catalog;
 using Riffover.Charts;
-using Riffover.Discover;
+using Riffover.Explore;
 using Riffover.UI;
 
 namespace Riffover;
@@ -51,7 +51,7 @@ public partial class Main
     }
 
     /// <summary>A song Riffover keeps (and may delete): in its own charts folder or a source's packages, never the player's songs folders.</summary>
-    private static bool KeptByRiffover(SongEntry s) => ChartLibrary.IsOwn(s.Path) || IsUnder(s.Path, DiscoverDir);
+    private static bool KeptByRiffover(SongEntry s) => ChartLibrary.IsOwn(s.Path) || IsUnder(s.Path, ExploreDir);
 
     private (LocalKind Kind, string From, CatalogSong? Free, InstallRecord? Record) LocalOf(SongEntry s)
     {
@@ -83,7 +83,7 @@ public partial class Main
 
     /// <summary>ON THIS PC's list: everything Riffover keeps, matching the search, biggest first.</summary>
     private List<SongEntry> OnThisPcSongs =>
-        MarketTab != TabYours
+        ExploreTab != TabYours
             ? new List<SongEntry>()
             : _library.Where(s => KeptByRiffover(s) && MatchesQuery(s.Title, s.Artist)).OrderByDescending(LocalSize).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList();
 
@@ -94,15 +94,15 @@ public partial class Main
         _ => "YOUR CHART",
     };
 
-    private MarketRow OnThisPcRow(SongEntry s)
+    private ExploreRow OnThisPcRow(SongEntry s)
     {
         var (kind, from, _, _) = LocalOf(s);
         var versions = CanVersion(s) ? VersionsOf(s.Path).List.Count : 0;
         var by = versions > 1 ? $"{from}  ·  {versions} versions" : from;
-        return new MarketRow(s.Title, s.Artist, by, PartTags(s), KindLabel(kind), ChartVersions.FormatBytes(LocalSize(s)));
+        return new ExploreRow(s.Title, s.Artist, by, PartTags(s), KindLabel(kind), ChartVersions.FormatBytes(LocalSize(s)));
     }
 
-    private MarketDetail OnThisPcDetail(SongEntry s, IReadOnlyList<SongEntry> all)
+    private ExploreDetail OnThisPcDetail(SongEntry s, IReadOnlyList<SongEntry> all)
     {
         var (kind, from, free, rec) = LocalOf(s);
         var size = LocalSize(s);
@@ -117,7 +117,7 @@ public partial class Main
             ("ADDED", s.LearnedAt.ToLocalTime().ToString("MMM d, yyyy")),
             ("BEST", _scores.Top(s.TrackKey) is { } top ? $"{top.Best.Score:N0} · {top.Best.AccuracyPct}% {Chart.DisplayName(top.Difficulty)}" : "Not played yet"),
         };
-        var armed = _marketDeleteArmed == s.TrackKey;
+        var armed = _exploreDeleteArmed == s.TrackKey;
         var total = all.Sum(LocalSize);
         var what = kind switch
         {
@@ -125,7 +125,7 @@ public partial class Main
             LocalKind.FromSource => $"Deleting removes it; get it again any time from {from}.",
             _ => "Deleting removes its chart and every version of it; chart it again any time in STUDIO.",
         };
-        return new MarketDetail(s.Title, s.Artist, $"{KindLabel(kind)}  ·  {ChartVersions.FormatBytes(size)}", facts.ToArray(),
+        return new ExploreDetail(s.Title, s.Artist, $"{KindLabel(kind)}  ·  {ChartVersions.FormatBytes(size)}", facts.ToArray(),
             new[] { $"{what} Your scores stay.", $"In all, Riffover keeps {ChartVersions.FormatBytes(total)} on this PC in {all.Count} {(all.Count == 1 ? "song" : "songs")}." }, "")
         {
             Eyebrow = "On this PC",
@@ -142,36 +142,36 @@ public partial class Main
     private void OnThisPcAction(int action)
     {
         var songs = OnThisPcSongs;
-        if (_marketIndex >= songs.Count)
+        if (_exploreIndex >= songs.Count)
         {
             return;
         }
 
-        var s = songs[_marketIndex];
+        var s = songs[_exploreIndex];
         switch (action)
         {
-            case MarketActionPrimary:
+            case ExploreActionPrimary:
                 _crowd.MenuConfirm();
-                EnterPartSelect(s, Phase.Market);
+                EnterPartSelect(s, Phase.Explore);
                 break;
-            case MarketActionChart when CanVersion(s) && VersionsOf(s.Path).List.Count > 1:
+            case ExploreActionChart when CanVersion(s) && VersionsOf(s.Path).List.Count > 1:
                 _crowd.MenuConfirm();
                 EnterStudioMenu();
                 OpenChartsList();
                 OpenVersions(s.TrackKey);
                 break;
-            case MarketActionDelete:
-                if (_marketDeleteArmed != s.TrackKey)
+            case ExploreActionDelete:
+                if (_exploreDeleteArmed != s.TrackKey)
                 {
-                    _marketDeleteArmed = s.TrackKey;
+                    _exploreDeleteArmed = s.TrackKey;
                     _crowd.MenuBack();
                     return;
                 }
 
-                _marketDeleteArmed = "";
-                _marketFocus = -1;
+                _exploreDeleteArmed = "";
+                _exploreFocus = -1;
                 RemoveLocal(s);
-                _marketIndex = Math.Clamp(_marketIndex, 0, Math.Max(0, songs.Count - 2));
+                _exploreIndex = Math.Clamp(_exploreIndex, 0, Math.Max(0, songs.Count - 2));
                 break;
         }
     }
@@ -219,23 +219,23 @@ public partial class Main
         RefreshLibrary();
     }
     /// <summary>What Delete (Select on a guitar or controller) does on the selected EXPLORE item now, or null when nothing can be deleted.</summary>
-    private string? MarketDeletePrompt()
+    private string? ExploreDeletePrompt()
     {
         string? key;
         if (OnCatalogTab)
         {
             key = SelectedFreeSong is { } free && _catalog.Installed.ContainsKey(free.Id) ? free.Id : null;
         }
-        else if (MarketTab == TabYours)
+        else if (ExploreTab == TabYours)
         {
-            key = OnThisPcSongs is var list && _marketIndex < list.Count ? list[_marketIndex].TrackKey : null;
+            key = OnThisPcSongs is var list && _exploreIndex < list.Count ? list[_exploreIndex].TrackKey : null;
         }
         else
         {
             key = SelectedEntry?.Item is { } item && Chosen(item) is var o && OfferInstalled(o) ? o.Key : null;
         }
 
-        return key == null ? null : _marketDeleteArmed == key ? "Press again to delete" : "Delete";
+        return key == null ? null : _exploreDeleteArmed == key ? "Press again to delete" : "Delete";
     }
 
     private static Prompt P(string key, string label) => new(key, label);
@@ -248,11 +248,11 @@ public partial class Main
     }
 
     /// <summary>EXPLORE's footer: in the list, Enter opens the item's buttons; on them, it says what Enter presses. Delete shows only when the selected item can be deleted, and asks for the second press.</summary>
-    private Prompt[] MarketPrompts(bool guitar)
+    private Prompt[] ExplorePrompts(bool guitar)
     {
-        var delete = MarketDeletePrompt();
-        var detail = SelectedMarketDetail();
-        var focus = MarketFocusIn(detail?.Actions);
+        var delete = ExploreDeletePrompt();
+        var detail = SelectedExploreDetail();
+        var focus = ExploreFocusIn(detail?.Actions);
         if (focus >= 0)
         {
             var press = ActionPrompt(detail!.Actions![focus].Label);
@@ -268,7 +268,7 @@ public partial class Main
             return on.ToArray();
         }
 
-        var filter = $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}";
+        var filter = $"Filter: {ExploreFilterNames[(int)_exploreFilter].ToLowerInvariant()}";
         var open = detail?.Actions is [("SEARCH", _)] ? "Search" : "Open";
         var list = guitar
             ? new List<Prompt> { P("strum", "Choose"), P("green", open), P("yellow/blue", "Row"), P("orange", filter) }
@@ -278,7 +278,7 @@ public partial class Main
             list.Add(guitar ? P("select", delete) : P("Del", delete));
         }
 
-        if (MarketTab != TabYours && delete == null)
+        if (ExploreTab != TabYours && delete == null)
         {
             list.Add(guitar ? P("start", "Source") : P("F5", "Source"));
         }

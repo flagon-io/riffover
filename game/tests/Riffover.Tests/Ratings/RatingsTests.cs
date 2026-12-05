@@ -2,11 +2,11 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Riffover.Discover;
+using Riffover.Explore;
 using Riffover.Online;
 using RatingMath = Riffover.Online.Ratings;
 using Riffover.Tests.Online;
-using static Riffover.Tests.Discover.ProtocolFixtures;
+using static Riffover.Tests.Explore.ProtocolFixtures;
 
 namespace Riffover.Tests.Ratings;
 

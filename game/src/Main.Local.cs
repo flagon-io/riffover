@@ -23,7 +23,7 @@ namespace Riffover;
 /// all work unchanged. Starting one switches <see cref="SwitchableBridge"/>
 /// to the in-game player with that song loaded, paused at 0:00; the usual intro (pause, rewind,
 /// count in, play) then drives it like a music app. Back at the main menu, setlist or
-/// marketplace, the bridge goes back to the music app.
+/// explore, the bridge goes back to the music app.
 ///
 /// "Learning" a downloaded song needs no playback either: its files are decoded and charted
 /// directly, replacing the song's own chart. EXPLORE can put that one back.

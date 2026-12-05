@@ -124,7 +124,7 @@ public partial class Main
             Phase.Studio => Screen.Studio,
             Phase.Setlist => Screen.Setlist,
             Phase.Part => Screen.Part,
-            Phase.Market => Screen.Market,
+            Phase.Explore => Screen.Explore,
             Phase.Settings => Screen.Settings,
             Phase.Cue => Screen.Cue,
             Phase.Learning => _learnStage == LearnStage.Rewinding ? Screen.Cueing : Screen.Learning,
@@ -173,9 +173,9 @@ public partial class Main
         {
             BuildPart(m);
         }
-        else if (_phase == Phase.Market)
+        else if (_phase == Phase.Explore)
         {
-            BuildMarket(m);
+            BuildExplore(m);
         }
 
         var signingIn = _phase == Phase.Settings && _settingsPage == SettingsPage.Account && !_account.SignedIn && _signInShown != null;
@@ -228,10 +228,10 @@ public partial class Main
             Phase.Part => _partStep == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
-            Phase.Market when OnCatalogTab => guitar
+            Phase.Explore when OnCatalogTab => guitar
                 ? "Strum ▲▼ choose · Green download / play · Yellow/Blue tab · Start switch chart · Select delete · Red back"
                 : "↑↓ choose · ◀ ▶ tab · Enter download / play · F5 switch chart · F4 add sources · Del delete · type to search · Esc back",
-            Phase.Market => guitar
+            Phase.Explore => guitar
                 ? "Strum ▲▼ choose · Green open (then choose a button) · Yellow/Blue row · Orange filter · Start switch source · Select delete · Red back"
                 : "↑↓ choose · ◀ ▶ row · Enter open (then ◀ ▶ a button, Enter press it, Esc back) · Tab filter · F5 switch source · F4 add sources · Del delete · type to search · Esc back",
             Phase.Settings => guitar ? "Strum ▲▼ choose · Yellow/Blue change · Red back" : "↑↓ choose · ◀ ▶ change · Esc back",
@@ -289,10 +289,10 @@ public partial class Main
             Phase.Part => guitar
                 ? new[] { P("strum", "Difficulty"), P("green", "Start"), P("red", "Instrument") }
                 : new[] { P("↑↓", "Difficulty"), P("Enter", "Start"), P("Esc", "Instrument") },
-            Phase.Market when OnCatalogTab => guitar
+            Phase.Explore when OnCatalogTab => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("green", "Get / Play"), P("start", "Switch chart"), P("select", "Delete"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("F4", "Add sources"), P("Del", "Delete"), P("Esc", "Back") },
-            Phase.Market => MarketPrompts(guitar),
+            Phase.Explore => ExplorePrompts(guitar),
             Phase.Settings => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },

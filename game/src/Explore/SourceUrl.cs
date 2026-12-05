@@ -2,7 +2,7 @@ using System;
 using System.Net;
 using System.Net.Sockets;
 
-namespace Riffover.Discover;
+namespace Riffover.Explore;
 
 /// <summary>
 /// Source URLs: the base URL a source answers at (docs/search-protocol.md). Players type these or open a
