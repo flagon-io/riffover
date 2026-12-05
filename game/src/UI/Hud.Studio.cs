@@ -57,7 +57,7 @@ public partial class Hud
         _studioList.Apply(m.Menu, m.MenuIndex);
         var page = m.StudioPage;
         _studioTitle.Text = page.Length > 0 ? page : "STUDIO";
-        _studioEyebrow.Text = m.StudioCard != null ? "STUDIO  ·  YOUR CHARTS" : m.StudioMade ? "STUDIO  ·  CREATE  ·  READY"
+        _studioEyebrow.Text = m.StudioEyebrow.Length > 0 ? m.StudioEyebrow : m.StudioCard != null ? "STUDIO  ·  YOUR CHARTS" : m.StudioMade ? "STUDIO  ·  CREATE  ·  READY"
             : m.StudioLearn ? "STUDIO" : page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
         var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
         if (m.StudioCard is { } card)
@@ -91,7 +91,7 @@ public partial class Hud
         {
             // LEARN's page: what the music app is playing (only here), and what START will do.
             ApplyNowPlaying();
-            if (selected?.Label == "GET CHART")
+            if (selected?.Label is "GET CHART" or "RECORD" && selected.Hint.Length > 0)
             {
                 _npHint.Text = selected.Hint;
             }

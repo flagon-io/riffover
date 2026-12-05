@@ -33,6 +33,7 @@ public partial class Hud
 
     /// <summary>Score, streak and accuracy, and the multiplier beside the highway: on screen while playing, paused and counting in.</summary>
     private Control _scoreHud = null!;
+    private Label _scoreLabel = null!, _streakLabel = null!;
     private Label _playTitle = null!, _playArtist = null!, _score = null!, _streak = null!, _accuracy = null!, _songTime = null!;
     private Drawn _progress = null!;
     private Label _judge = null!, _judgeSub = null!, _banner = null!;
@@ -217,6 +218,22 @@ public partial class Hud
     private void ApplyScoreHud()
     {
         var m = _m;
+        if (m.Recording)
+        {
+            // RECORD: nothing is scored. The red dot blinks with the beat of the clock; the count is what's been written down.
+            var on = (_clock % 1.0) < 0.6;
+            _scoreLabel.Text = on ? "●  REC" : "    REC";
+            _scoreLabel.AddThemeColorOverride("font_color", new Color("ff4d5e"));
+            _score.Text = $"{m.RecordNotes} NOTE{(m.RecordNotes == 1 ? "" : "S")}";
+            _streakLabel.Text = "TAKE";
+            _streak.Text = m.RecordTake.ToString();
+            _accuracy.Text = "ESC  STOP OR START OVER";
+            return;
+        }
+
+        _scoreLabel.Text = "SCORE";
+        _scoreLabel.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.6f));
+        _streakLabel.Text = "STREAK";
         _score.Text = m.Score.ToString("N0").PadLeft(7, '0');
         _streak.Text = m.Streak.ToString();
         _accuracy.Text = m.AccuracyPct > 0 ? $"{m.AccuracyPct}% ACCURACY" : "";
@@ -289,7 +306,7 @@ public partial class Hud
         var scoreBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
         scoreBox.AddThemeStyleboxOverride("panel", Brand.HudBox());
         var scoreRow = Row(14);
-        var scoreLabel = Brand.Text("SCORE", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
+        var scoreLabel = _scoreLabel = Brand.Text("SCORE", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
         scoreLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         scoreRow.AddChild(scoreLabel);
         _score = Brand.Text("0000000", Brand.MonoTracked, 24, Brand.Amber, HorizontalAlignment.Right);
@@ -300,7 +317,7 @@ public partial class Hud
         var streakBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
         streakBox.AddThemeStyleboxOverride("panel", Brand.HudBox());
         var streakRow = Row(14);
-        var streakLabel = Brand.Text("STREAK", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
+        var streakLabel = _streakLabel = Brand.Text("STREAK", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
         streakLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         streakRow.AddChild(streakLabel);
         _streak = Brand.Text("0", Brand.Mono, 24, Colors.White, HorizontalAlignment.Right);

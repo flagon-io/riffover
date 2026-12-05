@@ -50,8 +50,12 @@ public partial class Main
     private static bool CanVersion(SongEntry song) => !song.Imported && Directory.Exists(song.Path);
 
     /// <summary>How a song's current chart was made, from its provenance.</summary>
-    private static (string How, string Charter) HowMade(Provenance? p) =>
-        p is { Origin: ChartOrigin.Generated } ? (VersionHow.AutoChart, p.Generator?.Version ?? "") : (VersionHow.HandMade, "");
+    private static (string How, string Charter) HowMade(Provenance? p) => p switch
+    {
+        { Generator.Id: TakeRecorder.GeneratorId } => (VersionHow.Take, ""),
+        { Origin: ChartOrigin.Generated } => (VersionHow.AutoChart, p.Generator?.Version ?? ""),
+        _ => (VersionHow.HandMade, ""),
+    };
 
     /// <summary>Keeps the song's current chart as a version (a no-op when it already is one). Before charting again, and on opening its versions.</summary>
     private void KeepCurrentVersion(SongEntry song)
@@ -203,6 +207,7 @@ public partial class Main
         }
 
         list.Add(AutoChartAgainEntry(song, snap));
+        list.Add(RecordEntry(snap, song, "record", "RECORD OVER IT"));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }

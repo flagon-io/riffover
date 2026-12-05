@@ -215,10 +215,10 @@ public partial class Main
             case "studio":
                 _phase = Phase.Studio;
                 break;
-            case "studio-record" or "studio-edit":
+            case "studio-edit":
                 _phase = Phase.Studio;
-                OpenStudioTool(_shot == "studio-edit" ? "edit" : "record");
-                _menuSel[Phase.Studio] = _shot == "studio-edit" ? "back" : "record:5";
+                OpenStudioTool("edit");
+                _menuSel[Phase.Studio] = "back";
                 break;
             case "studio-soon":
                 _phase = Phase.Studio;
@@ -307,7 +307,22 @@ public partial class Main
 
                 _phase = Phase.Cue;
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes":
+            case "record-take":
+                _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
+                if (song != null)
+                {
+                    // Two takes of a song with a chart, the second one picked, lined up gently.
+                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    _rec = new RecordSession { Key = song.TrackKey, Title = song.Title, Artist = song.Artist, Guide = _chart, Source = _songSnap, PartBefore = MyPart, ShowGuide = true, Reviewing = true, LineUp = 1 };
+                    _rec.Takes.Add(new RecordedTake { Number = 1, Notes = new(), Count = 112, Length = 64, Instrument = Instrument.Guitar });
+                    _rec.Takes.Add(new RecordedTake { Number = 2, Notes = new(), Count = 388, Length = 211, Instrument = Instrument.Guitar });
+                    _rec.Current = 1;
+                }
+
+                _phase = Phase.Studio;
+                _menuSel[Phase.Studio] = "save";
+                break;
+            case "intro" or "playing" or "surge" or "paused" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_chart != null && !_chart.Has(Player1.Part.Instrument))
                 {
@@ -369,9 +384,27 @@ public partial class Main
                     }
                 }
 
+                if (_shot == "recording" && _chart != null && song != null)
+                {
+                    // A take underway, guide on: the song's chart coming down, what's been played rising behind the strike line.
+                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    _rec = new RecordSession { Key = song.TrackKey, Title = song.Title, Artist = song.Artist, Guide = _chart, Source = _songSnap, PartBefore = MyPart, ShowGuide = true };
+                }
+
                 if (_chart != null)
                 {
                     LoadJudge(0);
+                    if (_rec?.Live is { } live)
+                    {
+                        static bool[] F(params int[] lanes) => Enumerable.Range(0, 5).Select(lanes.Contains).ToArray();
+                        live.Frets(37.9, F(0)); live.Strum(38.0, F(0)); live.Frets(38.2, F());
+                        live.Frets(38.4, F(1, 3)); live.Strum(38.45, F(1, 3)); live.Frets(39.0, F());
+                        live.Frets(39.1, F(2)); live.Strum(39.15, F(2)); live.Frets(39.3, F(2, 4)); live.Advance(39.4);
+                        live.Frets(39.5, F()); live.Strum(39.6, F());
+                        live.Frets(39.7, F(1)); live.Strum(39.75, F(1));
+                        _rec.Takes.Add(new RecordedTake { Number = 1, Notes = new(), Count = 1, Length = 1, Instrument = Instrument.Guitar });
+                    }
+
                     if (_shot == "drums-pro")
                     {
                         _judge.DebugSetSurge(0.6f, active: false); // fills show while Surge is ready

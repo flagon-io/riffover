@@ -148,6 +148,11 @@ public partial class Main
     /// </summary>
     private List<MenuEntry> StudioMenu(MediaSnapshot snap)
     {
+        if (_rec is { Reviewing: true })
+        {
+            return TakeMenu();
+        }
+
         if (_studioTool is { } open)
         {
             return StudioToolMenu(open);
@@ -182,8 +187,7 @@ public partial class Main
         };
 
         // What STUDIO is growing into: selectable, so each says what it will do, and choosing one opens its plan.
-        // RECORD lives on CREATE's page, next to AUTO CHART.
-        foreach (var tool in StudioSoon.Where(t => t.Id != "record"))
+        foreach (var tool in StudioSoon)
         {
             list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, Hint: tool.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool(tool.Id)));
         }
@@ -194,7 +198,7 @@ public partial class Main
 
     /// <summary>What CREATE does, for STUDIO's side card while its row is selected.</summary>
     public const string LearnOverview =
-        "Play any song in your music app, then open CREATE: it shows what's playing, and nothing happens until you choose. AUTO CHART rewinds the song, listens once and charts it for guitar and drums; run it again whenever you like for another version. Soon you'll RECORD your own, too.";
+        "Play any song in your music app, then open CREATE: it shows what's playing, and nothing happens until you choose. AUTO CHART rewinds the song, listens once and charts it for guitar and drums; run it again whenever you like for another version. RECORD writes down what you play over it: your own chart.";
 
     /// <summary>STUDIO's LEARN page is open: the song the music app is playing, START, and GET CHART when a source has one.</summary>
     private bool _studioLearn;
@@ -231,13 +235,13 @@ public partial class Main
             list.Add(new MenuEntry("again", new MenuItem("AUTO CHART AGAIN", Hint: $"Play “{Short(title)}” in your music app to chart it again.", Enabled: false)));
         }
 
+        list.Add(RecordEntry(snap, SongByKey(key), "over", "RECORD OVER IT"));
         (string Id, string Label, string Hint)[] soon =
         {
-            ("over", "RECORD OVER IT", "Play along with this chart and replace the parts you'd play differently: punch in on just a section, or record the whole thing. The result is a new version."),
             ("edit", "EDIT IT", "Open this version in the chart editor: fix notes with your mouse or guitar, then test it from any spot. Saving makes a new version."),
             ("publish", "PUBLISH", "Signed in, put this version on EXPLORE with your name on it (the chart only, never the audio). It stays private until you do, and you can publish a newer version whenever you like."),
         };
-        foreach (var (id, label, hint) in soon.Take(2))
+        foreach (var (id, label, hint) in soon.Take(1))
         {
             list.Add(new MenuEntry(id, new MenuItem(label, Hint: hint, Badge: MenuItem.ComingSoon), () => Toast($"{label} is coming soon", "Being built for STUDIO.")));
         }
@@ -245,7 +249,7 @@ public partial class Main
         var versions = SongByKey(key) is { } made && CanVersion(made) ? VersionsOf(made.Path).List.Count : 0;
         list.Add(new MenuEntry("versions", new MenuItem("VERSIONS", Badge: versions > 1 ? $"{versions} VERSIONS" : "",
             Hint: "Every version of this song's chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."), () => OpenVersions(key)));
-        foreach (var (id, label, hint) in soon.Skip(2))
+        foreach (var (id, label, hint) in soon.Skip(1))
         {
             list.Add(new MenuEntry(id, new MenuItem(label, Hint: hint, Badge: MenuItem.ComingSoon), () => Toast($"{label} is coming soon", "Being built for STUDIO.")));
         }
@@ -282,8 +286,7 @@ public partial class Main
                 Hint: $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {AppLabel(snap)}'s audio), then charts it for guitar and drums."), () => LearnCurrent(snap)));
         }
 
-        var record = StudioSoon.First(t => t.Id == "record");
-        list.Add(new MenuEntry("record", new MenuItem(record.Label, Hint: record.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool("record")));
+        list.Add(RecordEntry(snap, null));
 
         // Charts on Explore for what's playing, when it isn't in the setlist yet (Main.Explore.cs). Never waits for the sources.
         if (snap.HasTrack && FindSong(snap) == null && MatchesFor(snap) is { Count: > 0 } matches)
@@ -307,18 +310,6 @@ public partial class Main
     /// </summary>
     private static readonly StudioToolPlan[] StudioSoon =
     {
-        new("record", "RECORD", "Your own chart, from what you play",
-            "Play over any song and Riffover writes down what you play: your own chart, straight from your guitar. Every take is kept as its own version, and when you ask, Riffover lines up notes you played a little early or late.",
-            new[]
-            {
-                ("PICK A SONG", "Any song in your setlist, or what's playing in your music app right now."),
-                ("YOUR PART", "Guitar or drums, and the difficulty you're writing for."),
-                ("COUNT-IN & CLICK", "A count-in at the song's tempo, and a click you can keep on while you record or turn off."),
-                ("RECORD A TAKE", "Play along from the top and Riffover writes down every note you hit, how long you hold it, and your strums."),
-                ("PUNCH IN", "Redo just one part of a take: pick where to start and stop, play it again, keep the rest."),
-                ("LINE UP NOTES", "Only when you ask: snap notes you played a little early or late to the beat, as gently or as tightly as you choose. Your take stays as you played it until you do."),
-                ("SAVE AS A VERSION", "Every take is kept. Save the one you like as a version of the song's chart and PLAY it like any other."),
-            }),
         new("edit", "EDIT A CHART", "Fix any chart with your mouse or guitar",
             "Open any chart on a timeline: place, drag and stretch notes with your mouse or your guitar, fix the tempo, mark Surge phrases, and test it from any spot in one press.",
             new[]
@@ -498,11 +489,19 @@ public partial class Main
         return entries;
     }
 
-    private List<MenuEntry> PauseMenu() => new()
+    private List<MenuEntry> PauseMenu() => _rec != null ? RecordPauseMenu() : new()
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
         new("restart", new MenuItem("RESTART", "", "From the top."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); RestartSong(); }),
         new("quit", new MenuItem("QUIT TO MENU", "", "Leave the stage (no score)."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); EnterMenu("Left the stage", ""); }),
+    };
+
+    /// <summary>Paused in a take: keep going, stop it (and keep it), or throw it away and start over.</summary>
+    private List<MenuEntry> RecordPauseMenu() => new()
+    {
+        new("resume", new MenuItem("RESUME", "", "Count back in from here and keep recording."), BeginResume),
+        new("stop", new MenuItem("STOP TAKE", $"{_rec!.Live?.Count ?? 0} NOTES", "End the take here and keep it: save it, or try again."), () => FinishTake()),
+        new("restart", new MenuItem("START OVER", "", "Throw this take away and record from the top."), () => { FinishTake(keep: false); BeginTake(); }),
     };
 
     private List<MenuEntry> ResultsMenu()
@@ -968,6 +967,9 @@ public partial class Main
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
                 break;
+            case Phase.Studio when _rec is { Reviewing: true }:
+                TakeBack();
+                break;
             case Phase.Studio when _studioTool == null && VersionsBack():
                 _crowd.MenuBack();
                 break;
@@ -1002,6 +1004,18 @@ public partial class Main
             case Phase.Setlist or Phase.Settings or Phase.Explore:
                 _crowd.MenuBack();
                 _phase = Phase.Menu;
+                break;
+            case Phase.Cue when _rec != null:
+                // Waiting to record: back to the TAKE page (or where RECORD started, with no takes yet).
+                _crowd.MenuBack();
+                _cueSong = null;
+                _localWait = null;
+                FinishTake(keep: false);
+                if (_rec.Takes.Count == 0)
+                {
+                    LeaveRecording();
+                }
+
                 break;
             case Phase.Cue:
                 _crowd.MenuBack();

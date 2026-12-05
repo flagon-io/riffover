@@ -168,6 +168,14 @@ public sealed class HudModel
     /// <summary>The open STUDIO tool's one-line summary and its plan, for the side card.</summary>
     public string StudioPageTagline = "", StudioPageHint = "";
 
+    /// <summary>STUDIO's eyebrow when a page sets its own (RECORD's TAKE page); empty for the usual one.</summary>
+    public string StudioEyebrow = "";
+
+    /// <summary>A RECORD take is running: the in-song HUD counts notes played instead of score and streak.</summary>
+    public bool Recording;
+
+    public int RecordNotes, RecordTake;
+
     /// <summary>STUDIO's CREATE page is open: the side card shows what the music app is playing.</summary>
     public bool StudioLearn;
     public bool ControllerConnected;

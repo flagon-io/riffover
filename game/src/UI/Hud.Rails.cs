@@ -25,8 +25,8 @@ public partial class Hud
     /// <summary>Follows the highway: the tile's right edge stays clear of the crowd rail's cap.</summary>
     private void ProcessRails()
     {
-        _railMult.Visible = _m.RailsKnown;
-        if (!_m.RailsKnown)
+        _railMult.Visible = _m.RailsKnown && !_m.Recording; // RECORD scores nothing
+        if (!_railMult.Visible)
         {
             return;
         }

@@ -536,6 +536,12 @@ public partial class Main : Node
     /// <summary>Load the chart's notes for my part into the judge, with the chart's HOPO rule and Surge phrases.</summary>
     private void LoadJudge(double playableFrom)
     {
+        if (_rec != null)
+        {
+            LoadRecording();
+            return;
+        }
+
         var chart = _chart!;
 
         // Play a difficulty the part has: the nearest one (the easier on a tie; Expert+ falls back
@@ -631,7 +637,7 @@ public partial class Main : Node
         if (TickShot())
         {
             DriveStage(now);
-            UpdateHud(_shot is "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-learn" or "studio-getchart" ? _songSnap : snap);
+            UpdateHud(_shot is "studio" or "studio-soon" or "studio-edit" or "studio-learn" or "studio-getchart" ? _songSnap : snap);
             return;
         }
 
@@ -683,6 +689,12 @@ public partial class Main : Node
             for (var i = 0; i < held.Length; i++)
             {
                 held[i] = keys[i] || pads[i];
+            }
+
+            if (_rec?.Live is { } live)
+            {
+                RecordInput(live, input, t, held); // RECORD: every input is a note, nothing is judged
+                continue;
             }
 
             // The replay gets exactly the calls the judge gets, in the same order (Online/Replay.cs).
@@ -777,6 +789,7 @@ public partial class Main : Node
             Toast(toast, sub);
         }
 
+        EndRecording();
         _phase = Phase.Menu;
         DeactivateLocal();
         _bridge.LockedAppId = null; // follow whatever's playing again
@@ -1091,6 +1104,12 @@ public partial class Main : Node
             return;
         }
 
+        if (_rec != null)
+        {
+            BeginRecordIntro(snap); // RECORD: a take, not a scored run
+            return;
+        }
+
         // The player may have switched to their music app to start the song, and Windows only
         // sends Xbox One guitars to the window in front. Come back to the front for the show.
         DisplayServer.WindowMoveToForeground();
@@ -1124,8 +1143,14 @@ public partial class Main : Node
         }
 
         GD.Print($"[flow] intro {song.TrackKey} from {snap.AppName} ({MyPart}, {_settings.Leniency})");
+        StartIntro(chart, song.TrackKey, snap);
+    }
+
+    /// <summary>The count-in for <paramref name="chart"/>: the song restarts in the app (or the game's player), pauses, then counts in.</summary>
+    private void StartIntro(Chart chart, string key, MediaSnapshot snap)
+    {
         _chart = chart;
-        _songKey = song.TrackKey;
+        _songKey = key;
         _songSnap = snap;
         _bridge.LockedAppId = snap.AppId;
         _results = null;
@@ -1316,6 +1341,7 @@ public partial class Main : Node
         DrainPlayInputs();
 
         var songTime = SongTimeAt(now);
+        TickRecording(songTime);
         if (snap.State == PlaybackState.Playing)
         {
             _notPlayingSincePlay = -1;
@@ -1391,6 +1417,12 @@ public partial class Main : Node
 
     private void ShowResults(bool abandoned, double failedAt = -1)
     {
+        if (_rec != null)
+        {
+            FinishTake(); // a take ended: the TAKE page, not results
+            return;
+        }
+
         _phase = Phase.Results;
         _ = _bridge.PauseAsync(); // stop at the end instead of letting autoplay start the next track
         _crowd.SongEnded();

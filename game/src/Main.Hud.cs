@@ -54,6 +54,11 @@ public partial class Main
                 Activation: n.Activation && _judge.SurgeReady && !n.Resolved));
         }
 
+        if (_rec != null)
+        {
+            RecordStageViews(t);
+        }
+
         // Marked stretches ahead: lanes, solos, the ending, and fills while Surge is ready.
         _zoneViews.Clear();
         foreach (var z in _zones)
@@ -112,8 +117,13 @@ public partial class Main
         m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "EXPLORE SOURCES" : "";
         m.StudioPage = tool?.Label ?? (_phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "CREATE" : "");
         m.StudioMade = _phase == Phase.Studio && _studioTool == null && _studioMade != null;
-        m.StudioCard = _phase == Phase.Studio && _studioTool == null ? VersionsCard() : null;
-        if (m.StudioCard != null)
+        m.StudioCard = _phase == Phase.Studio && _studioTool == null ? TakeCard() ?? VersionsCard() : null;
+        m.StudioEyebrow = _rec is { Reviewing: true } ? "STUDIO  ·  RECORD" : "";
+        if (_rec is { Reviewing: true } rec && _phase == Phase.Studio)
+        {
+            m.StudioPage = rec.Take is { } tk ? $"TAKE {tk.Number}" : "RECORD";
+        }
+        else if (m.StudioCard != null)
         {
             m.StudioPage = _versionsKey is { } vk && SongByKey(vk) is { } vs ? Short(vs.Title).ToUpperInvariant() : "YOUR CHARTS";
         }
@@ -196,6 +206,9 @@ public partial class Main
 
         m.CountIn = _phase == Phase.Intro ? _clicksPlayed : 0;
         m.Resuming = _resuming;
+        m.Recording = _rec is { Reviewing: false };
+        m.RecordNotes = _rec?.Live?.Count ?? 0;
+        m.RecordTake = (_rec?.Takes.Count ?? 0) + 1;
         m.Score = _judge.Score;
         m.Streak = _judge.Streak;
         m.Multiplier = _judge.Multiplier;
@@ -239,6 +252,13 @@ public partial class Main
             Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
             Phase.Results => "↑↓ choose · Enter select · Esc menu",
             Phase.Paused => "Esc resume",
+            Phase.Playing or Phase.Intro when _rec != null => OnDrums
+                ? "RECORDING · every hit is written down · pads D F J K, kick Space · Esc stop or start over"
+                : guitar
+                    ? "RECORDING · play anything: strums, chords, holds and hammer-ons are written down · pause to stop or start over"
+                    : _controls.TapMode
+                        ? "RECORDING · tap A S D F G, Enter for an open note · Esc stop or start over"
+                        : "RECORDING · hold A S D F G + strum Enter/Space/↑/↓ · Esc stop or start over",
             Phase.Playing or Phase.Intro when OnDrums => "Pads D F J K · kick Space · Shift Surge · Esc pause",
             Phase.Playing or Phase.Intro => guitar
                 ? "Hit the glowing phrases to charge Surge · tilt up or Select to unleash it · whammy sustains for more"
