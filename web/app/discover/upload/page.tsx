@@ -29,7 +29,7 @@ export default function UploadPage() {
             <div className="border-l-2 border-lane-green pl-5">
               <p className="eyebrow text-[11px] text-lane-green">Charts: welcome for any song</p>
               <p className="mt-2 text-white/80">
-                A chart (notes and timing, no audio) is fine for any song, commercial ones included. Charts Riffover generated for you with LEARN count:
+                A chart (notes and timing, no audio: a notes.mid or notes.chart, with its song.ini if you like) is fine for any song, commercial ones included. Charts Riffover generated for you with LEARN count:
                 share yours so others can skip learning it. Players use their own copy of the song in their own music app.
               </p>
             </div>
@@ -37,7 +37,7 @@ export default function UploadPage() {
               <p className="eyebrow text-[11px] text-amber">Audio: yours or openly licensed only</p>
               <p className="mt-2 text-white/80">
                 Your own music, or music released under CC0, CC BY, CC BY-SA, MIT or into the public domain. Never copyrighted recordings you don&apos;t
-                own, ripped audio, or songs from commercial releases: for those, share the chart only.
+                own, ripped audio, or songs from commercial releases: for those, share the chart only. A .sng or zip with audio in it counts as audio.
               </p>
             </div>
           </div>

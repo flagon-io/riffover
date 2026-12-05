@@ -159,7 +159,7 @@ flowchart LR
     Crowd["Crowd: audience, count-in"]
     Rec["WasapiLoopbackRecorder: in memory"]
     Gen["ChartGenerator (C#)"]
-    Chart[("chart.json in user://charts")]
+    Chart[("song folder in user://charts: song.ini + notes.mid")]
 
     App <-->|"SMTC: now playing, play / pause / skip / seek"| Bridge
     Bridge -->|snapshots| Main
@@ -178,10 +178,10 @@ flowchart LR
 - **Play pass:** choosing PLAY pauses the app through SMTC, reads the paused position, plays the crowd and a four-beat count-in at the song's tempo, then sends play, early by the app's start delay (`PlayLatencyMs`, adjustable per app). The song clock runs before the app resumes, so notes are already scrolling during the count-in.
 - **Sync:** SMTC reports "position P as of time T", and only occasionally. `SongClock` runs a local monotonic clock and slews toward each fresh reading, snapping only on big jumps. `AudioOffsetMs` handles output latency (Bluetooth and so on).
 - **Free songs:** `SongCatalog` reads `catalog.json` from content.riffover.com (the last good copy is kept for offline use) and downloads a song's files into `user://songs/<id>/`, checking each against its listed size and SHA-256. Its `chart.mid` becomes a normal library chart (`MidiChart`). Playing it switches the media bridge to `LocalAudioBridge`, which plays the backing track and guitar stem in sync inside Godot and reports position like a music app would.
-- **Imported charts:** `ImportScanner` finds community song folders and `.sng` files under the songs folders in Settings and converts their `notes.chart` / `notes.mid` into chart JSON in `user://imported/` (only what changed since the last scan; the audio is never read). They show on the setlist next to learned songs.
+- **Imported charts:** `ImportScanner` finds community song folders and `.sng` files under the songs folders in Settings and reads their `notes.chart` / `notes.mid` where they are, never copying them: `user://imported/` keeps only an index of what the setlist shows (only what changed since the last scan is read again; the audio is never read). They show on the setlist next to learned songs, which are saved as song folders too (`song.ini` + `notes.mid`).
 - **Songs, not apps:** charts and scores are keyed by normalized artist + title + length, so a song learned from one app plays from another.
 
-Data lives in `%APPDATA%\Riffover\` on Windows (Godot's `user://`, set by `config/use_custom_user_dir`; macOS will use `~/Library/Application Support/Riffover/` and Linux `~/.local/share/Riffover/`) (`charts\`, `imported\` for charts from your songs folder, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
+Data lives in `%APPDATA%\Riffover\` on Windows (Godot's `user://`, set by `config/use_custom_user_dir`; macOS will use `~/Library/Application Support/Riffover/` and Linux `~/.local/share/Riffover/`) (`charts\` for your song folders, `imported\` for the index of your songs folders, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
 
 Details, including updates and controller detection: [docs/architecture.md](docs/architecture.md) and [docs/chart-format.md](docs/chart-format.md). The site's REST API, including the Discover source at `api.riffover.com/discover`, is described in [docs/api.md](docs/api.md).
 
