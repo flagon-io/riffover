@@ -264,6 +264,22 @@
   line-height: 1.6;
   white-space: pre;
 }
+/* While the diagram is being drawn: a skeleton about as tall as the drawing, not the source text that
+   would turn into a picture in front of you. Without scripting, or if drawing fails, the source shows. */
+@media (scripting: enabled) {
+  .doc-body pre.mermaid[aria-busy="true"]:not([data-failed]) {
+    min-height: clamp(14rem, calc(var(--diagram-lines, 8) * 2.4rem), 64rem);
+    color: transparent;
+    user-select: none;
+    background: rgb(255 255 255 / 0.07);
+    animation: skeleton-pulse 1.8s ease-in-out infinite;
+  }
+}
+@media (scripting: enabled) and (prefers-reduced-motion: reduce) {
+  .doc-body pre.mermaid[aria-busy="true"] {
+    animation: none;
+  }
+}
 .doc-body pre.mermaid[data-processed] {
   display: flex;
   justify-content: center;

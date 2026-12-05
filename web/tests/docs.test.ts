@@ -114,7 +114,8 @@ describe("renderMarkdown", () => {
     expect(r.html).toContain('class="code-block"');
     expect(r.html).toContain('data-lang="json"');
     expect(r.html).toMatch(/<span style="color:#[0-9A-Fa-f]{6}/);
-    expect(r.html).toContain('<pre class="mermaid">flowchart TD\n  A --> B</pre>');
+    // Busy until the client draws it, with the line count that sizes its skeleton.
+    expect(r.html).toContain('<pre class="mermaid" aria-busy="true" style="--diagram-lines: 2">flowchart TD\n  A --> B</pre>');
     expect(r.hasDiagrams).toBe(true);
   });
 

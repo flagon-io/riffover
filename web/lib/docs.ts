@@ -192,8 +192,10 @@ function rehypeMermaid() {
       if (code?.type !== "element" || code.tagName !== "code") return;
       const cls = (code.properties.className as string[] | undefined) ?? [];
       if (!cls.includes("language-mermaid")) return;
-      node.properties = { className: ["mermaid"] };
-      node.children = [{ type: "text", value: hastToString(code).replace(/\n$/, "") }];
+      const source = hastToString(code).replace(/\n$/, "");
+      // Busy until the client draws it; the line count sizes the skeleton shown meanwhile.
+      node.properties = { className: ["mermaid"], ariaBusy: "true", style: `--diagram-lines: ${source.split("\n").length}` };
+      node.children = [{ type: "text", value: source }];
     });
   };
 }

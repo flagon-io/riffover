@@ -69,9 +69,15 @@ export default function DocEnhancer({ html, hasDiagrams }: { html: string; hasDi
           edgeLabelBackground: "#0d0a14",
         },
       });
-      mermaid.run({ nodes }).catch(() => {
-        // A diagram that doesn't parse stays as its source text, which still reads.
-      });
+      const done = () => nodes.forEach((n) => n.removeAttribute("aria-busy"));
+      mermaid
+        .run({ nodes })
+        .then(done)
+        .catch(() => {
+          // A diagram that doesn't parse shows its source text, which still reads.
+          nodes.forEach((n) => n.setAttribute("data-failed", ""));
+          done();
+        });
     });
     return () => {
       cancelled = true;
