@@ -54,6 +54,7 @@ const _look = new THREE.Vector3();
 const WARM = new THREE.Color(3.2, 2.1, 1.1);
 const CAP = new THREE.Color(...GEM_COLORS.cap);
 const TAP_CAP = new THREE.Color(...GEM_COLORS.tapCap);
+const HOPO_CAP = new THREE.Color(...GEM_COLORS.hopoCap);
 const SKIRT = new THREE.Color(...GEM_COLORS.skirt);
 const DARK = new THREE.Color(FRET.inner.color);
 const OPEN = new THREE.Color("#8b5cf6");
@@ -834,12 +835,12 @@ function Gems({ song }: { song: Song }) {
           _o.updateMatrix();
           b.setMatrixAt(gi, _o.matrix);
           b.setColorAt(gi, n.tap ? _col.copy(LANE_COLORS[n.lane]).multiplyScalar(TAP_BASE_GLOW) : LANE_COLORS[n.lane]);
-          const capScale = n.tap ? TAP_CAP_SCALE : 1;
+          const capScale = n.hopo || n.tap ? TAP_CAP_SCALE : 1;
           _o.position.y = DECK_Y + GEM.cap.y;
           _o.scale.set(f * capScale, f, f * capScale);
           _o.updateMatrix();
           c.setMatrixAt(gi, _o.matrix);
-          c.setColorAt(gi, n.tap ? TAP_CAP : CAP);
+          c.setColorAt(gi, n.tap ? TAP_CAP : n.hopo ? HOPO_CAP : CAP);
           gi++;
         }
       }

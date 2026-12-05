@@ -35,6 +35,7 @@ describe("the playfield is the game's", () => {
   it("colors gems like the game (skirt, white cap, a tap's dark cap over a glowing body)", () => {
     expect(match(stage, `_gemRim\\.SetInstanceColor\\(gi, new Color\\(${F}, ${F}, ${F}\\)\\)`)).toEqual([...GEM_COLORS.skirt]);
     expect(match(stage, `new Color\\(${F}, ${F}, ${F}\\) : n\\.Hopo`)).toEqual([...GEM_COLORS.tapCap]);
+    expect(match(stage, `n\\.Hopo \\? new Color\\(${F}, ${F}, ${F}\\)`)).toEqual([...GEM_COLORS.hopoCap]);
     expect(match(stage, `surge \\? lane \\* 2\\.2f : new Color\\(${F}, ${F}, ${F}\\)`)).toEqual([...GEM_COLORS.cap]);
     expect(match(stage, `\\(n\\.Hopo \\|\\| n\\.Tap\\) && !n\\.Missed \\? ${F}`)).toEqual([TAP_CAP_SCALE]);
     expect(match(stage, `SurgeLinear\\.Lerp\\(lane, 0\\.3f\\) : lane\\) \\* ${F}`)).toEqual([TAP_BASE_GLOW]);

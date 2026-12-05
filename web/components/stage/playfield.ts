@@ -21,9 +21,11 @@ export const GEM_COLORS = {
   skirt: [0.012, 0.01, 0.016],
   cap: [0.92, 0.92, 0.95],
   tapCap: [0.03, 0.025, 0.04],
+  /** A HOPO's cap: white-hot (above 1, so it glows), so it reads as "no strum needed". */
+  hopoCap: [1.25, 1.25, 1.3],
 } as const;
 
-/** A tap: a wide dark cap over a glowing base, so it reads as a hollow ring of its color. */
+/** HOPOs and taps get a wide cap: a HOPO's white-hot, a tap's dark over a glowing base, so a tap reads as a hollow ring of its color. */
 export const TAP_CAP_SCALE = 1.55;
 export const TAP_BASE_GLOW = 2.4;
 

@@ -8,8 +8,11 @@ export const BEAT = 60 / BPM;
 const LOOP_BEATS = 32;
 export const LOOP = LOOP_BEATS * BEAT;
 
-/** Open notes sit on the centre lane and are drawn across the board; taps are the later notes of a run. */
-export type Note = { t: number; lane: number; len: number; open?: boolean; tap?: boolean };
+/**
+ * Open notes sit on the centre lane and are drawn across the board. The later notes of a fast run are HOPOs, as
+ * in community charts (white-hot caps); taps (dark caps) only come from a chart's tap sections, which the demo has none of.
+ */
+export type Note = { t: number; lane: number; len: number; open?: boolean; hopo?: boolean; tap?: boolean };
 
 function mulberry32(seed: number) {
   return () => {
@@ -48,7 +51,7 @@ function buildChart(seed: number): Note[] {
       // Sixteenth run, walking one direction.
       const dir = lane > 2 ? -1 : 1;
       for (let i = 0; i < 4; i++) {
-        notes.push({ t: (beat + i * 0.25) * BEAT, lane: Math.max(0, Math.min(4, lane + dir * i)), len: 0, tap: i > 0 });
+        notes.push({ t: (beat + i * 0.25) * BEAT, lane: Math.max(0, Math.min(4, lane + dir * i)), len: 0, hopo: i > 0 });
       }
       beat += 1;
     } else {
