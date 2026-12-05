@@ -463,7 +463,7 @@ function ListItem({ item, norms }: { item: MarketItem; norms: Norms }) {
 function Differences({ item, norms, className }: { item: MarketItem; norms: Norms; className?: string }) {
   const diff = differences(item, norms, originLabel);
   if (!diff.length) return null;
-  return <span className={cn("block truncate font-mono text-[10px] tracking-[0.18em] text-amber/80 uppercase", className)}>{diff.join(" · ")}</span>;
+  return <span data-tone className={cn("block truncate font-mono text-[10px] tracking-[0.18em] text-amber/80 uppercase", className)}>{diff.join(" · ")}</span>;
 }
 
 function EmptyState({ anything, onClear }: { anything: boolean; onClear: () => void }) {

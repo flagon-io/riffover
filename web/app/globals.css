@@ -469,6 +469,11 @@ details[open] .faq-icon {
   color: inherit !important;
   opacity: 0.85;
 }
+/* Faded bits (opacity-60 and the like) read fine on the night background but wash out on amber: firm them up. */
+.band-row:is(:hover, :focus-visible, [data-selected="true"]) [class*="opacity-"],
+.group:is(:hover, :focus-visible) .band-target [class*="opacity-"] {
+  opacity: 0.85;
+}
 .band-row:is(:hover, :focus-visible, [data-selected="true"]) [data-bar],
 .group:is(:hover, :focus-visible) .band-target [data-bar] {
   background: #0b0710 !important;
