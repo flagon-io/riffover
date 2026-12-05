@@ -79,7 +79,9 @@ function Learn() {
  * still shown with reduced motion.
  */
 function CountIn() {
-  const loop = "6s infinite";
+  // "both" holds the last frame once a run ends: reduced motion cuts each animation to one instant run, and
+  // without it every layer snapped back to its base style, so Paused and Playing showed on top of each other.
+  const loop = "6s infinite both";
   return (
     <div className="absolute inset-0 overflow-hidden">
       {/* Crowd: dark heads along the bottom, lit from behind as they swell */}
