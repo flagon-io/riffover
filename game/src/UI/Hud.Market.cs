@@ -354,10 +354,11 @@ public partial class Hud
         _mdMatch.Text = det.Match;
         for (var i = 0; i < _mdFacts.Count; i++)
         {
-            var (_, label, value) = _mdFacts[i];
-            // Every row stays, empty or not, so nothing below shifts between listings.
+            var (holder, label, value) = _mdFacts[i];
+            // Every row stays, empty or not, so nothing below shifts between listings; an empty row hides its rule.
             label.Text = i < det.Facts.Length ? det.Facts[i].Label : "";
             value.Text = i < det.Facts.Length ? det.Facts[i].Value : "";
+            holder.GetChild<Control>(1).Modulate = new Color(1, 1, 1, i < det.Facts.Length ? 1 : 0);
         }
     }
 }
