@@ -5,7 +5,12 @@ using Godot;
 namespace Riffover.UI;
 
 /// <summary>One row of a menu. Adjustable rows change with ◀ ▶ (or the yellow/blue frets).</summary>
-public sealed record MenuItem(string Label, string Value = "", string Hint = "", bool Enabled = true, bool Adjustable = false);
+/// <param name="Badge">A tag at the row's right end, drawn like the site's small buttons (<see cref="ComingSoon"/>), or "".</param>
+public sealed record MenuItem(string Label, string Value = "", string Hint = "", bool Enabled = true, bool Adjustable = false, string Badge = "")
+{
+    /// <summary>The badge for something planned but not built yet: the row still selects and says what it will do.</summary>
+    public const string ComingSoon = "COMING SOON";
+}
 
 /// <summary>
 /// A vertical menu, console style: rows are plain type on the background, and the focused row
@@ -43,6 +48,9 @@ public partial class MenuView : Control
         public Label Left = null!;
         public Label Right = null!;
         public ColorRect Rule = null!;
+        public PanelContainer Badge = null!;
+        public Control BadgeGap = null!;
+        public Label BadgeText = null!;
     }
 
     /// <summary>Mouse: pointer moved onto row i.</summary>
@@ -132,6 +140,16 @@ public partial class MenuView : Control
             row.Value.AddThemeColorOverride("font_color", on ? new Color(ink, 0.75f) : _look == Look.Big ? Brand.Faint : Colors.White);
             row.Left.AddThemeColorOverride("font_color", ink);
             row.Right.AddThemeColorOverride("font_color", ink);
+            row.Badge.Visible = item.Badge.Length > 0;
+            row.BadgeGap.Visible = row.Badge.Visible && !row.Value.Visible && _look == Look.Big;
+            row.BadgeText.Text = item.Badge;
+            if (row.Badge.Visible)
+            {
+                // The site's .btn-secondary .btn-sm: a faint white fill with white type; on the amber band, dark like a button on amber.
+                row.Badge.AddThemeStyleboxOverride("panel", BadgeStyle(on ? new Color(ink, 0.88f) : new Color(1, 1, 1, 0.12f)));
+                row.BadgeText.AddThemeColorOverride("font_color", on ? Brand.Amber : Colors.White);
+            }
+
             row.Label.AddThemeConstantOverride("outline_size", on || _look == Look.Compact ? 0 : 8);
             row.Value.AddThemeConstantOverride("outline_size", on || _look == Look.Compact ? 0 : 6);
         }
@@ -149,6 +167,15 @@ public partial class MenuView : Control
         {
             _band.Show(null);
         }
+    }
+
+    private static StyleBoxFlat BadgeStyle(Color bg)
+    {
+        var s = Cut.Box(bg, Cut.Xs + 2);
+        s.ContentMarginLeft = s.ContentMarginRight = 12;
+        s.ContentMarginTop = 5;
+        s.ContentMarginBottom = 4;
+        return s;
     }
 
     private Label Arrow(string glyph, int index, int dir)
@@ -236,6 +263,15 @@ public partial class MenuView : Control
         h.AddChild(row.Value);
         row.Right = Arrow("▶", index, 1);
         h.AddChild(row.Right);
+
+        // The badge sits at the row's right end, whatever the label and value take up: a value (Big) or the
+        // spacer (Compact) already fills the middle; with no value, this gap does.
+        row.BadgeGap = new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
+        h.AddChild(row.BadgeGap);
+        row.Badge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter, Visible = false };
+        row.BadgeText = Brand.Text("", Brand.Tracked, 11);
+        row.Badge.AddChild(row.BadgeText);
+        h.AddChild(row.Badge);
         panel.AddChild(h);
 
         _box.AddChild(panel);

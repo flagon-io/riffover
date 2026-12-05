@@ -103,7 +103,7 @@ public partial class Hud
             // Say what it would get instead.
             _npHint.Text = selected.Hint;
         }
-        else if (page.Length > 0 && selected?.Value != Riffover.Main.StudioSoonValue)
+        else if (page.Length > 0 && selected?.Badge != MenuItem.ComingSoon)
         {
             // A tool page with BACK selected: the tool's own plan.
             _npEyebrow.Text = "COMING SOON";
@@ -112,7 +112,7 @@ public partial class Hud
             SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
             _npHint.Text = m.StudioPageHint;
         }
-        else if (selected?.Value == Riffover.Main.StudioSoonValue)
+        else if (selected?.Badge == MenuItem.ComingSoon)
         {
             // A coming-soon tool: the card shows its plan instead of the music app.
             _npEyebrow.Text = "COMING SOON";

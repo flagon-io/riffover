@@ -181,15 +181,12 @@ public partial class Main
         // What STUDIO is growing into: selectable, so each says what it will do, and choosing one says it's coming.
         foreach (var tool in StudioSoon)
         {
-            list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, StudioSoonValue, tool.Hint), () => OpenStudioTool(tool.Id)));
+            list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, Hint: tool.Hint, Badge: MenuItem.ComingSoon), () => OpenStudioTool(tool.Id)));
         }
 
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }
-
-    /// <summary>The value STUDIO's coming-soon rows show (the HUD shows their plans in the side card).</summary>
-    public const string StudioSoonValue = "SOON";
 
     private sealed record StudioToolPlan(string Id, string Label, string Tagline, string Hint, (string Label, string Hint)[] Steps);
 
@@ -260,7 +257,7 @@ public partial class Main
     private List<MenuEntry> StudioToolMenu(StudioToolPlan tool)
     {
         var list = tool.Steps
-            .Select((step, i) => new MenuEntry($"{tool.Id}:{i}", new MenuItem(step.Label, StudioSoonValue, step.Hint),
+            .Select((step, i) => new MenuEntry($"{tool.Id}:{i}", new MenuItem(step.Label, Hint: step.Hint, Badge: MenuItem.ComingSoon),
                 () => Toast($"{step.Label} is coming soon", $"Part of {tool.Label}, being built for STUDIO.")))
             .ToList();
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
