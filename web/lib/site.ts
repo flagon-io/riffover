@@ -7,13 +7,19 @@ export const site = {
    */
   api: process.env.VERCEL_ENV === "production" ? "https://api.riffover.com" : "/api",
   repo: "https://github.com/flagon-io/riffover",
-  /** The company behind Riffover: the footer links back to it, and it's the publisher in the structured data. */
+  /**
+   * The company behind Riffover: the footer links back to it, and it's the publisher in the structured data.
+   * Riffover has no contact channels of its own: questions, chat and press go to Flagon's.
+   */
   company: {
     name: "Flagon, Inc.",
     url: "https://www.flagon.io",
     blog: "https://www.flagon.io/blog",
     handbook: "https://www.flagon.io/handbook",
     github: "https://github.com/flagon-io",
+    discord: "https://discord.gg/dtYQs6rPXN",
+    linkedin: "https://www.linkedin.com/company/flagon-io",
+    email: "hey@flagon.io",
   },
   /** Where takedown requests and content reports go (linked from the content policy). */
   contentEmail: "copyright@riffover.com",

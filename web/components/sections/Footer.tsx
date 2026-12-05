@@ -65,6 +65,8 @@ const groups: { id: string; heading: string; links: FooterLink[] }[] = [
       { href: site.company.url, label: "Flagon, Inc." },
       { href: site.company.blog, label: "Blog" },
       { href: site.company.handbook, label: "Handbook" },
+      { href: site.company.discord, label: "Discord" },
+      { href: `mailto:${site.company.email}`, label: "Contact" },
     ],
   },
 ];

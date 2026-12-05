@@ -8,6 +8,10 @@ Riffover is pre-alpha: development builds, made in the open, with bugs expected.
 - **Your files** (charts, songs, scores and settings) are plain files in Riffover's data folder: `%APPDATA%\Riffover` on Windows. Back them up or copy them whenever you like.
 - **Logs** are in the `logs` folder inside that data folder. Attaching the latest one to a bug report helps a lot.
 
+## Questions and chat
+
+Riffover is made by [Flagon, Inc.](https://www.flagon.io), and shares its channels: come talk to us on [Discord](https://discord.gg/dtYQs6rPXN), or email [hey@flagon.io](mailto:hey@flagon.io).
+
 ## Found a bug or have an idea?
 
 [Open an issue](https://github.com/flagon-io/riffover/issues/new/choose) and pick the template that fits. Search existing issues first, in case someone already reported it.

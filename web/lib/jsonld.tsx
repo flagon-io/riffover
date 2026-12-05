@@ -27,7 +27,8 @@ export function organization(): Thing {
     alternateName: "Flagon",
     url: site.company.url,
     logo: `${site.company.url}/brand/flagon-mark.svg`,
-    sameAs: [site.company.github],
+    email: site.company.email,
+    sameAs: [site.company.github, site.company.linkedin, site.company.discord],
   };
 }
 
