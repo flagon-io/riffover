@@ -183,14 +183,14 @@ export default function AvatarEditor({ name, image, hasUpload, useGravatar }: { 
             <div className="flex items-center gap-4">
               <span
                 aria-hidden="true"
-                className="block size-24 shrink-0 bg-black"
+                className="cut-sm block size-24 shrink-0 bg-black"
                 style={{
                   backgroundImage: `url(${picked.url})`,
                   backgroundSize: `${(picked.w / sq.side) * 96}px ${(picked.h / sq.side) * 96}px`,
                   backgroundPosition: `${(-sq.left / sq.side) * 96}px ${(-sq.top / sq.side) * 96}px`,
                 }}
               />
-              <span aria-hidden="true" className="block size-12 shrink-0 bg-black" style={{ backgroundImage: `url(${picked.url})`, backgroundSize: `${(picked.w / sq.side) * 48}px ${(picked.h / sq.side) * 48}px`, backgroundPosition: `${(-sq.left / sq.side) * 48}px ${(-sq.top / sq.side) * 48}px` }} />
+              <span aria-hidden="true" className="cut-sm block size-12 shrink-0 bg-black" style={{ backgroundImage: `url(${picked.url})`, backgroundSize: `${(picked.w / sq.side) * 48}px ${(picked.h / sq.side) * 48}px`, backgroundPosition: `${(-sq.left / sq.side) * 48}px ${(-sq.top / sq.side) * 48}px` }} />
               <span className="text-sm text-white/60">Preview</span>
             </div>
             <div>
@@ -210,7 +210,7 @@ export default function AvatarEditor({ name, image, hasUpload, useGravatar }: { 
             </div>
             <p className="text-sm text-white/60">Drag the square, or focus it and use the arrow keys.</p>
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={upload} disabled={busy} className="inline-flex h-11 items-center bg-amber px-5 text-sm font-bold tracking-[0.06em] text-black uppercase hover:bg-amber-hot disabled:opacity-50">
+              <button type="button" onClick={upload} disabled={busy} className="cut cut-chip inline-flex h-11 items-center bg-amber px-5 text-sm font-bold tracking-[0.06em] text-black uppercase hover:bg-amber-hot disabled:opacity-50">
                 {busy ? "Saving…" : "Save avatar"}
               </button>
               <button type="button" onClick={() => setPicked(null)} disabled={busy} className={rowButtonClass}>
