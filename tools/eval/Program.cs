@@ -39,8 +39,11 @@ foreach (var a in args)
     if (a.StartsWith("--set="))
     {
         var kv = a[6..].Split('=');
-        var prop = typeof(ChartRules).GetProperty(kv[0]) ?? throw new ArgumentException($"no ChartRules.{kv[0]}");
-        prop.SetValue(null, double.Parse(kv[1], CultureInfo.InvariantCulture));
+        var prop = typeof(ChartRules).GetProperty(kv[0]) ?? typeof(ChartGenerator).GetProperty(kv[0])
+            ?? throw new ArgumentException($"no ChartRules.{kv[0]} or ChartGenerator.{kv[0]}");
+        if (prop.DeclaringType == typeof(ChartGenerator)) fresh = true; // analysis-time setting
+        var num = double.Parse(kv[1], CultureInfo.InvariantCulture);
+        prop.SetValue(null, prop.PropertyType == typeof(int) ? (object)(int)num : num);
     }
 
     if (a.StartsWith("--delta=")) { Spectral.PeakDelta = double.Parse(a[8..], CultureInfo.InvariantCulture); fresh = true; }
@@ -52,6 +55,9 @@ string? only = args.FirstOrDefault(a => a.StartsWith("--song="))?[7..];
 string? onlyDiff = args.FirstOrDefault(a => a.StartsWith("--diff="))?[7..];
 // --stem=guitar analyzes one stem alone (an upper bound: what a perfectly separated part would give).
 string? stems = args.FirstOrDefault(a => a.StartsWith("--stem="))?[7..];
+// --part=guitar analyzes the full mix with that stem as the separated charted part (tempo from the
+// mix, notes from the part): what a perfect source-separation model would give.
+string? part = args.FirstOrDefault(a => a.StartsWith("--part="))?[7..];
 var JsonOpts = new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
 string cacheDir = Path.Combine(AppContext.BaseDirectory, "analysis-cache");
 Directory.CreateDirectory(cacheDir);
@@ -128,17 +134,28 @@ LearnAnalysis LoadOrAnalyze(string dir, string name)
     var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase))
         .Where(f => stems is null || Path.GetFileNameWithoutExtension(f).Equals(stems, StringComparison.OrdinalIgnoreCase)).OrderBy(f => f).ToArray();
     long stamp = oggs.Sum(f => new FileInfo(f).Length);
-    string cache = Path.Combine(cacheDir, $"{string.Concat(name.Split(Path.GetInvalidFileNameChars()))}-{stems ?? "mix"}-{stamp}.json");
+    string cache = Path.Combine(cacheDir, $"{string.Concat(name.Split(Path.GetInvalidFileNameChars()))}-{stems ?? "mix"}{(part is null ? "" : "+" + part)}-{stamp}.json");
     if (!fresh && File.Exists(cache))
     {
         var c = JsonSerializer.Deserialize<CachedAnalysis>(File.ReadAllText(cache), JsonOpts)!;
         return c.ToAnalysis();
     }
 
-    Console.Error.Write($"analyzing {name} ({string.Join(" + ", oggs.Select(Path.GetFileName))})... ");
+    Console.Error.Write($"analyzing {name} ({string.Join(" + ", oggs.Select(Path.GetFileName))}{(part is null ? "" : $", part {part}")})... ");
     var started = DateTime.UtcNow;
     var (mono, rate) = Mix(oggs);
-    var a = ChartGenerator.Analyze(mono, rate);
+    var partFile = part is null ? null : oggs.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(part, StringComparison.OrdinalIgnoreCase));
+    LearnAnalysis a;
+    if (partFile is null)
+    {
+        a = ChartGenerator.Analyze(mono, rate);
+    }
+    else
+    {
+        var (partMono, partRate) = Mix(new[] { partFile });
+        if (partRate != rate) throw new InvalidDataException($"{partFile}: {partRate} Hz, mix is {rate} Hz");
+        a = ChartGenerator.Analyze(mono, partMono, rate);
+    }
     Console.Error.WriteLine($"{(DateTime.UtcNow - started).TotalSeconds:0.0}s");
     File.WriteAllText(cache, JsonSerializer.Serialize(CachedAnalysis.From(a), JsonOpts));
     return a;

@@ -86,7 +86,7 @@ public static class ChartGenerator
     /// This charter's version (semver). Bump it whenever the notes it writes change, even
     /// slightly: charts made by an older version are offered a re-learn.
     /// </summary>
-    public const string GeneratorVersion = "1.3.0"; // 1.1.0: drum parts. 1.2.0: tuned against hand-made charts (tools/eval). 1.3.0: repeated riffs, holds, chords
+    public const string GeneratorVersion = "1.3.1"; // 1.1.0: drum parts. 1.2.0: tuned against hand-made charts (tools/eval). 1.3.0: repeated riffs, holds, chords. 1.3.1: root-note pitch
 
     /// <summary>
     /// Analyze mono PCM (any sample rate; resampled to 22050 Hz) and build a chart. Throws
@@ -132,8 +132,33 @@ public static class ChartGenerator
         return Analyze(y, ct);
     }
 
+    /// <summary>
+    /// Analysis with the charted part separated out (e.g. the guitar, from a source-separation
+    /// model or a song's own stems). <paramref name="mix"/> is what the player hears; tempo and
+    /// beats come from it. Which notes count, and their pitch, harmony and sustain, come mostly
+    /// from <paramref name="part"/>, so drum hits and singing stop turning into notes.
+    /// </summary>
+    public static LearnAnalysis Analyze(ReadOnlySpan<float> mix, ReadOnlySpan<float> part, int sampleRate, CancellationToken ct = default)
+    {
+        var y = Resampler.Resample(mix, sampleRate, SampleRate, ct);
+        var p = Resampler.Resample(part, sampleRate, SampleRate, ct);
+        return Analyze(y, p, ct);
+    }
+
+    /// <summary>How pitch is read from each onset's spectrum; see <see cref="ConstantQ.PitchesFromSpectra"/>.</summary>
+    public static int PitchMethod { get; set; } = 1;
+
+    /// <summary>How much a note's strength comes from the separated part (the rest from the mix).</summary>
+    public static double PartWeight { get; set; } = 0.8;
+
+    /// <summary>A mix onset with no part onset near it is kept only if the part is at least this loud there (share of its 98th-percentile peak).</summary>
+    public static double MixOnlyMinPart { get; set; } = 0.3;
+
     /// <summary>Analysis of audio already at 22050 Hz.</summary>
-    public static LearnAnalysis Analyze(double[] y, CancellationToken ct = default)
+    public static LearnAnalysis Analyze(double[] y, CancellationToken ct = default) => Analyze(y, null, ct);
+
+    /// <summary>Analysis of audio already at 22050 Hz, optionally with the charted part separated (see above).</summary>
+    public static LearnAnalysis Analyze(double[] y, double[]? part, CancellationToken ct = default)
     {
         double sr = SampleRate;
         double duration = y.Length / sr;
@@ -158,17 +183,34 @@ public static class ChartGenerator
         var db256 = Spectral.PowerToDb(fe.MelPower, fe.Frames256, 1, out int f256);
         var onsetEnv = Spectral.OnsetStrengthMedian(db256, f256, OnsetHop);
         var onsetFrames = Spectral.OnsetDetect(onsetEnv, sr, OnsetHop);
-        var onsetTimes = onsetFrames.Select(f => (double)f * OnsetHop / sr).ToArray();
         var strengths = onsetFrames.Select(f => onsetEnv[f]).ToArray();
         ct.ThrowIfCancellationRequested();
 
+        // Pitch and harmony come from the harmonic component of the charted sound: the part
+        // when it's separated, else the whole mix.
+        double[] tonal = y;
+        Spectral.FrontEndResult tonalFe = fe;
+        if (part is { Length: > 0 })
+        {
+            var pfe = Spectral.FrontEnd(part, sr, ct);
+            var pdb = Spectral.PowerToDb(pfe.MelPower, pfe.Frames256, 1, out int pf);
+            var partEnv = Spectral.OnsetStrengthMedian(pdb, pf, OnsetHop);
+            var partFrames = Spectral.OnsetDetect(partEnv, sr, OnsetHop);
+            (onsetFrames, strengths) = MergeOnsets(onsetFrames, onsetEnv, partFrames, partEnv);
+            tonal = part;
+            tonalFe = pfe;
+            ct.ThrowIfCancellationRequested();
+        }
+
+        var onsetTimes = onsetFrames.Select(f => (double)f * OnsetHop / sr).ToArray();
+
         // Pitch height from the CQT of the harmonic component, just after each onset.
-        var yHarm = Hpss.Harmonic(y, fe, ct);
+        var yHarm = Hpss.Harmonic(tonal, tonalFe, ct);
         ct.ThrowIfCancellationRequested();
         double fmin = 440.0 * Math.Pow(2.0, (40 - 69) / 12.0); // note_to_hz("E2")
         var cqt = new ConstantQ(sr, OnsetHop, fmin, nBins: 60);
         var spectra = cqt.SpectraAt(yHarm, onsetFrames, ct: ct);
-        var pitches = cqt.PitchesFromSpectra(spectra);
+        var pitches = cqt.PitchesFromSpectra(spectra, method: PitchMethod);
         var chroma = spectra.Select(ChartRules.ToChroma).ToArray();
         var sustain = ChartRules.FrameLoudness(yHarm, OnsetHop);
         ct.ThrowIfCancellationRequested();
@@ -189,6 +231,52 @@ public static class ChartGenerator
             Chroma = chroma,
             Sustain = sustain,
         };
+    }
+
+    /// <summary>
+    /// Note candidates from both the mix and the separated part. The part's onsets are kept, plus
+    /// the mix's that aren't within ~35 ms of one. Strength is mostly how hard the part hits
+    /// there (each envelope scaled by its 98th percentile), so a loud drum hit with no guitar
+    /// under it ranks low.
+    /// </summary>
+    public static (int[] Frames, double[] Strengths) MergeOnsets(int[] mixFrames, double[] mixEnv, int[] partFrames, double[] partEnv)
+    {
+        const int near = 3; // frames at hop 256 / 22050 Hz, about 35 ms
+        double mixScale = Math.Max(1e-9, NumpyCompat.Percentile(mixEnv, 98));
+        double partScale = Math.Max(1e-9, NumpyCompat.Percentile(partEnv, 98));
+        double Peak(double[] env, int f)
+        {
+            double m = 0;
+            for (int k = Math.Max(0, f - 2); k <= Math.Min(env.Length - 1, f + 2); k++)
+            {
+                m = Math.Max(m, env[k]);
+            }
+
+            return m;
+        }
+
+        var sortedPart = partFrames.OrderBy(f => f).ToArray();
+        var frames = new List<int>(sortedPart);
+        foreach (int f in mixFrames)
+        {
+            int j = Array.BinarySearch(sortedPart, f);
+            if (j < 0)
+            {
+                j = ~j;
+            }
+
+            bool close = (j < sortedPart.Length && sortedPart[j] - f <= near) || (j > 0 && f - sortedPart[j - 1] <= near);
+            if (!close && Peak(partEnv, f) / partScale >= MixOnlyMinPart)
+            {
+                frames.Add(f);
+            }
+        }
+
+        frames.Sort();
+        var strengths = frames
+            .Select(f => PartWeight * Peak(partEnv, f) / partScale + (1 - PartWeight) * Peak(mixEnv, f) / mixScale)
+            .ToArray();
+        return (frames.ToArray(), strengths);
     }
 
     /// <summary>learn.build_chart(): the charting half, in song time.</summary>

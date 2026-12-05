@@ -453,9 +453,19 @@ public sealed class ConstantQ
         return result;
     }
 
-    /// <summary>Pitch height of each spectrum: magnitude-weighted MIDI note of its top bins (NaN when silent).</summary>
-    public double[] PitchesFromSpectra(IReadOnlyList<double[]?> spectra, int top = 3)
+    /// <summary>
+    /// Pitch height of each spectrum (NaN when silent). Method 0: magnitude-weighted MIDI note of
+    /// the top bins (learn.py). Method 1: harmonic sum, the bin whose harmonics (octave, 12th,
+    /// two octaves...) together are loudest, so a distorted power chord reads as its root.
+    /// Method 2: the lowest bin within half the peak (a riff's root note is usually lowest).
+    /// </summary>
+    public double[] PitchesFromSpectra(IReadOnlyList<double[]?> spectra, int top = 3, int method = 0)
     {
+        if (method != 0)
+        {
+            return PitchesByRoot(spectra, method);
+        }
+
         var midi = MidiOfBin();
         var result = new double[spectra.Count];
         for (int o = 0; o < spectra.Count; o++)
@@ -478,6 +488,60 @@ public sealed class ConstantQ
             }
 
             result[o] = num / den;
+        }
+
+        return result;
+    }
+
+    private double[] PitchesByRoot(IReadOnlyList<double[]?> spectra, int method)
+    {
+        var midi = MidiOfBin();
+        // Harmonic h of a root lies 12*log2(h) semitones up.
+        int[] offsets = { 0, 12, 19, 24, 28, 31 };
+        double[] weights = { 1.0, 0.8, 0.6, 0.5, 0.4, 0.35 };
+        var result = new double[spectra.Count];
+        for (int o = 0; o < spectra.Count; o++)
+        {
+            var sp = spectra[o];
+            double max = sp?.Max() ?? 0;
+            if (sp is null || max <= 1e-6)
+            {
+                result[o] = double.NaN;
+                continue;
+            }
+
+            int best = 0;
+            if (method == 2)
+            {
+                for (int k = 0; k < NBins; k++)
+                {
+                    if (sp[k] >= 0.5 * max)
+                    {
+                        best = k;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                double bestScore = -1;
+                for (int k = 0; k < NBins; k++)
+                {
+                    double score = 0;
+                    for (int h = 0; h < offsets.Length && k + offsets[h] < NBins; h++)
+                    {
+                        score += weights[h] * Math.Sqrt(sp[k + offsets[h]]);
+                    }
+
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        best = k;
+                    }
+                }
+            }
+
+            result[o] = midi[best];
         }
 
         return result;

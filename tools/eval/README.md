@@ -41,10 +41,11 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--stats` | Note spacing in beats, notes per second, sustain share and lane spread: hand-made vs ours |
 | `--detail` | Timeline of the first 40 s, hand-made vs ours, lanes as GRYBO |
 | `--pitch` | Whether the analysis' pitch moves with the hand-made lanes |
-| `--stem=guitar` | Analyze one stem alone (an upper bound: a perfectly separated part) |
+| `--stem=guitar` | Analyze one stem alone |
+| `--part=guitar` | Analyze the full mix with that stem as the separated charted part: tempo from the mix, notes and pitch from the part. What a perfect source-separation model would give |
 | `--fresh` | Ignore the analysis cache |
 | `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
-| `--set=SameRiff=0.8` | Set a numeric `ChartRules` setting (`SameRiff`, `RiffRhythm`, `SameSound`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`) |
+| `--set=SameRiff=0.8` | Set a numeric `ChartRules` or `ChartGenerator` setting (`SameRiff`, `RiffRhythm`, `SameSound`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings re-analyze |
 | `--spec=easy:0:0:0.9:0.26:3` | Override one difficulty: `name:maxLevel:minStrengthPct:minGapBeats:minGapSec:lanes` |
 
 ## The numbers
@@ -100,6 +101,20 @@ Mean over the 8 songs, hand-made / 1.2.0 / 1.3.0:
 - **Same sound, same fret.** Two notes in a row with the same pitch-class profile stay on one lane, like a repeated chug.
 - **Holds.** The analysis keeps the loudness of the sustained (harmonic) sound; a note is held while it rings, up to a short release before the next note.
 - **Chords.** The strongest on-beat hits become two-note chords: about 4% of notes on easy up to 15% on expert.
+
+## 1.3.1: root-note pitch, and what separation would buy
+
+Pitch used to be the magnitude-weighted average of the three loudest CQT bins after each onset. With distorted power chords that lands on overtones, so it moved with the hand-made lanes only about as often as a coin flip. It's now a harmonic sum: the bin whose harmonics (octave, 12th, two octaves and so on) are loudest together, which is the chord's root.
+
+How often the pitch moves the same way as the hand-made lanes (`--pitch`, expert), and the resulting lane contour:
+
+| | Full mix | Separated guitar (`--part=guitar`) |
+| --- | --- | --- |
+| Pitch direction, top bins (1.3.0) | 0.54 | 0.56 |
+| Pitch direction, harmonic sum (1.3.1) | 0.60 | 0.68 |
+| Contour, overall, 1.3.0 → 1.3.1 | 0.39 → 0.42 | 0.38 → 0.44 |
+
+Charting from a perfectly separated guitar part (the songs' own stems), with tempo still from the mix, lifts overall F1 from 0.495 to 0.538, most of it on easy (0.46 → 0.56). A source-separation model would get part of that, depending on how clean its guitar is.
 
 Still weak, and the next things to work on:
 
