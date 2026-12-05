@@ -143,6 +143,12 @@ public sealed class HudModel
 
     /// <summary>"PRE-ALPHA BUILD #42 · UNSTABLE" on dev builds; empty on local builds.</summary>
     public string BuildBadge = "";
+
+    /// <summary>STUDIO's open tool page ("RECORD"), or "" on STUDIO's own menu.</summary>
+    public string StudioPage = "";
+
+    /// <summary>The open STUDIO tool's one-line summary and its plan, for the side card.</summary>
+    public string StudioPageTagline = "", StudioPageHint = "";
     public bool ControllerConnected;
     /// <summary>A controller sent input in the last moment: the pill flashes.</summary>
     public bool ControllerActive;

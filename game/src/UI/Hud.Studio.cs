@@ -4,18 +4,20 @@ namespace Riffover.UI;
 
 /// <summary>
 /// STUDIO: making charts for songs Riffover doesn't know yet. LEARN what's playing in the music app (the card on the
-/// right shows it: only this screen does), or GET CHART when a source has one; RECORD, the chart editor and the rest show as coming soon.
+/// right shows it: only this screen does), or GET CHART when a source has one; RECORD, the chart editor and the rest show as coming soon, each opening a page of its planned steps.
 /// </summary>
 public partial class Hud
 {
     private Control _studio = null!;
     private MenuView _studioList = null!;
+    private Label _studioTitle = null!, _studioEyebrow = null!;
 
     private void BuildStudio(Control root)
     {
         _studio = Group(root);
         Backdrop(_studio, 0.86f, 0.8f, 0.55f);
-        Header(_studio, "Charts for songs Riffover doesn't know", "STUDIO", out _);
+        _studioTitle = Header(_studio, StudioEyebrow, "STUDIO", out var eyebrowRow);
+        _studioEyebrow = (Label)eyebrowRow.GetChild(0);
         _studioList = new MenuView(MenuView.Look.Big, 520, Margin);
         WireMenu(_studioList);
         Place(_studio, _studioList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 4));
@@ -45,10 +47,15 @@ public partial class Hud
         Place(_studio, np, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);
     }
 
+    private const string StudioEyebrow = "CHARTS FOR SONGS RIFFOVER DOESN'T KNOW";
+
     private void ApplyStudio()
     {
         var m = _m;
         _studioList.Apply(m.Menu, m.MenuIndex);
+        var page = m.StudioPage;
+        _studioTitle.Text = page.Length > 0 ? page : "STUDIO";
+        _studioEyebrow.Text = page.Length > 0 ? "STUDIO  ·  COMING SOON" : StudioEyebrow;
         var app = m.AppName.Length > 0 ? m.AppName : "your music app";
         var where = m.AppName.Length > 0 ? $" IN {m.AppName.ToUpperInvariant()}" : "";
         var red = new Color("ff8a95");
@@ -96,12 +103,21 @@ public partial class Hud
             // Say what it would get instead.
             _npHint.Text = selected.Hint;
         }
+        else if (page.Length > 0 && selected?.Value != Riffover.Main.StudioSoonValue)
+        {
+            // A tool page with BACK selected: the tool's own plan.
+            _npEyebrow.Text = "COMING SOON";
+            _npTitle.Text = page;
+            _npArtist.Text = m.StudioPageTagline;
+            SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
+            _npHint.Text = m.StudioPageHint;
+        }
         else if (selected?.Value == Riffover.Main.StudioSoonValue)
         {
             // A coming-soon tool: the card shows its plan instead of the music app.
             _npEyebrow.Text = "COMING SOON";
             _npTitle.Text = selected.Label;
-            _npArtist.Text = "Being built for STUDIO";
+            _npArtist.Text = page.Length > 0 ? $"Part of {page}" : "Being built for STUDIO";
             SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
             _npHint.Text = selected.Hint;
         }

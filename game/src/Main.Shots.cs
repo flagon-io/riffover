@@ -214,6 +214,11 @@ public partial class Main
             case "studio":
                 _phase = Phase.Studio;
                 break;
+            case "studio-record" or "studio-edit":
+                _phase = Phase.Studio;
+                OpenStudioTool(_shot == "studio-edit" ? "edit" : "record");
+                _menuSel[Phase.Studio] = _shot == "studio-edit" ? "back" : "record:5";
+                break;
             case "studio-soon":
                 _phase = Phase.Studio;
                 _menuSel[Phase.Studio] = "record";
@@ -613,7 +618,7 @@ public partial class Main
         m.Title = _songSnap.Title;
         m.Artist = _songSnap.Artist;
         m.PlayerPlaying = true;
-        if (_shot is "title" or "menu" or "studio" or "studio-soon")
+        if (_shot is "title" or "menu" or "studio" or "studio-soon" or "studio-record" or "studio-edit")
         {
             m.Learned = _learnedKeys.Contains(_songKey);
         }

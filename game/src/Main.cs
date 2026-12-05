@@ -630,7 +630,7 @@ public partial class Main : Node
         if (TickShot())
         {
             DriveStage(now);
-            UpdateHud(_shot is "studio" or "studio-soon" or "studio-getchart" ? _songSnap : snap);
+            UpdateHud(_shot is "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-getchart" ? _songSnap : snap);
             return;
         }
 
@@ -793,6 +793,7 @@ public partial class Main : Node
     {
         EnterMenu(toast, sub);
         _phase = Phase.Studio;
+        _studioTool = null;
         _menuSel.Remove(Phase.Studio);
     }
 

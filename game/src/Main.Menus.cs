@@ -124,6 +124,7 @@ public partial class Main
     private void EnterStudioMenu()
     {
         _phase = Phase.Studio;
+        _studioTool = null;
         _menuSel.Remove(Phase.Studio);
     }
 
@@ -133,6 +134,11 @@ public partial class Main
     /// </summary>
     private List<MenuEntry> StudioMenu(MediaSnapshot snap)
     {
+        if (_studioTool is { } open)
+        {
+            return StudioToolMenu(open);
+        }
+
         var list = new List<MenuEntry>();
         if (PinnedMissing)
         {
@@ -173,9 +179,9 @@ public partial class Main
         }
 
         // What STUDIO is growing into: selectable, so each says what it will do, and choosing one says it's coming.
-        foreach (var (id, label, hint) in StudioSoon)
+        foreach (var tool in StudioSoon)
         {
-            list.Add(new MenuEntry(id, new MenuItem(label, StudioSoonValue, hint), () => Toast($"{label} is coming soon", "It's being built for STUDIO. Watch the changelog on riffover.com.")));
+            list.Add(new MenuEntry(tool.Id, new MenuItem(tool.Label, StudioSoonValue, tool.Hint), () => OpenStudioTool(tool.Id)));
         }
 
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
@@ -185,14 +191,81 @@ public partial class Main
     /// <summary>The value STUDIO's coming-soon rows show (the HUD shows their plans in the side card).</summary>
     public const string StudioSoonValue = "SOON";
 
-    /// <summary>STUDIO's planned tools, shown as coming soon. Plans only: nothing behind them is built yet.</summary>
-    private static readonly (string Id, string Label, string Hint)[] StudioSoon =
+    private sealed record StudioToolPlan(string Id, string Label, string Tagline, string Hint, (string Label, string Hint)[] Steps);
+
+    /// <summary>
+    /// STUDIO's planned tools, shown as coming soon: each opens a page with its planned steps (selectable, each with
+    /// what it will do, none working yet). Plans only: nothing behind them is built.
+    /// </summary>
+    private static readonly StudioToolPlan[] StudioSoon =
     {
-        ("record", "RECORD", "Play over any song and Riffover writes down what you play: your own chart, straight from your guitar. Every take is kept as its own version, and when you ask, Riffover lines up notes you played a little early or late."),
-        ("edit", "EDIT A CHART", "Open any chart on a timeline: place, drag and stretch notes with your mouse or your guitar, fix the tempo, mark Surge phrases, and test it from any spot in one press."),
-        ("versions", "TAKES & VERSIONS", "Every chart you record or edit, with all its takes: compare them, pick the one you play, and go back to any of them."),
-        ("share", "SHARE", "Put a chart you made on DISCOVER, with your name on it, for anyone to play."),
+        new("record", "RECORD", "Your own chart, from what you play",
+            "Play over any song and Riffover writes down what you play: your own chart, straight from your guitar. Every take is kept as its own version, and when you ask, Riffover lines up notes you played a little early or late.",
+            new[]
+            {
+                ("PICK A SONG", "Any song in your setlist, or what's playing in your music app right now."),
+                ("YOUR PART", "Guitar or drums, and the difficulty you're writing for."),
+                ("COUNT-IN & CLICK", "A count-in at the song's tempo, and a click you can keep on while you record or turn off."),
+                ("RECORD A TAKE", "Play along from the top and Riffover writes down every note you hit, how long you hold it, and your strums."),
+                ("PUNCH IN", "Redo just one part of a take: pick where to start and stop, play it again, keep the rest."),
+                ("LINE UP NOTES", "Only when you ask: snap notes you played a little early or late to the beat, as gently or as tightly as you choose. Your take stays as you played it until you do."),
+                ("SAVE AS A VERSION", "Every take is kept. Save the one you like as a version of the song's chart and PLAY it like any other."),
+            }),
+        new("edit", "EDIT A CHART", "Fix any chart with your mouse or guitar",
+            "Open any chart on a timeline: place, drag and stretch notes with your mouse or your guitar, fix the tempo, mark Surge phrases, and test it from any spot in one press.",
+            new[]
+            {
+                ("OPEN A CHART", "Anything in your setlist: a learned song, a recorded take, a download or an import."),
+                ("TIMELINE", "The highway laid flat: scroll and zoom through the song with a beat grid that notes snap to."),
+                ("NOTES", "Place, drag, stretch and delete notes with the mouse, or play them in on your guitar."),
+                ("TEMPO", "Tap the tempo and drag the beat lines onto the song, tempo changes included."),
+                ("SECTIONS", "Mark the verse, chorus and solo, to jump around and to practice later."),
+                ("SURGE PHRASES", "Choose which phrases glow and charge Surge."),
+                ("HOPOS & TAPS", "Mark which notes play without a strum."),
+                ("DIFFICULTIES", "Write Expert, then make Hard, Medium and Easy from it, and fix any of them by hand."),
+                ("TEST FROM HERE", "One press drops you on stage at the cursor, and you're back where you were when you stop."),
+            }),
+        new("versions", "TAKES & VERSIONS", "Every chart you make, with its history",
+            "Every chart you record or edit, with all its takes: compare them, pick the one you play, and go back to any of them.",
+            new[]
+            {
+                ("YOUR CHARTS", "Every song you've recorded or edited, newest first."),
+                ("TAKES", "Each take and version of a song's chart, with when you made it and how."),
+                ("COMPARE", "Two versions side by side on the highway, with what changed marked."),
+                ("PLAY THIS ONE", "Pick which version PLAY uses for the song. Your scores stay with each version."),
+                ("GO BACK", "Bring back any earlier version. Nothing is ever thrown away unless you delete it."),
+            }),
+        new("share", "SHARE", "Your charts on DISCOVER",
+            "Put a chart you made on DISCOVER, with your name on it, for anyone to play.",
+            new[]
+            {
+                ("PICK A CHART", "Any chart or version you made in STUDIO."),
+                ("CREDITS", "Your name as the charter, and anyone who helped."),
+                ("CHECK IT", "Riffover checks the chart plays cleanly on every difficulty before it goes anywhere."),
+                ("SEND TO DISCOVER", "The chart only, never the song's audio, so it's fine for any song. It's listed once it's reviewed."),
+                ("YOUR SHARED CHARTS", "What you've shared, how it's doing, and updates when you make a new version."),
+            }),
     };
+
+    /// <summary>The STUDIO tool page that's open (a coming-soon plan), or null on STUDIO's own menu.</summary>
+    private StudioToolPlan? _studioTool;
+
+    private void OpenStudioTool(string id)
+    {
+        _studioTool = StudioSoon.FirstOrDefault(t => t.Id == id);
+        _menuSel.Remove(Phase.Studio);
+    }
+
+    /// <summary>A coming-soon tool's page: its planned steps, each selectable with what it will do, then BACK.</summary>
+    private List<MenuEntry> StudioToolMenu(StudioToolPlan tool)
+    {
+        var list = tool.Steps
+            .Select((step, i) => new MenuEntry($"{tool.Id}:{i}", new MenuItem(step.Label, StudioSoonValue, step.Hint),
+                () => Toast($"{step.Label} is coming soon", $"Part of {tool.Label}, being built for STUDIO.")))
+            .ToList();
+        list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
+        return list;
+    }
 
     private static readonly (string Label, float Db)[] CrowdLevels =
     {
@@ -754,6 +827,11 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
+                break;
+            case Phase.Studio when _studioTool is { } tool:
+                _crowd.MenuBack();
+                _studioTool = null;
+                _menuSel[Phase.Studio] = tool.Id;
                 break;
             case Phase.Studio:
                 _crowd.MenuBack();
