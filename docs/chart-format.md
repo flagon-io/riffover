@@ -63,7 +63,7 @@ Version 1 files (the C# charter's raw output, and charts from the retired Python
 
 ### Downloaded songs
 
-Free songs from the marketplace come with a hand-made Frets on Fire `notes.mid`; `MidiChart` converts it into this format when the song is installed, with `origin: "authored"`, `author: "Frets on Fire pack"`, `source.app: "Riffover catalog"`, `source.url` the song's audio URL and `listingId` its catalog id. Only the difficulties the MIDI has are present; the game plays the nearest one for a missing difficulty. See [architecture](architecture.md#free-songs-gamesrccatalog-gamesrcmainlocalcs).
+Free songs from the marketplace come with a `notes.mid`: hand-made (the Frets on Fire packs) or generated ahead of time by Riffover's charter ([`tools/chartgen`](../tools/chartgen/README.md)). `MidiChart` converts it into this format when the song is installed, with `origin: "authored"`, `author: "Frets on Fire pack"` (generated ones: `origin: "generated"`, `generator` the charter id and version from the catalog, `author: "Riffover charter"`), `source.app: "Riffover catalog"`, `source.url` the song's audio URL and `listingId` its catalog id. Only the difficulties the MIDI has are present; the game plays the nearest one for a missing difficulty. See [architecture](architecture.md#free-songs-gamesrccatalog-gamesrcmainlocalcs).
 
 ### Imported charts
 

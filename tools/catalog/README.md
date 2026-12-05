@@ -12,9 +12,9 @@ Freely licensed songs that players can download in the game and play without a m
 ```
 catalog/v1/catalog.json            the listing the game reads (cached 5 minutes)
 songs/<id>/song.ogg                backing track (everything but the guitar)
-songs/<id>/guitar.ogg              guitar stem
-songs/<id>/chart.mid               the hand-made chart (Frets on Fire notes.mid)
-songs/<id>/cover.png               cover art, when the pack has one
+songs/<id>/guitar.ogg              guitar stem, when the song has one
+songs/<id>/chart.mid               the chart (Frets on Fire notes.mid): hand-made, or made by tools/chartgen
+songs/<id>/cover.png               cover art: the pack's, or a plain generated one
 songs/<id>/license.txt, readme.txt license and credit files the license requires
 ```
 
@@ -49,25 +49,46 @@ Song files are immutable: they're cached for a year. To change a song, give it a
 
 File paths are relative to `base`. A client must check each file's `sha256` after downloading it.
 
+Optional per-song fields (clients ignore what they don't know):
+
+| Field | Meaning |
+| --- | --- |
+| `chart` | Who made the chart: `{ "origin": "generated", "generator": "riffover-learn-cs", "version": "1.4.0" }` for one made by Riffover's charter. Absent means hand-made (`"origin": "authored"`) |
+| `sourceUrl` | The page the song and its license come from |
+
 ## Publish
 
 ```sh
-python tools/catalog/publish.py <songs folder> [--dry-run]
+python tools/catalog/publish.py <songs folder> [--dry-run] [--save=catalog.json]
 ```
 
-`<songs folder>` holds the folders named in `songs.json`. For the current songs, that's the two Debian Frets on Fire packs unpacked side by side (see [`tools/eval`](../eval/README.md#songs)).
+`<songs folder>` holds the folders named in `songs.json`: the two Debian Frets on Fire packs unpacked side by side (see [`tools/eval`](../eval/README.md#songs)), plus a `cc-<source>/<id>/` folder per song added from other sources (its `song.ogg`, `notes.mid`, `cover.png`, `license.txt` and `readme.txt`, built as described in [catalog sources](../../docs/catalog-sources.md)). The audio isn't committed here. `--save` writes the catalog it would publish to a file, to check it first.
 
 Credentials come from the environment: `CLOUDFLARE_ACCOUNT_ID`, plus either `CLOUDFLARE_API_TOKEN` (with R2 edit) or `CLOUDFLARE_GLOBAL_API_KEY` and `CLOUDFLARE_EMAIL`. A file that the live catalog already lists with the same hash isn't uploaded again. The catalog goes up last, so it never names a file that isn't there yet.
 
 ## Adding a song
 
-Only songs whose license allows redistribution. Add an entry to `songs.json` with a credit line that meets the license, and list the license file (and any readme the license asks to keep) under `files`. Then publish.
+Only songs whose license allows redistribution in a game that may be sold: CC0, CC BY, CC BY-SA, or a permissive license like MIT. Never NC or ND. Follow the [sourcing policy](../../docs/catalog-sources.md#sourcing-policy): check the license on the authoritative page and record it.
+
+1. Convert the audio to Ogg Vorbis (44.1 kHz, quality 5, no clipping) as `song.ogg` (plus `guitar.ogg` if there's a separate guitar stem).
+2. No hand-made chart? Make one with [`tools/chartgen`](../chartgen/README.md) and check its numbers.
+3. Put the license text in `license.txt` and a `readme.txt` with the credit, source page, license, date checked, what was changed, and who made the chart.
+4. Add an entry to `songs.json`: a credit line that meets the license (and says the chart was generated, and for BY-SA that the chart shares the license), `sourceUrl`, `licenseCheckedOn`, `chart` for a generated chart, and the files.
+5. Publish, then add it to [catalog sources](../../docs/catalog-sources.md).
 
 ## Current songs
 
-| Song | Artist | License |
-| --- | --- | --- |
-| Armygeddon, Chaos God, Internal Degeneration, Mutilated Mime | Muldjord (El Senator) | CC BY-SA 3.0 |
-| Escape from Chaosland, Feelings, Metal Madness, War of Freedom | Sectoid | MIT |
+67 songs: the 8 from the Frets on Fire packs with their hand-made charts, and 59 charted by Riffover's charter.
 
-All eight come from the freely licensed Frets on Fire song packs, with their hand-made charts.
+| Artist | Songs | License | Chart |
+| --- | --- | --- | --- |
+| Muldjord (El Senator) | 4 | CC BY-SA 3.0 | hand-made |
+| Sectoid | 4 | MIT | hand-made |
+| Kevin MacLeod | 25 | CC BY 4.0 | generated |
+| TeknoAXE | 17 | CC BY 4.0 | generated |
+| Ozzed | 6 | CC BY-SA 3.0 | generated |
+| Mathias Klingner | 5 | CC BY 3.0 | generated |
+| Eric Skiff | 4 | CC BY 4.0 | generated |
+| Balthasar | 2 | CC BY 3.0 | generated |
+
+Every song, with its source page and credit: [docs/catalog-sources.md](../../docs/catalog-sources.md).

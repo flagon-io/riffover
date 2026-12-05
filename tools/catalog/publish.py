@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Publish the Riffover song catalog to Cloudflare R2 (served at https://content.riffover.com).
 
-    python tools/catalog/publish.py <songs folder> [--dry-run]
+    python tools/catalog/publish.py <songs folder> [--dry-run] [--save=catalog.json]
 
 Reads tools/catalog/songs.json, hashes every listed file under <songs folder>, writes
 catalog/v1/catalog.json and uploads whatever changed (an object whose size and sha256 already
@@ -16,6 +16,7 @@ Standard library only.
 import hashlib
 import json
 import os
+import re
 import struct
 import sys
 import urllib.error
@@ -108,7 +109,15 @@ def main():
         spec = json.load(f)
 
     songs, files = [], []
+    ids = [s["id"] for s in spec["songs"]]
+    dupes = sorted({i for i in ids if ids.count(i) > 1})
+    if dupes:
+        sys.exit(f"duplicate song ids: {', '.join(dupes)}")
     for s in spec["songs"]:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", s["id"]):
+            sys.exit(f"{s['id']}: ids are lowercase letters, digits and dashes (the game drops anything else)")
+        if s["license"] not in spec["licenses"]:
+            sys.exit(f"{s['id']}: unknown license {s['license']}")
         folder = os.path.join(root, s["folder"])
         entry_files = {}
         for role, name in s["files"].items():
@@ -122,7 +131,7 @@ def main():
             files.append((key, path, size, digest, CONTENT_TYPES.get(ext, "application/octet-stream")))
         durations = [ogg_duration(os.path.join(folder, s["files"][r])) for r in ("song", "guitar") if r in s["files"]]
         lic = spec["licenses"][s["license"]]
-        songs.append({
+        entry = {
             "id": s["id"],
             "title": s["title"],
             "artist": s["artist"],
@@ -131,7 +140,16 @@ def main():
             "credit": s["credit"],
             "source": s["source"],
             "files": entry_files,
-        })
+        }
+        # Optional: where the song can be found, and who made the chart (absent means hand-made).
+        if s.get("sourceUrl"):
+            entry["sourceUrl"] = s["sourceUrl"]
+        if s.get("chart"):
+            chart = s["chart"]
+            if chart.get("origin") not in ("authored", "generated"):
+                sys.exit(f"{s['id']}: chart.origin must be 'authored' or 'generated'")
+            entry["chart"] = {k: chart[k] for k in ("origin", "generator", "version") if chart.get(k)}
+        songs.append(entry)
 
     catalog = {
         "version": 1,
@@ -141,8 +159,14 @@ def main():
     }
     body = (json.dumps(catalog, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
+    save = next((a[len("--save="):] for a in sys.argv if a.startswith("--save=")), None)
+    if save:
+        with open(save, "wb") as f:
+            f.write(body)
+        print(f"wrote {save}")
+
     live = published_files()
-    uploaded = skipped = 0
+    uploaded = skipped = upload_bytes = 0
     for key, path, size, digest, ctype in files:
         if (key, digest, size) in live:
             skipped += 1
@@ -153,11 +177,12 @@ def main():
                 # Song files never change in place (a new version gets a new id), so cache them long.
                 upload(key, f.read(), ctype, "public, max-age=31536000, immutable")
         uploaded += 1
+        upload_bytes += size
 
     print(f"{'would upload' if dry else 'upload'} {CATALOG_KEY} ({len(songs)} songs)")
     if not dry:
         upload(CATALOG_KEY, body, "application/json", "public, max-age=300")
-    print(f"done: {uploaded} uploaded, {skipped} unchanged. {PUBLIC}/{CATALOG_KEY}")
+    print(f"done: {uploaded} uploaded ({upload_bytes / 1e6:,.1f} MB), {skipped} unchanged. {PUBLIC}/{CATALOG_KEY}")
 
 
 if __name__ == "__main__":
