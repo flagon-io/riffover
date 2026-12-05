@@ -355,6 +355,7 @@ public partial class Hud : CanvasLayer
         view.Hovered += i => Emit(UiKind.Hover, i);
         view.Activated += i => Emit(UiKind.Activate, i);
         view.Adjusted += (i, d) => Emit(UiKind.Adjust, i, d);
+        view.Scrolled += d => Emit(UiKind.Scroll, 0, d);
     }
 
     private ColorRect _post = null!;

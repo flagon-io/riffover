@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Riffover.Bridge;
 using Riffover.Charts;
 using Riffover.UI;
 
@@ -183,8 +184,8 @@ public partial class Main
         return list;
     }
 
-    /// <summary>A song's versions, newest first; the one PLAY uses is marked IN USE.</summary>
-    private List<MenuEntry> VersionsMenu(string key)
+    /// <summary>A song's versions, newest first (the one PLAY uses is marked IN USE), and AUTO CHART AGAIN for a new one.</summary>
+    private List<MenuEntry> VersionsMenu(string key, MediaSnapshot snap)
     {
         var list = new List<MenuEntry>();
         if (SongByKey(key) is not { } song || !CanVersion(song))
@@ -201,8 +202,27 @@ public partial class Main
                 () => OpenVersion(number)));
         }
 
+        list.Add(AutoChartAgainEntry(song, snap));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
+    }
+
+    /// <summary>
+    /// AUTO CHART AGAIN from a song's versions: Riffover charts what the music app plays, so it's ready once that song is
+    /// playing (the row updates by itself) and says so until then. The new chart is another version; the one in use is kept.
+    /// </summary>
+    private MenuEntry AutoChartAgainEntry(SongEntry song, MediaSnapshot snap)
+    {
+        if (snap.HasTrack && KeyOf(snap) == song.TrackKey)
+        {
+            return snap.TimelineOk
+                ? RelearnEntry(snap) with { Id = "again" }
+                : new MenuEntry("again", new MenuItem("AUTO CHART AGAIN", Hint: $"{NoTimelineTitle(snap)}. {NoTimelineHint}", Enabled: false));
+        }
+
+        return new MenuEntry("again", new MenuItem("AUTO CHART AGAIN", "PLAY IT FIRST",
+            $"Riffover charts what your music app plays: play “{Short(song.Title)}” there and this starts a new version right here. The one you have is kept, with its scores.",
+            Enabled: false));
     }
 
     /// <summary>One version: use it, delete it.</summary>

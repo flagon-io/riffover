@@ -59,6 +59,9 @@ public partial class MenuView : Control
     /// <summary>Mouse: row i clicked.</summary>
     public event Action<int>? Activated;
 
+    /// <summary>Mouse wheel over the menu: -1 up, +1 down.</summary>
+    public event Action<int>? Scrolled;
+
     /// <summary>Mouse: ◀ (-1) or ▶ (+1) clicked on row i.</summary>
     public event Action<int, int>? Adjusted;
 
@@ -211,6 +214,11 @@ public partial class MenuView : Control
             if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
             {
                 Activated?.Invoke(index);
+                panel.AcceptEvent();
+            }
+            else if (e is InputEventMouseButton { Pressed: true } wheel && wheel.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+            {
+                Scrolled?.Invoke(wheel.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
                 panel.AcceptEvent();
             }
         };

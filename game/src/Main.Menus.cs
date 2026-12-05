@@ -147,7 +147,7 @@ public partial class Main
 
         if (_versionsKey is { } versionsOf)
         {
-            return _versionOpen is { } number ? VersionMenu(versionsOf, number) : VersionsMenu(versionsOf);
+            return _versionOpen is { } number ? VersionMenu(versionsOf, number) : VersionsMenu(versionsOf, snap);
         }
 
         if (_chartsList)
@@ -761,6 +761,9 @@ public partial class Main
             case UiKind.Scroll when _phase == Phase.Setlist:
                 _setTop = Math.Clamp(_setTop + e.Dir, 0, Math.Max(0, _filtered.Count - SetlistVisible));
                 _setIndex = Math.Clamp(_setIndex, _setTop, Math.Min(_filtered.Count - 1, _setTop + SetlistVisible - 1));
+                break;
+            case UiKind.Scroll when _phase != Phase.Part:
+                Nav(e.Dir); // menus (Settings, STUDIO, results…): the wheel moves the selection, and long lists follow it
                 break;
             case UiKind.Back:
                 Back();
