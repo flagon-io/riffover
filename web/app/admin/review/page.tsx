@@ -4,9 +4,10 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Notice, Spinner } from "@/components/forms";
+import { Notice } from "@/components/forms";
 import { Attribution, FileList, formatDuration } from "@/components/discover/Attribution";
 import ReviewActions from "@/components/discover/ReviewActions";
+import ReviewQueueSkeleton from "@/components/discover/ReviewQueueSkeleton";
 import { Eyebrow } from "@/components/ui";
 import { getCurrentUser, isActiveAdmin } from "@/lib/server/session";
 import { listPending } from "@/lib/server/submissions";
@@ -19,8 +20,9 @@ export default function ReviewPage() {
       <div className="relative mx-auto max-w-4xl">
         <Eyebrow className="text-amber">Admin</Eyebrow>
         <h1 className="mt-4 font-display text-5xl uppercase leading-[0.95] sm:text-6xl">Review queue</h1>
-        <div className="mt-8">
-          <Suspense fallback={<Spinner />}>
+        {/* The queue can be one line or many cards: holding most of a screen keeps the footer out of view while it loads. */}
+        <div className="mt-8 min-h-[70svh]">
+          <Suspense fallback={<ReviewQueueSkeleton />}>
             <Queue />
           </Suspense>
         </div>

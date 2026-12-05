@@ -87,7 +87,3 @@ export function CardPage({ eyebrow, title, intro, children, wide = false }: { ey
     </section>
   );
 }
-
-export function Spinner({ label = "Loading…" }: { label?: string }) {
-  return <p className="animate-pulse text-sm text-white/50">{label}</p>;
-}

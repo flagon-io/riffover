@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { PASSWORD_HINT, PASSWORD_MAX, passwordOk, USERNAME_HINT, USERNAME_MAX, usernameProblem } from "@/lib/account-rules";
 import { authClient, authError } from "@/lib/auth-client";
+import { SkeletonBlock } from "@/components/skeleton";
 import { Field, Input, Notice, SubmitButton } from "../forms";
 
 export type AccountUser = {
@@ -273,7 +274,7 @@ function TwoFactor({ enabled, isAdmin }: { enabled: boolean; isAdmin: boolean })
         </ol>
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL made in the browser */}
-          {qr ? <img src={qr} alt="QR code for your authenticator app" width={220} height={220} className="rounded-lg" /> : <div className="size-[220px] animate-pulse rounded-lg bg-white/10" />}
+          {qr ? <img src={qr} alt="QR code for your authenticator app" width={220} height={220} className="rounded-lg" /> : <SkeletonBlock className="size-[220px] shrink-0" />}
           <div className="min-w-0 text-sm text-white/60">
             <p>Can&apos;t scan? Enter this key instead:</p>
             <p className="mt-2 break-all font-mono text-white">{secret}</p>

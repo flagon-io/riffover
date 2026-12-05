@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Loading, SkeletonLine } from "@/components/skeleton";
 import DocEnhancer from "@/components/docs/DocEnhancer";
 import DocKeys from "@/components/docs/DocKeys";
 import DocToc from "@/components/docs/DocToc";
@@ -31,14 +32,17 @@ export default function DocPage({ params }: { params: Promise<{ slug: string }> 
   );
 }
 
+/** The doc's header while it loads, at its real line heights. Every doc is taller than a screen, so it holds a screen: the footer stays out of view. */
 function DocFallback() {
   return (
-    <div aria-hidden="true" className="max-w-[46rem] animate-pulse py-10 sm:py-14">
-      <div className="h-3 w-20 bg-amber/40" />
-      <div className="mt-4 h-12 w-3/4 bg-white/10" />
-      <div className="mt-6 h-5 w-full bg-white/5" />
-      <div className="mt-2 h-5 w-2/3 bg-white/5" />
-    </div>
+    <Loading className="min-h-screen max-w-[46rem] py-10 sm:py-14" label="Loading the doc…">
+      <SkeletonLine className="font-mono text-[11px] tracking-[0.24em]" width="6rem" />
+      <SkeletonLine className="mt-2 font-display text-4xl leading-[1.02] sm:text-5xl" width="75%" />
+      <div className="mt-4 border-b border-white/10 pb-8 text-lg leading-relaxed">
+        <SkeletonLine width="100%" />
+        <SkeletonLine width="66%" />
+      </div>
+    </Loading>
   );
 }
 

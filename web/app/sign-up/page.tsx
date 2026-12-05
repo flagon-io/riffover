@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { SignUpForm } from "@/components/account/AuthForms";
-import { CardPage, Spinner } from "@/components/forms";
+import { SignUpSkeleton } from "@/components/account/AuthFormSkeletons";
+import { CardPage } from "@/components/forms";
 import { countryOptions, isCountryCode } from "@/lib/account-rules";
 
 export const metadata: Metadata = { title: "Create an account", robots: { index: false } };
@@ -14,7 +15,7 @@ export default function SignUp() {
       title="Create an account"
       intro={<p>You don&apos;t need an account to play. It&apos;s for sharing songs and charts on Discover.</p>}
     >
-      <Suspense fallback={<Spinner />}>
+      <Suspense fallback={<SignUpSkeleton />}>
         <Form />
       </Suspense>
     </CardPage>

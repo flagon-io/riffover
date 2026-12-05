@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import AccountSettings from "@/components/account/AccountSettings";
-import { Spinner } from "@/components/forms";
+import AccountSkeleton from "@/components/account/AccountSkeleton";
 import StatusBadge from "@/components/discover/StatusBadge";
 import { Eyebrow } from "@/components/ui";
 import { emailEnabled } from "@/lib/server/email";
@@ -22,7 +22,7 @@ export default function AccountPage() {
         <Eyebrow className="text-amber">Riffover account</Eyebrow>
         <h1 className="mt-4 font-display text-5xl uppercase leading-[0.95] sm:text-6xl">Your account</h1>
         <div className="mt-8">
-          <Suspense fallback={<Spinner />}>
+          <Suspense fallback={<AccountSkeleton />}>
             <Account />
           </Suspense>
         </div>
