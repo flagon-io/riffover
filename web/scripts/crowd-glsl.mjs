@@ -1,6 +1,6 @@
-// Writes components/stage/crowd-glsl.ts from the game's crowd and band shader includes, so the
-// website's crowd and band move exactly like the game's. Run after changing any of
-// game/assets/shaders/{crowd_rig,band_rig,figure_legs,crowd_light}.gdshaderinc:
+// Writes components/stage/crowd-glsl.ts from the game's crowd, band and gem shader includes, so the
+// website's crowd and band move exactly like the game's and its gems are the same plastic. Run after changing any of
+// game/assets/shaders/{crowd_rig,band_rig,figure_legs,crowd_light,gem_surface}.gdshaderinc:
 //   node scripts/crowd-glsl.mjs
 // tests/crowd.test.ts fails while the two are out of step.
 import { writeFileSync } from "node:fs";

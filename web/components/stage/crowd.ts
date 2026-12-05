@@ -308,7 +308,8 @@ export class Mesh {
     this.slot = slot;
     this.part = part ?? ALWAYS;
     this.rig = rig;
-    this.forearm = forearm ? 1 : 0;
+    // 255: read normalized as 1.0, like the game's COLOR.a (the shader bends the forearm when it's over 0.5).
+    this.forearm = forearm ? 255 : 0;
     this.deformFn = deform;
     return this;
   }

@@ -74,7 +74,6 @@ bool crowd_rig(inout vec3 v, inout vec3 n, vec4 attr, vec2 deform, vec4 custom, 
 	float half_beat = sin(PI_ * ph * 0.5);
 	// The head and arms follow the body a little late (overlapping action).
 	float head_dip = bounce_dip(fract(bp - 0.07));
-	float punch = pow(max(0.0, cos(2.0 * PI_ * (fract(bp) - 0.12))), 3.0) * want; // a fist pumped just after the downbeat
 
 	// Hidden parts, and the phone only while filming.
 	bool hidden = part != 255u && (((mask >> part) & 1u) == 0u || (part == 12u && phone_w < 0.5));
@@ -88,7 +87,8 @@ bool crowd_rig(inout vec3 v, inout vec3 n, vec4 attr, vec2 deform, vec4 custom, 
 
 	if (rig == 1u) {
 		// Nods toward the stage on the beat (everyone but the jumpers).
-		float nod = head_dip * (move != 0u ? 0.16 * (0.3 + want) : 0.07 * want);
+		uint nod_style = ((cz >> 6u) * 2654435761u) >> 30u;
+		float nod = head_dip * (move != 0u ? 0.16 * (0.3 + want) : 0.07 * want) * (nod_style == 3u ? 1.8 : 1.0);
 		mat3 r = rot_x(-nod);
 		v = r * v + NECK;
 		n = r * n;
@@ -96,19 +96,59 @@ bool crowd_rig(inout vec3 v, inout vec3 n, vec4 attr, vec2 deform, vec4 custom, 
 		float side = rig == 2u ? -1.0 : 1.0;
 		// Raised arms stay inside this person's slot: the narrower the gap, the straighter up.
 		float spread = asin(clamp((HALF_W + room * 0.5 / sx - sw * SHOULDER_K - 0.045) / 0.575, 0.0, 1.0));
-		float out_a = min(0.42 + punch * 0.12, spread);
-		// Arms go up through the front (shoulder flexion), never out to the side into a neighbour.
-		float rz = side * mix(0.1, out_a, up_w);
-		float rx = (PI_ - punch * 0.25) * up_w; // fists pump forward on the beat
-		// The elbow folds on the way up, so a rising fist stays close (nobody reaches into the row ahead).
-		float bend = mix(0.28, -0.45, up_w) + sin(PI_ * up_w) * 1.8;
+		// Each person has a style for when their arms are up (the hash of their timing bits):
+		// 0 both hands up, waving left and right; 1 clapping overhead; 2 one bent-arm fist pump;
+		// 3 hands down, nodding harder instead.
+		uint style = ((cz >> 6u) * 2654435761u) >> 30u;
+		float own = float((cz >> 11u) & 15u) / 16.0; // their own phase for the wave
+		float w = style == 3u ? 0.0 : up_w;
+		if (style == 2u && rig == 2u) {
+			w = 0.0; // the fist pump is the right hand only
+		}
+		// Rest: hanging, a little out, the elbow soft.
+		float rx = 0.0;
+		float rz = side * 0.1;
+		float bend = 0.28;
+		float fold = 0.0; // the forearm folding in toward the head, across the body's plane
+		if (style == 2u) {
+			// A short pump with the elbow bent: upper arm up and a little forward, forearm upright,
+			// the fist punching up and down with the beat. Never a locked-out arm.
+			float pump = pow(max(0.0, cos(2.0 * PI_ * (fract(bp) - 0.1))), 3.0);
+			rx = 2.2 + 0.16 * pump;
+			rz = side * min(0.25, spread);
+			bend = 0.98 - 0.06 * pump;
+		} else {
+			// Both arms up through the front, past vertical (a touch back, never forward), out in a V
+			// as far as the slot allows, elbows bent so the hands lean in over the head.
+			rx = PI_ + 0.06;
+			float lean = 0.0;
+			if (style == 0u) {
+				// Waving: both arms lean left, then right, one sway every two beats.
+				lean = sin(PI_ * (ph + own * 2.0)) * 0.32;
+				fold = 0.42;
+			} else {
+				// Clapping: the forearms swing in until the hands meet over the head, on the beat.
+				float clap = pow(max(0.0, cos(2.0 * PI_ * (fract(bp) - 0.05))), 4.0);
+				fold = mix(0.6, 1.35, clap);
+			}
+			float out_v = min(0.28, spread);
+			rz = clamp(side * out_v + lean, side > 0.0 ? -0.35 : -spread, side > 0.0 ? spread : 0.35);
+			bend = 0.0;
+		}
+		// Blend from rest. On the way up the elbow folds hard, so the arm never passes through a
+		// straight arm reaching forward; it curls up close to the body instead.
+		rx = rx * w;
+		rz = mix(side * 0.1, rz, w);
+		bend = mix(0.28, bend, w) + sin(PI_ * w) * 1.9;
+		fold = -side * fold * w;
 		if (rig == 3u) {
 			rz = mix(rz, 0.12, phone_w);
-			rx = mix(0.0, 0.55, phone_w);
+			rx = mix(rx, 0.55, phone_w);
 			bend = mix(bend, 2.35, phone_w);
+			fold = mix(fold, 0.0, phone_w);
 		}
 		if (forearm) {
-			mat3 b = rot_x(bend);
+			mat3 b = rot_x(bend) * rot_z(fold);
 			v = b * (v - vec3(0.0, ELBOW_Y, 0.0)) + vec3(0.0, ELBOW_Y, 0.0);
 			n = b * n;
 		}

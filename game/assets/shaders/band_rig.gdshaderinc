@@ -30,7 +30,9 @@ const vec4 DRUM_UP = vec4(0.302, 0.502, 1.884, 0.478);
 const vec4 CRASH = vec4(0.615, 0.506, 1.347, 0.260);
 const vec4 MIC = vec4(1.058, -0.033, 1.966, 0.708);
 const vec4 HANG = vec4(0.0, 0.1, 0.28, 0.0);
-const vec4 FIST_UP = vec4(2.85, 0.15, 0.35, 0.0);
+// A fist up with the elbow bent: upper arm up and a little forward, forearm upright. Never a
+// straight arm reaching forward.
+const vec4 FIST_UP = vec4(2.2, 0.3, 1.0, 0.0);
 
 mat3 rot_x(float a) { float c = cos(a), s = sin(a); return mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, c, s), vec3(0.0, -s, c)); }
 mat3 rot_y(float a) { float c = cos(a), s = sin(a); return mat3(vec3(c, 0.0, -s), vec3(0.0, 1.0, 0.0), vec3(s, 0.0, c)); }
@@ -117,10 +119,10 @@ bool band_rig(inout vec3 v, inout vec3 n, vec4 attr, vec2 deform, vec4 custom, o
 			}
 		} else {
 			if (left) {
-				// A fist up with the room, pumping on the beat; straight up on a big moment.
+				// A fist up with the room: short bent-elbow pumps on the beat, higher on a big moment.
 				float up = max(smoothstep(0.55, 0.8, e) * a, hype);
-				float punch = max(0.0, sin(2.0 * PI_ * beat)) * up;
-				pose = mix(vec4(0.15, 0.15, 0.5, 0.0), FIST_UP - vec4(punch * 0.3, 0.0, 0.0, 0.0), up);
+				float punch = pow(max(0.0, cos(2.0 * PI_ * (beat - 0.1))), 3.0) * up;
+				pose = mix(vec4(0.15, 0.15, 0.5, 0.0), FIST_UP + vec4(0.16 * punch + 0.25 * hype, 0.0, -0.06 * punch - 0.2 * hype, 0.0), up);
 				pose = mirror_pose(pose);
 			} else {
 				pose = MIC;

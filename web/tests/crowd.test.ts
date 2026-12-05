@@ -63,3 +63,13 @@ describe("crowd shaders", () => {
     expect(current).toBe(crowdGlslSource());
   });
 });
+
+describe("the crowd's forearms", () => {
+  it("are flagged so the shader bends them (read normalized, like the game's COLOR.a)", async () => {
+    const { buildFigure } = await import("@/components/stage/crowd");
+    const fig = buildFigure();
+    const flags = new Set<number>();
+    for (let i = 3; i < fig.attrs.length; i += 4) flags.add(fig.attrs[i]);
+    expect([...flags].sort((a, b) => a - b)).toEqual([0, 255]);
+  });
+});
