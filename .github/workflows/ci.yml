@@ -44,3 +44,43 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  a11y:
+    name: Website accessibility (axe, WCAG 2.2 AA)
+    runs-on: ubuntu-latest
+    # Not required yet: it reports what's still failing while the existing violations are fixed.
+    # Remove this line once the job is green, so new violations fail CI.
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: web
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: riffover
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/riffover
+      BETTER_AUTH_SECRET: ci-a11y-secret-ci-a11y-secret-0123456789
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Builds and runs the database migrations against the service, like production.
+      - run: npm run build
+      - run: npm run test:a11y
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a11y-report
+          path: web/playwright-report
+          retention-days: 14

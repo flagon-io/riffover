@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "node node_modules/typescript-native/bin/tsc --noEmit",
     "test": "vitest run",
+    "test:a11y": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
     "admin:grant": "node scripts/grant-admin.mjs"
@@ -28,8 +29,8 @@
     "drizzle-orm": "0.45.4",
     "github-slugger": "2.0.0",
     "hast-util-to-string": "3.0.1",
-    "mermaid": "12.4.1",
     "lucide-react": "1.88.0",
+    "mermaid": "12.4.1",
     "next": "16.5.0",
     "pg": "8.23.1",
     "postprocessing": "6.39.6",
@@ -52,6 +53,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/turbopack": "4.3.5",
     "@types/hast": "3.0.5",
     "@types/node": "26.6.11",
