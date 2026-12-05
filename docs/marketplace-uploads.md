@@ -1,6 +1,6 @@
-# Accounts and marketplace uploads (website)
+# Accounts, Discover listings and uploads (website)
 
-The website (`web/`) has accounts and a community marketplace: signed-in players upload a song package with its attribution, an admin reviews it, and approved packages are listed at `/marketplace`. The game client doesn't read these listings yet.
+The website (`web/`) has accounts and **Discover** (`/discover`, formerly `/marketplace`, which redirects permanently): Riffover's official listings. It lists the game's free catalog (`catalog/v1/catalog.json`, fetched on the server and cached for about ten minutes; if it can't be read, community uploads still list) next to approved community uploads. Signed-in players share a song or chart with its attribution, an admin reviews it, and approved packages are listed. Every listing has a public, indexable page with a share card, and an **Open in Riffover** button that opens it in the game.
 
 ## Pieces
 
@@ -11,10 +11,11 @@ The website (`web/`) has accounts and a community marketplace: signed-in players
 | `web/lib/server/db/` | Drizzle schema; migrations in `web/drizzle/` |
 | `web/lib/server/storage.ts` | S3-compatible storage (R2) with presigned URLs; a filesystem driver for development |
 | `web/lib/server/email.ts` | Pluggable email sender: Resend, the dev console, or none |
-| `web/lib/marketplace/` | What a package is (`package.ts`) and the byte-level checks (`validate.ts`) |
+| `web/lib/discover/` | What a package is (`package.ts`), the byte-level checks (`validate.ts`), catalog.json parsing (`catalog.ts`), listings and deep links (`listings.ts`), chart stats (`chart-stats.ts`), the filter config (`filters.ts`) and the source-protocol mapping (`source-song.ts`) |
+| `web/lib/server/catalog.ts` | Loading the catalog and approved uploads as listings |
 | `web/lib/server/submissions.ts` | Upload, finalize, list and review |
 
-Pages: `/sign-up`, `/sign-in`, `/sign-in/two-factor`, `/forgot-password`, `/reset-password`, `/account`, `/marketplace`, `/marketplace/upload`, `/marketplace/<id>`, `/admin/review`, `/content-policy`, `/terms` and `/privacy` (both drafts pending legal review).
+Pages: `/sign-up`, `/sign-in`, `/sign-in/two-factor`, `/forgot-password`, `/reset-password`, `/account`, `/discover`, `/discover/songs/<catalog id>`, `/discover/<submission id>`, `/discover/upload`, `/admin/review`, `/content-policy`, `/terms` and `/privacy` (both drafts pending legal review).
 
 ## Upload flow
 
@@ -22,9 +23,23 @@ Pages: `/sign-up`, `/sign-in`, `/sign-in/two-factor`, `/forgot-password`, `/rese
 2. The browser PUTs each file straight to the bucket.
 3. `POST /uploads/<id>/finalize`: the server reads every file back, checks its size, type and contents (MIDI parses with notes in the Frets on Fire layout, or the chart JSON matches `docs/chart-format.md`; audio is a single Ogg Vorbis stream with valid page checksums; covers are real PNG/JPEG; text files are UTF-8), records each sha256, and moves the submission to `pending`. Any failure deletes the whole upload.
 4. An admin approves or rejects (with a reason the uploader sees) at `/admin/review`. Admin tools need the `admin` role and two-factor auth turned on.
-5. Approved packages show on `/marketplace` with full credits. Downloads go through `/marketplace/<id>/files/<role>`, which redirects to a presigned GET URL valid for 5 minutes. Pending and rejected files are visible only to their uploader and admins.
+5. Approved packages show on `/discover` with full credits. Downloads go through `/discover/<id>/files/<role>`, which redirects to a presigned GET URL valid for 5 minutes. Pending and rejected files are visible only to their uploader and admins.
 
-Audio is only accepted under CC0, CC BY, CC BY-SA or MIT, with a license file and a checkbox confirming the uploader may share it under that license. "Chart only, no audio" uploads can't include audio.
+### Copyright first
+
+The upload page opens with the rules before the form: charts (notes and timing, no audio) are welcome for any song, including commercial ones and charts generated with LEARN; audio is only accepted when it's the uploader's own work or released under CC0, CC BY, CC BY-SA or MIT (public domain as CC0), never ripped audio or tracks from commercial releases. It links the [content policy](https://www.riffover.com/content-policy) and the takedown address, and notes that artist verification (letting artists upload their own recordings) is planned, without a date.
+
+The form has three required checkboxes, unticked by default, and Submit stays off until each is ticked: the uploader owns what they upload or it's licensed for redistribution; the license picked is accurate; infringing uploads are removed and repeat infringers lose upload access. An upload with audio needs a fourth (the audio is their own or openly licensed and not from a commercial release), plus a license file. Short reminders sit next to the license picker and the audio fields. The server enforces the same (`uploadRequestSchema`) and records each confirmation on the submission. The uploader also says whether the chart was made by hand or generated by Riffover's LEARN; generated charts are listed as "Generated by Riffover". "Chart only, no audio" uploads can't include audio. The review page and the rejection reasons put copyright first.
+
+## Listings and Open in Riffover
+
+- `/discover` lists everything, newest first. One filter config (`lib/discover/filters.ts`: key, label, single/multi/range, options, URL parameter, predicate) drives the type switch (All / Songs / Charts), the filter panel (type, instrument, difficulty, license, chart origin, listed in, length, tempo), the removable chips and the URL (`?type=song&inst=guitar&diff=expert&license=cc&origin=authored&len=mid&bpm=fast&sort=title&view=list&page=2`). Difficulties, note counts and tempo come from reading each chart once (cached by its sha256).
+- Listing pages: `/discover/songs/<catalog id>` and `/discover/<submission id>` (approved only; pending and rejected pages are visible to their uploader and admins, and never indexed). Each has an Open Graph image, and both kinds are in the sitemap.
+- Creative Commons, CC0 and public-domain listings say "Creative Commons: free to download and keep" (or public domain), linked to the license. This comes from the license id only.
+- **Open in Riffover** links are `riffover://song/<catalog id>` and `riffover://community/<submission id>`. Chart-only uploads get no link yet (the game installs songs with audio). Next to it, **Get Riffover** goes to `/download`, with a note on what to do if nothing happens.
+- Entry routes, for the game: `GET /discover/<submission id>/entry` answers an approved upload with a chart and backing track as a [source-protocol](search-protocol.md) Song, with absolute, short-lived signed file URLs and `cache-control: private, no-store`; anything else is a 404. `GET /discover/songs/<catalog id>/entry` answers a catalog song the same way, with its public content.riffover.com URLs (503 while the catalog can't be read).
+
+Differences from the protocol's Song as written: charts may be up to 2 MB (uploads allow 2 MB, the protocol says 1 MB); `license` carries an extra `name`; `chartOrigin` on uploads is what the uploader said, not something the site can check.
 
 ## Configuration
 
@@ -52,6 +67,7 @@ The bucket stays private. Its CORS rules must allow `PUT`, `GET` and `HEAD` from
 
 ## Not done yet
 
+- Opening chart-only uploads from a link, and listing uploads in the game's own Discover tabs.
 - Publishing approved songs into the game's `catalog/v1/catalog.json`. The catalog is built by `tools/catalog/publish.py` from `songs.json`, which would overwrite entries a website action added, and its files live in another bucket. A reviewer can copy an approved package (files and sha256s are on its page) into `songs.json` and publish as usual.
 - Sending email: no provider is configured. Set `RESEND_API_KEY` and `EMAIL_FROM` (or add another sender in `email.ts`).
 - Bot protection on sign-up: `lib/server/challenge.ts` and `components/account/ChallengeSlot.tsx` are the hooks for a challenge widget.

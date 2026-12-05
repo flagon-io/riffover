@@ -54,7 +54,7 @@ All times are **song time in seconds**, meaning the music app's playback positio
     },
     "createdAt": "2026-12-04T18:20:00Z",
     "author": null,              // display name of whoever made or shared it; null for your own
-    "listingId": null,           // marketplace listing, once charts can be shared
+    "listingId": null,           // Discover listing, once charts can be shared
     "importedFrom": null         // imported charts: the song folder or .sng it came from
   }
 }
