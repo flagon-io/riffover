@@ -54,7 +54,7 @@ All times are **song time in seconds**, meaning the music app's playback positio
 
 ### Version 1
 
-Version 1 files (from `tools/learn/learn.py`, and the C# charter's raw output) have guitar only, under `"difficulties"`, a free-text `"generator"` string, and no `provenance`. They still load: `Chart.Parse` copies `difficulties` into `parts.guitar`. The setlist marks them as old charts and offers a re-learn.
+Version 1 files (the C# charter's raw output, and charts from the retired Python prototype) have guitar only, under `"difficulties"`, a free-text `"generator"` string, and no `provenance`. They still load: `Chart.Parse` copies `difficulties` into `parts.guitar`. The setlist marks them as old charts and offers a re-learn.
 
 ### Generator versions
 
@@ -80,7 +80,7 @@ The marketplace isn't built. When it is, a listing is a chart plus its provenanc
 
 ## Difficulty rules (`game/src/Charts/Learn/ChartRules.cs`)
 
-Since generator 1.2.0 the C# charter decides note placement on its own; `tools/learn/chartgen.py` is no longer kept in step. The rules are tuned against hand-made charts with [`tools/eval`](../tools/eval/README.md).
+The C# charter in `game/src/Charts/Learn/` is the only implementation. It started as a port of a Python prototype, which has been removed. Its rules are tuned against hand-made charts with [`tools/eval`](../tools/eval/README.md).
 
 | | Grid | Strength floor | Min gap | Lanes |
 | --- | --- | --- | --- | --- |

@@ -21,21 +21,6 @@
       "cwd": "${workspaceFolder}/game",
       "stopAtEntry": false,
       "console": "internalConsole"
-    },
-    {
-      "name": "Learn pass on a WAV",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/tools/learn/learn.py",
-      "args": ["--in", "${input:wavPath}", "--out", "${workspaceFolder}/out/chart.json", "--title", "Test", "--artist", "Test"],
-      "console": "integratedTerminal"
-    }
-  ],
-  "inputs": [
-    {
-      "id": "wavPath",
-      "type": "promptString",
-      "description": "Path to a WAV file to chart"
     }
   ]
 }

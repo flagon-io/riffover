@@ -186,8 +186,8 @@ public class LearnDspTests
     }
 
     /// <summary>
-    /// The JSON learn.py writes, field by field (see docs/chart-format.md), with int vs float
-    /// kept apart. Checked against live Python output in LearnComparisonTests too.
+    /// The version 1 chart JSON, field by field (see docs/chart-format.md), with int vs float
+    /// kept apart. Also pinned in Golden/*.json (ListeningGoldenTests).
     /// </summary>
     private const string ExpectedShape =
         "{version:int,title:String,artist:String,durationSec:float,bpm:float,chartStartSec:float,beats:[float]," +
@@ -203,7 +203,7 @@ public class LearnDspTests
         var chart = ChartGenerator.Generate(x, spec.SampleRate, "Tést \"Song\"", "Bänd", 43.0, 1.25);
         var json = ChartGenerator.ToJson(chart);
 
-        Assert.Equal(ExpectedShape, LearnComparisonTests.Shape(JsonDocument.Parse(json).RootElement));
+        Assert.Equal(ExpectedShape, ListeningGoldenTests.Shape(JsonDocument.Parse(json).RootElement));
         Assert.DoesNotContain(": ", json); // separators=(",", ":")
         Assert.DoesNotContain(", ", json);
         Assert.StartsWith("{\"version\":1,\"title\":\"T\\u00e9st \\\"Song\\\"\",\"artist\":\"B\\u00e4nd\",\"durationSec\":43.0,", json);

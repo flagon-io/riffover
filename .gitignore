@@ -45,7 +45,6 @@ __pycache__/
 venv/
 
 # Local test audio / generated charts (game assets in game/assets/ are fine to commit)
-tools/learn/*.wav
 /out/
 
 # OS / editors

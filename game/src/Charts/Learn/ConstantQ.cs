@@ -386,7 +386,7 @@ public sealed class ConstantQ
     }
 
     /// <summary>
-    /// learn.py's pitch heights: pitch_at(cqt, f, midi_of_bin) for each onset frame. Only the
+    /// The prototype's pitch heights: pitch_at(cqt, f, midi_of_bin) for each onset frame. Only the
     /// CQT columns those need (frame .. frame + span - 1) are computed.
     /// </summary>
     public double[] PitchesAt(double[] y, IReadOnlyList<int> onsetFrames, int span = 6, int top = 3, CancellationToken ct = default)
@@ -455,7 +455,7 @@ public sealed class ConstantQ
 
     /// <summary>
     /// Pitch height of each spectrum (NaN when silent). Method 0: magnitude-weighted MIDI note of
-    /// the top bins (learn.py). Method 1: harmonic sum, the bin whose harmonics (octave, 12th,
+    /// the top bins (the original method). Method 1: harmonic sum, the bin whose harmonics (octave, 12th,
     /// two octaves...) together are loudest, so a distorted power chord reads as its root.
     /// Method 2: the lowest bin within half the peak (a riff's root note is usually lowest).
     /// </summary>

@@ -2,12 +2,11 @@ using Riffover.Charts.Learn;
 
 namespace Riffover.Tests.Learn;
 
-/// <summary>Port of tools/learn/test_chartgen.py against the C# chart rules.</summary>
+/// <summary>Properties of the chart rules on a synthetic song.</summary>
 public class ChartRulesTests
 {
     /// <summary>
-    /// 8th-note onsets with jitter, a melody that climbs and falls, accents on beats (same recipe
-    /// as test_chartgen.synthetic_song; the random numbers differ, the properties don't).
+    /// 8th-note onsets with jitter, a melody that climbs and falls, accents on beats.
     /// </summary>
     internal static (double[] Beats, double[] Onsets, double[] Strengths, double[] Pitches) SyntheticSong(double bpm = 120, double seconds = 60, int seed = 0)
     {

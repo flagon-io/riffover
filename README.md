@@ -41,8 +41,7 @@ game/            Godot 4 (.NET / C#) game
   src/UI/        HUD and menus
   src/Update/    Build info and the dev-build updater
   src/Main*.cs   The show runner (state machine), menus, part select, marketplace, downloaded songs, HUD model
-  tests/         xUnit tests: chart loading, the learn pass (and its C# vs Python comparison), Surge, session helpers
-tools/learn/     The original Python learn pass (librosa): the reference the C# port is tested against
+  tests/         xUnit tests: chart loading, the charter (with golden listening results), Surge, session helpers
 tools/installer/ Inno Setup script for RiffoverSetup.exe
 tools/eval/      Scores the charter against hand-made charts (see tools/eval/README.md)
 tools/catalog/   The free song catalog on content.riffover.com and its publish script
@@ -58,7 +57,7 @@ docs/            Chart format and architecture notes
 | Music playing on your PC | | Any app that shows up in Windows' media controls with a song position |
 | [Godot .NET](https://godotengine.org/download) | **4.7.x** | Must be the **.NET** build. See [Godot version](#godot-version) |
 | [.NET SDK](https://dotnet.microsoft.com/download/dotnet/11.0) | 11.0 | `winget install Microsoft.DotNet.SDK.11` |
-| [Python](https://www.python.org/downloads/) | 3.15 | Optional: only for the Python reference and the comparison tests |
+| [Python](https://www.python.org/downloads/) | 3.x | Optional: only to publish the song catalog (`tools/catalog`) |
 | [VS Code](https://code.visualstudio.com/) | | Optional, but the repo is set up for it |
 
 ## Getting it running
@@ -72,13 +71,7 @@ dotnet build game/Riffover.csproj
 dotnet test game/tests/Riffover.Tests
 ```
 
-The game charts songs itself, in C# (`game/src/Charts/Learn/`), so playing needs no Python. The Python learn pass in `tools/learn/` is the reference implementation. To run the tests that compare the two, set up its venv; the tests find it on their own (or set `RIFFOVER_PYTHON` to an interpreter):
-
-```powershell
-py -3.15 -m venv tools\learn\.venv
-tools\learn\.venv\Scripts\python -m pip install -r tools\learn\requirements.txt
-tools\learn\.venv\Scripts\python -m unittest discover -s tools/learn -p "test_*.py"
-```
+The game charts songs itself, in C# (`game/src/Charts/Learn/`). That code is the one and only charter: improve it there, and measure it against hand-made charts with [`tools/eval`](tools/eval/README.md).
 
 ### 2. Open in VS Code
 
@@ -86,7 +79,7 @@ tools\learn\.venv\Scripts\python -m unittest discover -s tools/learn -p "test_*.
 code .
 ```
 
-Install the recommended extensions when prompted (C#, C# Dev Kit, godot-tools, Python).
+Install the recommended extensions when prompted (C#, C# Dev Kit, godot-tools).
 
 To launch the game from VS Code, point the `GODOT4` environment variable at your Godot .NET executable, then restart VS Code so it picks it up:
 
@@ -174,7 +167,7 @@ flowchart LR
 ```
 
 - **Media bridge:** picks one media session: the app the game is locked onto mid-song, else the app pinned in Settings, else Windows' current session, else the first playing session, else any. It flags sessions whose timeline can't be followed (no length, or a position that doesn't move) and asks Windows what each app is called (a packaged app's display name, or an exe's product name).
-- **Learn pass:** choosing LEARN rewinds the song and starts `WasapiLoopbackRecorder`, which captures only the now-playing app's process tree into memory (falling back to the whole system mix if that fails). When the song ends, `LearnRunner` hands the audio to `ChartGenerator`, a C# port of the Python learn pass: beat tracking, onset detection and contour-based lane assignment for guitar, plus `DrumCharter` (kick, snare, hi-hat, tom and cymbal hits from band-filtered energy) for drums, all four difficulties in a second or two. The chart records which charter version and game build made it, so older charts can be offered a re-learn. Nothing but the chart is written to disk.
+- **Learn pass:** choosing LEARN rewinds the song and starts `WasapiLoopbackRecorder`, which captures only the now-playing app's process tree into memory (falling back to the whole system mix if that fails). When the song ends, `LearnRunner` hands the audio to `ChartGenerator`, the charter: beat tracking, onset detection and contour-based lane assignment for guitar, plus `DrumCharter` (kick, snare, hi-hat, tom and cymbal hits from band-filtered energy) for drums, all four difficulties in a second or two. The chart records which charter version and game build made it, so older charts can be offered a re-learn. Nothing but the chart is written to disk.
 - **Play pass:** choosing PLAY pauses the app through SMTC, reads the paused position, plays the crowd and a four-beat count-in at the song's tempo, then sends play, early by the app's start delay (`PlayLatencyMs`, adjustable per app). The song clock runs before the app resumes, so notes are already scrolling during the count-in.
 - **Sync:** SMTC reports "position P as of time T", and only occasionally. `SongClock` runs a local monotonic clock and slews toward each fresh reading, snapping only on big jumps. `AudioOffsetMs` handles output latency (Bluetooth and so on).
 - **Free songs:** `SongCatalog` reads `catalog.json` from content.riffover.com (the last good copy is kept for offline use) and downloads a song's files into `user://songs/<id>/`, checking each against its listed size and SHA-256. Its `chart.mid` becomes a normal library chart (`MidiChart`). Playing it switches the media bridge to `LocalAudioBridge`, which plays the backing track and guitar stem in sync inside Godot and reports position like a music app would.
@@ -192,11 +185,7 @@ These are the parts most likely to need adjustment the first time this runs agai
 2. **Pause, skip and play work.** The app must honor `TryPauseAsync` / `TryPlayAsync`. Seek is optional: if it's unsupported or ignored, restarting falls back to Previous (and Next, if Previous went back a track).
 3. **The WinRT projection loads inside Godot.** The `.csproj` targets `net11.0-windows10.0.19041.0` on Windows. If the editor complains about `Microsoft.Windows.SDK.NET` or `WinRT.Runtime`, check that both DLLs end up in `game/.godot/mono/temp/bin/Debug/`.
 4. **Timing.** Expect to tune the audio offset with `[` `]` and the app's start delay in Settings once. The debug line shows SMTC position, clock position and the last drift correction.
-5. **Charts look right.** If chart building fails, the Godot output panel shows why. To debug the chart generator on a real song, set the dev flag `"keepRecordings": true` in `settings.json` (it isn't in the settings menu): each pass's audio is also saved to `%TEMP%\Riffover\recordings\`, and you can run the Python reference on it to compare:
-
-   ```powershell
-   tools\learn\.venv\Scripts\python tools\learn\learn.py --in path\to\song.wav --out out\chart.json
-   ```
+5. **Charts look right.** If chart building fails, the Godot output panel shows why. To debug the chart generator on a real song, set the dev flag `"keepRecordings": true` in `settings.json` (it isn't in the settings menu): each pass's audio is also saved to `%TEMP%\Riffover\recordings\`. To measure a charter change, use [`tools/eval`](tools/eval/README.md) on songs with hand-made charts.
 
 ## Godot version
 
@@ -228,8 +217,7 @@ npm run build
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
 
-- **game:** `dotnet build` and the xUnit tests on Windows. Godot's SDK restores from NuGet, so the C# compiles without the editor. The tests also run the C# learn pass and the pinned Python one on the same synthesized songs and check that they agree (tempo, beats, notes, lanes, sustains).
-- **learn:** installs librosa and runs the Python tests, including an end-to-end chart from a synthesized WAV.
+- **game:** `dotnet build` and the xUnit tests on Windows. Godot's SDK restores from NuGet, so the C# compiles without the editor. The tests chart synthesized songs and check the charter's tempo, beats and onset envelope against golden results in `game/tests/Riffover.Tests/Learn/Golden/`. CI also builds `tools/eval`.
 - **web:** `npm ci`, ESLint, then `next build`.
 
 `.github/workflows/dev-build.yml` cuts a dev build, only when started by hand (Actions → Dev build → Run workflow, or `gh workflow run dev-build.yml -f notes="what changed"`):

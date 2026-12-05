@@ -112,7 +112,7 @@ public sealed class Envelope
 
 /// <summary>
 /// A chart: notes per instrument and difficulty, the beat grid, and where it came from. Version 2
-/// (the game writes this); version 1 files from tools/learn/learn.py, and the C# charter's raw
+/// (the game writes this); version 1 files from the retired Python prototype, and the C# charter's raw
 /// output, have guitar only under "difficulties" and no provenance, and still load. See
 /// docs/chart-format.md.
 /// </summary>

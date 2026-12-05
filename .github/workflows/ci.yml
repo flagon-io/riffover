@@ -18,33 +18,13 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 11.0.x
-      # Python learn pass: the reference the C# port is compared against in the tests below.
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/learn/requirements.txt
-      - run: pip install -r tools/learn/requirements.txt
       # Godot.NET.Sdk restores from NuGet, so this compiles the game without the editor.
       - run: dotnet build game/Riffover.csproj -c Debug
-      # Engine-free logic (track keys, app names, timeline checks, the C# learn pass), compiled
-      # in by link. The learn-pass comparison must run here, not quietly skip.
+      # Engine-free logic (track keys, app names, timeline checks, the charter and its
+      # golden listening results), compiled in by link.
       - run: dotnet test game/tests/Riffover.Tests -c Debug
-        env:
-          RIFFOVER_REQUIRE_PYTHON_REFERENCE: "1"
-
-  learn:
-    name: Learn pass (Python)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.15"
-          cache: pip
-          cache-dependency-path: tools/learn/requirements.txt
-      - run: pip install -r tools/learn/requirements.txt
-      - run: python -m unittest discover -s tools/learn -p "test_*.py" -v
+      # The chart eval harness has to keep compiling against the charter it scores.
+      - run: dotnet build tools/eval -c Release
 
   web:
     name: Website (Next.js)

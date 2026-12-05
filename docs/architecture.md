@@ -102,7 +102,7 @@ Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normaliz
 
 ## Learn audio
 
-`WasapiLoopbackRecorder` captures the now-playing app's process tree (found by exe name, or by package app id for Store apps), falling back to the whole system mix. It downmixes to mono floats in memory (`MonoAccumulator` → `LearnClip`); no audio is written to disk. When the song ends, `LearnRunner` passes the clip to `ChartGenerator` (`game/src/Charts/Learn/`, an engine-free C# port of `tools/learn`, kept in agreement with it by the xUnit comparison tests) and writes the chart through a temp file and a rename, so a crash never leaves half a chart. Startup sweeps WAVs older builds left in `%TEMP%\Riffover\learn\`, `%TEMP%\Overdub\learn\` (before the rename to Riffover) and `user://recordings`.
+`WasapiLoopbackRecorder` captures the now-playing app's process tree (found by exe name, or by package app id for Store apps), falling back to the whole system mix. It downmixes to mono floats in memory (`MonoAccumulator` → `LearnClip`); no audio is written to disk. When the song ends, `LearnRunner` passes the clip to `ChartGenerator` (`game/src/Charts/Learn/`, engine-free; the only charter, tuned with `tools/eval`) and writes the chart through a temp file and a rename, so a crash never leaves half a chart. Startup sweeps WAVs older builds left in `%TEMP%\Riffover\learn\`, `%TEMP%\Overdub\learn\` (before the rename to Riffover) and `user://recordings`.
 
 `Settings.KeepRecordings` is a **dev flag**, off by default and not shown in the settings menu: set `"keepRecordings": true` in `settings.json` and each pass's audio is also saved to `%TEMP%\Riffover\recordings\`, for debugging the chart generator.
 

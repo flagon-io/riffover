@@ -23,7 +23,7 @@ public sealed record LearnResult(bool Ok, string Message);
 
 /// <summary>
 /// Turns the learn pass's in-memory audio into a chart with the C# generator
-/// (<see cref="ChartGenerator"/>, a port of tools/learn) and writes it atomically, so a crash
+/// (<see cref="ChartGenerator"/>) and writes it atomically, so a crash
 /// mid-write never leaves a half-written chart in the setlist. Runs on a worker thread; analysis
 /// happens after the song finishes and takes a second or two.
 /// </summary>
@@ -41,7 +41,7 @@ public static class LearnRunner
             var watch = Stopwatch.StartNew();
             var chart = ChartGenerator.Generate(
                 req.Audio.Samples, req.Audio.SampleRate, req.Title, req.Artist, req.DurationSec, req.StartOffsetSec);
-            // The charter writes the version 1 shape (kept identical to tools/learn for testing);
+            // The charter writes the version 1 shape (the original prototype's format);
             // the library stores version 2, with guitar parts and where the chart came from.
             var saved = Chart.Parse(ChartGenerator.ToJson(chart))!;
             saved.Generator = null;

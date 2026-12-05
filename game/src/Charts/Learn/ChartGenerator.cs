@@ -18,7 +18,7 @@ public sealed class ChartJsonEnvelope
     public int[] Data { get; set; } = Array.Empty<int>();
 }
 
-/// <summary>A generated chart, field for field what tools/learn/learn.py writes (docs/chart-format.md).</summary>
+/// <summary>A generated chart in the version 1 chart format (docs/chart-format.md).</summary>
 public sealed class ChartJson
 {
     public int Version { get; set; } = 1;
@@ -37,7 +37,7 @@ public sealed class ChartJson
 
     /// <summary>
     /// Drum notes per difficulty (lane 0 kick, 1-4 pads; see <see cref="DrumCharter"/>). Not part
-    /// of <see cref="ChartGenerator.ToJson"/>, which stays identical to tools/learn; the game
+    /// of <see cref="ChartGenerator.ToJson"/>, which keeps the version 1 shape; the game
     /// stores them under "parts.drums".
     /// </summary>
     public Dictionary<string, List<ChartJsonNote>> Drums { get; set; } = new();
@@ -67,10 +67,11 @@ public sealed class LearnAnalysis
 }
 
 /// <summary>
-/// C# port of the Python learn pass (tools/learn/learn.py + chartgen.py): song audio in memory
-/// -> chart. Engine-free (no Godot / WinRT / NAudio) so it can be unit tested and scored by
-/// tools/eval. The listening half is still checked against the Python reference (tempo, beats,
-/// envelope); note placement is this code's own and is tuned against hand-made charts.
+/// The charter: song audio in memory -> chart. Engine-free (no Godot / WinRT / NAudio) so it can
+/// be unit tested and scored by tools/eval, and the single source of truth for how Riffover
+/// learns a song. It began as a port of a Python/librosa prototype (since removed), which is why
+/// some DSP mirrors librosa; its listening results are pinned by golden tests and its charts are
+/// tuned against hand-made ones with tools/eval.
 /// </summary>
 public static class ChartGenerator
 {
@@ -340,7 +341,7 @@ public static class ChartGenerator
     }
 
     /// <summary>
-    /// Compact JSON exactly as learn.py writes it (json.dumps, separators=(",", ":")): same key
+    /// Compact JSON in the version 1 layout (as the prototype's json.dumps wrote it): fixed key
     /// order, Python float formatting, ASCII-escaped strings. Loads with Riffover.Charts.Chart.
     /// </summary>
     public static string ToJson(ChartJson chart)

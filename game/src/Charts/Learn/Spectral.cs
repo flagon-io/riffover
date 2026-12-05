@@ -6,7 +6,7 @@ namespace Riffover.Charts.Learn;
 
 /// <summary>
 /// STFT front end, Slaney mel filterbank, power_to_db, spectral-flux onset strength and
-/// librosa's greedy peak picker, ported from librosa 1.0.1 (see learn.py for the call sites).
+/// librosa's greedy peak picker, ported from librosa 1.0.1.
 /// </summary>
 public static class Spectral
 {

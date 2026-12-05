@@ -5,10 +5,9 @@ using System.Linq;
 namespace Riffover.Charts.Learn;
 
 /// <summary>
-/// Detected musical events -> a playable five-lane chart. Started as a port of
-/// tools/learn/chartgen.py; since generator 1.2.0 this is the source of truth for note placement,
-/// tuned against hand-made charts with tools/eval (tempo correction, onset latency, beat-relative
-/// gaps, layered difficulties). The Python charter no longer has to match it.
+/// Detected musical events -> a playable five-lane chart: tempo correction, onset latency,
+/// beat-relative gaps, layered difficulties, repeated riffs, holds and chords, all tuned against
+/// hand-made charts with tools/eval.
 /// </summary>
 public static class ChartRules
 {
