@@ -139,6 +139,13 @@ public partial class Main
             return;
         }
 
+        if (link.Kind == DeepLinkKind.AddSource)
+        {
+            _pendingLink = null;
+            OpenAddSourceLink(link.Id);
+            return;
+        }
+
         if (link.Kind == DeepLinkKind.Song)
         {
             var song = _catalog.AllSongs().FirstOrDefault(s => s.Id == link.Id);
@@ -190,7 +197,7 @@ public partial class Main
         }
         else
         {
-            MarketSetTab(MarketFree);
+            MarketSetTab(TabCatalog);
             MarketSetQuery("");
         }
 
@@ -300,6 +307,12 @@ public partial class Main
     /// <summary>Fresh signed URLs for a community song whose download starts a while after it was opened.</summary>
     private Task<CatalogSong> RefetchCommunityAsync(CatalogSong song, CancellationToken token)
     {
+        if (!song.Id.StartsWith(DeepLink.CommunityPrefix, StringComparison.Ordinal) || song.Files.Values.Any(f => f.Url?.Contains("/files/", StringComparison.Ordinal) == true))
+        {
+            // Songs from Discover's sources: their links don't expire (Riffover's own source links a redirect that signs on each use).
+            return Task.FromResult(song);
+        }
+
         var id = song.Id[DeepLink.CommunityPrefix.Length..];
         return DeepLink.TryParse($"{DeepLink.Scheme}://community/{id}", out var link)
             ? FetchCommunitySongAsync(link, token)

@@ -162,10 +162,12 @@ public partial class Main
             Phase.Part => _partStep == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
-            Phase.Market when _marketTab == MarketFree => guitar
+            Phase.Market when OnCatalogTab => guitar
                 ? "Strum ▲▼ choose · Green download / play · Yellow/Blue tab · Start switch chart · Select delete · Red back"
                 : "↑↓ choose · ◀ ▶ tab · Enter download / play · F5 switch chart · Del delete · type to search · Esc back",
-            Phase.Market => guitar ? "Strum ▲▼ choose · Yellow/Blue tab · Red back" : "↑↓ choose · ◀ ▶ tab · type to search · Esc back",
+            Phase.Market => guitar
+                ? "Strum ▲▼ choose · Green get / play · Yellow/Blue row · Orange filter · Start switch source · Select delete · Red back"
+                : "↑↓ choose · ◀ ▶ row · Enter get / play · Tab filter · F5 switch source · Del delete · type to search · Esc back",
             Phase.Settings => guitar ? "Strum ▲▼ choose · Yellow/Blue change · Red back" : "↑↓ choose · ◀ ▶ change · Esc back",
             Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
             Phase.Results => "↑↓ choose · Enter select · Esc menu",
@@ -218,12 +220,12 @@ public partial class Main
             Phase.Part => guitar
                 ? new[] { P("strum", "Difficulty"), P("green", "Start"), P("red", "Instrument") }
                 : new[] { P("↑↓", "Difficulty"), P("Enter", "Start"), P("Esc", "Instrument") },
-            Phase.Market when _marketTab == MarketFree => guitar
+            Phase.Market when OnCatalogTab => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("green", "Get / Play"), P("start", "Switch chart"), P("select", "Delete"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("Del", "Delete"), P("Esc", "Back") },
             Phase.Market => guitar
-                ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("red", "Back") }
-                : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Esc", "Back") },
+                ? new[] { P("strum", "Choose"), P("yellow/blue", "Row"), P("green", "Get / Play"), P("orange", $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}"), P("start", "Source"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Row"), P("Enter", "Get / Play"), P("Tab", $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}"), P("F5", "Source"), P("Esc", "Back") },
             Phase.Settings => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },

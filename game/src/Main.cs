@@ -189,6 +189,7 @@ public partial class Main : Node
         system.PinnedAppId = _settings.PinnedPlayerAppId;
         system.Start();
         InitCatalog(system);
+        InitDiscover();
         InitImport();
         _bridge = _switch; // the music app, or the game's own player for downloaded songs
         _recorder = AudioRecorderFactory.Create();
@@ -257,6 +258,7 @@ public partial class Main : Node
         _extras?.Dispose();
         _updater?.Dispose();
         _catalog?.Dispose();
+        DisposeDiscover();
         DisposeDeepLinks();
         _recorder?.Dispose();
         _bridge?.Dispose();
@@ -526,6 +528,7 @@ public partial class Main : Node
         TickImport();
         TickDeepLinks();
         var snap = _bridge.Current;
+        TickDiscover(snap);
         if (_libraryDirty && IsMenuPhase)
         {
             RefreshLibrary();
@@ -540,7 +543,7 @@ public partial class Main : Node
         if (TickShot())
         {
             DriveStage(now);
-            UpdateHud(snap);
+            UpdateHud(_shot == "menu-getchart" ? _songSnap : snap);
             return;
         }
 

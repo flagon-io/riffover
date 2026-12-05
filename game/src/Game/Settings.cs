@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
 using Riffover.Charts;
+using Riffover.Discover;
 
 namespace Riffover.Game;
 
@@ -152,6 +153,12 @@ public sealed class Settings
 
     public GuitarBindings Guitar { get; set; } = new();
 
+    /// <summary>
+    /// Discover's sources (Settings → SOURCES): Riffover's own, preinstalled (it can be turned off, and is
+    /// always restorable), plus any the player added. Cleaned up on load by <see cref="SourceList.Sanitize"/>.
+    /// </summary>
+    public List<SourceConfig> Sources { get; set; } = SourceList.Defaults();
+
     public Leniency Leniency { get; set; } = Leniency.Standard;
 
     /// <summary>
@@ -186,7 +193,9 @@ public sealed class Settings
         {
             if (File.Exists(FilePath))
             {
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
+                var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
+                loaded.Sources = SourceList.Sanitize(loaded.Sources);
+                return loaded;
             }
         }
         catch (Exception ex)

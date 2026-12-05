@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 namespace Riffover.UI;
@@ -328,7 +329,7 @@ public partial class Hud
             title.Text = r.Title;
             title.Active = on;
             title.Label.AddThemeColorOverride("font_color", on ? ink : Colors.White);
-            sub.Text = $"{r.Artist}  ·  {r.ByLine}";
+            sub.Text = string.Join("  ·  ", new[] { r.Artist, r.ByLine }.Where(x => x.Length > 0));
             sub.AddThemeColorOverride("font_color", on ? new Color(ink, 0.72f) : Brand.Dim);
             tags.Text = string.Join("  ·  ", r.Parts);
             tags.AddThemeColorOverride("font_color", on ? new Color(ink, 0.6f) : Brand.Faint);

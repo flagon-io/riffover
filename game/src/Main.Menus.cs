@@ -75,7 +75,7 @@ public partial class Main
     private List<MenuEntry> BuildEntries(MediaSnapshot snap) => _phase switch
     {
         Phase.Menu => MainMenu(snap),
-        Phase.Settings => WithImportEntries(SettingsMenu()),
+        Phase.Settings => _settingsPage == SettingsPage.Sources ? SourcesMenu() : WithSourcesEntry(WithImportEntries(SettingsMenu())),
         Phase.Paused => PauseMenu(),
         Phase.Results => ResultsMenu(),
         _ => new List<MenuEntry>(),
@@ -122,8 +122,18 @@ public partial class Main
                 "Play any song in your music app and it shows up here: Riffover listens to it once and charts it.", Enabled: false)));
         }
 
-        list.Add(new MenuEntry("market", new MenuItem("DISCOVER", "FREE SONGS",
-            "Browse the songs from your sources. Riffover's own source has free, openly licensed songs with ready-made charts: download one and play it right here, no music app needed. Charts shared by players are coming soon."),
+        // Charts on Discover for what's playing, when it isn't in the setlist yet (Main.Discover.cs). Never waits for the sources.
+        if (snap.HasTrack && FindSong(snap) == null && MatchesFor(snap) is { Count: > 0 } matches)
+        {
+            list.Add(new MenuEntry("getchart", new MenuItem("GET CHART", $"{matches.Count} ON DISCOVER",
+                matches.Count == 1
+                    ? $"{matches[0].SourceName} has a chart for “{Short(snap.Title)}”{(matches[0].Result.Song.Charter is { } by ? $" by {by}" : "")}. Get it, then PLAY along with {AppLabel(snap)}."
+                    : $"Your sources have {matches.Count} charts for “{Short(snap.Title)}”. Pick one, then PLAY along with {AppLabel(snap)}."),
+                () => GetChartForPlaying(snap)));
+        }
+
+        list.Add(new MenuEntry("market", new MenuItem("DISCOVER", "SONGS & CHARTS",
+            "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."),
             EnterMarket));
         if (UpdateEntry() is { } update)
         {
@@ -244,6 +254,14 @@ public partial class Main
         }
     }
 
+    /// <summary>The settings menu with SOURCES (Discover's sources) added before SONGS FOLDER.</summary>
+    private List<MenuEntry> WithSourcesEntry(List<MenuEntry> entries)
+    {
+        var at = entries.FindIndex(e => e.Id == "songs");
+        entries.Insert(at >= 0 ? at : Math.Max(0, entries.Count - 1), SourcesEntry());
+        return entries;
+    }
+
     private List<MenuEntry> PauseMenu() => new()
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
@@ -320,6 +338,11 @@ public partial class Main
 
     private bool HandleMenuKey(InputEventKey key)
     {
+        if (HandleSourceTyping(key))
+        {
+            return true;
+        }
+
         var echo = key.Echo;
         switch (key.PhysicalKeycode)
         {
@@ -373,6 +396,9 @@ public partial class Main
                 return true;
             case Key.Tab when !echo && _phase == Phase.Setlist:
                 CycleSort();
+                return true;
+            case Key.Tab when !echo && _phase == Phase.Market:
+                CycleMarketFilter();
                 return true;
             case Key.Delete when !echo && _phase == Phase.Market:
                 MarketAction(MarketActionDelete);
@@ -434,6 +460,9 @@ public partial class Main
                     break;
                 case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Setlist:
                     CycleSort();
+                    break;
+                case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Market:
+                    CycleMarketFilter();
                     break;
             }
         }
@@ -626,7 +655,7 @@ public partial class Main
 
         if (_phase == Phase.Market)
         {
-            MarketSetTab(_marketTab + dir);
+            MarketStepTab(dir);
             return;
         }
 
@@ -652,6 +681,14 @@ public partial class Main
                 break;
             case Phase.Market when _marketQuery.Length > 0:
                 MarketSetQuery("");
+                break;
+            case Phase.Settings when _settingsPage == SettingsPage.Sources:
+                SourcesBack();
+                break;
+            case Phase.Market:
+                _crowd.MenuBack();
+                _marketMatch = null;
+                _phase = Phase.Menu;
                 break;
             case Phase.Part:
                 PartBack();
@@ -809,11 +846,6 @@ public partial class Main
     }
 
     // --- Settings ------------------------------------------------------------
-
-    private void EnterSettings()
-    {
-        _phase = Phase.Settings;
-    }
 
     // --- Setlist -------------------------------------------------------------
 

@@ -39,7 +39,8 @@ public partial class Main
             return;
         }
 
-        var roots = _settings.SongFolders.ToList();
+        // The player's songs folders, plus the folder Discover installs song folders and packages into.
+        var roots = _settings.SongFolders.Append(PackagesDir).ToList();
         var dir = ChartLibrary.ImportedDir;
         _importManual = manual;
         // With no folders set this still runs, once, to drop charts from a folder that was removed.

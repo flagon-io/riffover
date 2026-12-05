@@ -1,65 +1,96 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Riffover.Bridge;
 using Riffover.Catalog;
 using Riffover.Charts;
+using Riffover.Discover;
 using Riffover.UI;
 
 namespace Riffover;
 
 /// <summary>
-/// DISCOVER (Phase.Market in code): browsing the player's song sources. Live today: FREE SONGS, the catalog of free, openly licensed songs (only ever
-/// songs whose license allows sharing them) with ready-made charts (hand-made, or made ahead of time
-/// by Riffover's charter), downloaded from
-/// content.riffover.com and played in the game's own player, no music app needed (see
-/// Main.Local.cs). Enter downloads a song, then plays it; F5 (Start) switches its chart between the
-/// song's own and one charted on this PC; Delete (Select) removes it.
+/// DISCOVER (Phase.Market in code): songs and charts from the player's sources (Main.Discover.cs), browse
+/// first, because players often hold a guitar and can't type.
 ///
-/// Still a preview, and marked as coming soon: charts players share for songs they play in their
-/// own app. The shape of that part:
-/// - Tabs: charts that fit your setlist, top rated, and your own charts.
-/// - A listing is a chart plus its provenance: who made it (a player, or which charter version),
-///   which recording it follows ("generated from your music app, 2:37"), its parts and difficulties.
-/// - Charts only, never audio: a download plays against the player's own copy of the song, so a
-///   listing has to match the recording (title, artist, length) to be offered.
-/// Nothing is sent for those yet; YOUR CHARTS shows your own charts as they'd look shared.
+/// Tabs, switched with ◀ ▶ (yellow/blue):
+/// - the sources' browse rows, merged (NEW, FREE (CC), HAND-MADE, GENERATED, GUITAR…): open on the first;
+/// - SEARCH, while there's a search: typing is the fallback, with suggestions from the sources after two
+///   letters (pick one to search for it), then results from every source;
+/// - FOR THIS SONG, from GET CHART on the main menu: every chart the sources have for what's playing;
+/// - CATALOG: Riffover's free song catalog as downloaded, with its own actions (switch chart, delete);
+/// - YOUR CHARTS: your own charts, as they'd be listed if shared.
+/// Orange (Tab on a keyboard) cycles a filter: all, songs with music, charts only, Creative Commons, guitar, drums.
+///
+/// Every result shows its source and license (openly licensed ones get the "free to download and keep"
+/// badge); the same song from several sources shows once, and F5 (Start) switches between them. Enter
+/// gets it (nothing downloads before that), then plays it; Delete (Select) removes it.
 /// </summary>
 public partial class Main
 {
-    private static readonly string[] MarketTabNames = { "FREE SONGS", "FOR YOUR SETLIST", "TOP RATED", "YOUR CHARTS" };
-    private const int MarketFree = 0;
-    private const int MarketYours = 3;
+    private const string TabSearch = "search";
+    private const string TabMatch = "match";
+    private const string TabCatalog = "catalog";
+    private const string TabYours = "yours";
+    private const string RowPrefix = "row:";
 
-    private static readonly string[] MarketEmptyText =
-    {
-        "",
-        "Coming soon: better charts for songs you already have.\n\nWhen players can share charts, this tab lists checked charts that match recordings in your setlist, so you can swap a generated chart for one a player tuned by hand.",
-        "Coming soon: the best charts, rated by players who played them through.\n\nRatings will only count from finished songs, and every chart is checked before it's listed: it has to load, play all the way through, and line up with the recording it names.",
-        "Nothing here yet.\n\nSongs you learn show up in this tab, shown the way they'd be listed if you shared them.",
-    };
+    /// <summary>Tabs on screen at once; the strip scrolls with the selection.</summary>
+    private const int MarketTabsShown = 6;
 
-    // Detail-card buttons on a free song (also F5 / Delete, Start / Select).
+    // Detail-card buttons (also F5 / Delete, Start / Select).
     private const int MarketActionPrimary = 0;
     private const int MarketActionChart = 1;
     private const int MarketActionDelete = 2;
 
+    private enum MarketFilter
+    {
+        All,
+        Songs,
+        Charts,
+        Free,
+        Guitar,
+        Drums,
+    }
+
+    private static readonly string[] MarketFilterNames = { "ALL", "SONGS WITH MUSIC", "CHARTS ONLY", "CREATIVE COMMONS", "GUITAR", "DRUMS" };
+
     private const int MarketVisibleRows = Hud.MarketVisible;
-    private int _marketTab = MarketFree;
+
+    /// <summary>The tab by id; "" follows the first tab until the player picks one (rows can arrive late).</summary>
+    private string _marketTabId = "";
+    private string _marketTabBeforeSearch = "";
     private int _marketIndex;
     private int _marketTop;
     private string _marketQuery = "";
     private string _marketDeleteArmed = "";
+    private MarketFilter _marketFilter = MarketFilter.All;
+
+    /// <summary>Which source each merged song uses (by item key), when the player switched it.</summary>
+    private readonly Dictionary<string, int> _offerChoice = new();
+
+    /// <summary>GET CHART with several matches: the song playing and its charts.</summary>
+    private (MediaSnapshot Snap, IReadOnlyList<Offer> Offers)? _marketMatch;
+
+    // Search, sent to the sources a moment after typing stops.
+    private string _searchSent = "";
+    private string _suggestSent = "";
+    private double _queryChangedAt;
+
+    /// <summary>A line of the list: a merged song, or (in SEARCH) a suggestion to search for.</summary>
+    private sealed record MarketEntry(DiscoverItem? Item, string? Suggestion);
 
     private void EnterMarket()
     {
         DeactivateLocal();
         _phase = Phase.Market;
-        _marketTab = MarketFree;
+        _marketTabId = "";
         _marketIndex = 0;
         _marketTop = 0;
         _marketQuery = "";
         _marketDeleteArmed = "";
+        _marketMatch = null;
         _catalog.Refresh();
+        _hub.RefreshBrowse();
     }
 
     private bool MatchesQuery(string title, string artist)
@@ -68,29 +99,201 @@ public partial class Main
         return words.All(w => title.Contains(w, StringComparison.OrdinalIgnoreCase) || artist.Contains(w, StringComparison.OrdinalIgnoreCase));
     }
 
+    // --- Tabs --------------------------------------------------------------------------
+
+    private static string RowLabel(DiscoverRow r) => r.Id switch
+    {
+        "new" => "NEW",
+        "free" => "FREE (CC)",
+        "authored" => "HAND-MADE",
+        "generated" => "GENERATED",
+        "part-guitar" => "GUITAR",
+        "part-bass" => "BASS",
+        "part-drums" => "DRUMS",
+        "part-vocals" => "VOCALS",
+        _ => SourceProtocol.Clip(r.Title.ToUpperInvariant(), 16),
+    };
+
+    private List<(string Id, string Title)> MarketTabList()
+    {
+        var tabs = new List<(string, string)>();
+        if (_marketMatch != null)
+        {
+            tabs.Add((TabMatch, "FOR THIS SONG"));
+        }
+
+        if (_marketQuery.Length > 0)
+        {
+            tabs.Add((TabSearch, "SEARCH"));
+        }
+
+        tabs.AddRange(DiscoverRows.Take(SourceProtocol.MaxRows).Select(r => (RowPrefix + r.Id, RowLabel(r))));
+        tabs.Add((TabCatalog, "CATALOG"));
+        tabs.Add((TabYours, "YOUR CHARTS"));
+        return tabs;
+    }
+
+    /// <summary>The current tab's id (the first tab when none is picked or the picked one went away).</summary>
+    private string MarketTab
+    {
+        get
+        {
+            var tabs = MarketTabList();
+            return tabs.Any(t => t.Id == _marketTabId) ? _marketTabId : tabs[0].Id;
+        }
+    }
+
+    private bool OnCatalogTab => MarketTab == TabCatalog;
+
+    private void MarketSetTab(string id)
+    {
+        if (id == MarketTab)
+        {
+            return;
+        }
+
+        _marketTabId = id;
+        _marketIndex = 0;
+        _marketTop = 0;
+        _marketDeleteArmed = "";
+        _crowd.MenuMove();
+    }
+
+    /// <summary>◀ ▶: the next or previous tab.</summary>
+    private void MarketStepTab(int dir)
+    {
+        var tabs = MarketTabList();
+        var i = tabs.FindIndex(t => t.Id == MarketTab);
+        MarketSetTab(tabs[Math.Clamp(i + dir, 0, tabs.Count - 1)].Id);
+    }
+
+    private void CycleMarketFilter()
+    {
+        _marketFilter = (MarketFilter)(((int)_marketFilter + 1) % MarketFilterNames.Length);
+        _marketIndex = 0;
+        _marketTop = 0;
+        _crowd.MenuMove();
+        Toast($"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}", _controls.LastInputWasGuitar ? "Orange changes it." : "Tab changes it.");
+    }
+
+    private bool PassesFilter(DiscoverItem item) => item.Offers.Any(o => _marketFilter switch
+    {
+        MarketFilter.Songs => o.Result.Kind != ResultKind.ChartOnly,
+        MarketFilter.Charts => o.Result.Kind == ResultKind.ChartOnly,
+        MarketFilter.Free => o.Result.FreeToKeep,
+        MarketFilter.Guitar => o.Result.Song.Parts?.ContainsKey("guitar") == true,
+        MarketFilter.Drums => o.Result.Song.Parts?.ContainsKey("drums") == true,
+        _ => true,
+    });
+
+    // --- Lists -------------------------------------------------------------------------
+
     /// <summary>YOUR CHARTS: your own charts, filtered by the search (every word in the title or artist).</summary>
     private List<SongEntry> MarketSongs =>
-        _marketTab != MarketYours
+        MarketTab != TabYours
             ? new List<SongEntry>()
             : _library.Where(s => MatchesQuery(s.Title, s.Artist) && CatalogSongFor(s.TrackKey) == null && !s.Imported).OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList();
 
-    /// <summary>FREE SONGS: the catalog plus anything installed, filtered by the search.</summary>
+    /// <summary>CATALOG: the free song catalog plus anything installed, filtered by the search.</summary>
     private List<CatalogSong> FreeSongs =>
-        _marketTab != MarketFree
+        MarketTab != TabCatalog
             ? new List<CatalogSong>()
             : _catalog.AllSongs().Where(s => MatchesQuery(s.Title, s.Artist))
                 .OrderBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList();
 
-    private int MarketCount => _marketTab == MarketFree ? FreeSongs.Count : MarketSongs.Count;
+    /// <summary>The source tabs' lines: a browse row, search suggestions and results, or GET CHART's matches.</summary>
+    private List<MarketEntry> MarketEntries
+    {
+        get
+        {
+            var tab = MarketTab;
+            if (tab == TabMatch && _marketMatch is { } m)
+            {
+                // Every chart separately here (no merging): the player is picking between them.
+                return m.Offers.Select(o => new MarketEntry(new DiscoverItem(o.Key, new[] { o }), null)).ToList();
+            }
+
+            if (tab == TabSearch)
+            {
+                var list = new List<MarketEntry>();
+                if (_suggestSent.Length >= 2)
+                {
+                    list.AddRange(_hub.Suggestions(_suggestSent).Where(s => !s.Equals(_marketQuery.Trim(), StringComparison.OrdinalIgnoreCase)).Take(4)
+                        .Select(s => new MarketEntry(null, s)));
+                }
+
+                if (_hub.SearchResults(_searchSent) is { } results)
+                {
+                    list.AddRange(results.Items.Where(PassesFilter).Select(i => new MarketEntry(i, null)));
+                }
+
+                return list;
+            }
+
+            if (tab.StartsWith(RowPrefix, StringComparison.Ordinal))
+            {
+                var row = DiscoverRows.FirstOrDefault(r => RowPrefix + r.Id == tab);
+                return row == null ? new List<MarketEntry>() : row.Items.Where(PassesFilter).Select(i => new MarketEntry(i, null)).ToList();
+            }
+
+            return new List<MarketEntry>();
+        }
+    }
+
+    private int MarketCount => MarketTab switch
+    {
+        TabCatalog => FreeSongs.Count,
+        TabYours => MarketSongs.Count,
+        _ => MarketEntries.Count,
+    };
 
     private CatalogSong? SelectedFreeSong => FreeSongs is var list && _marketIndex < list.Count ? list[_marketIndex] : null;
 
+    private MarketEntry? SelectedEntry => MarketEntries is var list && _marketIndex < list.Count ? list[_marketIndex] : null;
+
+    /// <summary>The offer a merged song uses now: the player's pick, else the first (Riffover's own first).</summary>
+    private Offer Chosen(DiscoverItem item) =>
+        item.Offers[Math.Clamp(_offerChoice.GetValueOrDefault(item.Key), 0, item.Offers.Count - 1)];
+
     private void MarketSetQuery(string q)
     {
+        if (q.Length > 0 && _marketQuery.Length == 0)
+        {
+            _marketTabBeforeSearch = MarketTab;
+            _marketTabId = TabSearch;
+        }
+        else if (q.Length == 0 && _marketQuery.Length > 0 && MarketTab == TabSearch)
+        {
+            _marketTabId = _marketTabBeforeSearch;
+        }
+
         _marketQuery = q;
+        _queryChangedAt = Now;
         _marketIndex = 0;
         _marketTop = 0;
         _marketDeleteArmed = "";
+    }
+
+    /// <summary>Per frame in DISCOVER: suggestions a moment after typing (two letters on), the search a moment later.</summary>
+    private void TickMarketSearch()
+    {
+        if (_phase != Phase.Market)
+        {
+            return;
+        }
+
+        var q = _marketQuery.Trim();
+        if (q.Length >= 2 && q != _suggestSent && Now - _queryChangedAt > 0.15)
+        {
+            _suggestSent = q;
+            _hub.Suggest(q);
+        }
+
+        if (q.Length > 0 && q != _searchSent && Now - _queryChangedAt > 0.4)
+        {
+            _searchSent = q;
+            _hub.Search(q);
+        }
     }
 
     /// <summary>Mouse wheel over the list: scroll a row, keeping the selection on screen.</summary>
@@ -127,39 +330,121 @@ public partial class Main
         }
     }
 
-    private void MarketSetTab(int tab)
-    {
-        tab = Math.Clamp(tab, 0, MarketTabNames.Length - 1);
-        if (tab == _marketTab)
-        {
-            return;
-        }
-
-        _marketTab = tab;
-        _marketIndex = 0;
-        _marketTop = 0;
-        _marketDeleteArmed = "";
-        _crowd.MenuMove();
-    }
-
     private void MarketConfirm()
     {
-        if (_marketTab == MarketFree)
+        var tab = MarketTab;
+        if (tab == TabCatalog)
         {
             MarketAction(MarketActionPrimary);
             return;
         }
 
-        _crowd.MenuBack();
-        Toast("Coming soon", _marketTab == MarketYours
-            ? "Sharing your charts isn't live yet. This is how they'll be listed."
-            : "Charts shared by players aren't live yet. The FREE SONGS tab is.");
+        if (tab == TabYours)
+        {
+            _crowd.MenuBack();
+            Toast("Coming soon", "Sharing your charts isn't live yet. This is how they'll be listed.");
+            return;
+        }
+
+        if (SelectedEntry is { Suggestion: { } suggestion })
+        {
+            _crowd.MenuConfirm();
+            MarketSetQuery(suggestion);
+            _queryChangedAt = Now - 1; // search right away: it was picked, not typed
+            return;
+        }
+
+        DiscoverAction(MarketActionPrimary);
     }
 
-    /// <summary>Download / play, switch chart, or delete the selected free song.</summary>
+    /// <summary>A source result's buttons: get / play, switch source, delete.</summary>
+    private void DiscoverAction(int action)
+    {
+        if (SelectedEntry?.Item is not { } item)
+        {
+            return;
+        }
+
+        var o = Chosen(item);
+        var installed = OfferInstalled(o);
+        var busy = OfferBusy(o) != null;
+        switch (action)
+        {
+            case MarketActionPrimary when busy:
+                if (CatalogIdFor(o) is { } cid)
+                {
+                    _crowd.MenuBack();
+                    Toast($"Downloading “{Short(o.Result.Title)}”", "Press Delete (or Select) to cancel.");
+                }
+
+                break;
+            case MarketActionPrimary when installed:
+                if (LibraryEntryForOffer(o) is not { } entry)
+                {
+                    RefreshLibrary();
+                    entry = LibraryEntryForOffer(o);
+                }
+
+                if (entry == null)
+                {
+                    _crowd.MenuBack();
+                    Toast($"“{Short(o.Result.Title)}” isn't in your setlist yet", "It's still being read. Try again in a moment.");
+                    return;
+                }
+
+                _crowd.MenuConfirm();
+                EnterPartSelect(entry, Phase.Market);
+                break;
+            case MarketActionPrimary:
+                InstallOffer(o, MarketTab == TabMatch ? _marketMatch?.Snap : null);
+                break;
+            case MarketActionChart when item.Offers.Count > 1:
+                _offerChoice[item.Key] = (_offerChoice.GetValueOrDefault(item.Key) + 1) % item.Offers.Count;
+                _marketDeleteArmed = "";
+                _crowd.MenuMove();
+                break;
+            case MarketActionDelete when busy:
+                if (CatalogIdFor(o) is { } downloading)
+                {
+                    _crowd.MenuBack();
+                    _catalog.Cancel(downloading);
+                }
+
+                break;
+            case MarketActionDelete when installed:
+                if (_marketDeleteArmed != o.Key)
+                {
+                    _marketDeleteArmed = o.Key;
+                    _crowd.MenuBack();
+                    return;
+                }
+
+                _marketDeleteArmed = "";
+                UninstallOffer(o);
+                _crowd.MenuBack();
+                Toast($"Deleted “{Short(o.Result.Title)}”", "Your scores stay, for if you get it again.");
+                break;
+        }
+    }
+
+    /// <summary>A detail button (or F5 / Delete): on CATALOG the free song's actions, on source tabs the result's.</summary>
     private void MarketAction(int action)
     {
-        if (_marketTab != MarketFree || SelectedFreeSong is not { } song)
+        if (!OnCatalogTab)
+        {
+            if (SelectedEntry is { Suggestion: not null } && action == MarketActionPrimary)
+            {
+                MarketConfirm();
+            }
+            else if (MarketTab != TabYours)
+            {
+                DiscoverAction(action);
+            }
+
+            return;
+        }
+
+        if (SelectedFreeSong is not { } song)
         {
             return;
         }
@@ -254,7 +539,12 @@ public partial class Main
         switch (e.Kind)
         {
             case UiKind.MarketTab:
-                MarketSetTab(e.Index);
+                var (tabs, first) = MarketTabWindow();
+                if (first + e.Index < tabs.Count)
+                {
+                    MarketSetTab(tabs[first + e.Index].Id);
+                }
+
                 break;
             case UiKind.MarketHover when e.Index != _marketIndex:
                 MarketNav(e.Index - _marketIndex);
@@ -276,22 +566,58 @@ public partial class Main
         }
     }
 
+    /// <summary>The tabs on screen: at most <see cref="MarketTabsShown"/>, scrolled to keep the current one in view.</summary>
+    private (List<(string Id, string Title)> Tabs, int First) MarketTabWindow()
+    {
+        var tabs = MarketTabList();
+        var i = Math.Max(0, tabs.FindIndex(t => t.Id == MarketTab));
+        var first = Math.Clamp(i - MarketTabsShown / 2, 0, Math.Max(0, tabs.Count - MarketTabsShown));
+        return (tabs, first);
+    }
+
+    /// <summary>The note beside the title: sources, which are unreachable (Riffover's own said plainly), and the filter.</summary>
+    private string MarketBadge()
+    {
+        var statuses = _hub.Statuses;
+        var on = statuses.Count(s => s.Config.Enabled);
+        var official = statuses.FirstOrDefault(s => s.Config.Official);
+        var down = statuses.Count(s => s.Health == SourceHealth.Unreachable && !s.Config.Official);
+        string text;
+        if (official is { Health: SourceHealth.Unreachable })
+        {
+            text = official.ShowingSaved ? "RIFFOVER'S LISTINGS UNREACHABLE · SHOWING SAVED LIST" : "RIFFOVER'S LISTINGS UNREACHABLE";
+        }
+        else if (on == 0)
+        {
+            text = "NO SOURCES ON · SETTINGS → SOURCES";
+        }
+        else
+        {
+            text = $"{on} SOURCE{(on == 1 ? "" : "S")}";
+        }
+
+        if (down > 0)
+        {
+            text += $" · {down} OTHER{(down == 1 ? "" : "S")} UNREACHABLE";
+        }
+
+        return _marketFilter == MarketFilter.All ? text : $"{text} · {MarketFilterNames[(int)_marketFilter]}";
+    }
+
     private void BuildMarket(HudModel m)
     {
-        m.MarketTabs = MarketTabNames;
-        m.MarketTab = _marketTab;
+        var (tabs, first) = MarketTabWindow();
+        var shown = tabs.Skip(first).Take(MarketTabsShown).ToList();
+        m.MarketTabs = shown.Select(t => t.Title).ToList();
+        m.MarketTab = shown.FindIndex(t => t.Id == MarketTab);
         m.MarketIndex = _marketIndex;
         m.MarketTop = _marketTop;
         m.MarketQuery = _marketQuery;
         // If Riffover's servers are down (or gone), say so plainly; nothing else in the game depends on them.
-        m.MarketBadge = _catalog.Status switch
-        {
-            CatalogStatus.Offline => "RIFFOVER'S LISTINGS UNREACHABLE · SHOWING SAVED LIST",
-            CatalogStatus.Failed => "RIFFOVER'S LISTINGS UNREACHABLE",
-            _ => "RIFFOVER SOURCE · FREE SONGS · PLAYER CHARTS SOON",
-        };
+        m.MarketBadge = MarketBadge();
 
-        if (_marketTab == MarketFree)
+        var tab = MarketTab;
+        if (tab == TabCatalog)
         {
             var free = FreeSongs;
             m.MarketEmpty = _marketQuery.Length > 0 && _catalog.AllSongs().Count > 0
@@ -305,13 +631,166 @@ public partial class Main
             return;
         }
 
-        var songs = MarketSongs;
-        m.MarketEmpty = _marketQuery.Length > 0 && _marketTab == MarketYours
-            ? $"No charts match “{_marketQuery}”.\n\nBackspace to edit the search, Esc to clear it."
-            : MarketEmptyText[_marketTab];
-        m.MarketRows = songs.Select(s => new MarketRow(s.Title, s.Artist, ChartByLine(s), PartTags(s), "YOURS",
-            $"{s.NotesFor(Instrument.Guitar)[3]} NOTES")).ToList();
-        m.MarketDetail = _marketIndex < songs.Count ? MarketDetailFor(songs[_marketIndex]) : null;
+        if (tab == TabYours)
+        {
+            var songs = MarketSongs;
+            m.MarketEmpty = _marketQuery.Length > 0
+                ? $"No charts match “{_marketQuery}”.\n\nBackspace to edit the search, Esc to clear it."
+                : "Nothing here yet.\n\nSongs you learn show up in this tab, shown the way they'd be listed if you shared them.";
+            m.MarketRows = songs.Select(s => new MarketRow(s.Title, s.Artist, ChartByLine(s), PartTags(s), "YOURS",
+                $"{s.NotesFor(Instrument.Guitar)[3]} NOTES")).ToList();
+            m.MarketDetail = _marketIndex < songs.Count ? MarketDetailFor(songs[_marketIndex]) : null;
+            return;
+        }
+
+        var entries = MarketEntries;
+        m.MarketRows = entries.Select(e => e.Item is { } item ? DiscoverRowFor(item, tab == TabMatch) : SuggestionRow(e.Suggestion!)).ToList();
+        m.MarketDetail = _marketIndex < entries.Count
+            ? entries[_marketIndex].Item is { } sel ? DiscoverDetail(sel, tab == TabMatch) : SuggestionDetail(entries[_marketIndex].Suggestion!)
+            : null;
+        m.MarketEmpty = MarketEmptyFor(tab);
+    }
+
+    private string MarketEmptyFor(string tab)
+    {
+        var filtered = _marketFilter != MarketFilter.All
+            ? $"\n\nThe filter is on: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}. {(_controls.LastInputWasGuitar ? "Orange" : "Tab")} changes it."
+            : "";
+        if (tab == TabSearch)
+        {
+            var results = _hub.SearchResults(_searchSent);
+            return results is null or { Pending: true } || _searchSent != _marketQuery.Trim()
+                ? $"Searching your sources for “{_marketQuery}”…"
+                : $"No results for “{_marketQuery}” on your sources.{filtered}\n\nBackspace to edit the search, Esc to clear it.";
+        }
+
+        if (_hub.Loading)
+        {
+            return "Asking your sources…";
+        }
+
+        var official = _hub.Statuses.FirstOrDefault(s => s.Config.Official);
+        if (official is { Health: SourceHealth.Unreachable })
+        {
+            return "Riffover's listings can't be reached right now.\n\nEverything else still works: your setlist, downloaded songs, LEARN, your songs folders and your other sources. "
+                + $"It tries again in a moment.\n\nLast error: {official.Error}{filtered}";
+        }
+
+        return $"Nothing here.{filtered}";
+    }
+
+    private static string LicenseLabel(SourceResult r) => r.Song.License.Name is { Length: > 0 } n ? n : r.Song.License.Id;
+
+    private static string KindLabel(ResultKind k) => k switch
+    {
+        ResultKind.ChartOnly => "CHART ONLY",
+        ResultKind.Package => "SONG PACKAGE",
+        _ => "MUSIC INCLUDED",
+    };
+
+    private static string OriginLabel(SourceResult r) => r.Song.ChartOrigin switch
+    {
+        "generated" => "GENERATED",
+        "authored" => "HAND-MADE",
+        _ => "",
+    };
+
+    /// <summary>"E M H X", the difficulties charted for any part.</summary>
+    private static string DifficultyLetters(SourceResult r)
+    {
+        var all = (r.Song.Parts ?? new()).Values.SelectMany(d => d.Keys).ToHashSet();
+        return string.Join(" ", SourceProtocol.Difficulties.Where(all.Contains).Select(d => char.ToUpperInvariant(d[0])));
+    }
+
+    private MarketRow DiscoverRowFor(DiscoverItem item, bool match)
+    {
+        var o = Chosen(item);
+        var r = o.Result;
+        var more = item.Offers.Count > 1 ? $" +{item.Offers.Count - 1}" : "";
+        var by = match
+            ? $"{o.SourceName}  ·  {(r.Song.Charter is { } c ? $"by {c}" : "charter unknown")}  ·  {(OriginLabel(r) is { Length: > 0 } og ? og.ToLowerInvariant() : "origin unknown")}"
+            : $"{o.SourceName}{more}  ·  {LicenseLabel(r)}";
+        var tags = r.PartNames.Select(p => p.ToUpperInvariant()).ToList();
+        if (match && DifficultyLetters(r) is { Length: > 0 } diffs)
+        {
+            tags.Add(diffs);
+        }
+
+        if (!match && OriginLabel(r) is { Length: > 0 } origin)
+        {
+            tags.Add(origin);
+        }
+
+        tags.Add(KindLabel(r.Kind));
+        var state = OfferBusy(o) ?? (OfferInstalled(o) ? "IN SETLIST" : r.FreeToKeep ? "CC · FREE TO KEEP" : "");
+        var stat = r.Kind == ResultKind.ChartOnly ? FormatTime(r.DurationSec) : SongInstall.FormatSize(r.TotalSize);
+        return new MarketRow(r.Title, r.Artist, by, tags.ToArray(), state, stat);
+    }
+
+    private static MarketRow SuggestionRow(string s) => new(s, "", "Suggestion", new[] { "SEARCH FOR THIS" }, "", "");
+
+    private MarketDetail SuggestionDetail(string s) =>
+        new(s, "", "A suggestion from your sources", Array.Empty<(string, string)>(), Array.Empty<string>(), "")
+        {
+            Eyebrow = "Suggestion",
+            Actions = new[] { ("SEARCH", true) },
+            Footer = _controls.LastInputWasGuitar ? "Green searches for it." : "Enter searches for it; keep typing to narrow it down.",
+        };
+
+    private MarketDetail DiscoverDetail(DiscoverItem item, bool match)
+    {
+        var o = Chosen(item);
+        var r = o.Result;
+        var installed = OfferInstalled(o);
+        var busy = OfferBusy(o);
+        var status = _hub.StatusOf(o.SourceUrl);
+        var facts = new List<(string, string)>
+        {
+            ("SOURCE", item.Offers.Count > 1 ? $"{o.SourceName} ({item.Offers.ToList().IndexOf(o) + 1} of {item.Offers.Count})" : o.SourceName),
+            ("LICENSE", LicenseLabel(r)),
+            ("CHART BY", $"{r.Song.Charter ?? "unknown"}{(OriginLabel(r) is { Length: > 0 } og ? $" · {og.ToLowerInvariant()}" : "")}"),
+            ("LENGTH", r.DurationSec > 0 ? FormatTime(r.DurationSec) : "unknown"),
+            ("DOWNLOAD", SongInstall.FormatSize(r.TotalSize)),
+            ("STATUS", busy is { } b ? b[0] + b[1..].ToLowerInvariant() : installed ? "In your setlist" : "Not downloaded"),
+        };
+
+        var lines = new List<string>();
+        foreach (var part in r.PartNames.Take(2))
+        {
+            var counts = r.Song.Parts![part];
+            var cells = SourceProtocol.Difficulties.Where(counts.ContainsKey)
+                .Select(d => counts[d] > 0 ? $"{char.ToUpperInvariant(d[0])} {counts[d]}" : char.ToUpperInvariant(d[0]).ToString());
+            lines.Add($"{part.ToUpperInvariant(),-7} {string.Join(" · ", cells)}");
+        }
+
+        lines.Add(item.Offers.Count > 1
+            ? $"SOURCES {string.Join(" · ", item.Offers.Select(x => x.SourceName))}"
+            : r.Kind == ResultKind.ChartOnly ? "AUDIO   none: play the song in your music app" : r.Kind == ResultKind.Package ? "PACKAGE song folder, read by the importer" : "AUDIO   included: plays right here");
+
+        var keep = r.FreeToKeep
+            ? new Catalog.CatalogLicense { Id = r.Song.License.Id }.KeepBadge.ToUpperInvariant()
+            : $"License as {o.SourceName} states it: {LicenseLabel(r)}.{(status?.Manifest?.Terms is { Length: > 0 } terms ? $" Terms: {terms}" : "")}";
+        var armed = _marketDeleteArmed == o.Key;
+        var primary = busy != null
+            ? (CatalogIdFor(o) != null ? "CANCEL" : "INSTALLING…", CatalogIdFor(o) != null)
+            : installed ? ("PLAY", true)
+            : (r.Kind == ResultKind.ChartOnly ? $"GET CHART · {SongInstall.FormatSize(r.TotalSize)}" : $"GET · {SongInstall.FormatSize(r.TotalSize)}", true);
+        return new MarketDetail(r.Title, r.Artist, r.Song.License.Credit.Length > 0 ? r.Song.License.Credit : $"From {o.SourceName}", facts.ToArray(), lines.ToArray(), keep)
+        {
+            Eyebrow = match ? $"Chart for what's playing · {o.SourceName}" : r.Kind switch
+            {
+                ResultKind.ChartOnly => "Chart · notes only",
+                ResultKind.Package => "Song package",
+                _ => "Song · music included",
+            },
+            Actions = new[]
+            {
+                primary,
+                (item.Offers.Count > 1 ? "SWITCH SOURCE" : "ONE SOURCE", item.Offers.Count > 1),
+                (armed ? "PRESS AGAIN TO DELETE" : "DELETE", installed),
+            },
+            Footer = $"From {o.SourceName}. Nothing downloads until you choose GET; every file is checked (size and checksum) before it's installed.",
+        };
     }
 
     /// <summary>"DOWNLOADING 42%", "QUEUED", "DOWNLOADED" or "FREE".</summary>

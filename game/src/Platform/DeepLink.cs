@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using Riffover.Discover;
 
 namespace Riffover.Platform;
 
@@ -12,6 +13,12 @@ public enum DeepLinkKind
 
     /// <summary>An approved community upload on Riffover Discover on the website: riffover://community/&lt;submission id&gt;.</summary>
     Community,
+
+    /// <summary>
+    /// Add a source to Discover: riffover://add-source?url=&lt;percent-encoded https base URL&gt;. <see cref="DeepLink.Id"/>
+    /// holds the normalized URL. It only ever opens a confirm screen.
+    /// </summary>
+    AddSource,
 }
 
 /// <summary>
@@ -24,13 +31,22 @@ public enum DeepLinkKind
 ///
 /// A single trailing slash is tolerated (some browsers add one); a query, fragment, user info, port,
 /// percent-escapes, whitespace inside or anything non-ASCII is not.
+///
+/// One more shape, for adding a Discover source: riffover://add-source?url=https%3A%2F%2Fcharts.example.com.
+/// Its only query parameter is url, decoded once and checked like a typed source address, except that a link
+/// can never add a local (private-address or plain http) source.
 /// </summary>
 public sealed record DeepLink(DeepLinkKind Kind, string Id)
 {
     public const string Scheme = "riffover";
 
-    /// <summary>Longest link accepted, well over the longest valid one.</summary>
-    public const int MaxLength = 128;
+    /// <summary>Longest link accepted: room for an add-source link with a fully escaped 512-character address.</summary>
+    public const int MaxLength = 1600;
+
+    /// <summary>Longest song or community link (much shorter than add-source).</summary>
+    private const int MaxSongLinkLength = 128;
+
+    private const string AddSourcePrefix = Scheme + "://add-source?url=";
 
     /// <summary>Catalog ids, as catalog.json allows them (CatalogIndex's SafeId).</summary>
     private static readonly Regex SongId = new("^[a-z0-9][a-z0-9-]{0,63}$", RegexOptions.CultureInvariant);
@@ -43,7 +59,9 @@ public sealed record DeepLink(DeepLinkKind Kind, string Id)
 
     public const string CommunityPrefix = "community-";
 
-    public override string ToString() => $"{Scheme}://{(Kind == DeepLinkKind.Song ? "song" : "community")}/{Id}";
+    public override string ToString() => Kind == DeepLinkKind.AddSource
+        ? AddSourcePrefix + Uri.EscapeDataString(Id)
+        : $"{Scheme}://{(Kind == DeepLinkKind.Song ? "song" : "community")}/{Id}";
 
     public static bool TryParse(string? text, out DeepLink link)
     {
@@ -68,8 +86,13 @@ public sealed record DeepLink(DeepLinkKind Kind, string Id)
             }
         }
 
+        if (s.StartsWith(AddSourcePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return TryParseAddSource(s[AddSourcePrefix.Length..], out link);
+        }
+
         const string prefix = Scheme + "://";
-        if (!s.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        if (!s.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || s.Length > MaxSongLinkLength)
         {
             return false;
         }
@@ -99,6 +122,39 @@ public sealed record DeepLink(DeepLinkKind Kind, string Id)
             default:
                 return false;
         }
+    }
+
+    private static bool TryParseAddSource(string encoded, out DeepLink link)
+    {
+        link = null!;
+        if (encoded.EndsWith('/'))
+        {
+            encoded = encoded[..^1]; // a browser's trailing slash
+        }
+
+        // Exactly one parameter: no other "&name=" or fragment after it (an escaped "&" inside the URL is "%26").
+        if (encoded.Length == 0 || encoded.Contains('&') || encoded.Contains('#') || encoded.Contains('?'))
+        {
+            return false;
+        }
+
+        string url;
+        try
+        {
+            url = Uri.UnescapeDataString(encoded);
+        }
+        catch (UriFormatException)
+        {
+            return false;
+        }
+
+        if (!SourceUrl.TryNormalize(url, allowLocal: false, out var normalized, out _, out _))
+        {
+            return false;
+        }
+
+        link = new DeepLink(DeepLinkKind.AddSource, normalized);
+        return true;
     }
 
     /// <summary>The first valid link among command-line arguments, if any (the OS passes it as its own argument).</summary>
