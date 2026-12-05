@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Spinner } from "@/components/forms";
 import UploadForm from "@/components/discover/UploadForm";
+import { Button } from "@/components/ui";
 import { site } from "@/lib/site";
 import { getCurrentUser } from "@/lib/server/session";
 
@@ -75,6 +75,19 @@ export default function UploadPage() {
 async function Form() {
   await connection();
   const user = await getCurrentUser(await headers());
-  if (!user) redirect("/sign-in?next=/discover/upload");
+  // Signed out: the rules above stay readable; sharing needs an account.
+  if (!user)
+    return (
+      <div className="flex flex-wrap items-center gap-4">
+        <Button href="/sign-in?next=/discover/upload">Sign in to share</Button>
+        <p className="text-sm text-white/60">
+          No account?{" "}
+          <Link href="/sign-up" className="font-bold text-amber underline-offset-4 hover:underline">
+            Create one
+          </Link>
+          . You don&apos;t need one to play.
+        </p>
+      </div>
+    );
   return <UploadForm username={user.displayUsername} />;
 }

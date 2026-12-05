@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Spinner } from "@/components/forms";
 import { ListingBody, ListingFrame, listingMetadata } from "@/components/discover/ListingBody";
-import { findCatalogItem } from "@/lib/server/catalog";
+import { findCatalogItem, getCatalog } from "@/lib/server/catalog";
+import Unavailable from "@/components/discover/Unavailable";
 
 /** Catalog songs come from catalog.json at runtime (cached for ten minutes), so the page renders per id. */
 export const instant = false;
@@ -28,6 +29,8 @@ export default function CatalogSongPage({ params }: { params: Promise<{ id: stri
 async function Song({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const item = await findCatalogItem(id);
-  if (!item) notFound();
-  return <ListingBody item={item} />;
+  if (item) return <ListingBody item={item} />;
+  // The catalog can't be read right now: that's not a missing song.
+  if (!(await getCatalog())) return <Unavailable />;
+  notFound();
 }

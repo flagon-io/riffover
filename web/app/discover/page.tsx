@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import DiscoverBrowser from "@/components/discover/DiscoverBrowser";
+import Unavailable from "@/components/discover/Unavailable";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { Button } from "@/components/ui";
 import { pageMetadata } from "@/lib/meta";
@@ -78,6 +79,7 @@ export default function Discover() {
 async function Listings() {
   await connection();
   const { items, catalogOk, communityOk } = await loadMarket();
+  if (items.length === 0 && (!catalogOk || !communityOk)) return <Unavailable />;
   return (
     <>
       {(!catalogOk || !communityOk) && (
