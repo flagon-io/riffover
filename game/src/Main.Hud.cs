@@ -232,8 +232,8 @@ public partial class Main
                 ? "Strum ▲▼ choose · Green download / play · Yellow/Blue tab · Start switch chart · Select delete · Red back"
                 : "↑↓ choose · ◀ ▶ tab · Enter download / play · F5 switch chart · F4 add sources · Del delete · type to search · Esc back",
             Phase.Market => guitar
-                ? "Strum ▲▼ choose · Green get / play · Yellow/Blue row · Orange filter · Start switch source · Select delete · Red back"
-                : "↑↓ choose · ◀ ▶ row · Enter get / play · Tab filter · F5 switch source · F4 add sources · Del delete · type to search · Esc back",
+                ? "Strum ▲▼ choose · Green open (then choose a button) · Yellow/Blue row · Orange filter · Start switch source · Select delete · Red back"
+                : "↑↓ choose · ◀ ▶ row · Enter open (then ◀ ▶ a button, Enter press it, Esc back) · Tab filter · F5 switch source · F4 add sources · Del delete · type to search · Esc back",
             Phase.Settings => guitar ? "Strum ▲▼ choose · Yellow/Blue change · Red back" : "↑↓ choose · ◀ ▶ change · Esc back",
             Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
             Phase.Results => "↑↓ choose · Enter select · Esc menu",

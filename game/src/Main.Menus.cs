@@ -788,7 +788,15 @@ public partial class Main
 
         if (_phase == Phase.Market)
         {
-            MarketNav(delta);
+            if (_marketFocus >= 0)
+            {
+                MarketFocusStep(delta);
+            }
+            else
+            {
+                MarketNav(delta);
+            }
+
             return;
         }
 
@@ -888,7 +896,15 @@ public partial class Main
 
         if (_phase == Phase.Market)
         {
-            MarketStepTab(dir);
+            if (_marketFocus >= 0)
+            {
+                MarketFocusStep(dir);
+            }
+            else
+            {
+                MarketStepTab(dir);
+            }
+
             return;
         }
 
@@ -911,6 +927,9 @@ public partial class Main
         {
             case Phase.Setlist when _query.Length > 0:
                 SetQuery("");
+                break;
+            case Phase.Market when _marketFocus >= 0:
+                MarketUnfocus();
                 break;
             case Phase.Market when _marketQuery.Length > 0:
                 MarketSetQuery("");

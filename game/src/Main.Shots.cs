@@ -235,13 +235,17 @@ public partial class Main
                 _phase = Phase.Studio;
                 OpenChartsList();
                 break;
-            case "studio-versions" or "studio-version":
+            case "studio-versions" or "studio-version" or "studio-version-delete":
                 _phase = Phase.Studio;
                 OpenChartsList();
                 OpenVersions(_songKey);
-                if (_shot == "studio-version" && SongByKey(_songKey) is { } shotSong && VersionInUse(shotSong) is { } shotVersion)
+                if (_shot is "studio-version" or "studio-version-delete" && SongByKey(_songKey) is { } shotSong && VersionInUse(shotSong) is { } shotVersion)
                 {
                     OpenVersion(shotVersion);
+                    if (_shot == "studio-version-delete")
+                    {
+                        _versionDeleteArmed = shotVersion; // asking: KEEP IT / DELETE
+                    }
                 }
 
                 break;
@@ -255,13 +259,18 @@ public partial class Main
                 OpenLearnPage();
                 _shotMatchPending = true;
                 break;
-            case "market-onpc" or "market-onpc-armed":
+            case "market-onpc" or "market-onpc-armed" or "market-onpc-focus":
                 // ON THIS PC: everything Riffover keeps, biggest first; -armed after one Delete press.
                 EnterMarket();
                 MarketSetTab(TabYours);
                 if (_shot == "market-onpc-armed" && OnThisPcSongs is { Count: > 0 } kept)
                 {
                     _marketDeleteArmed = kept[0].TrackKey;
+                }
+
+                if (_shot == "market-onpc-focus")
+                {
+                    _marketFocus = 2; // the buttons, on DELETE
                 }
 
                 break;
@@ -656,7 +665,7 @@ public partial class Main
         m.Title = _songSnap.Title;
         m.Artist = _songSnap.Artist;
         m.PlayerPlaying = true;
-        if (_shot is "title" or "menu" or "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-learn" or "studio-made" or "studio-charts" or "studio-versions" or "studio-version")
+        if (_shot is "title" or "menu" or "studio" or "studio-soon" or "studio-record" or "studio-edit" or "studio-learn" or "studio-made" or "studio-charts" or "studio-versions" or "studio-version" or "studio-version-delete")
         {
             m.Learned = _learnedKeys.Contains(_songKey);
         }

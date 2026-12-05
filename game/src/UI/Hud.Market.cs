@@ -19,6 +19,9 @@ public sealed record MarketDetail(string Title, string Artist, string ByLine, (s
     /// <summary>The detail's buttons, left to right; clicking one sends <see cref="UiKind.MarketAction"/> with its index. Null: the preview's disabled buttons.</summary>
     public (string Label, bool Enabled)[]? Actions { get; init; }
 
+    /// <summary>The button with keyboard / controller focus (solid amber), or -1 while choosing in the list (all dark).</summary>
+    public int Focus { get; init; } = -1;
+
     public string Footer { get; init; } = "Charts only, never the music: you play the song in your own app, and Riffover checks it's the same recording.";
 }
 
@@ -201,7 +204,7 @@ public partial class Hud
 
     private static readonly (string, bool)[] PreviewActions = { ("GET CHART", false), ("RATE", false), ("REPORT", false) };
 
-    /// <summary>The detail's buttons: the first enabled one is the primary (solid amber), the rest dark; disabled ones are dimmed and ignore clicks.</summary>
+    /// <summary>The detail's buttons: the focused one is solid amber, the rest dark; disabled ones are dimmed and ignore clicks.</summary>
     private void ApplyMarketActions((string Label, bool Enabled)[] actions)
     {
         while (_mdActionPool.Count < actions.Length)
@@ -234,7 +237,7 @@ public partial class Hud
             }
 
             var (label, enabled) = actions[i];
-            var primary = live && enabled && i == 0;
+            var primary = live && enabled && i == (_m.MarketDetail?.Focus ?? -1);
             text.Text = label;
             var s = Cut.Box(primary ? Brand.Amber : enabled && live ? new Color(1, 1, 1, 0.12f) : new Color(1, 1, 1, 0.04f), Cut.Sm);
             s.ContentMarginLeft = 14;
@@ -338,6 +341,7 @@ public partial class Hud
         _marketBand.Show(!empty && sel >= 0 && sel < MarketVisible
             ? new Rect2(0, sel * MarketRowHeight + _marketOffset + 4, SetListWidth - 20, MarketRowHeight - 8)
             : null);
+        _marketBand.Modulate = new Color(1, 1, 1, m.MarketFocused ? 0.45f : 1f); // focus is on the buttons
 
         if (m.MarketDetail is not { } det)
         {

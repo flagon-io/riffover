@@ -24,7 +24,7 @@ public partial class Main
     /// <summary>The version whose own page is open, or null.</summary>
     private int? _versionOpen;
 
-    /// <summary>DELETE was pressed once on this version's page; a second press deletes.</summary>
+    /// <summary>DELETE was chosen on this version's page: it asks before deleting (KEEP IT is selected first).</summary>
     private int? _versionDeleteArmed;
 
     /// <summary>Each song folder's versions and the one in use, read once (the menus rebuild every frame).</summary>
@@ -128,6 +128,13 @@ public partial class Main
     /// <summary>Back on YOUR CHARTS' pages: a version → its song's versions → the list (or where versions were opened from).</summary>
     private bool VersionsBack()
     {
+        if (_versionOpen is { } confirming && _versionDeleteArmed == confirming)
+        {
+            _versionDeleteArmed = null;
+            _menuSel[Phase.Studio] = "delete";
+            return true;
+        }
+
         if (_versionOpen is { } open)
         {
             _versionOpen = null;
@@ -211,18 +218,37 @@ public partial class Main
         }
 
         var using_ = number == inUse;
+        var size = ChartVersions.FormatBytes(version.Bytes);
+        var next = versions.Where(v => v.Number != number).Select(v => (int?)v.Number).FirstOrDefault(); // newest other version
+        if (_versionDeleteArmed == number)
+        {
+            // Asking first: KEEP IT is selected, so a stray press never deletes.
+            var what = next == null
+                ? $"It's the only version of “{Short(song.Title)}”, so the song goes too: Riffover deletes its chart{(LocalOf(song).Kind == LocalKind.FreeSong ? " and its music" : "")} from this PC (frees {ChartVersions.FormatBytes(LocalSize(song))}). Your scores stay. This can't be undone."
+                : using_
+                    ? $"PLAY switches to version {next}, then version {number} and its scores are deleted (frees {size}). Your best on the song stays. This can't be undone."
+                    : $"Deletes version {number} and its scores (frees {size}). Your best on the song stays. This can't be undone.";
+            list.Add(new MenuEntry("keep", new MenuItem("KEEP IT", Hint: what), () => VersionsBack()));
+            list.Add(new MenuEntry("confirm", new MenuItem(next == null ? "DELETE THE SONG" : $"DELETE VERSION {number}", next == null ? ChartVersions.FormatBytes(LocalSize(song)) : size, what), () => DeleteVersion(song, number)));
+            if (!_menuSel.TryGetValue(Phase.Studio, out var at) || at is not ("keep" or "confirm"))
+            {
+                _menuSel[Phase.Studio] = "keep";
+            }
+
+            return list;
+        }
+
         list.Add(using_
             ? new MenuEntry("use", new MenuItem("IN USE", Hint: $"PLAY uses version {number}. To switch, open another version and choose USE THIS ONE.", Enabled: false))
             : new MenuEntry("use", new MenuItem("USE THIS ONE", Hint: $"PLAY uses version {number} from now on. Every version keeps its own scores, and the version in use now stays here."),
                 () => UseVersion(song, number)));
 
-        var armed = _versionDeleteArmed == number;
-        list.Add(using_
-            ? new MenuEntry("delete", new MenuItem("DELETE", ChartVersions.FormatBytes(version.Bytes), "It's the version PLAY uses, so it can't be deleted. Use another one first.", Enabled: false))
-            : new MenuEntry("delete", new MenuItem("DELETE", armed ? "PRESS AGAIN TO DELETE" : ChartVersions.FormatBytes(version.Bytes),
-                $"Deletes version {number} and its scores (frees {ChartVersions.FormatBytes(version.Bytes)}). Your best on the song stays. This can't be undone."),
-                () => DeleteVersion(song, number)));
-
+        var hint = next == null
+            ? $"It's the only version, so deleting it removes the song from this PC. Riffover asks first."
+            : using_
+                ? $"PLAY switches to version {next}, then this one and its scores are deleted (frees {size}). Riffover asks first."
+                : $"Deletes version {number} and its scores (frees {size}). Your best on the song stays. Riffover asks first.";
+        list.Add(new MenuEntry("delete", new MenuItem(next == null ? "DELETE THE SONG" : "DELETE", next == null ? ChartVersions.FormatBytes(LocalSize(song)) : size, hint), () => DeleteVersion(song, number)));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }
@@ -241,27 +267,59 @@ public partial class Main
         Toast($"Using version {number}", $"PLAY uses it for “{Short(song.Title)}” now.");
     }
 
+    /// <summary>
+    /// DELETE on a version's page: the first press asks, the second deletes. The version in use can go too (PLAY switches
+    /// to the newest other one first); deleting the only version deletes the song, like EXPLORE → ON THIS PC.
+    /// </summary>
     private void DeleteVersion(SongEntry song, int number)
     {
         if (_versionDeleteArmed != number)
         {
+            _crowd.MenuBack();
             _versionDeleteArmed = number;
+            _menuSel[Phase.Studio] = "keep";
             return;
         }
 
         _versionDeleteArmed = null;
-        var bytes = VersionsOf(song.Path).List.FirstOrDefault(v => v.Number == number)?.Bytes ?? 0;
+        var (versions, inUse) = VersionsOf(song.Path);
+        var next = versions.Where(v => v.Number != number).Select(v => (int?)v.Number).FirstOrDefault();
+        if (next == null)
+        {
+            _versionOpen = null;
+            _versionsKey = null;
+            _studioMade = null;
+            _chartsList = true;
+            _menuSel.Remove(Phase.Studio);
+            RemoveLocal(song);
+            return;
+        }
+
+        var bytes = versions.FirstOrDefault(v => v.Number == number)?.Bytes ?? 0;
+        if (number == inUse)
+        {
+            if (!ChartVersions.Use(song.Path, next.Value, out var useError))
+            {
+                Toast("Couldn't delete that version", useError);
+                return;
+            }
+
+            _libraryDirty = true;
+        }
+
         if (!ChartVersions.Delete(song.Path, number, out var error))
         {
+            VersionsChanged();
             Toast("Couldn't delete that version", error);
             return;
         }
 
+        _crowd.MenuBack();
         _scores.ForgetVersion(song.TrackKey, number);
         VersionsChanged();
         _versionOpen = null;
         _menuSel.Remove(Phase.Studio);
-        Toast($"Deleted version {number}", $"Freed {ChartVersions.FormatBytes(bytes)}.");
+        Toast($"Deleted version {number}", number == inUse ? $"Freed {ChartVersions.FormatBytes(bytes)}. PLAY uses version {next} now." : $"Freed {ChartVersions.FormatBytes(bytes)}.");
     }
 
     /// <summary>"AUTO CHART (charter 1.4.0), Dec 5, 9 KB. Best: 182,400 · 96% Expert." for a version's row.</summary>
@@ -295,7 +353,7 @@ public partial class Main
         if (_versionOpen is { } number && versions.FirstOrDefault(x => x.Number == number) is { } version)
         {
             return new StudioCard($"VERSION {number}", song.Title, $"{VersionHow.Label(version.How)}  ·  {version.CreatedAt.ToLocalTime():MMM d, h:mm tt}",
-                number == inUse ? "IN USE" : "KEPT", number == inUse, songTop != null ? $"{DescribeVersion(key, version)} {songBest}" : DescribeVersion(key, version));
+                _versionDeleteArmed == number ? "DELETE IT?" : number == inUse ? "IN USE" : "KEPT", number == inUse && _versionDeleteArmed != number, songTop != null ? $"{DescribeVersion(key, version)} {songBest}" : DescribeVersion(key, version));
         }
 
         return new StudioCard("VERSIONS", song.Title, $"{versions.Count} {(versions.Count == 1 ? "version" : "versions")}  ·  {total} on disk",

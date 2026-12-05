@@ -207,6 +207,9 @@ public sealed class HudModel
     public IReadOnlyList<MarketRow> MarketRows = Array.Empty<MarketRow>();
     public int MarketIndex;
     public int MarketTop;
+
+    /// <summary>EXPLORE's focus is on the selected item's buttons, not the list (the list's highlight dims).</summary>
+    public bool MarketFocused;
     public string MarketQuery = "";
     public MarketDetail? MarketDetail;
     public string MarketEmpty = "";

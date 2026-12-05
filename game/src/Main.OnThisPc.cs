@@ -169,6 +169,7 @@ public partial class Main
                 }
 
                 _marketDeleteArmed = "";
+                _marketFocus = -1;
                 RemoveLocal(s);
                 _marketIndex = Math.Clamp(_marketIndex, 0, Math.Max(0, songs.Count - 2));
                 break;
@@ -239,15 +240,39 @@ public partial class Main
 
     private static Prompt P(string key, string label) => new(key, label);
 
-    /// <summary>EXPLORE's footer: Delete shows only when the selected item can be deleted, and asks for the second press.</summary>
+    /// <summary>"DELETE · 12 MB" → "Delete", for the footer.</summary>
+    private static string ActionPrompt(string label)
+    {
+        var name = label.Split(" · ")[0].Trim();
+        return name.Length == 0 ? "" : name[0] + name[1..].ToLowerInvariant();
+    }
+
+    /// <summary>EXPLORE's footer: in the list, Enter opens the item's buttons; on them, it says what Enter presses. Delete shows only when the selected item can be deleted, and asks for the second press.</summary>
     private Prompt[] MarketPrompts(bool guitar)
     {
-        var filter = $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}";
         var delete = MarketDeletePrompt();
-        var primary = MarketTab == TabYours ? "Play" : "Get / Play";
+        var detail = SelectedMarketDetail();
+        var focus = MarketFocusIn(detail?.Actions);
+        if (focus >= 0)
+        {
+            var press = ActionPrompt(detail!.Actions![focus].Label);
+            var on = guitar
+                ? new List<Prompt> { P("strum", "Choose button"), P("green", press) }
+                : new List<Prompt> { P("◀▶", "Choose button"), P("Enter", press) };
+            if (delete != null && !press.Contains("delete", StringComparison.OrdinalIgnoreCase))
+            {
+                on.Add(guitar ? P("select", delete) : P("Del", delete));
+            }
+
+            on.Add(guitar ? P("red", "Back to list") : P("Esc", "Back to list"));
+            return on.ToArray();
+        }
+
+        var filter = $"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}";
+        var open = detail?.Actions is [("SEARCH", _)] ? "Search" : "Open";
         var list = guitar
-            ? new List<Prompt> { P("strum", "Choose"), P("yellow/blue", "Row"), P("green", primary), P("orange", filter) }
-            : new List<Prompt> { P("↑↓", "Choose"), P("◀▶", "Row"), P("Enter", primary), P("Tab", filter) };
+            ? new List<Prompt> { P("strum", "Choose"), P("green", open), P("yellow/blue", "Row"), P("orange", filter) }
+            : new List<Prompt> { P("↑↓", "Choose"), P("Enter", open), P("◀▶", "Row"), P("Tab", filter) };
         if (delete != null)
         {
             list.Add(guitar ? P("select", delete) : P("Del", delete));

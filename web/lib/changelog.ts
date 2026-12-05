@@ -61,6 +61,8 @@ export const releases: Release[] = [
           "Charting a song again makes a new version and keeps the one you had. YOUR CHARTS in STUDIO lists every version: pick the one PLAY uses, delete the ones you don't need, and see the space each takes.",
           "Scores are kept per version, and a song's best says which version it was set on, so a higher score on an older version stays visible.",
           "EXPLORE's ON THIS PC tab lists everything Riffover keeps on your PC, biggest first, with its size and the total: play it, open its versions, or delete it (press twice) with a mouse, keyboard, guitar or controller.",
+          "In EXPLORE, Enter (or Green) opens a song's buttons instead of playing it straight away: choose PLAY, VERSIONS, DELETE and the rest, press one, or go back to the list.",
+          "STUDIO's versions can all be deleted now, after a confirmation: deleting the one in use switches to the newest other version, and deleting the only version removes the song.",
           "A new look: buttons, cards and the HUD share Riffover's cut corners.",
           "Long menus scroll, following your focus, so Settings never runs under the footer.",
         ],

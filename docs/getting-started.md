@@ -45,7 +45,7 @@ If STUDIO says the app doesn't report a song position, Riffover can't follow it.
 
 If a source on EXPLORE already has a chart for that exact recording, CREATE also shows **GET CHART**: download a hand-made chart instead of auto charting the song.
 
-**YOUR CHARTS** lists every song you've charted. Charting one again makes a new version and keeps the old one: open a song to see its versions, choose **USE THIS ONE** on the one PLAY should use, or **DELETE** the ones you don't need (press it twice; never the one in use). Each version keeps its own scores, and the song's best says which version it was set on.
+**YOUR CHARTS** lists every song you've charted. Charting one again makes a new version and keeps the old one: open a song to see its versions, choose **USE THIS ONE** on the one PLAY should use, or **DELETE** the ones you don't need. Riffover asks first (KEEP IT is selected, so a stray press never deletes). Deleting the version in use switches PLAY to the newest other one, and deleting the only version removes the song from your PC. Each version keeps its own scores, and the song's best says which version it was set on.
 
 To clear space, open EXPLORE's **ON THIS PC** tab: everything Riffover keeps, biggest first, with its size. Select a song and press **Delete** (`Del`, or Select on a guitar or controller) twice. Your scores stay.
 

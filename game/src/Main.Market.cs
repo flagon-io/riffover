@@ -63,6 +63,12 @@ public partial class Main
     private int _marketTop;
     private string _marketQuery = "";
     private string _marketDeleteArmed = "";
+
+    /// <summary>
+    /// Which of the selected item's buttons has focus, or -1 while choosing in the list. EXPLORE is for finding and
+    /// managing songs, so Enter / Green (or clicking the selected row) opens the item's buttons; it never plays straight away.
+    /// </summary>
+    private int _marketFocus = -1;
     private MarketFilter _marketFilter = MarketFilter.All;
 
     /// <summary>Which source each merged song uses (by item key), when the player switched it.</summary>
@@ -86,6 +92,7 @@ public partial class Main
         _marketTabId = "";
         _marketIndex = 0;
         _marketTop = 0;
+        _marketFocus = -1;
         _marketQuery = "";
         _marketDeleteArmed = "";
         _marketMatch = null;
@@ -155,6 +162,7 @@ public partial class Main
         _marketTabId = id;
         _marketIndex = 0;
         _marketTop = 0;
+        _marketFocus = -1;
         _marketDeleteArmed = "";
         _crowd.MenuMove();
     }
@@ -172,6 +180,7 @@ public partial class Main
         _marketFilter = (MarketFilter)(((int)_marketFilter + 1) % MarketFilterNames.Length);
         _marketIndex = 0;
         _marketTop = 0;
+        _marketFocus = -1;
         _crowd.MenuMove();
         Toast($"Filter: {MarketFilterNames[(int)_marketFilter].ToLowerInvariant()}", _controls.LastInputWasGuitar ? "Orange changes it." : "Tab changes it.");
     }
@@ -265,6 +274,7 @@ public partial class Main
         _queryChangedAt = Now;
         _marketIndex = 0;
         _marketTop = 0;
+        _marketFocus = -1;
         _marketDeleteArmed = "";
     }
 
@@ -311,6 +321,7 @@ public partial class Main
         {
             _marketIndex = next;
             _marketDeleteArmed = "";
+            _marketFocus = -1;
             _crowd.MenuMove();
         }
 
@@ -324,22 +335,13 @@ public partial class Main
         }
     }
 
+    /// <summary>
+    /// Enter / Green: in the list, opens the selected item's buttons (a suggestion searches instead); on a button, presses it.
+    /// </summary>
     private void MarketConfirm()
     {
         var tab = MarketTab;
-        if (tab == TabCatalog)
-        {
-            MarketAction(MarketActionPrimary);
-            return;
-        }
-
-        if (tab == TabYours)
-        {
-            OnThisPcAction(MarketActionPrimary);
-            return;
-        }
-
-        if (SelectedEntry is { Suggestion: { } suggestion })
+        if (tab != TabCatalog && tab != TabYours && SelectedEntry is { Suggestion: { } suggestion })
         {
             _crowd.MenuConfirm();
             MarketSetQuery(suggestion);
@@ -347,7 +349,88 @@ public partial class Main
             return;
         }
 
-        DiscoverAction(MarketActionPrimary);
+        var actions = SelectedMarketDetail()?.Actions;
+        var focus = MarketFocusIn(actions);
+        if (_marketFocus < 0 || focus < 0)
+        {
+            _marketFocus = MarketFirstEnabled(actions);
+            if (_marketFocus >= 0)
+            {
+                _crowd.MenuConfirm();
+            }
+
+            return;
+        }
+
+        _marketFocus = focus;
+        MarketAction(focus);
+    }
+
+    /// <summary>Leaves the buttons for the list (Esc / Red).</summary>
+    private void MarketUnfocus()
+    {
+        _marketFocus = -1;
+        _marketDeleteArmed = "";
+        _crowd.MenuBack();
+    }
+
+    /// <summary>◀ ▶ (or ↑↓, strum) on the buttons: the next enabled one that way.</summary>
+    private void MarketFocusStep(int dir)
+    {
+        var actions = SelectedMarketDetail()?.Actions;
+        var at = MarketFocusIn(actions);
+        if (actions == null || at < 0)
+        {
+            _marketFocus = -1;
+            return;
+        }
+
+        for (var i = at + Math.Sign(dir); i >= 0 && i < actions.Length; i += Math.Sign(dir))
+        {
+            if (actions[i].Enabled)
+            {
+                _marketFocus = i;
+                _marketDeleteArmed = "";
+                _crowd.MenuMove();
+                return;
+            }
+        }
+    }
+
+    private static int MarketFirstEnabled((string Label, bool Enabled)[]? actions) =>
+        actions == null ? -1 : Array.FindIndex(actions, a => a.Enabled);
+
+    /// <summary>The focused button, kept on an enabled one when the buttons change (e.g. DOWNLOAD becomes PLAY); -1 in the list.</summary>
+    private int MarketFocusIn((string Label, bool Enabled)[]? actions)
+    {
+        if (_marketFocus < 0 || actions == null)
+        {
+            return -1;
+        }
+
+        return _marketFocus < actions.Length && actions[_marketFocus].Enabled ? _marketFocus : MarketFirstEnabled(actions);
+    }
+
+    /// <summary>The selected item's detail (with its buttons), or null when the list is empty.</summary>
+    private MarketDetail? SelectedMarketDetail()
+    {
+        var tab = MarketTab;
+        if (tab == TabCatalog)
+        {
+            var free = FreeSongs;
+            return _marketIndex < free.Count ? FreeDetail(free[_marketIndex]) : null;
+        }
+
+        if (tab == TabYours)
+        {
+            var songs = OnThisPcSongs;
+            return _marketIndex < songs.Count ? OnThisPcDetail(songs[_marketIndex], songs) : null;
+        }
+
+        var entries = MarketEntries;
+        return _marketIndex < entries.Count
+            ? entries[_marketIndex].Item is { } sel ? DiscoverDetail(sel, tab == TabMatch) : SuggestionDetail(entries[_marketIndex].Suggestion!)
+            : null;
     }
 
     /// <summary>A source result's buttons: get / play, switch source, delete.</summary>
@@ -549,7 +632,10 @@ public partial class Main
             case UiKind.MarketActivate:
                 if (e.Index == _marketIndex)
                 {
-                    MarketConfirm();
+                    if (_marketFocus < 0)
+                    {
+                        MarketConfirm(); // the selected row again: its buttons
+                    }
                 }
                 else
                 {
@@ -558,6 +644,7 @@ public partial class Main
 
                 break;
             case UiKind.MarketAction:
+                _marketFocus = e.Index;
                 MarketAction(e.Index);
                 break;
         }
@@ -602,6 +689,17 @@ public partial class Main
     }
 
     private void BuildMarket(HudModel m)
+    {
+        BuildMarketLists(m);
+        if (m.MarketDetail is { } d)
+        {
+            m.MarketDetail = d with { Focus = MarketFocusIn(d.Actions) };
+        }
+
+        m.MarketFocused = m.MarketDetail?.Focus >= 0;
+    }
+
+    private void BuildMarketLists(HudModel m)
     {
         var (tabs, first) = MarketTabWindow();
         var shown = tabs.Skip(first).Take(MarketTabsShown).ToList();
