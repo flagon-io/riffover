@@ -712,7 +712,7 @@ public partial class Main
 
         switch (e.Kind)
         {
-            case UiKind.Hover when e.Index < _entries.Count && _entries[e.Index].Item.Enabled:
+            case UiKind.Hover when e.Index < _entries.Count && Selectable(_entries[e.Index].Item):
                 if (_menuSel.GetValueOrDefault(_phase) != _entries[e.Index].Id)
                 {
                     _menuSel[_phase] = _entries[e.Index].Id;
@@ -832,7 +832,7 @@ public partial class Main
         for (var n = 0; n < entries.Count; n++)
         {
             i = (i + step + entries.Count) % entries.Count;
-            if (entries[i].Item.Enabled)
+            if (Selectable(entries[i].Item))
             {
                 break;
             }
@@ -844,6 +844,12 @@ public partial class Main
             _crowd.MenuMove();
         }
     }
+
+    /// <summary>
+    /// A row the cursor can land on: enabled ones, and disabled ones that explain themselves (AUTO CHART when the song
+    /// playing can't be charted, IN USE…), so mouse, keyboard and controller players can all read why.
+    /// </summary>
+    private static bool Selectable(MenuItem item) => item.Enabled || item.Hint.Length > 0;
 
     private void Confirm()
     {
@@ -876,6 +882,12 @@ public partial class Main
         }
 
         var entry = _entries[i];
+        if (!entry.Item.Enabled)
+        {
+            _crowd.MenuBack(); // can't do that now; its hint says why
+            return;
+        }
+
         if (entry.Activate != null)
         {
             _crowd.MenuConfirm();
