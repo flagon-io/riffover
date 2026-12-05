@@ -65,7 +65,11 @@ public sealed class Replay
     public bool NoFail { get; set; }
     public int OffsetMs { get; set; }
 
-    /// <summary>"guitar", "keyboard" or "mixed": the devices the inputs came from.</summary>
+    /// <summary>
+    /// The controller the inputs came from: "guitar", "drums", "gamepad", "keyboard", or "mixed" when it changed
+    /// during the song. The game can't tell a guitar from a gamepad yet, so controllers record as "guitar"
+    /// (or "drums" on the drums part).
+    /// </summary>
     public string Device { get; set; } = "keyboard";
 
     /// <summary>Song time (µs) notes start counting from: earlier notes were skipped.</summary>
@@ -224,7 +228,8 @@ public sealed class ReplayRecorder
     {
         _guitar |= fromGuitar;
         _keyboard |= !fromGuitar;
-        Replay.Device = _guitar && _keyboard ? "mixed" : _guitar ? "guitar" : "keyboard";
+        var controller = Replay.Chart.IsDrums ? "drums" : "guitar";
+        Replay.Device = _guitar && _keyboard ? "mixed" : _guitar ? controller : "keyboard";
     }
 
     public void Strum(double t, bool[] held) => Add(t, ReplayEvent.Strum, Mask(held));

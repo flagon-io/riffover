@@ -68,6 +68,7 @@ CREATE TABLE "play" (
 	"notes" integer NOT NULL,
 	"full_combo" boolean NOT NULL,
 	"surge_activations" integer NOT NULL,
+	"ghost_inputs" integer DEFAULT 0 NOT NULL,
 	"completed" boolean NOT NULL,
 	"duration_ms" integer NOT NULL,
 	"leniency" text NOT NULL,

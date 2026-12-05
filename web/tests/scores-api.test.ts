@@ -78,7 +78,8 @@ async function deviceSignIn(username: string) {
 }
 
 /** A fixture replay as a fresh upload (new id). */
-const upload = (c: Case) => ({ ...structuredClone(c.replay), id: randomUUID() });
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const upload = (c: Case): any => ({ ...structuredClone(c.replay), id: randomUUID() });
 
 let alice: { access_token: string; refresh_token: string };
 let bob: { access_token: string; refresh_token: string };

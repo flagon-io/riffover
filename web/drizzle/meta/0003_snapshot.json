@@ -1,5 +1,5 @@
 {
-  "id": "c90e96cb-322a-4545-aea0-f235f4633eac",
+  "id": "f035ba20-f8f9-48ab-adff-506b42795e26",
   "prevId": "0ab1dc07-5abb-4045-a980-72dfeef5d321",
   "version": "7",
   "dialect": "postgresql",
@@ -889,6 +889,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "ghost_inputs": {
+          "name": "ghost_inputs",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "completed": {
           "name": "completed",

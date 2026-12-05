@@ -27,6 +27,12 @@ public sealed record ReplayResult
     /// <summary>Every counted note hit, nothing missed, no overstrums.</summary>
     public bool FullCombo { get; init; }
 
+    /// <summary>
+    /// Presses that played nothing: taps (tap mode, drums) that hit no note, which the judge doesn't punish.
+    /// Strum mode's extra strums are overstrums. A skill signal, and one of the things reviewers look at.
+    /// </summary>
+    public int GhostInputs { get; init; }
+
     public int SurgeActivations { get; init; }
     public int SurgePhrases { get; init; }
 
@@ -71,6 +77,7 @@ public static class ReplayRunner
 
         var held = new bool[5];
         var activations = 0;
+        var ghosts = 0;
         var start = replay.Events.Count > 0 ? Math.Min(playableFrom, replay.Events[0].T / 1e6) : playableFrom;
         var end = replay.EndedAt / 1e6;
         var prev = start;
@@ -119,13 +126,23 @@ public static class ReplayRunner
                     judge.FretsChanged(t, (bool[])held.Clone());
                     break;
                 case ReplayEvent.Tap:
+                {
                     SetHeld(e.B);
+                    var before = judge.Hits;
                     judge.Tap(t, e.A);
+                    ghosts += judge.Hits == before ? 1 : 0;
                     break;
+                }
+
                 case ReplayEvent.TapOpen:
+                {
                     SetHeld(e.A);
+                    var before = judge.Hits;
                     judge.TapOpen(t);
+                    ghosts += judge.Hits == before ? 1 : 0;
                     break;
+                }
+
                 case ReplayEvent.Held:
                     SetHeld(e.A);
                     break;
@@ -161,6 +178,7 @@ public static class ReplayRunner
             Notes = judge.Notes.Count,
             Accuracy = judge.Accuracy,
             FullCombo = judge.Playable > 0 && judge.Misses == 0 && judge.Overstrums == 0 && judge.Hits == judge.Playable,
+            GhostInputs = ghosts,
             SurgeActivations = activations,
             SurgePhrases = surgePhrases,
             Resolved = playable.TrueForAll(n => n.Resolved),

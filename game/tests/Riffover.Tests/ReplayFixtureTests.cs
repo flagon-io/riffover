@@ -84,6 +84,7 @@ public class ReplayFixtureTests
             ["notes"] = r.Notes,
             ["accuracy"] = r.Accuracy,
             ["fullCombo"] = r.FullCombo,
+            ["ghostInputs"] = r.GhostInputs,
             ["surgeActivations"] = r.SurgeActivations,
             ["surgePhrases"] = r.SurgePhrases,
             ["resolved"] = r.Resolved,
@@ -138,7 +139,7 @@ public static class FixtureCases
         yield return Play("guitar-hard-quit", GuitarChart(seed: 5), Instrument.Guitar, Difficulty.Hard, new Player(seed: 15) { Jitter = 0.02, MissRate = 0.05, QuitAfter = 30 });
         yield return Play("guitar-imported-flags", ImportedChart(seed: 6), Instrument.Guitar, Difficulty.Expert, new Player(seed: 16) { Jitter = 0.018, MissRate = 0.03, Surge = true });
         yield return Play("guitar-keyboard-tap", GuitarChart(seed: 7), Instrument.Guitar, Difficulty.Expert, new Player(seed: 17) { Jitter = 0.025, MissRate = 0.05, TapMode = true });
-        yield return Play("drums-expert", DrumChart(seed: 8), Instrument.Drums, Difficulty.Expert, new Player(seed: 18) { Jitter = 0.02, MissRate = 0.05, TapMode = true, Surge = true });
+        yield return Play("drums-expert", DrumChart(seed: 8), Instrument.Drums, Difficulty.Expert, new Player(seed: 18) { Jitter = 0.02, MissRate = 0.05, OverstrumRate = 0.04, TapMode = true, Surge = true });
         yield return Play("guitar-skipped-intro", GuitarChart(seed: 9), Instrument.Guitar, Difficulty.Expert, new Player(seed: 19) { Jitter = 0.02, StartAt = 20 });
     }
 
@@ -359,7 +360,18 @@ public static class FixtureCases
                     var at = t0 - 0.2 - _rng.NextDouble() * 0.1;
                     if (at > lastRelease)
                     {
-                        events.Add((at, () => { if (TapMode) { } else rec.Strum(at, held); }));
+                        var ghostLane = _rng.Next(0, 5);
+                        events.Add((at, () =>
+                        {
+                            if (TapMode)
+                            {
+                                rec.Tap(at, ghostLane, held); // a stray pad hit: a ghost input
+                            }
+                            else
+                            {
+                                rec.Strum(at, held);
+                            }
+                        }));
                     }
                 }
 

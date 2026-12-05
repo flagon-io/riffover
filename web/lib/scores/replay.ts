@@ -9,6 +9,10 @@ import { Judge, type Leniency, type Note, type Phrase } from "./judge";
 
 export type ReplayEvent = [number, "S" | "F" | "O" | "H" | "W", number] | [number, "T", number, number] | [number, "A"];
 
+/** The controller the inputs came from: "mixed" when it changed during the song. */
+export const DEVICES = ["guitar", "drums", "gamepad", "keyboard", "mixed"] as const;
+export type Device = (typeof DEVICES)[number];
+
 export type Replay = {
   id: string;
   game: string;
@@ -16,7 +20,7 @@ export type Replay = {
   song: { title: string; artist: string; source: string };
   fingerprint: string;
   chart: JudgeChart;
-  settings: { leniency: Leniency; noFail: boolean; offsetMs: number; device: "guitar" | "keyboard" | "mixed" };
+  settings: { leniency: Leniency; noFail: boolean; offsetMs: number; device: Device };
   /** Microseconds of song time. */
   playableFrom: number;
   endedAt: number;
@@ -36,6 +40,8 @@ export type ReplayResult = {
   notes: number;
   accuracy: number;
   fullCombo: boolean;
+  /** Taps that hit nothing (tap mode and drums don't punish them); strum mode's extras are overstrums. */
+  ghostInputs: number;
   surgeActivations: number;
   surgePhrases: number;
   resolved: boolean;
@@ -70,7 +76,7 @@ export function parseReplay(v: unknown): { ok: true; replay: Replay } | { ok: fa
   if (s.leniency !== "relaxed" && s.leniency !== "standard" && s.leniency !== "strict") bad("settings.leniency", "must be relaxed, standard or strict");
   if (typeof s.no_fail !== "boolean") bad("settings.no_fail", "must be a boolean");
   if (!int(s.offset_ms, -10_000, 10_000)) bad("settings.offset_ms", "must be an integer number of milliseconds");
-  if (s.device !== "guitar" && s.device !== "keyboard" && s.device !== "mixed") bad("settings.device", "must be guitar, keyboard or mixed");
+  if (!(DEVICES as readonly unknown[]).includes(s.device)) bad("settings.device", `must be one of ${DEVICES.join(", ")}`);
   const max = REPLAY_LIMITS.durationUs;
   if (!int(r.playable_from, -max, max)) bad("playable_from", "must be microseconds of song time");
   if (!int(r.ended_at, -max, max)) bad("ended_at", "must be microseconds of song time");
@@ -115,7 +121,7 @@ export function parseReplay(v: unknown): { ok: true; replay: Replay } | { ok: fa
       song: { title: song.title as string, artist: song.artist as string, source: song.source as string },
       fingerprint: r.fingerprint as string,
       chart: chart.chart,
-      settings: { leniency: s.leniency as Leniency, noFail: s.no_fail as boolean, offsetMs: s.offset_ms as number, device: s.device as Replay["settings"]["device"] },
+      settings: { leniency: s.leniency as Leniency, noFail: s.no_fail as boolean, offsetMs: s.offset_ms as number, device: s.device as Device },
       playableFrom: r.playable_from as number,
       endedAt: r.ended_at as number,
       outcome: r.outcome as Replay["outcome"],
@@ -161,6 +167,7 @@ export function runReplay(replay: Replay): ReplayResult {
 
   const held = [false, false, false, false, false];
   let activations = 0;
+  let ghosts = 0;
   const start = replay.events.length > 0 ? Math.min(playableFrom, replay.events[0][0] / 1e6) : playableFrom;
   const end = replay.endedAt / 1e6;
   let prev = start;
@@ -193,14 +200,20 @@ export function runReplay(replay: Replay): ReplayResult {
         setHeld(e[2]);
         judge.fretsChanged(t, [...held]);
         break;
-      case "T":
+      case "T": {
         setHeld(e[3]);
+        const before = judge.hits;
         judge.tap(t, e[2]);
+        if (judge.hits === before) ghosts++;
         break;
-      case "O":
+      }
+      case "O": {
         setHeld(e[2]);
+        const before = judge.hits;
         judge.tapOpen(t);
+        if (judge.hits === before) ghosts++;
         break;
+      }
       case "H":
         setHeld(e[2]);
         break;
@@ -228,6 +241,7 @@ export function runReplay(replay: Replay): ReplayResult {
     notes: states.length,
     accuracy: judge.accuracy,
     fullCombo: judge.playable > 0 && judge.misses === 0 && judge.overstrums === 0 && judge.hits === judge.playable,
+    ghostInputs: ghosts,
     surgeActivations: activations,
     surgePhrases,
     resolved: states.every((n) => n.skipped || n.resolved),

@@ -81,6 +81,9 @@ export type PlayView = {
   hits: number;
   notes: number;
   surgeActivations: number;
+  ghostInputs: number;
+  misses: number;
+  overstrums: number;
   completed: boolean;
   ranked: boolean;
   status: string;
@@ -110,6 +113,9 @@ const playColumns = {
   hits: play.hits,
   notes: play.notes,
   surgeActivations: play.surgeActivations,
+  ghostInputs: play.ghostInputs,
+  misses: play.misses,
+  overstrums: play.overstrums,
   completed: play.completed,
   ranked: play.ranked,
   status: play.status,
@@ -143,6 +149,9 @@ function toView(r: PlayRow): PlayView {
     hits: r.hits!,
     notes: r.notes!,
     surgeActivations: r.surgeActivations!,
+    ghostInputs: r.ghostInputs ?? 0,
+    misses: r.misses ?? 0,
+    overstrums: r.overstrums ?? 0,
     completed: !!r.completed,
     ranked: !!r.ranked,
     status: r.status!,
@@ -244,6 +253,7 @@ export async function ingestReplay(userId: string, raw: unknown): Promise<Result
     notes: result.notes,
     fullCombo: result.fullCombo,
     surgeActivations: result.surgeActivations,
+    ghostInputs: result.ghostInputs,
     completed,
     durationMs: Math.max(0, Math.round((replay.endedAt - startUs) / 1000)),
     leniency: replay.settings.leniency,

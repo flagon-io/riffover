@@ -369,10 +369,13 @@ export const play = pgTable(
     notes: integer("notes").notNull(),
     fullCombo: boolean("full_combo").notNull(),
     surgeActivations: integer("surge_activations").notNull(),
+    /** Taps that hit nothing (tap mode and drums); strum mode's extras are overstrums. */
+    ghostInputs: integer("ghost_inputs").notNull().default(0),
     /** Played to the end of the chart (not failed or quit). */
     completed: boolean("completed").notNull(),
     durationMs: integer("duration_ms").notNull(),
     leniency: text("leniency").notNull(),
+    /** The controller: "guitar", "drums", "gamepad", "keyboard" or "mixed" (changed during the song). */
     device: text("device").notNull(),
     tapMode: boolean("tap_mode").notNull(),
     noFail: boolean("no_fail").notNull(),
