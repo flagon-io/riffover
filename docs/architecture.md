@@ -12,6 +12,7 @@ order: 1
 ```mermaid
 flowchart TD
     Menu["Main menu"]
+    Studio["Studio"]
     Learning["Learning: rewind, then listen"]
     Analyzing["Analyzing: chart the audio"]
     Setlist["Setlist"]
@@ -23,11 +24,14 @@ flowchart TD
     Results["Results"]
     Other["Discover, Settings, Binding"]
 
-    Menu -- LEARN --> Learning
+    Menu -- PLAY --> Setlist
+    Menu -- STUDIO --> Studio
+    Studio -- "LEARN / RE-LEARN" --> Learning
+    Studio -- BACK --> Menu
     Learning --> Analyzing
-    Analyzing --> Menu
-    Menu -- PLAY --> Part
-    Menu --> Setlist
+    Learning -- "cancelled" --> Studio
+    Analyzing -- "charted" --> Menu
+    Analyzing -- "failed" --> Studio
     Setlist -- "pick a song" --> Part
     Setlist -- "RE-LEARN" --> Cue
     Part -- "song already playing" --> Intro
@@ -39,10 +43,13 @@ flowchart TD
     Playing --> Results
     Results -- "PLAY AGAIN" --> Intro
     Results -- "CHANGE PART" --> Part
-    Menu --> Other
+    Menu -- "DISCOVER, SETTINGS" --> Other
+    Studio -- "GET CHART, several charts" --> Other
 ```
 
 Nothing happens to the music app unless the player picks something from a menu.
+
+- **Three modes:** the main menu is PLAY (the setlist: songs Riffover knows, opened on the song playing now if it's there), STUDIO (charts for songs it doesn't know yet) and DISCOVER (charts other people made). Only STUDIO shows and acts on what the music app is playing: it holds LEARN (RE-LEARN for a song already in the setlist) and, when a source has a chart for that exact recording, GET CHART, which installs a single match right away and opens DISCOVER to pick between several. A learn that's cancelled or fails goes back to STUDIO with the reason; a finished one goes to the main menu, ready to PLAY.
 
 - **Which app:** the media bridge follows one session at a time (see below). From the moment a song is picked until the game is back at the menu, the bridge is locked to the app playing it, so another app starting up can't take over mid-song.
 - **Unusable timelines:** if the session reports no usable song position (`MediaSnapshot.TimelineOk` is false), LEARN and PLAY are disabled with an explanation, and a learn pass in progress is cancelled.
@@ -95,7 +102,7 @@ flowchart TD
     Any -- no --> UseAny
 ```
 
-A locked or pinned app that isn't open means no session, not a fallback to another app. When the pinned app is missing, the main menu offers **USE ANY APP** to go back to following whatever's playing.
+A locked or pinned app that isn't open means no session, not a fallback to another app. When the pinned app is missing, the main menu and STUDIO offer **USE ANY APP** to go back to following whatever's playing.
 
 The session list refreshes on `SessionsChanged` / `CurrentSessionChanged`, with a slow poll as a safety net.
 

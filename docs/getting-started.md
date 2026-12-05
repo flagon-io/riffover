@@ -20,6 +20,8 @@ There are two ways to get songs:
 
 You can also bring charts the community has made (song folders and `.sng` files). See [Importing community charts](importing-charts.md).
 
+The main menu has three modes: **PLAY** for songs Riffover knows (your setlist), **STUDIO** for charting songs it doesn't know yet, and **DISCOVER** for songs and charts other people made.
+
 Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or later) and 11; other systems are the plan.
 
 ## Install
@@ -35,17 +37,21 @@ Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or 
 ### From your music app
 
 1. Play a song in any app that shows up in Windows' media controls (the panel that appears when you press a media or volume key). Desktop players work best; browser players are hit or miss.
-2. Open Riffover. The main menu shows the song under **Now playing**.
-3. Choose **LEARN** and let the song play to the end without pausing. Riffover rewinds it, listens once, and a few seconds later the song is in your **SETLIST**.
-4. Choose **PLAY**, then pick your part. Riffover pauses your app, rewinds the song, counts you in, and the notes start.
+2. Open Riffover and choose **STUDIO**. It shows the song under **Now playing**, with the app's name.
+3. Choose **LEARN** and let the song play to the end without pausing. Riffover rewinds it, listens once, and a few seconds later the song is in your setlist and you're back on the main menu. If learning is cancelled or fails, you're back in STUDIO with the reason.
+4. Choose **PLAY**. Your setlist opens on the song that's playing; pick it, then your part. Riffover pauses your app, rewinds the song, counts you in, and the notes start.
 
-If the menu says the app doesn't report a song position, Riffover can't follow it. Try a different player.
+If STUDIO says the app doesn't report a song position, Riffover can't follow it. Try a different player.
+
+If a source on DISCOVER already has a chart for that exact recording, STUDIO also shows **GET CHART**: download a hand-made chart instead of learning the song.
 
 ### From DISCOVER
 
 1. Choose **DISCOVER** on the main menu.
 2. Pick a song from the **Free songs** row and press `Enter` to download it (a few MB).
 3. Press `Enter` again to play.
+
+If DISCOVER can't reach anything at work or behind a VPN tool, your network may send web traffic through a proxy on your own network, which DISCOVER blocks by default. Turn on **Settings → SOURCES → LOCAL PROXY** to allow it.
 
 ## Parts and difficulties
 
