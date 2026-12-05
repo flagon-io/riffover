@@ -257,6 +257,7 @@ public partial class Main : Node
             }
         };
 
+        InitAccount();
         EnterMenu("", "");
         InitShot();
         InitDeepLinks();
@@ -270,6 +271,7 @@ public partial class Main : Node
         _catalog?.Dispose();
         DisposeDiscover();
         DisposeDeepLinks();
+        DisposeAccount();
         _recorder?.Dispose();
         _bridge?.Dispose();
     }
@@ -436,6 +438,7 @@ public partial class Main : Node
             return;
         }
 
+        _replayRec?.Surge(SongTimeAt(Now));
         if (_judge.ActivateSurge())
         {
             GD.Print($"[surge] on at {SongTimeAt(Now):0.00}s");
@@ -445,7 +448,13 @@ public partial class Main : Node
     /// <summary>Per frame while playing: whammy to the judge, and tilting up starts Surge.</summary>
     private void PollGuitarExtras()
     {
-        _judge.Whammy = Math.Max(_extras.Whammy, _padWhammy) > 0.5f;
+        var whammy = Math.Max(_extras.Whammy, _padWhammy) > 0.5f;
+        if (whammy != _judge.Whammy)
+        {
+            _replayRec?.Whammy(SongTimeAt(Now), whammy);
+        }
+
+        _judge.Whammy = whammy;
         var tilt = Math.Max(_extras.Tilt, _padTilt);
         if (!_tiltUp && tilt > 0.6f)
         {
@@ -566,6 +575,8 @@ public partial class Main : Node
         {
             _zones.Add(new Stage.StageZone(ending.T, ending.Len, Stage.ZoneKind.Ending));
         }
+
+        StartReplay(chart, playableFrom);
     }
 
     private void SetPart(Part part)
@@ -592,6 +603,7 @@ public partial class Main : Node
         TickCatalog();
         TickImport();
         TickDeepLinks();
+        TickAccount();
         var snap = _bridge.Current;
         TickDiscover(snap);
         if (_libraryDirty && IsMenuPhase)
@@ -662,19 +674,28 @@ public partial class Main : Node
                 held[i] = keys[i] || pads[i];
             }
 
+            // The replay gets exactly the calls the judge gets, in the same order (Online/Replay.cs).
+            _replayRec?.Device(input.FromGuitar);
             switch (input.Kind)
             {
                 case PlayInputKind.Strum when !_controls.TapMode:
                     _judge.Strum(t, held);
+                    _replayRec?.Strum(t, held);
                     break;
                 case PlayInputKind.Strum when !OnDrums:
                     _judge.TapOpen(t); // keyboard tap mode: the strum key plays open notes
+                    _replayRec?.TapOpen(t, held);
                     break;
                 case PlayInputKind.FretDown when _controls.TapMode:
                     _judge.Tap(t, input.Lane);
+                    _replayRec?.Tap(t, input.Lane, held);
                     break;
                 case PlayInputKind.FretDown or PlayInputKind.FretUp when !_controls.TapMode:
                     _judge.FretsChanged(t, held);
+                    _replayRec?.Frets(t, held);
+                    break;
+                case PlayInputKind.FretDown or PlayInputKind.FretUp:
+                    _replayRec?.Held(t, held); // no judge call, but the frets held at the next tap matter
                     break;
             }
         }
@@ -1340,6 +1361,7 @@ public partial class Main : Node
             : newBest
             ? previousBest == null ? $"First score on {Chart.DisplayName(MyPart.Difficulty)}!" : $"New best! (was {previousBest.Score:N0})"
             : previousBest != null ? $"Best on {Chart.DisplayName(MyPart.Difficulty)}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%" : "";
+        FinishReplay(failed ? "failed" : abandoned ? "quit" : "completed", failed ? failedAt : SongTimeAt(Now));
         var stars = _judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
 
         // Timing advice: the trimmed mean of how early/late the hits were.

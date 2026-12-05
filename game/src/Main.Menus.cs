@@ -75,7 +75,12 @@ public partial class Main
     private List<MenuEntry> BuildEntries(MediaSnapshot snap) => _phase switch
     {
         Phase.Menu => MainMenu(snap),
-        Phase.Settings => _settingsPage == SettingsPage.Sources ? SourcesMenu() : WithSourcesEntry(WithImportEntries(SettingsMenu())),
+        Phase.Settings => _settingsPage switch
+        {
+            SettingsPage.Sources => SourcesMenu(),
+            SettingsPage.Account => AccountMenu(),
+            _ => WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu()))),
+        },
         Phase.Paused => PauseMenu(),
         Phase.Results => ResultsMenu(),
         _ => new List<MenuEntry>(),
@@ -276,8 +281,8 @@ public partial class Main
     private List<MenuEntry> PauseMenu() => new()
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
-        new("restart", new MenuItem("RESTART", "", "From the top."), () => { LogJudge(); RestartSong(); }),
-        new("quit", new MenuItem("QUIT TO MENU", "", "Leave the stage (no score)."), () => { LogJudge(); EnterMenu("Left the stage", ""); }),
+        new("restart", new MenuItem("RESTART", "", "From the top."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); RestartSong(); }),
+        new("quit", new MenuItem("QUIT TO MENU", "", "Leave the stage (no score)."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); EnterMenu("Left the stage", ""); }),
     };
 
     private List<MenuEntry> ResultsMenu()
@@ -698,6 +703,9 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Sources:
                 SourcesBack();
+                break;
+            case Phase.Settings when _settingsPage == SettingsPage.Account:
+                AccountBack();
                 break;
             case Phase.Market:
                 _crowd.MenuBack();

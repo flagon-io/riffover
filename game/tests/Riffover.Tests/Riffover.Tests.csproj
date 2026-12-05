@@ -41,6 +41,11 @@
     <Compile Include="../../src/Online/JudgeChart.cs" Link="Linked/Online/JudgeChart.cs" />
     <Compile Include="../../src/Online/Replay.cs" Link="Linked/Online/Replay.cs" />
     <Compile Include="../../src/Online/ReplayRunner.cs" Link="Linked/Online/ReplayRunner.cs" />
+    <!-- The riffover.com account: token storage, the device sign-in, background replay uploads and the sign-in QR code. -->
+    <Compile Include="../../src/Online/TokenStore.cs" Link="Linked/Online/TokenStore.cs" />
+    <Compile Include="../../src/Online/AccountClient.cs" Link="Linked/Online/AccountClient.cs" />
+    <Compile Include="../../src/Online/ReplayUploader.cs" Link="Linked/Online/ReplayUploader.cs" />
+    <Compile Include="../../src/Online/QrCode.cs" Link="Linked/Online/QrCode.cs" />
     <!-- The C# learn pass (port of tools/learn), engine-free by design. -->
     <Compile Include="../../src/Charts/Learn/*.cs" Link="Linked/Learn/%(Filename)%(Extension)" />
   </ItemGroup>

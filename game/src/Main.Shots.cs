@@ -12,7 +12,7 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|discover|discover-search|menu-getchart|settings-sources|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|discover|discover-search|menu-getchart|settings-sources|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
 /// The Discover shots (discover, discover-search, menu-getchart, settings-sources) wait for the sources to
 /// answer (up to 15 s); point Riffover's source at a local copy of the website with --official-source=….
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
@@ -92,6 +92,25 @@ public partial class Main
                 break;
             case "settings-sources":
                 EnterSourcesPage();
+                break;
+            case "settings-account":
+                // A sample code (never a real one): the page, the code and its QR code.
+                EnterAccountPage();
+                ShowSignInCode(new Online.DeviceAuthorization("shot", "WDJB-MJHT", "https://riffover.com/link",
+                    "https://riffover.com/link?code=WDJB-MJHT", DateTime.UtcNow.AddMinutes(10), 5), openBrowser: false);
+                break;
+            case "settings-account-signed-in":
+                var store = new Online.MemoryTokenStore();
+                store.Save(new Online.AccountTokens
+                {
+                    AccessToken = "shot",
+                    RefreshToken = "shot",
+                    AccessExpiresAt = DateTime.UtcNow.AddHours(1),
+                    Username = "sample-player",
+                    DisplayName = "Sample Player",
+                });
+                SetAccount(new Online.AccountClient(new System.Net.Http.HttpClient(), _account.ApiBase, store));
+                EnterAccountPage();
                 break;
             case "menu-getchart":
                 _phase = Phase.Menu;

@@ -153,6 +153,11 @@ public partial class Main
             BuildMarket(m);
         }
 
+        var signingIn = _phase == Phase.Settings && _settingsPage == SettingsPage.Account && !_account.SignedIn && _signInShown != null;
+        m.AccountQr = signingIn ? _signInQr : null;
+        m.AccountPage = signingIn ? _signInShown!.VerificationUri.Replace("https://", "").Replace("http://", "") : "";
+        m.AccountStatus = _phase == Phase.Results ? AccountStatus : "";
+
         m.CueStatus = _phase == Phase.Cue ? CueStatus(snap) : "";
         m.CueLoading = _phase == Phase.Cue && _localWait != null;
         var cueApp = _settings.PinnedPlayerAppId ?? snap.AppId;

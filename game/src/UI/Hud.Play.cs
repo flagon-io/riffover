@@ -43,7 +43,7 @@ public partial class Hud
 
     // Results
     private Control _results = null!;
-    private Label _resTitle = null!, _resBanner = null!, _resScore = null!, _resBest = null!, _resTiming = null!;
+    private Label _resTitle = null!, _resBanner = null!, _resScore = null!, _resBest = null!, _resTiming = null!, _resAccount = null!;
     private Drawn _stars = null!;
     private readonly List<Label> _statValues = new();
     private Drawn _resBestDot = null!;
@@ -548,6 +548,8 @@ public partial class Hud
         col.AddChild(Gap(4));
         _resTiming = Brand.Text("", Brand.MonoTracked, 12, Brand.Dim);
         col.AddChild(_resTiming);
+        _resAccount = Brand.Text("", Brand.MonoTracked, 11, Brand.Faint);
+        col.AddChild(_resAccount);
         col.AddChild(Gap(4));
         _resCredit = Lines(Brand.Text("", Brand.Sans, 12, Brand.Faint), 640, 2);
         col.AddChild(_resCredit);
@@ -607,6 +609,8 @@ public partial class Hud
         SetStatus(_resBestDot, _resBest, r.BestLine.ToUpperInvariant(), r.NewBest ? Brand.AmberHot : Brand.Dim);
         _resTiming.Text = r.TimingLine;
         _resTiming.Visible = r.TimingLine.Length > 0;
+        _resAccount.Text = _m.AccountStatus;
+        _resAccount.Visible = _m.AccountStatus.Length > 0;
         _resCredit.Text = _m.Credit;
         _resCredit.Visible = _m.Credit.Length > 0;
         _resMenu.Apply(_m.Menu, _m.MenuIndex);

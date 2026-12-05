@@ -198,6 +198,15 @@ public sealed class HudModel
     /// <summary>The cue screen is waiting for an imported song's own audio to load, not for the music app.</summary>
     public bool CueLoading;
 
+    /// <summary>Settings → ACCOUNT while signing in: the page's QR code (dark modules true), else null.</summary>
+    public bool[,]? AccountQr;
+
+    /// <summary>"riffover.com/link", shown under the QR code.</summary>
+    public string AccountPage = "";
+
+    /// <summary>The replay upload status line ("SCORES: UP TO DATE"), small on the results screen.</summary>
+    public string AccountStatus = "";
+
     // Learning.
     public double LearnThrough;
     public double LearnDuration;
@@ -361,6 +370,10 @@ public partial class Hud : CanvasLayer
     // Settings
     private Control _settings = null!;
     private MenuView _settingsList = null!;
+    private Control _settingsQrBox = null!;
+    private Drawn _settingsQr = null!;
+    private Label _settingsQrPage = null!;
+    private bool[,]? _qrShown;
     private Label _settingsName = null!, _settingsValue = null!, _settingsHint = null!;
 
     // Cue (waiting for the music app)
@@ -1161,7 +1174,7 @@ public partial class Hud : CanvasLayer
         Place(_settings, _settingsList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop));
 
         // The focused setting, big, with what it does.
-        var (box, col) = Fixed(ColumnWidth, 420, 4);
+        var (box, col) = Fixed(ColumnWidth, 476, 4);
         col.AddChild(Brand.Eyebrow("Selected"));
         _settingsName = Lines(Brand.Text("", Brand.Display, 38), ColumnWidth, 1);
         col.AddChild(_settingsName);
@@ -1172,7 +1185,50 @@ public partial class Hud : CanvasLayer
         col.AddChild(Gap(10));
         _settingsHint = Wrap(Brand.Text("", Brand.Sans, 18, Brand.Dim), ColumnWidth);
         col.AddChild(_settingsHint);
+
+        // Signing in: the sign-in page as a QR code, for a phone, beside where to type the code.
+        var qrRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        qrRow.AddThemeConstantOverride("separation", 18);
+        _settingsQr = Paint(new Vector2(QrSide, QrSide), DrawQr);
+        qrRow.AddChild(_settingsQr);
+        var qrText = Col(6);
+        qrText.AddChild(Brand.Eyebrow("On your phone"));
+        qrText.AddChild(Wrap(Brand.Text("Scan to open the sign-in page with the code filled in.", Brand.Sans, 16, Brand.Dim), ColumnWidth - QrSide - 18));
+        _settingsQrPage = Brand.Text("", Brand.MonoTracked, 13, Brand.Paper);
+        qrText.AddChild(_settingsQrPage);
+        qrRow.AddChild(qrText);
+        _settingsQrBox = qrRow;
+        col.AddChild(qrRow);
         Place(_settings, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);
+    }
+
+    private const float QrSide = 168;
+
+    /// <summary>Dark modules on a white card with a four-module quiet zone: phone cameras read that far more reliably than light-on-dark.</summary>
+    private void DrawQr(Drawn d)
+    {
+        if (_qrShown is not { } qr)
+        {
+            return;
+        }
+
+        var n = qr.GetLength(0);
+        var cells = n + 8;
+        var cell = Mathf.Floor(QrSide / cells);
+        var side = cell * cells;
+        var origin = new Vector2(Mathf.Floor((QrSide - side) / 2), Mathf.Floor((QrSide - side) / 2));
+        d.DrawRect(new Rect2(origin, new Vector2(side, side)), Colors.White);
+        var dark = new Color("0b0b10");
+        for (var y = 0; y < n; y++)
+        {
+            for (var x = 0; x < n; x++)
+            {
+                if (qr[y, x])
+                {
+                    d.DrawRect(new Rect2(origin + new Vector2((x + 4) * cell, (y + 4) * cell), new Vector2(cell, cell)), dark);
+                }
+            }
+        }
     }
 
     private void ApplySettings()
@@ -1183,6 +1239,13 @@ public partial class Hud : CanvasLayer
         _settingsName.Text = item?.Label ?? "";
         _settingsValue.Text = item == null || item.Value.Length == 0 ? "" : item.Adjustable ? $"◂ {item.Value} ▸" : item.Value;
         _settingsHint.Text = item?.Hint ?? "";
+        _settingsQrBox.Visible = m.AccountQr != null;
+        _settingsQrPage.Text = m.AccountPage.ToUpperInvariant();
+        if (!ReferenceEquals(_qrShown, m.AccountQr))
+        {
+            _qrShown = m.AccountQr;
+            _settingsQr.QueueRedraw();
+        }
     }
 
     // --- Cue: waiting for the music app to play the picked song ---------------------

@@ -22,6 +22,7 @@ public partial class Main
     {
         Main,
         Sources,
+        Account,
     }
 
     private SettingsPage _settingsPage = SettingsPage.Main;
