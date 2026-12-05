@@ -26,7 +26,7 @@ The quickest start is to let Riffover write a first draft:
 
 1. Play the song in your music app and choose **LEARN** on the main menu. Riffover rewinds the song and listens to it once, all the way through.
 2. It charts guitar and drums at four difficulties (easy, medium, hard, expert) on your PC, and the song shows up on your setlist.
-3. The chart is a JSON file in the game's data folder, under `charts/`. On Windows that's `%APPDATA%\Godot\app_userdata\Riffover\charts\`.
+3. The chart is a JSON file in the game's data folder, under `charts/`. On Windows that's `%APPDATA%\Riffover\charts\`.
 
 A generated chart is a draft: it's good at timing, and hit-or-miss at choosing frets the way a person would. To refine it, copy the file out of the charts folder and edit the copy in a text editor (the game writes it on one line, so let your editor format it first). Learning the song again (<kbd>F5</kbd> on the setlist) overwrites the original, never your copy. When you're done:
 

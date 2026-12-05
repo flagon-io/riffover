@@ -9,7 +9,7 @@ namespace Riffover.Charts;
 
 /// <summary>
 /// Chart files, named by track key (see <see cref="TrackKeys"/>). Lives in Godot's user dir,
-/// e.g. %APPDATA%\Godot\app_userdata\Riffover\charts on Windows. Look songs up through
+/// e.g. %APPDATA%\Riffover\charts on Windows. Look songs up through
 /// <see cref="SongLibrary"/>, which tolerates small differences between apps; these paths are
 /// where new charts are written.
 /// </summary>

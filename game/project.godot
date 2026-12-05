@@ -8,6 +8,8 @@ config_version=5
 
 config/name="Riffover"
 config/description="Play along to any song playing on your PC."
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Riffover"
 config/version="0.1.0"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")

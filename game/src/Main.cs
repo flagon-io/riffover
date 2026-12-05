@@ -170,7 +170,6 @@ public partial class Main : Node
 
         Input.UseAccumulatedInput = false;
 
-        MigrateFormerUserData();
         _settings = Settings.Load();
         _scores = Scores.Load();
         _players.Add(new PlayerSlot(0, _settings.LastPart));
@@ -198,7 +197,6 @@ public partial class Main : Node
         _extras = GuitarExtrasFactory.Create(_guitars.Has);
         _extras.Start();
         StartUpdater();
-        LearnAudio.SweepLegacy();
 
         _judge.NoteHit += n =>
         {
@@ -241,25 +239,6 @@ public partial class Main : Node
         EnterMenu("", "");
         InitShot();
         InitDeepLinks();
-    }
-
-    /// <summary>The rename to Riffover moved the user folder: bring settings, scores and charts over once.</summary>
-    private static void MigrateFormerUserData()
-    {
-        var userDir = ProjectSettings.GlobalizePath("user://");
-        var oldDir = FormerName.OldUserDir(userDir);
-        try
-        {
-            var copied = FormerName.MigrateUserData(oldDir, userDir);
-            if (copied.Count > 0)
-            {
-                GD.Print($"[migrate] copied {copied.Count} file(s) from {oldDir} to {userDir}; the old folder is left as is");
-            }
-        }
-        catch (Exception ex)
-        {
-            GD.PrintErr($"[migrate] couldn't copy data from {oldDir}: {ex.Message}");
-        }
     }
 
     public override void _ExitTree()

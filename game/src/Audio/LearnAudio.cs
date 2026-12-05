@@ -16,11 +16,6 @@ public static class LearnAudio
     /// <summary>Where the KeepRecordings dev flag saves WAVs.</summary>
     public static string DebugDir => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Riffover", "recordings");
 
-    // Where older builds left WAVs: a temp folder (under either name), and user://recordings.
-    private static string LegacyTempDir => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Riffover", "learn");
-    private static string FormerNameTempDir => System.IO.Path.Combine(Game.FormerName.OldTempDir, "learn");
-    private static string LegacyUserDir => ProjectSettings.GlobalizePath("user://recordings");
-
     /// <summary>Dev flag: writes the clip to <see cref="DebugDir"/> as a WAV. Never throws.</summary>
     public static void SaveForDebug(LearnClip clip, string name)
     {
@@ -37,46 +32,4 @@ public static class LearnAudio
         }
     }
 
-    /// <summary>Startup: delete WAVs older builds left behind.</summary>
-    public static void SweepLegacy()
-    {
-        SweepDir(LegacyTempDir, removeDir: true);
-        SweepDir(FormerNameTempDir, removeDir: true);
-        SweepDir(LegacyUserDir, removeDir: true);
-    }
-
-    private static void SweepDir(string dir, bool removeDir)
-    {
-        if (!Directory.Exists(dir))
-        {
-            return;
-        }
-
-        foreach (var wav in Directory.EnumerateFiles(dir, "*.wav"))
-        {
-            try
-            {
-                File.Delete(wav);
-            }
-            catch (Exception ex)
-            {
-                GD.PrintErr($"[learn] couldn't sweep {wav}: {ex.Message}");
-            }
-        }
-
-        if (removeDir)
-        {
-            try
-            {
-                if (Directory.GetFileSystemEntries(dir).Length == 0)
-                {
-                    Directory.Delete(dir);
-                }
-            }
-            catch (Exception)
-            {
-                // Harmless; try again next startup.
-            }
-        }
-    }
 }

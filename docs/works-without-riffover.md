@@ -7,7 +7,7 @@ order: 3
 
 # Riffover keeps working without us
 
-We plan to run Riffover for a long time. Even so, your game should never depend on that. If Riffover's servers are down for an afternoon, or gone for good, the game keeps working. Where it can't reach us, it says so plainly instead of breaking.
+We plan to run Riffover for a long time. Even so, your game should never depend on that. We agree with [Stop Killing Games](https://www.stopkillinggames.com/): a game you have should keep working after the people who made it stop supporting it, so Riffover is built that way from the start. If Riffover's servers are down for an afternoon, or gone for good, the game keeps working. Where it can't reach us, it says so plainly instead of breaking.
 
 ## What runs on your PC
 
@@ -18,7 +18,15 @@ Everything you need to play stays on your PC:
 - **Your setlist:** learned charts, songs you've downloaded, and charts imported from a songs folder.
 - **Scores and settings.**
 
-None of this needs an account, a login or a connection. Your files sit in the game's data folder (on Windows, `%APPDATA%\Godot\app_userdata\Riffover\`):
+None of this needs an account, a login or a connection. Your files sit in the game's data folder:
+
+| System | Folder |
+|---|---|
+| Windows | `%APPDATA%\Riffover\` |
+| macOS (planned) | `~/Library/Application Support/Riffover/` |
+| Linux (planned) | `~/.local/share/Riffover/` (or `$XDG_DATA_HOME/Riffover/`) |
+
+What's inside:
 
 | Folder or file | What's in it |
 |---|---|

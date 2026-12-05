@@ -10,7 +10,7 @@ What to know before you install:
 
 - It updates itself. When a newer build is out, the main menu shows UPDATE. Choosing it downloads the new build from GitHub, installs it and restarts the game. The only thing the game sends to check is a request for the latest build's details; nothing about you or your music.
 
-- Your stuff stays. Learned songs, charts, scores and settings are kept in your user folder (%APPDATA%\Godot\app_userdata\Riffover). Updating or uninstalling doesn't touch them.
+- Your stuff stays. Learned songs, charts, scores and settings are kept in your user folder (%APPDATA%\Riffover). Updating or uninstalling doesn't touch them.
 
 - Windows 10 or 11, music playing on your PC (any app in Windows' media controls), and a keyboard or a guitar controller.
 

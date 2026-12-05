@@ -28,7 +28,7 @@ Pre-alpha dev builds for Windows are cut by hand from `main` when there's someth
 - **RiffoverSetup.exe** installs for your user (no admin) to `%LOCALAPPDATA%\Programs\Riffover` and updates itself: when a newer build is out, the main menu shows **UPDATE**.
 - **Riffover-windows-portable.zip**: unzip and run. It tells you when there's a newer build but doesn't install it.
 
-They're unsigned and untested by hand, so expect SmartScreen to warn you (More info, then Run anyway) and expect bugs. Learned songs, scores and settings live in `%APPDATA%\Godot\app_userdata\Riffover` and survive updates and uninstalls. The update check is one request to GitHub for the release's `latest.json`, at launch and every four hours; nothing is sent.
+They're unsigned and untested by hand, so expect SmartScreen to warn you (More info, then Run anyway) and expect bugs. Learned songs, scores and settings live in `%APPDATA%\Riffover` and survive updates and uninstalls. The update check is one request to GitHub for the release's `latest.json`, at launch and every four hours; nothing is sent.
 
 ## Repo layout
 
@@ -181,7 +181,7 @@ flowchart LR
 - **Imported charts:** `ImportScanner` finds community song folders and `.sng` files under the songs folders in Settings and converts their `notes.chart` / `notes.mid` into chart JSON in `user://imported/` (only what changed since the last scan; the audio is never read). They show on the setlist next to learned songs.
 - **Songs, not apps:** charts and scores are keyed by normalized artist + title + length, so a song learned from one app plays from another.
 
-Data lives in Godot's user directory: `%APPDATA%\Godot\app_userdata\Riffover\` (`charts\`, `imported\` for charts from your songs folder, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). The project used to be called Overdub: on first launch, Riffover copies those from `app_userdata\Overdub\` if its own folder has none, and leaves the old folder as it is. Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
+Data lives in `%APPDATA%\Riffover\` on Windows (Godot's `user://`, set by `config/use_custom_user_dir`; macOS will use `~/Library/Application Support/Riffover/` and Linux `~/.local/share/Riffover/`) (`charts\`, `imported\` for charts from your songs folder, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
 
 Details, including updates and controller detection: [docs/architecture.md](docs/architecture.md) and [docs/chart-format.md](docs/chart-format.md). The site's REST API, including the Discover source at `api.riffover.com/discover`, is described in [docs/api.md](docs/api.md).
 

@@ -4,7 +4,7 @@
 ;
 ; Per-user install (no admin prompt) to %LOCALAPPDATA%\Programs\Riffover. The game updates itself by
 ; running a newer copy of this installer with /SILENT; the [Run] entry below starts it again
-; afterwards. Songs, scores and settings live in %APPDATA%\Godot\app_userdata\Riffover and are left
+; afterwards. Songs, scores and settings live in %APPDATA%\Riffover and are left
 ; alone by installs, updates and uninstalls.
 
 #ifndef AppVersion

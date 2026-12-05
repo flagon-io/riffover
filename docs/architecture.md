@@ -197,7 +197,7 @@ sequenceDiagram
 
 - `Updater` compares the manifest's build number (the workflow's run number) with its own. The check is one GET with nothing sent.
 - Only copies installed by the installer update in place (`unins000.exe` next to the game). The portable zip's UPDATE entry opens the download page instead.
-- The installer (`tools/installer/riffover.iss`, Inno Setup) installs per user to `%LOCALAPPDATA%\Programs\Riffover`, replaces the old build's data folder on update, and never touches `%APPDATA%\Godot\app_userdata\Riffover`, so songs, scores and settings survive updates and uninstalls.
+- The installer (`tools/installer/riffover.iss`, Inno Setup) installs per user to `%LOCALAPPDATA%\Programs\Riffover`, replaces the old build's data folder on update, and never touches `%APPDATA%\Riffover`, so songs, scores and settings survive updates and uninstalls.
 
 ## Platform seams
 
