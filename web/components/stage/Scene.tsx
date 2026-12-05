@@ -97,7 +97,8 @@ export default function Scene({ song, variant, lite }: { song: Song; variant: Va
       <Truss song={song} />
       <Spotlights song={song} />
       <Runway song={song} />
-      <Rails song={song} />
+      {/* The hero's buttons sit over the strike line, right where the meters' icon caps stand: the hero keeps the meters, not the caps. */}
+      <Rails song={song} caps={variant !== "hero"} />
       <Frets song={song} />
       <Gems song={song} />
       <Flames song={song} />
@@ -573,7 +574,7 @@ function capMaterial(icon: number) {
   });
 }
 
-function Rails({ song }: { song: Song }) {
+function Rails({ song, caps: showCaps = true }: { song: Song; caps?: boolean }) {
   const mats = useMemo(
     () => ({ crowd: railMaterial(1, -1), surge: railMaterial(-1, 0.5), crowdCap: capMaterial(0), surgeCap: capMaterial(1) }),
     [],
@@ -662,6 +663,7 @@ function Rails({ song }: { song: Song }) {
         <mesh
           key={side}
           position={[side * RAIL_X, CAP_Y, CAP_Z]}
+          visible={showCaps}
           material={side < 0 ? mats.crowdCap : mats.surgeCap}
           ref={(el) => {
             caps.current[i] = el;
