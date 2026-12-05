@@ -91,6 +91,11 @@ public partial class Main : Node
     private IAudioRecorder _recorder = null!;
     private readonly SongClock _clock = new();
     private readonly Judge _judge = new();
+    private readonly Health _health = new();
+    private bool _failPending;
+
+    /// <summary>No fail: the setting, or the build's default (on for dev builds and the editor).</summary>
+    private bool NoFail => _settings.NoFail ?? (ThisBuild.IsDev || OS.HasFeature("editor"));
     private Crowd _crowd = null!;
     private StageScene _stage = null!;
     private Hud _hud = null!;
@@ -600,6 +605,25 @@ public partial class Main : Node
     {
         var ms = (int)Math.Round(j.OffsetSec * 1000);
         DuckOnJudgement(j.Kind);
+        if (_phase == Phase.Playing)
+        {
+            switch (j.Kind)
+            {
+                case JudgementKind.Perfect or JudgementKind.Good:
+                    _health.Hit(_judge.SurgeActive);
+                    break;
+                case JudgementKind.Miss:
+                    _health.Miss();
+                    break;
+                case JudgementKind.Overstrum:
+                    _health.Overstrum();
+                    break;
+            }
+
+            // Ending the song mid-judge would pull the chart out from under the judge: TickPlaying does it.
+            _failPending |= _health.Empty && !NoFail;
+        }
+
         switch (j.Kind)
         {
             case JudgementKind.Perfect:
@@ -1124,6 +1148,8 @@ public partial class Main : Node
         if (!_resuming)
         {
             _judge.Load(_chart!.NotesFor(MyPart.Instrument, MyPart.Difficulty), playableFrom: position + 0.3, _chart.BeatLengthAt, hopos: !OnDrums);
+            _health.Reset(MyPart.Difficulty);
+            _failPending = false;
         }
 
         _crowd.SongStarted();
@@ -1154,6 +1180,13 @@ public partial class Main : Node
         else if (_notPlayingSincePlay < 0)
         {
             _notPlayingSincePlay = now;
+        }
+
+        if (_failPending)
+        {
+            _failPending = false;
+            FailSong();
+            return;
         }
 
         var lastNoteEnd = _judge.Notes.Count == 0 ? 0 : _judge.Notes.Max(n => n.End);
@@ -1203,7 +1236,16 @@ public partial class Main : Node
             + $"; guitar: {string.Join(", ", _guitars.Connected)}, tap mode {_controls.TapMode}");
     }
 
-    private void ShowResults(bool abandoned)
+    /// <summary>The crowd meter emptied with fail on: the song stops here.</summary>
+    private void FailSong()
+    {
+        var at = SongTimeAt(Now);
+        GD.Print($"[flow] failed {_songKey} at {at:0.0}s");
+        _crowd.Groan();
+        ShowResults(abandoned: true, failedAt: at);
+    }
+
+    private void ShowResults(bool abandoned, double failedAt = -1)
     {
         _phase = Phase.Results;
         _ = _bridge.PauseAsync(); // stop at the end instead of letting autoplay start the next track
@@ -1212,8 +1254,11 @@ public partial class Main : Node
         var previousBest = _scores.Get(_songKey, MyPart.Instrument, MyPart.Difficulty);
         var newBest = !abandoned && _judge.Playable > 0
             && _scores.Record(_songKey, MyPart, _judge.Score, pct, _judge.MaxStreak);
-        var banner = abandoned ? "Show's over" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
-        var bestLine = newBest
+        var failed = failedAt >= 0;
+        var banner = failed ? "Song failed" : abandoned ? "Show's over" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
+        var bestLine = failed
+            ? $"The crowd gave up at {FormatTime(failedAt)}. Turn on NO FAIL in Settings to play through."
+            : newBest
             ? previousBest == null ? $"First score on {MyPart.Difficulty}!" : $"New best! (was {previousBest.Score:N0})"
             : previousBest != null ? $"Best on {MyPart.Difficulty}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%" : "";
         var stars = _judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;

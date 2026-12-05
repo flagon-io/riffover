@@ -204,6 +204,9 @@ public partial class Main
                     Save();
                     _crowd.Cheer();
                 }),
+            new("nofail", new MenuItem("NO FAIL", NoFail ? "ON" : "OFF",
+                    NoFail ? "Play every song to the end, however the crowd meter goes." : "If the crowd meter empties, the song ends: miss too much and you fail.", Adjustable: true),
+                () => ToggleNoFail(), _ => ToggleNoFail()),
             new("misses", new MenuItem("MISS SOUNDS", s.MissSounds ? "ON" : "OFF", "A soft clunk when you miss or overstrum.", Adjustable: true),
                 () => ToggleMiss(), _ => ToggleMiss()),
             new("bind", new MenuItem("BIND GUITAR", _controls.LastInputWasGuitar ? "CONNECTED" : "", "Map your guitar's frets and strum bar. Xbox-style guitars work without this."), () =>
@@ -221,6 +224,12 @@ public partial class Main
         void ToggleTap()
         {
             s.KeyboardTapMode = !s.KeyboardTapMode;
+            Save();
+        }
+
+        void ToggleNoFail()
+        {
+            s.NoFail = !NoFail;
             Save();
         }
 

@@ -154,6 +154,12 @@ public sealed class Settings
 
     public Leniency Leniency { get; set; } = Leniency.Standard;
 
+    /// <summary>
+    /// No fail: play to the end however the crowd meter goes. Null means the build's default
+    /// (on for dev builds and the editor, off for releases); choosing either sets it.
+    /// </summary>
+    public bool? NoFail { get; set; }
+
     /// <summary>Short click/clunk sounds on misses and overstrums.</summary>
     public bool MissSounds { get; set; } = true;
 

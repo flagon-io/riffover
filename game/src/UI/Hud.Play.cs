@@ -34,6 +34,8 @@ public partial class Hud
     /// <summary>Score, multiplier, streak and accuracy: on screen while playing, paused and counting in.</summary>
     private Control _scoreHud = null!;
     private Label _playTitle = null!, _playArtist = null!, _score = null!, _streak = null!, _accuracy = null!, _songTime = null!;
+    private Drawn _crowdMeter = null!;
+    private float _crowdShown = Riffover.Game.Health.Start;
     private Drawn _progress = null!, _multiplier = null!;
     private Label _judge = null!, _judgeSub = null!, _banner = null!;
     private int _judgeSerial = -1, _bannerSerial = -1;
@@ -343,6 +345,38 @@ public partial class Hud
         _accuracy = Brand.Text("", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.5f), HorizontalAlignment.Right);
         Brand.Shadow(_accuracy, 6);
         hud.AddChild(_accuracy);
+
+        // Crowd meter: how the audience feels. Green when they're with you, amber, then red and
+        // pulsing when they're about to give up (with fail on, empty ends the song).
+        _crowdMeter = Paint(new Vector2(232, 30), d =>
+        {
+            var v = Math.Clamp(_crowdShown, 0f, 1f);
+            var danger = v < 0.25f;
+            var ink = danger ? new Color("ff4d5e") : v < 0.5f ? Brand.Amber : new Color("52d97c");
+            if (danger && !_m.NoFail)
+            {
+                ink = new Color(ink, 0.55f + 0.45f * (0.5f + 0.5f * MathF.Sin((float)_clock * 10f)));
+            }
+
+            var font = Brand.MonoTracked;
+            d.DrawString(font, new Vector2(0, 11), "CROWD", HorizontalAlignment.Left, -1, 11, new Color(1, 1, 1, 0.5f));
+            if (_m.NoFail)
+            {
+                var w = font.GetStringSize("NO FAIL", HorizontalAlignment.Left, -1, 11).X;
+                d.DrawString(font, new Vector2(d.Size.X - w, 11), "NO FAIL", HorizontalAlignment.Left, -1, 11, new Color(1, 1, 1, 0.35f));
+            }
+
+            var bar = new Rect2(0, 18, d.Size.X, 8);
+            d.DrawRect(bar, new Color(1, 1, 1, 0.12f));
+            d.DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * v, bar.Size.Y)), ink);
+            for (var i = 1; i < 4; i++)
+            {
+                var x = bar.Size.X * i / 4f;
+                d.DrawLine(new Vector2(x, bar.Position.Y), new Vector2(x, bar.End.Y), new Color(0, 0, 0, 0.7f), 2);
+            }
+        });
+        _crowdMeter.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        hud.AddChild(_crowdMeter);
         _scoreHud = Group(root);
         Place(_scoreHud, hud, Control.LayoutPreset.TopRight, new Vector2(-32, 26), growLeft: true);
 
@@ -390,6 +424,8 @@ public partial class Hud
     {
         _progress.QueueRedraw();
         _multiplier.QueueRedraw();
+        _crowdShown += (_m.Health - _crowdShown) * 0.15f;
+        _crowdMeter.QueueRedraw();
 
         var (judgeAt, bannerCenter) = FeedbackSpots();
 

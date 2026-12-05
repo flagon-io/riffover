@@ -215,6 +215,8 @@ public sealed class HudModel
     public float SurgeMeter;
     public bool SurgeActive;
     public int AccuracyPct;
+    public float Health = Riffover.Game.Health.Start; // the crowd meter, 0..1
+    public bool NoFail;
     public double SongProgress;
     public double SongTime;
     public double SongDuration;

@@ -24,6 +24,7 @@
     <Compile Include="../../src/Charts/MidiChartWriter.cs" Link="Linked/MidiChartWriter.cs" />
     <Compile Include="../../src/Catalog/CatalogIndex.cs" Link="Linked/CatalogIndex.cs" />
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
+    <Compile Include="../../src/Game/Health.cs" Link="Linked/Health.cs" />
     <!-- The C# learn pass (port of tools/learn), engine-free by design. -->
     <Compile Include="../../src/Charts/Learn/*.cs" Link="Linked/Learn/%(Filename)%(Extension)" />
   </ItemGroup>
