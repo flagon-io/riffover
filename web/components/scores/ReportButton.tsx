@@ -13,7 +13,7 @@ export default function ReportButton({ playId }: { playId: string }) {
   if (result?.ok) return <span className="text-xs text-white/50">Reported</span>;
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/40 hover:text-lane-red">
+      <button type="button" onClick={() => setOpen(true)} className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60 hover:text-lane-red">
         Report
       </button>
     );
@@ -39,7 +39,7 @@ export default function ReportButton({ playId }: { playId: string }) {
       <button type="submit" disabled={pending} className="h-8 border border-lane-red/60 px-3 font-mono text-[10px] uppercase tracking-[0.18em] text-lane-red disabled:opacity-50">
         Send
       </button>
-      <button type="button" onClick={() => setOpen(false)} className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/40">
+      <button type="button" onClick={() => setOpen(false)} className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60">
         Cancel
       </button>
       {result && !result.ok && <span className="text-xs text-lane-red">{result.message}</span>}

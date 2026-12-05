@@ -39,7 +39,7 @@ export default function SettingsNav() {
       <nav aria-label="Settings" className="hidden md:block">
         {SETTINGS_GROUPS.map((g) => (
           <div key={g.label} className="border-t border-white/10 pt-4 pb-5 first:border-t-0 first:pt-0">
-            <p className="eyebrow px-3 text-[10px] text-white/40">{g.label}</p>
+            <p className="eyebrow px-3 text-[10px] text-white/60">{g.label}</p>
             <ul className="mt-2">
               {g.items.map((i) => (
                 <li key={i.href}>

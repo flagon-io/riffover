@@ -132,7 +132,7 @@ function FilterLink({ href, active, children, title }: { href: string; active: b
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-1" role="group" aria-label={label}>
-      <span className="eyebrow mr-1 text-[10px] text-white/35">{label}</span>
+      <span className="eyebrow mr-1 text-[10px] text-white/60">{label}</span>
       {children}
     </div>
   );
@@ -189,7 +189,7 @@ function FilterBar({ board, params, base, signedIn, options }: { board: RankedCh
   );
 }
 
-const th = "eyebrow py-3 pr-4 text-left text-[10px] font-semibold text-white/40";
+const th = "eyebrow py-3 pr-4 text-left text-[10px] font-semibold text-white/60";
 
 export function BoardTable({
   entries,
@@ -253,7 +253,7 @@ export function BoardTable({
                   </Link>
                   {me && <span className="eyebrow ml-2 text-[9px] text-amber">You</span>}
                   {friend && <span className="eyebrow ml-2 text-[9px] text-white/50">Friend</span>}
-                  {e.noFail && <span className="eyebrow ml-2 text-[9px] text-white/35" title="Played with NO FAIL on">No fail</span>}
+                  {e.noFail && <span className="eyebrow ml-2 text-[9px] text-white/60" title="Played with NO FAIL on">No fail</span>}
                 </td>
                 <td className="py-3 pr-4 text-right font-display text-xl leading-none tabular-nums">{formatScore(e.score)}</td>
                 <td className="py-3 pr-4 text-right tabular-nums">
@@ -266,7 +266,7 @@ export function BoardTable({
                 </td>
                 <td className="py-3 pr-4 text-right tabular-nums text-white/75">
                   {formatScore(e.hits)}/{formatScore(e.notes)}
-                  {e.misses > 0 && <span className="ml-1 text-white/40">({e.misses} missed)</span>}
+                  {e.misses > 0 && <span className="ml-1 text-white/60">({e.misses} missed)</span>}
                 </td>
                 <td className="py-3 pr-4 text-right tabular-nums text-white/60">{e.overstrums + e.ghostInputs}</td>
                 <td className="hidden py-3 pr-4 text-white/60 md:table-cell">{DEVICE_LABEL[e.device] ?? e.device}</td>
