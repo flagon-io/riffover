@@ -12,7 +12,7 @@ export const features = [
     body: "Open STUDIO with a song playing, open CREATE and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it.",
   },
   {
-    color: lanes.orange,
+    color: "#ff2e88",
     title: "Riff over it. Fix it.",
     body: "RECORD any song and play whatever you like: every strum, chord, hold, hammer-on and drum hit is written down, and the take you keep becomes your own chart, with Hard, Medium and Easy made from it. The chart editor fixes any chart right on the highway: step through the song, toggle notes with your keyboard or guitar, and test from any spot. It edits the chart, never the music.",
   },
