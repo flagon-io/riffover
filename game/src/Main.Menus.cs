@@ -238,8 +238,8 @@ public partial class Main
     private List<MenuEntry> PauseMenu() => new()
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
-        new("restart", new MenuItem("RESTART", "", "From the top."), RestartSong),
-        new("quit", new MenuItem("QUIT TO MENU", "", "Leave the stage (no score)."), () => EnterMenu("Left the stage", "")),
+        new("restart", new MenuItem("RESTART", "", "From the top."), () => { LogJudge(); RestartSong(); }),
+        new("quit", new MenuItem("QUIT TO MENU", "", "Leave the stage (no score)."), () => { LogJudge(); EnterMenu("Left the stage", ""); }),
     };
 
     private List<MenuEntry> ResultsMenu()

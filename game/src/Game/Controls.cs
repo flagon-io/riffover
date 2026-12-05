@@ -89,6 +89,27 @@ public sealed class Controls
 
     public bool TryDequeue(out PlayInput input) => _queue.TryDequeue(out input);
 
+    /// <summary>
+    /// The frets held just before the oldest queued input, so the judge can replay the queue in
+    /// order and see the frets as they were at each strum, not as they are when it catches up.
+    /// </summary>
+    public (bool[] Keys, bool[] Pads) HeldBeforeQueue()
+    {
+        var keys = (bool[])_keyHeld.Clone();
+        var pads = (bool[])_padHeld.Clone();
+        var queued = _queue.ToArray();
+        for (var q = queued.Length - 1; q >= 0; q--)
+        {
+            var e = queued[q];
+            if (e.Kind is PlayInputKind.FretDown or PlayInputKind.FretUp && e.Lane is >= 0 and < LaneCount)
+            {
+                (e.FromGuitar ? pads : keys)[e.Lane] = e.Kind == PlayInputKind.FretUp;
+            }
+        }
+
+        return (keys, pads);
+    }
+
     public void ClearQueue() => _queue.Clear();
 
     public void BeginBinding()

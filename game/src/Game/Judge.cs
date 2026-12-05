@@ -149,6 +149,16 @@ public sealed class Judge
 
     /// <summary>Overstrums with no note anywhere near (diagnostics).</summary>
     public int StrayStrums { get; private set; }
+
+    /// <summary>
+    /// Diagnostics: how hits happened (strum on the note, strum completed by the fingers within
+    /// StrumGrace, hammer-on/pull-off), and the frets held (bit 0 green … bit 4 orange) against
+    /// the chord's frets on each strummed hit. Logged after a song to check fret rules on real guitars.
+    /// </summary>
+    public int StrumHits { get; private set; }
+    public int GraceHits { get; private set; }
+    public int HopoHits { get; private set; }
+    public Dictionary<(int Held, int Chord), int> StrumHitMasks { get; } = new();
     /// <summary>The streak multiplier, 1..4, before Surge.</summary>
     public int BaseMultiplier => Math.Min(4, 1 + Streak / 10);
 
@@ -291,6 +301,8 @@ public sealed class Judge
         _pendingStrum = double.NaN;
         _lastHitAt = double.NegativeInfinity;
         Score = Streak = MaxStreak = Hits = Perfects = Misses = Overstrums = WrongFretStrums = StrayStrums = 0;
+        StrumHits = GraceHits = HopoHits = 0;
+        StrumHitMasks.Clear();
         SurgeMeter = 0;
         SurgeActive = false;
         Playable = _notes.FindAll(n => !n.Skipped).Count;
@@ -526,6 +538,8 @@ public sealed class Judge
         var match = MatchingChord(t, held);
         if (match != null)
         {
+            StrumHits++;
+            NoteMasks(match, held);
             HitChord(match, t, counted: true);
             return;
         }
@@ -556,6 +570,8 @@ public sealed class Judge
             if (match != null)
             {
                 _pendingStrum = double.NaN;
+                GraceHits++;
+                NoteMasks(match, held);
                 HitChord(match, strum, counted: true);
             }
 
@@ -567,6 +583,7 @@ public sealed class Judge
         var c = OpenChordNear(t);
         if (c is { Hopo: true } && c.Index > 0 && _chords[c.Index - 1].AnyHit && FretsMatch(c, held))
         {
+            HopoHits++;
             HitChord(c, t, counted: false);
         }
     }
@@ -643,7 +660,9 @@ public sealed class Judge
     /// The chord's frets are down, nothing above its lowest fret that isn't in it. Frets below
     /// the chord may stay down (anchoring), for single notes and chords alike.
     /// </summary>
-    private static bool FretsMatch(Chord c, bool[] held)
+    private static bool FretsMatch(Chord c, bool[] held) => HeldMask(held) >> c.Lowest == c.Mask >> c.Lowest;
+
+    private static int HeldMask(bool[] held)
     {
         var mask = 0;
         for (var i = 0; i < held.Length; i++)
@@ -654,7 +673,13 @@ public sealed class Judge
             }
         }
 
-        return mask >> c.Lowest == c.Mask >> c.Lowest;
+        return mask;
+    }
+
+    private void NoteMasks(Chord c, bool[] held)
+    {
+        var key = (HeldMask(held), c.Mask);
+        StrumHitMasks[key] = StrumHitMasks.GetValueOrDefault(key) + 1;
     }
 
     private JudgementKind Grade(double offset) => Math.Abs(offset) <= PerfectWindow ? JudgementKind.Perfect : JudgementKind.Good;

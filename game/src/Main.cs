@@ -564,10 +564,23 @@ public partial class Main : Node
 
     private void DrainPlayInputs()
     {
+        // Replay the queue with the frets as they were at each input (a strum and a fret change
+        // in the same frame are judged in the order they happened).
+        var (keys, pads) = _controls.HeldBeforeQueue();
         while (_controls.TryDequeue(out var input))
         {
             var t = SongTimeAt(input.LocalTime);
-            var held = _controls.HeldSnapshot();
+            if (input.Kind is PlayInputKind.FretDown or PlayInputKind.FretUp && input.Lane is >= 0 and < Controls.LaneCount)
+            {
+                (input.FromGuitar ? pads : keys)[input.Lane] = input.Kind == PlayInputKind.FretDown;
+            }
+
+            var held = new bool[Controls.LaneCount];
+            for (var i = 0; i < held.Length; i++)
+            {
+                held[i] = keys[i] || pads[i];
+            }
+
             switch (input.Kind)
             {
                 case PlayInputKind.Strum when !_controls.TapMode:
@@ -1177,6 +1190,19 @@ public partial class Main : Node
         _menuSel.Remove(Phase.Paused);
     }
 
+    /// <summary>The judge's summary for the song just played (or left), for checking fret rules and timing.</summary>
+    private void LogJudge()
+    {
+        GD.Print($"[judge] {MyPart}: hits {_judge.Hits} (perfect {_judge.Perfects}), missed {_judge.Misses}, overstrums {_judge.Overstrums} "
+            + $"(wrong frets {_judge.WrongFretStrums}, nothing near {_judge.StrayStrums}), mean offset "
+            + (_judge.MeanOffsetSec is { } m ? $"{m * 1000:+0;-0;0} ms" : "n/a") + $", audio offset {_settings.AudioOffsetMs:0} ms");
+        // Which frets were down on strummed hits, as GRYBO bits (held → chord), most common first.
+        static string Frets(int mask) => string.Concat(Enumerable.Range(0, 5).Select(i => (mask >> i & 1) == 1 ? "GRYBO"[i] : '-'));
+        GD.Print($"[judge] hits by strum {_judge.StrumHits}, strum grace {_judge.GraceHits}, hammer-on {_judge.HopoHits}; held → chord on strummed hits: "
+            + string.Join(", ", _judge.StrumHitMasks.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{Frets(kv.Key.Held)}→{Frets(kv.Key.Chord)} ×{kv.Value}"))
+            + $"; guitar: {string.Join(", ", _guitars.Connected)}, tap mode {_controls.TapMode}");
+    }
+
     private void ShowResults(bool abandoned)
     {
         _phase = Phase.Results;
@@ -1208,9 +1234,7 @@ public partial class Main : Node
         _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, abandoned ? 0 : stars, _judge.Score, pct, _judge.Hits, _judge.Playable,
             _judge.MaxStreak, _judge.Perfects, bestLine, newBest, abandoned, timing);
         GD.Print($"[flow] results {_songKey}: {_judge.Score} pts, {pct}%, {_judge.Hits}/{_judge.Playable}, timing {timing}");
-        GD.Print($"[judge] {MyPart}: hits {_judge.Hits} (perfect {_judge.Perfects}), missed {_judge.Misses}, overstrums {_judge.Overstrums} "
-            + $"(wrong frets {_judge.WrongFretStrums}, nothing near {_judge.StrayStrums}), mean offset "
-            + (_judge.MeanOffsetSec is { } m ? $"{m * 1000:+0;-0;0} ms" : "n/a") + $", audio offset {_settings.AudioOffsetMs:0} ms");
+        LogJudge();
         _menuSel.Remove(Phase.Results);
         _libraryDirty = true;
 
