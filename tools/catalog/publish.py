@@ -141,7 +141,9 @@ def main():
             "source": s["source"],
             "files": entry_files,
         }
-        # Optional: where the song can be found. Every catalog chart is hand-made, so there's no chart origin to list.
+        # Every catalog chart is hand-made (docs/catalog-sources.md); say so outright, so listings never have to guess.
+        entry["chart"] = {"origin": "authored"}
+        # Optional: where the song can be found.
         if s.get("sourceUrl"):
             entry["sourceUrl"] = s["sourceUrl"]
         songs.append(entry)
