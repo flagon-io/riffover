@@ -7,8 +7,9 @@ import { laneColors, lanes } from "@/lib/site";
  * they'd be clicking into. Hand-built shapes (never traced from a store photo), faceted and lit from the
  * top left like gems on the stage, on the site's night backdrop. No maker logos or wordmarks.
  *
- * Every drawing shares one 400×300 frame. Products sit in the upper right so the card's text, set at the
- * bottom left over a scrim, never fights them.
+ * Every drawing shares one 400×300 frame and sits the way a store photo would show it: a guitar whole,
+ * body low on the right, neck rising to the upper left. That leaves the bottom left for the card's text,
+ * set over a scrim.
  */
 
 type Pt = readonly [number, number];
@@ -247,10 +248,9 @@ const heads: Record<Head, Pt[]> = {
   ],
 };
 
+/** Controllers mostly have plain headstocks; CRKD's Gibsons carry three tuners a side. */
 function tuners(head: Head): Pt[] {
-  if (head === "gibson") return [-16, -28, -40].flatMap((x) => [[x, -21] as Pt, [x, 21] as Pt]);
-  if (head === "strat") return [-14, -23, -32, -41, -50, -58].map((x, i) => [x, -18 - (i < 3 ? i : 5 - i) * 0.8] as Pt);
-  return [-18, -30, -42, -54].map((x) => [x, -24] as Pt);
+  return head === "gibson" ? [-16, -28, -40].flatMap((x) => [[x, -21] as Pt, [x, 21] as Pt]) : [];
 }
 
 /** Neck, fretboard, headstock and fret buttons: shared by the guitars and the spare neck. */
@@ -317,26 +317,30 @@ function drawGuitar(k: Kit, s: GuitarSpec) {
   }
   if (s.strum) {
     const x = s.strum.x;
-    // The strum bar sits in a housing across the strings, like a bridge pickup.
-    k.part(chamfer(x - 9, -30, 18, 60, 4), "#0c0c10", { inset: 0.7, gloss: 0.6 });
-    k.part(chamfer(x - 5.5, -27, 11, 54, 3), s.strum.color, { inset: 0.5, gloss: 1.4 });
+    // The strum bar lies along the strings, a long rocker in a slot in the middle of the body, flicked
+    // up and down across them.
+    k.part(chamfer(x - 35, -9.5, 70, 19, 6), "#08080b", { inset: 0.75, gloss: 0.6 });
+    k.part(chamfer(x - 31, -6, 62, 12, 5), s.strum.color, { inset: 0.55, gloss: 1.4 });
   }
   for (const [x, y] of s.knobs ?? []) k.part(ngon(x, y, 5.5, 7), hardware, { inset: 0.45, gloss: 1.3, edgeWidth: 0.6 });
   if (s.whammy) {
+    // The whammy rises from behind the strum bar, toward the tail, and swings out toward the player.
+    const x = (s.strum?.x ?? 236) + 44;
     k.raw(
       <polyline
         points={pts([
-          [s.strum ? s.strum.x + 20 : 270, 8],
-          [s.strum ? s.strum.x + 34 : 284, 28],
-          [s.strum ? s.strum.x + 30 : 280, 58],
+          [x, 12],
+          [x + 10, 34],
+          [x + 6, 62],
         ])}
         fill="none"
         stroke={hardware}
-        strokeWidth={3}
+        strokeWidth={3.2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />,
     );
+    k.part(ngon(x, 12, 4.5, 7), hardware, { inset: 0.4, gloss: 1.3, edgeWidth: 0.5 });
   }
 }
 
@@ -420,259 +424,274 @@ const bodies = {
     [160, 17],
     [166, 11],
   ] as Pt[],
-  // Offset and sharp: long top horn, short bottom horn, angular bouts.
-  riffmaster: [
-    [166, -11],
-    [152, -26],
-    [136, -42],
-    [128, -53],
-    [134, -60],
-    [158, -58],
-    [186, -46],
-    [212, -50],
-    [252, -60],
-    [288, -50],
-    [308, -26],
-    [313, 4],
-    [305, 33],
-    [283, 55],
-    [248, 63],
-    [214, 55],
-    [188, 59],
-    [158, 54],
-    [146, 46],
-    [154, 30],
-    [166, 11],
-  ] as Pt[],
 };
 
+// The Strat's pickguard, wrapping the strum bar and running under the strings to the tail.
+const stratGuard: Pt[] = [
+  [168, -14],
+  [178, -38],
+  [204, -42],
+  [236, -34],
+  [262, -20],
+  [276, 4],
+  [270, 28],
+  [252, 44],
+  [216, 50],
+  [180, 44],
+  [168, 16],
+];
+
+/** Start and select by the strum bar. */
+function stratButtons(k: Kit) {
+  for (const x of [204, 216]) k.part(chamfer(x, 22, 8, 5, 1.5), "#16161a", { inset: 0.5, edgeWidth: 0.4 });
+}
+
+// The Les Paul's cream pickguard: a teardrop beside the strings on the cutaway side.
+const lpGuard: Pt[] = [
+  [192, 14],
+  [216, 12],
+  [240, 18],
+  [248, 30],
+  [236, 40],
+  [210, 38],
+  [194, 28],
+];
+
+// The Les Paul's four knobs at the tail on the treble side; the CRKD's right stick hides in one.
+const lpKnobs: Pt[] = [
+  [282, 26],
+  [300, 34],
+  [276, 44],
+  [294, 52],
+];
+
+/** CRKD's navigation hub: eight small buttons ringed round the left stick. */
+function crkdHub(k: Kit, cx: number, cy: number) {
+  k.part(ngon(cx, cy, 15, 10), "#0d0d10", { inset: 0.7, gloss: 0.8 });
+  ngon(cx, cy, 10.5, 8, 10.5, Math.PI / 8).forEach(([x, y]) => k.part(ngon(x, y, 2.2, 6), "#3a3a42", { inset: 0.4, edgeWidth: 0.3 }));
+  k.part(ngon(cx, cy, 5, 8), "#2a2a30", { inset: 0.4, gloss: 1.3 });
+}
+
+/** The Les Paul's three-way toggle on the upper bout. */
+function lpToggle(k: Kit, hardware: string) {
+  k.part(ngon(188, -44, 6, 8), "#e9dfc8", { inset: 0.5, edgeWidth: 0.4 });
+  k.part(ngon(188, -44, 2.6, 6), hardware, { inset: 0.4, gloss: 1.4, edgeWidth: 0.3 });
+}
+
 const guitars: Record<string, GuitarSpec> = {
+  // All black and glossy, Strat-like but with the lower horn drawn out long and sharp; a glossy black
+  // pickguard carrying the d-pad and the Guide/Menu/View/Capture buttons; a dark strum bar; a plain angular
+  // headstock with no tuners; a long neck with a second set of five solo buttons by the body.
   riffmaster: {
-    body: bodies.riffmaster,
-    color: "#17171c",
+    body: [
+      [166, -11],
+      [154, -24],
+      [140, -40],
+      [136, -50],
+      [146, -56],
+      [170, -54],
+      [194, -46],
+      [214, -48],
+      [250, -58],
+      [284, -50],
+      [304, -30],
+      [310, -4],
+      [305, 24],
+      [290, 46],
+      [262, 60],
+      [230, 62],
+      [206, 56],
+      [186, 62],
+      [174, 66],
+      [150, 70],
+      [132, 68],
+      [128, 60],
+      [140, 44],
+      [154, 26],
+      [166, 11],
+    ],
+    color: "#16161b",
     head: "riff",
     neck: "#1b1b20",
     frets: "marked",
     solo: true,
-    // Gray pickguard carrying the d-pad and small buttons.
     guard: {
       pts: [
-        [176, -20],
-        [196, -38],
-        [228, -36],
-        [246, -22],
-        [252, 2],
-        [276, 26],
-        [266, 44],
-        [232, 50],
-        [196, 44],
-        [180, 24],
+        [172, -16],
+        [186, -34],
+        [214, -36],
+        [240, -24],
+        [270, -12],
+        [284, 10],
+        [280, 34],
+        [258, 50],
+        [224, 54],
+        [190, 54],
+        [164, 56],
+        [152, 46],
+        [166, 22],
       ],
-      color: "#3a3b43",
+      color: "#26262e",
     },
-    strum: { x: 226, color: "#d7dae2" },
-    knobs: [[276, 34]],
+    strum: { x: 236, color: "#4a4c56" },
     whammy: true,
     hardware: "#b9bcc6",
     extra: (k) => {
-      // D-pad on the pickguard, and a small row of buttons.
+      // D-pad, then the four small menu buttons in a row.
       k.part(
         [
-          [196, -26],
-          [202, -26],
-          [202, -20],
-          [208, -20],
-          [208, -14],
-          [202, -14],
-          [202, -8],
-          [196, -8],
-          [196, -14],
-          [190, -14],
-          [190, -20],
-          [196, -20],
+          [188, 26],
+          [194, 26],
+          [194, 32],
+          [200, 32],
+          [200, 38],
+          [194, 38],
+          [194, 44],
+          [188, 44],
+          [188, 38],
+          [182, 38],
+          [182, 32],
+          [188, 32],
         ],
-        "#121216",
-        { inset: 0.6, edgeWidth: 0.5 },
+        "#34353e",
+        { inset: 0.6, gloss: 1.2, edgeWidth: 0.5 },
       );
-      for (const y of [28, 36]) k.part(ngon(198, y, 2.6, 6), "#121216", { inset: 0.4, edgeWidth: 0.4 });
+      [212, 222, 232, 242].forEach((x, i) => k.part(ngon(x, 36, i === 0 ? 3.4 : 2.6, 7), i === 0 ? "#4a4c56" : "#34353e", { inset: 0.4, edgeWidth: 0.4 }));
     },
   },
+  // Single cut Les Paul, black with gray tribal flames, cream binding, cream pickguard, toggle switch,
+  // four knobs, CRKD's navigation hub, and the Gibson open-book headstock with three tuners a side.
   "crkd-les-paul-xbox": {
     body: bodies.lesPaul,
     color: "#141418",
     head: "gibson",
     binding: "#e8dcc0",
     frets: "marked",
-    guard: {
-      pts: [
-        [206, 18],
-        [230, 13],
-        [252, 24],
-        [258, 46],
-        [240, 54],
-        [214, 47],
-      ],
-      color: "#e9dfc8",
-    },
+    guard: { pts: lpGuard, color: "#e9dfc8" },
     strum: { x: 262, color: "#d9dce4" },
-    knobs: [
-      [284, 22],
-      [300, 30],
-      [276, 40],
-      [292, 48],
-    ],
+    knobs: lpKnobs,
     hardware: "#cfd2da",
-    whammy: false,
+    whammy: true,
     extra: (k) => {
-      // The black tribal finish: sharp gray flame shards across the top.
+      // The tribal finish: sharp gray flames licking across the top.
       const shards: Pt[][] = [
         [
-          [214, -54],
-          [246, -40],
-          [282, -50],
-          [256, -30],
-          [300, -24],
-          [258, -18],
-          [232, -28],
+          [206, -56],
+          [236, -36],
+          [270, -54],
+          [252, -30],
+          [298, -40],
+          [270, -18],
+          [228, -24],
         ],
         [
-          [284, -2],
-          [312, -18],
-          [300, 4],
-          [316, 14],
-          [292, 12],
+          [296, -10],
+          [318, -30],
+          [308, -4],
+          [320, 12],
+          [300, 6],
         ],
         [
-          [182, -40],
-          [204, -28],
-          [196, -14],
-          [190, -26],
+          [174, -38],
+          [196, -24],
+          [184, -14],
         ],
         [
-          [236, 58],
-          [262, 44],
-          [294, 50],
-          [270, 58],
+          [240, 60],
+          [256, 44],
+          [266, 56],
+          [290, 46],
+          [272, 64],
         ],
       ];
-      for (const s of shards) k.part(s, "#6e6e78", { inset: 0.5, gloss: 0.8, edgeWidth: 0, opacity: 0.85 });
+      for (const s of shards) k.part(s, "#74747e", { inset: 0.5, gloss: 0.8, edgeWidth: 0, opacity: 0.85 });
+      lpToggle(k, "#cfd2da");
+      crkdHub(k, 214, -30);
     },
   },
+  // The SG: thin cherry body with two pointed horns, the big black batwing pickguard, four knobs.
   "crkd-sg": {
     body: bodies.sg,
     color: "#8e1b22",
     head: "gibson",
-    neck: "#6e161b",
+    neck: "#5e1217",
     frets: "marked",
-    // The black batwing pickguard.
     guard: {
       pts: [
-        [170, -20],
-        [190, -34],
-        [214, -34],
-        [228, -22],
-        [236, -6],
-        [252, 12],
-        [270, 26],
-        [258, 40],
-        [228, 40],
-        [196, 34],
-        [176, 22],
+        [168, -20],
+        [186, -32],
+        [206, -30],
+        [214, -16],
+        [222, -10],
+        [244, -12],
+        [252, 10],
+        [262, 24],
+        [252, 36],
+        [222, 38],
+        [192, 34],
+        [174, 22],
       ],
-      color: "#121215",
+      color: "#111114",
     },
     strum: { x: 246, color: "#d9dce4" },
     knobs: [
-      [272, 22],
-      [286, 30],
-      [270, 40],
-      [284, 46],
+      [276, 22],
+      [292, 30],
+      [272, 40],
+      [288, 46],
     ],
     hardware: "#cfd2da",
+    whammy: true,
+    extra: (k) => crkdHub(k, 226, -32),
   },
+  // Ebony Les Paul: all black, cream binding, black pickguard, gold hardware.
   "crkd-les-paul-multi": {
     body: bodies.lesPaul,
     color: "#101013",
     head: "gibson",
     binding: "#e8dcc0",
     frets: "marked",
-    guard: {
-      pts: [
-        [206, 18],
-        [230, 13],
-        [252, 24],
-        [258, 46],
-        [240, 54],
-        [214, 47],
-      ],
-      color: "#141418",
-    },
+    guard: { pts: lpGuard, color: "#1c1c21" },
     strum: { x: 262, color: "#e3c27a" },
-    knobs: [
-      [284, 22],
-      [300, 30],
-      [276, 40],
-      [292, 48],
-    ],
-    // Gold hardware on the ebony finish.
+    knobs: lpKnobs,
     hardware: "#d9b667",
+    whammy: true,
+    extra: (k) => {
+      lpToggle(k, "#d9b667");
+      crkdHub(k, 214, -30);
+    },
   },
+  // A generic Strat-style PC guitar: dark body, gray pickguard, colored frets, whammy, start/select.
   "wireless-pc-guitar": {
     body: bodies.strat,
     color: "#2c2d36",
     head: "strat",
     neck: "#24252c",
     frets: "color",
-    guard: {
-      pts: [
-        [168, -14],
-        [178, -38],
-        [204, -42],
-        [236, -34],
-        [258, -14],
-        [266, 16],
-        [252, 40],
-        [216, 48],
-        [180, 42],
-        [168, 16],
-      ],
-      color: "#5b5d6a",
-    },
-    strum: { x: 232, color: "#e8eaf0" },
+    guard: { pts: stratGuard, color: "#5b5d6a" },
+    strum: { x: 236, color: "#e8eaf0" },
     knobs: [
-      [272, 30],
-      [262, 44],
+      [282, 30],
+      [272, 44],
     ],
     whammy: true,
+    extra: stratButtons,
   },
+  // DOYO's Strat-style guitar: black body, white pickguard, colored frets, black strum bar, whammy.
   "doyo-pc": {
     body: bodies.strat,
     color: "#1c1c22",
     head: "strat",
     neck: "#1f1f25",
     frets: "color",
-    // White pickguard on the black body.
-    guard: {
-      pts: [
-        [168, -14],
-        [178, -38],
-        [204, -42],
-        [236, -34],
-        [258, -14],
-        [266, 16],
-        [252, 40],
-        [216, 48],
-        [180, 42],
-        [168, 16],
-      ],
-      color: "#e9e9ee",
-    },
-    strum: { x: 232, color: "#2a2a30" },
+    guard: { pts: stratGuard, color: "#e9e9ee" },
+    strum: { x: 236, color: "#2a2a30" },
     knobs: [
-      [272, 30],
-      [262, 44],
+      [282, 30],
+      [272, 44],
     ],
     whammy: true,
+    extra: stratButtons,
   },
 };
 
@@ -688,7 +707,8 @@ function dongle(k: Kit) {
 /** A guitar tilted up to the right, its body in the card's upper right. */
 function Guitar({ id }: { id: string }) {
   const spec = guitars[id];
-  const angle = -14;
+  // As in a store photo: the whole guitar, body low on the right, neck rising to the upper left.
+  const angle = 24;
   const k = new Kit(id, angle);
   drawGuitar(k, spec);
   const withDongle = id === "wireless-pc-guitar" || id === "doyo-pc";
@@ -696,9 +716,9 @@ function Guitar({ id }: { id: string }) {
   if (withDongle) dongle(d);
   return (
     <>
-      <Shadow cx={250} cy={194} rx={160} ry={14} />
-      <g transform={`translate(222 110) rotate(${angle}) translate(-140 0)`}>{k.nodes}</g>
-      {withDongle && <g transform="translate(330 196) rotate(24)">{d.nodes}</g>}
+      <Shadow cx={250} cy={262} rx={150} ry={14} />
+      <g transform={`translate(205 140) rotate(${angle}) scale(0.95) translate(-130 0)`}>{k.nodes}</g>
+      {withDongle && <g transform="translate(330 56) rotate(-18)">{d.nodes}</g>}
     </>
   );
 }
@@ -808,7 +828,7 @@ function Hanger() {
 
 /** The spare Les Paul neck: neck and headstock with its connector, frets up. */
 function Neck() {
-  const angle = -16;
+  const angle = 22;
   const k = new Kit("neck", angle);
   drawNeck(k, { head: "gibson", neck: "#18181d", board: "#111114", frets: "marked", hardware: "#cfd2da", to: 200 });
   // The connector block at the body end, with its pins.
@@ -816,8 +836,8 @@ function Neck() {
   for (const y of [-6, 0, 6]) k.part(rect(218, y - 1.5, 6, 3), "#d9b667", { inset: 0.5, edgeWidth: 0 });
   return (
     <>
-      <Shadow cx={250} cy={170} rx={150} ry={16} />
-      <g transform={`translate(110 140) rotate(${angle}) scale(1.08)`}>{k.nodes}</g>
+      <Shadow cx={240} cy={200} rx={140} ry={14} />
+      <g transform={`translate(96 56) rotate(${angle}) scale(1.08)`}>{k.nodes}</g>
     </>
   );
 }
@@ -986,14 +1006,17 @@ function Drawing({ p }: { p: Product }) {
  * card on wide screens) gains room for text below it rather than cropping the product. Decorative: the card
  * says what it is.
  */
-export default function ProductArt({ p, className = "" }: { p: Product; className?: string }) {
+export default function ProductArt({ p, className = "", lift = false }: { p: Product; className?: string; lift?: boolean }) {
   return (
     <div className={className} aria-hidden="true">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
         <Backdrop glow={[290, 110]} />
       </svg>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMin meet" className="absolute inset-0 size-full">
-        <Drawing p={p} />
+        {/* `lift`: the big featured card, whose title is large, moves the product up and right to clear it. */}
+        <g transform={lift ? "translate(28 -26)" : undefined}>
+          <Drawing p={p} />
+        </g>
       </svg>
     </div>
   );

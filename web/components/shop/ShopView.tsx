@@ -342,7 +342,8 @@ function SetupPill({
 
 /**
  * The card's picture: our own low-poly drawing of the product, with its maker, model and edition set over
- * it like a gear label. A scrim keeps the text readable; the drawing sits up and to the right, clear of it.
+ * it like a gear label. The product sits as in a store photo, body low on the right; a scrim from the
+ * bottom left keeps the text readable.
  */
 function Spec({ p, large = false }: { p: Product; large?: boolean }) {
     const model =
@@ -352,22 +353,20 @@ function Spec({ p, large = false }: { p: Product; large?: boolean }) {
     const badge = p.badge ?? (p.soon ? "Coming soon" : undefined);
     return (
         <div className="absolute inset-0 overflow-hidden bg-night text-white">
-            <ProductArt p={p} className="absolute inset-0 size-full" />
+            <ProductArt p={p} lift={large} className="absolute inset-0 size-full" />
             <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-linear-to-t from-ink via-ink/60 via-40% to-transparent to-70%"
+                className="absolute inset-0 bg-linear-to-tr from-ink via-ink/70 via-30% to-transparent to-60%"
             />
-            <div
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-24 bg-linear-to-b from-ink/70 to-transparent"
-            />
-            <div className="relative flex h-full flex-col justify-between p-6 sm:p-8">
-                <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/70">
-                    {p.maker ?? ""}
-                </span>
+            <div className="relative flex h-full flex-col justify-end p-6 sm:p-8">
                 <div className="text-shadow-lg text-shadow-ink">
+                    {p.maker && (
+                        <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-white/75">
+                            {p.maker}
+                        </p>
+                    )}
                     <p
-                        className={`font-display uppercase leading-[0.95] text-balance ${large ? "text-5xl sm:text-7xl lg:text-8xl" : "text-4xl sm:text-5xl lg:text-4xl"}`}
+                        className={`font-display uppercase leading-[0.95] text-balance ${large ? "text-5xl sm:text-7xl" : "text-4xl sm:text-5xl lg:text-4xl"}`}
                     >
                         {model}
                     </p>
