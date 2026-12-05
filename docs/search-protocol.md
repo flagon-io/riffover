@@ -112,21 +112,46 @@ Rows for Discover's front page, so players with a guitar controller can find son
 }
 ```
 
-**File roles:** `chart` (required, exactly one), `song`, `guitar`, `bass`, `drums`, `vocals` (audio stems), `cover`, `license`, `readme`.
+**File roles:** `chart` (exactly one, unless there's a `package`), `package` (a whole song in one file, see below), `song`, `guitar`, `bass`, `drums`, `vocals`, `keys`, `rhythm` (audio stems), `cover`, `license`, `readme`.
 
-**Chart formats:** `riffover` (see [chart-format.md](chart-format.md)), `mid` (a `notes.mid`), `chart` (a `notes.chart`), `sng`.
+**Chart formats:** `riffover` (see [chart-format.md](chart-format.md)), `mid` (a `notes.mid`), `chart` (a `notes.chart`).
 
-**Audio formats:** `ogg` (Vorbis). Others may be added later.
+**Package formats:** `sng` (the single-file song package used by community chart tools) and `zip` (a zipped song folder, below).
 
-A result with only a `chart` file is a chart-only result. A result with a `song` file is a full package. File URLs may be short-lived signed URLs: Riffover fetches them right after the player confirms. They don't have to be on the source's own domain.
+**Audio formats:** `ogg` (Vorbis). `opus` and `mp3` are planned, because community packages use them a lot.
+
+A result with only a `chart` file is a chart-only result. A result with a `song` file, or a `package` that contains audio, is a full package. File URLs may be short-lived signed URLs: Riffover fetches them right after the player confirms. They don't have to be on the source's own domain.
+
+## Community song folders and packages
+
+Riffover reads the formats the rhythm-game charting community already uses (see [importing-charts.md](importing-charts.md)). A source can deliver songs exactly as charters publish them, with no conversion:
+
+- **`sng`**: one `.sng` file. Riffover reads its metadata and chart, and its audio once local playback of packages lands.
+- **`zip`**: a zipped song folder: `song.ini`, `notes.chart` or `notes.mid`, audio stems (`song.ogg`, `guitar.ogg`, `drums.ogg` and so on), and optionally `album.png` or `album.jpg`. Its contents may sit at the root of the archive or inside one top-level folder.
+
+Riffover unpacks a package into its own library and reads it with the same importer as a songs folder on disk. Fill the Song fields from `song.ini`:
+
+| Song field | From `song.ini` |
+|---|---|
+| `title`, `artist`, `album` | `name`, `artist`, `album` |
+| `charter` | `charter` (or `frets`) |
+| `durationSec` | `song_length` ÷ 1000 |
+| `parts` | `diff_guitar`, `diff_drums` and so on: a part with `-1` isn't charted. Note counts are optional; send `0` when you don't know them. |
+| `chartOrigin` | `authored` |
+
+Archives get extra checks: at most 300 MB unpacked and 64 files. Only known file types are extracted (`.ini`, `.chart`, `.mid`, `.sng`, audio, images, `.txt`); paths that try to leave the folder are rejected; and nothing executable is ever extracted or run.
+
+### Putting an existing chart index on Discover
+
+A source can be a thin adapter in front of a community chart index or download site that already exists. The adapter translates its search into `/songs` and `/match`, and points `files` at the index's own download URLs. Since file URLs may live on any domain, the adapter hosts nothing itself. Any such adapter should identify the index it fronts in its manifest's `description` and `homepage`, and honor the index's own terms and rate limits.
 
 ## What Riffover guarantees players
 
 A source is untrusted input, and the client treats it that way:
 
 - **Nothing downloads without the player confirming.** The confirm shows the song, the source, the size and the license.
-- **Every file is checked.** Its size and sha256 must match what the result declared. A chart must parse with Riffover's own readers. Audio must be a valid Ogg stream. Images must be real PNG or JPEG. Anything else is rejected and deleted.
-- **Limits:** 1 MB per chart, 50 MB per audio file, 5 MB per image, 25 results per page. A source that times out (5 s) or errors is skipped. One broken source never breaks Discover.
+- **Every file is checked.** Its size and sha256 must match what the result declared. A chart must parse with Riffover's own readers. Audio must be a valid stream in a supported format. Images must be real PNG or JPEG. Packages are unpacked with the archive checks above. Anything else is rejected and deleted.
+- **Limits:** 1 MB per chart, 50 MB per audio file, 5 MB per image, 200 MB per package (`sng` or `zip`), 25 results per page. A source that times out (5 s) or errors is skipped. One broken source never breaks Discover.
 - **HTTPS only.** No redirects to `http:`, and no private or local addresses (localhost, 10.x, 192.168.x and so on), except a source the player explicitly added as local.
 - **Every result shows where it came from and its license.** The same song from several sources appears once, with a choice of source. Openly licensed results (Creative Commons, CC0, public domain) get a clear badge saying the files are free to download and keep. Any other license is shown as the source states it, with a link to the source's terms.
 - **Sources are the player's choice.** Riffover ships with its own source and doesn't vet, approve or restrict which others a player adds; it publishes none of them. The player adds others by pasting a URL in settings, by a `riffover://add-source?url=…` link (which asks for confirmation), or from their account on the website. The account option works for players who only have a guitar controller in hand.
