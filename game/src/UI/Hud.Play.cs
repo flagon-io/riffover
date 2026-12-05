@@ -31,12 +31,10 @@ public partial class Hud
     // Playing
     private Control _play = null!;
 
-    /// <summary>Score, multiplier, streak and accuracy: on screen while playing, paused and counting in.</summary>
+    /// <summary>Score, streak and accuracy, and the multiplier beside the highway: on screen while playing, paused and counting in.</summary>
     private Control _scoreHud = null!;
     private Label _playTitle = null!, _playArtist = null!, _score = null!, _streak = null!, _accuracy = null!, _songTime = null!;
-    private Drawn _crowdMeter = null!;
-    private float _crowdShown = Riffover.Game.Health.Start;
-    private Drawn _progress = null!, _multiplier = null!;
+    private Drawn _progress = null!;
     private Label _judge = null!, _judgeSub = null!, _banner = null!;
     private int _judgeSerial = -1, _bannerSerial = -1;
     private double _judgeAt = -10, _bannerAt = -10;
@@ -220,7 +218,6 @@ public partial class Hud
         _score.Text = m.Score.ToString("N0").PadLeft(7, '0');
         _streak.Text = m.Streak.ToString();
         _accuracy.Text = m.AccuracyPct > 0 ? $"{m.AccuracyPct}% ACCURACY" : "";
-        _multiplier.QueueRedraw();
     }
 
     private void ApplyIntro()
@@ -244,6 +241,7 @@ public partial class Hud
 
     private void ProcessIntro()
     {
+        ProcessRails();
         if (_count.Text.Length == 0)
         {
             return;
@@ -282,13 +280,14 @@ public partial class Hud
         song.AddChild(_songTime);
         Place(_play, song, Control.LayoutPreset.TopLeft, new Vector2(28, 22));
 
-        // Score / multiplier / streak: the website's stage HUD (web/components/stage/Stage.tsx).
+        // Score and streak: the website's stage HUD (web/components/stage/Stage.tsx). The multiplier,
+        // the crowd and Surge are beside the notes instead: on the highway's rails (Hud.Rails.cs).
         var hud = Col(8);
         hud.Alignment = BoxContainer.AlignmentMode.End;
         var scoreBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
         scoreBox.AddThemeStyleboxOverride("panel", Brand.HudBox());
         var scoreRow = Row(14);
-        var scoreLabel = Brand.Text("SCORE", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.5f));
+        var scoreLabel = Brand.Text("SCORE", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
         scoreLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         scoreRow.AddChild(scoreLabel);
         _score = Brand.Text("0000000", Brand.MonoTracked, 24, Brand.Amber, HorizontalAlignment.Right);
@@ -296,89 +295,23 @@ public partial class Hud
         scoreBox.AddChild(scoreRow);
         hud.AddChild(scoreBox);
 
-        var multRow = Row(10);
-        multRow.Alignment = BoxContainer.AlignmentMode.End;
-        _multiplier = Paint(new Vector2(64, 64), d =>
-        {
-            var c = d.Size / 2;
-            var mult = Math.Clamp(_m.Multiplier, 1, 8);
-            var surge = _m.SurgeActive;
-            var ink = surge ? SurgeBlue : Brand.Amber;
-            for (var i = 6; i >= 1; i--)
-            {
-                d.DrawCircle(c, 28 + i * 2.2f, new Color(ink, surge ? 0.07f : 0.035f));
-            }
-
-            d.DrawCircle(c, 28, new Color(0, 0, 0, 0.6f));
-            var full = surge || mult >= 4;
-            d.DrawArc(c, 27, 0, MathF.Tau, 64, new Color(ink, full ? 1f : 0.35f), 2.5f, true);
-            if (!full)
-            {
-                var fill = _m.Streak % 10 / 10f;
-                d.DrawArc(c, 27, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * fill, 64, ink, 2.5f, true);
-            }
-
-            // Surge meter: an outer ring, white-hot once there's enough to use.
-            if (_m.SurgeMeter > 0)
-            {
-                var ready = _m.SurgeMeter >= 0.5f || surge;
-                d.DrawArc(c, 31.5f, -MathF.PI / 2, -MathF.PI / 2 + MathF.Tau * _m.SurgeMeter, 64,
-                    ready ? new Color(0.88f, 0.97f, 1f) : SurgeBlue, 2.5f, true);
-            }
-
-            var font = Brand.Display;
-            var text = $"{mult}×";
-            var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, 28);
-            d.DrawString(font, new Vector2(c.X - size.X / 2, c.Y + 11), text, HorizontalAlignment.Left, -1, 28, ink);
-        });
-        multRow.AddChild(_multiplier);
-        var streakBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        var streakBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
         streakBox.AddThemeStyleboxOverride("panel", Brand.HudBox());
-        var streakCol = Col(0);
-        streakCol.AddChild(Brand.Text("STREAK", Brand.MonoTracked, 11, new Color(1, 1, 1, 0.5f)));
-        _streak = Brand.Text("0", Brand.Mono, 24);
+        var streakRow = Row(14);
+        var streakLabel = Brand.Text("STREAK", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
+        streakLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        streakRow.AddChild(streakLabel);
+        _streak = Brand.Text("0", Brand.Mono, 24, Colors.White, HorizontalAlignment.Right);
         _streak.CustomMinimumSize = new Vector2(64, 0);
-        streakCol.AddChild(_streak);
-        streakBox.AddChild(streakCol);
-        multRow.AddChild(streakBox);
-        hud.AddChild(multRow);
-        _accuracy = Brand.Text("", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.5f), HorizontalAlignment.Right);
+        streakRow.AddChild(_streak);
+        streakBox.AddChild(streakRow);
+        hud.AddChild(streakBox);
+        _accuracy = Brand.Text("", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f), HorizontalAlignment.Right);
         Brand.Shadow(_accuracy, 6);
         hud.AddChild(_accuracy);
-
-        // Crowd meter: how the audience feels. Green when they're with you, amber, then red and
-        // pulsing when they're about to give up (with fail on, empty ends the song).
-        _crowdMeter = Paint(new Vector2(232, 30), d =>
-        {
-            var v = Math.Clamp(_crowdShown, 0f, 1f);
-            var danger = v < 0.25f;
-            var ink = danger ? new Color("ff4d5e") : v < 0.5f ? Brand.Amber : new Color("52d97c");
-            if (danger && !_m.NoFail)
-            {
-                ink = new Color(ink, 0.55f + 0.45f * (0.5f + 0.5f * MathF.Sin((float)_clock * 10f)));
-            }
-
-            var font = Brand.MonoTracked;
-            d.DrawString(font, new Vector2(0, 11), "CROWD", HorizontalAlignment.Left, -1, 11, new Color(1, 1, 1, 0.5f));
-            if (_m.NoFail)
-            {
-                var w = font.GetStringSize("NO FAIL", HorizontalAlignment.Left, -1, 11).X;
-                d.DrawString(font, new Vector2(d.Size.X - w, 11), "NO FAIL", HorizontalAlignment.Left, -1, 11, new Color(1, 1, 1, 0.35f));
-            }
-
-            var bar = new Rect2(0, 18, d.Size.X, 8);
-            d.DrawRect(bar, new Color(1, 1, 1, 0.12f));
-            d.DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * v, bar.Size.Y)), ink);
-            for (var i = 1; i < 4; i++)
-            {
-                var x = bar.Size.X * i / 4f;
-                d.DrawLine(new Vector2(x, bar.Position.Y), new Vector2(x, bar.End.Y), new Color(0, 0, 0, 0.7f), 2);
-            }
-        });
-        _crowdMeter.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-        hud.AddChild(_crowdMeter);
         _scoreHud = Group(root);
         Place(_scoreHud, hud, Control.LayoutPreset.TopRight, new Vector2(-32, 26), growLeft: true);
+        BuildRailHud();
 
         // Hit feedback sits in the gutter beside the highway, just above the strike line, and streak
         // banners above the far end of the highway: neither ever covers a note on its way down.
@@ -423,9 +356,7 @@ public partial class Hud
     private void ProcessPlay()
     {
         _progress.QueueRedraw();
-        _multiplier.QueueRedraw();
-        _crowdShown += (_m.Health - _crowdShown) * 0.15f;
-        _crowdMeter.QueueRedraw();
+        ProcessRails();
 
         var (judgeAt, bannerCenter) = FeedbackSpots();
 

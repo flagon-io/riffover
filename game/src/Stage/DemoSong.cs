@@ -33,6 +33,29 @@ public sealed class DemoSong
 
     public DemoSong(double startAt = 0) => Time = startAt;
 
+    /// <summary>
+    /// The meters the demo shows on the highway's rails at a time, on a two-loop cycle (64 beats), the
+    /// same as the website's (song.ts, demoMeters): Surge charges a quarter at a time from completed
+    /// phrases, tops up with the whammy, turns on and drains at the game's rate; the crowd swells and dips.
+    /// </summary>
+    public static (float Crowd, float Surge, bool SurgeOn) Meters(double t)
+    {
+        var b = ((t / Beat) % 64 + 64) % 64;
+        var crowd = (float)(0.62 + 0.28 * Math.Sin(b / 64 * Math.Tau + 1.2));
+        const double topped = 0.75 + 0.06 * 4 * Beat; // three phrases, then four beats of whammy
+        double surge = b switch
+        {
+            < 8 => 0,
+            < 16 => 0.25,
+            < 24 => 0.5,
+            < 26 => 0.75,
+            < 30 => 0.75 + 0.06 * (b - 26) * Beat,
+            < 34 => topped,
+            _ => Math.Max(0, topped - (b - 34) / 32),
+        };
+        return (crowd, (float)surge, b >= 34 && surge > 0);
+    }
+
     public bool IsHeld(int lane) => Time < _holdUntil[lane];
 
     public void Advance(double dt)

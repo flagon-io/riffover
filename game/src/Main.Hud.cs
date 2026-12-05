@@ -84,8 +84,8 @@ public partial class Main
 
         var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
         var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;
-        var meter = _judge.BaseMultiplier >= 4 ? 1f : _judge.Streak % 10 / 10f;
-        _stage.SetSong(t, beatLen, origin, _gemViews, _controls.HeldSnapshot(), meter, _judge.BaseMultiplier, _judge.SurgeMeter, _judge.SurgeActive, _barLines);
+        _stage.SetSong(t, beatLen, origin, _gemViews, _controls.HeldSnapshot(), _judge.SurgeMeter, _judge.SurgeActive, _barLines);
+        _stage.SetCrowd(_health.Value, NoFail);
     }
 
     private void UpdateHud(MediaSnapshot snap)
@@ -182,6 +182,7 @@ public partial class Main
         m.SongDuration = _songSnap.DurationSec;
         m.SongProgress = _songSnap.DurationSec > 0 ? m.SongTime / _songSnap.DurationSec : 0;
         m.HighwayKnown = _stage.HighwayOnScreen(out m.StrikeLeft, out m.StrikeRight, out m.HighwayFar);
+        m.RailsKnown = _stage.RailCapsOnScreen(out m.RailCapLeft, out m.RailCapRight);
         m.JudgeText = _judgeText;
         m.JudgeSub = _judgeSub;
         m.JudgeColor = _judgeColor;

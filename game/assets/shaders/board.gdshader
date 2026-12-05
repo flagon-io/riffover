@@ -1,5 +1,5 @@
 // Highway board. Ported from web/components/stage/shaders.ts (boardFragment).
-// Beat lines scroll with the real song clock; the left rail fills with multiplier progress.
+// Beat lines scroll with the real song clock. The meters on the rails are StageScene.Rails.cs.
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, depth_draw_opaque;
 
@@ -14,9 +14,6 @@ uniform float lanes = 5.0;  // 5 for guitar, 4 pads for drums
 uniform float strike_z;
 uniform float far_z;
 uniform float energy;
-uniform float meter;        // 0..1: progress through the multiplier meter
-uniform float multiplier;   // 1..4, tints the meter
-uniform float surge_meter;  // 0..1: the Surge meter, shown on the right rail
 uniform float surge;        // 0..1 while Surge is on: the board goes electric
 uniform vec3 fog_color;
 uniform float fog_density;
@@ -77,21 +74,6 @@ void fragment() {
 	float inner = line(ax - half5, 0.025);
 	vec3 rail_col = mix(vec3(1.0, 0.75, 0.35), vec3(0.3, 0.85, 1.0), step(0.0, x));
 	col += rail_col * inner * (1.3 + energy * 1.5);
-
-	// Left rail: multiplier meter in segments. Right rail: the Surge meter (cyan glow when empty).
-	float rail_band = step(half5 + 0.05, ax) * (1.0 - step(half5 + 0.17, ax));
-	float seg = step(0.25, fract(z * 1.2));
-	float meter_len = 6.0 * meter;
-	float meter_fill = step(strike_z - z, meter_len) * step(z, strike_z + 0.3);
-	vec3 meter_lo = vec3(0.24, 0.86, 0.52);
-	vec3 meter_hi = multiplier >= 4.0 ? vec3(1.0, 0.7, 0.18) : vec3(1.0, 0.3, 0.37);
-	vec3 meter_col = mix(meter_lo, meter_hi, clamp((strike_z - z) / 6.0, 0.0, 1.0));
-	col += step(x, 0.0) * rail_band * seg * meter_fill * meter_col * 1.8;
-	col += step(x, 0.0) * rail_band * seg * (1.0 - meter_fill) * vec3(0.06, 0.05, 0.08) * step(strike_z - z, 6.0) * step(z, strike_z + 0.3);
-	float surge_fill = step(strike_z - z, 6.0 * surge_meter) * step(z, strike_z + 0.3);
-	float surge_ready = step(0.5, surge_meter);
-	vec3 surge_col = mix(vec3(0.45, 0.85, 1.0), vec3(0.85, 0.97, 1.0), surge_ready) * (1.6 + surge_ready * 0.8);
-	col += step(0.0, x) * rail_band * seg * mix(vec3(0.25, 0.85, 1.0) * 0.9 * smoothstep(far_z, strike_z, z) * (1.0 - step(0.001, surge_meter)), surge_col, surge_fill);
 
 	// Surge on: the lanes go electric blue, with a pulse running down the board.
 	float pulse = 0.5 + 0.5 * sin(z * 0.8 + song_time * 10.0);

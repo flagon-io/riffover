@@ -240,6 +240,10 @@ public sealed class HudModel
     public bool HighwayKnown;
     public Vector2 StrikeLeft, StrikeRight, HighwayFar;
 
+    /// <summary>The middle of each rail's cap on screen (see StageScene.RailCapsOnScreen); the multiplier sits beside the left one.</summary>
+    public bool RailsKnown;
+    public Vector2 RailCapLeft, RailCapRight;
+
     // Hit feedback: a new serial restarts the popup animation.
     public string JudgeText = "";
     public string JudgeSub = "";

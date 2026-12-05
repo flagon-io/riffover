@@ -95,12 +95,10 @@ public partial class StageScene : Node3D
     private double _beatLen = DemoSong.Beat;
     private double _beatOrigin;
     private float _energy;
-    private float _meter;
     private float _surgeMeter;
     private bool _surgeOn;
     private float _surgeGlow; // eased 0..1 while Surge is on
     private MultiMesh _gemHalo = null!;
-    private int _multiplier = 1;
     private readonly float[] _flash = new float[5];
     private readonly bool[] _held = new bool[5];
     private readonly List<GemView> _gems = new();
@@ -148,6 +146,7 @@ public partial class StageScene : Node3D
         BuildGems();
         BuildFlames();
         BuildDrums();
+        BuildRails();
         _sparks = new SparkPool(this);
         BuildCrowd();
         BuildDust();
@@ -157,7 +156,7 @@ public partial class StageScene : Node3D
 
     /// <summary>Feed the real song for this frame (ignored while Demo is on).</summary>
     /// <param name="barLines">Song times of the chart's bar lines (from its time signatures); null: one every 4 beats.</param>
-    public void SetSong(double songTime, double beatLen, double beatOrigin, IEnumerable<GemView> gems, bool[] held, float meter, int multiplier,
+    public void SetSong(double songTime, double beatLen, double beatOrigin, IEnumerable<GemView> gems, bool[] held,
         float surgeMeter = 0, bool surgeActive = false, IReadOnlyList<double>? barLines = null)
     {
         _barLines = barLines is { Count: > 0 } ? barLines : null;
@@ -166,8 +165,6 @@ public partial class StageScene : Node3D
         _time = songTime;
         _beatLen = Math.Clamp(beatLen, 0.25, 1.5);
         _beatOrigin = beatOrigin;
-        _meter = meter;
-        _multiplier = multiplier;
         Array.Copy(held, _held, 5);
         _gems.Clear();
         _gems.AddRange(gems);
@@ -221,8 +218,6 @@ public partial class StageScene : Node3D
             _beatLen = DemoSong.Beat;
             _beatOrigin = 0;
             _barLines = null;
-            _multiplier = Math.Min(4, 1 + (int)(_demo.Time / 8) % 4);
-            _meter = (float)((_demo.Time * 0.12) % 1.0);
             _gems.Clear();
             foreach (var n in _demo.NotesNear())
             {
@@ -263,6 +258,7 @@ public partial class StageScene : Node3D
         UpdateSpots(beatPhase);
         _surgeGlow = Mathf.MoveToward(_surgeGlow, !Demo && _surgeOn ? 1f : 0f, dt * 3f);
         UpdateRunway();
+        UpdateRails(dt);
         UpdateFrets();
         UpdateKickBar();
         UpdateGems();
@@ -643,9 +639,6 @@ public partial class StageScene : Node3D
         _board.SetShaderParameter("bar_count", bars);
         _board.SetShaderParameter("bars", _barZ);
         _board.SetShaderParameter("energy", _energy);
-        _board.SetShaderParameter("meter", _meter);
-        _board.SetShaderParameter("multiplier", (float)_multiplier);
-        _board.SetShaderParameter("surge_meter", Demo ? 0f : _surgeMeter);
         _board.SetShaderParameter("surge", _surgeGlow);
     }
 

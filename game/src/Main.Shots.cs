@@ -18,6 +18,9 @@ namespace Riffover;
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
 /// --size sets the window size (default: the project's 1280x720), to check the layout from a small
 /// window up to 1920x1080. setlist-long swaps in very long names, to check nothing resizes.
+/// --meters=crowd:0.2,surge:0.6,on,fail,earn sets the highway's rails for the in-song shots: the crowd
+/// meter, the Surge meter (on: active), fail on (NO FAIL otherwise), and earn: a Surge phrase completes
+/// just before the capture, to show its flash.
 /// </summary>
 public partial class Main
 {
@@ -27,6 +30,8 @@ public partial class Main
     private string _shotHide = "";
     private int _shotWaited;
     private int _shotSettled;
+    private float? _shotCrowd, _shotSurge;
+    private bool _shotSurgeOn, _shotFail, _shotEarn;
 
     private void InitShot()
     {
@@ -48,6 +53,22 @@ public partial class Main
             else if (arg.StartsWith("--hide=", StringComparison.Ordinal))
             {
                 _shotHide = arg["--hide=".Length..];
+            }
+            else if (arg.StartsWith("--meters=", StringComparison.Ordinal))
+            {
+                foreach (var part in arg["--meters=".Length..].Split(','))
+                {
+                    var kv = part.Split(':');
+                    var value = kv.Length > 1 && float.TryParse(kv[1], System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : 0f;
+                    switch (kv[0])
+                    {
+                        case "crowd": _shotCrowd = value; break;
+                        case "surge": _shotSurge = value; break;
+                        case "on": _shotSurgeOn = true; break;
+                        case "fail": _shotFail = true; break;
+                        case "earn": _shotEarn = true; break;
+                    }
+                }
             }
         }
 
@@ -369,6 +390,16 @@ public partial class Main
             _judge.DebugSetSurge(0.4f, false);
         }
 
+        if (_shotSurge is { } surge && _shotFrames == 5)
+        {
+            _judge.DebugSetSurge(_shotEarn ? Math.Max(0, surge - 0.25f) : surge, _shotSurgeOn);
+        }
+
+        if (_shotSurge is { } earned && _shotEarn && _shotFrames == 82)
+        {
+            _judge.DebugSetSurge(earned, _shotSurgeOn); // a phrase completes: the rail flashes what it earned
+        }
+
         if (_shot is "playing" or "surge" or "drums" && _shotFrames == 70)
         {
             // Fake a hot streak so the HUD and stage show it.
@@ -415,6 +446,12 @@ public partial class Main
         m.Multiplier = 3;
         m.AccuracyPct = 94;
         m.SongProgress = 0.32;
+        if (_shotCrowd is { } crowd)
+        {
+            m.Health = crowd;
+            m.NoFail = !_shotFail;
+            _stage.SetCrowd(crowd, !_shotFail);
+        }
         if (_shot == "setlist-long")
         {
             // Long names from streams and live bootlegs: they must cut or scroll, never resize anything.
