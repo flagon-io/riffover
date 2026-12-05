@@ -87,7 +87,7 @@ public static class ChartGenerator
     /// This charter's version (semver). Bump it whenever the notes it writes change, even
     /// slightly: charts made by an older version are offered a re-learn.
     /// </summary>
-    public const string GeneratorVersion = "1.3.1"; // 1.1.0: drum parts. 1.2.0: tuned against hand-made charts (tools/eval). 1.3.0: repeated riffs, holds, chords. 1.3.1: root-note pitch
+    public const string GeneratorVersion = "1.4.0"; // 1.1.0: drum parts. 1.2.0: tuned against hand-made charts (tools/eval). 1.3.0: repeated riffs, holds, chords. 1.3.1: root-note pitch. 1.4.0: beat grid aligned to the hits
 
     /// <summary>
     /// Analyze mono PCM (any sample rate; resampled to 22050 Hz) and build a chart. Throws
@@ -286,8 +286,9 @@ public static class ChartGenerator
         double duration = analysis.Duration;
         var beats = ChartRules.CorrectHalfTempo(analysis.Beats, analysis.Onsets, analysis.Strengths);
         double bpm = beats.Length > analysis.Beats.Length ? analysis.Bpm * 2 : analysis.Bpm;
-        var (grid, levels) = ChartRules.BuildGrid(beats, duration);
         var onsets = analysis.Onsets.Select(t => t - ChartRules.OnsetLatency).ToArray();
+        beats = ChartRules.AlignBeats(beats, onsets, analysis.Strengths);
+        var (grid, levels) = ChartRules.BuildGrid(beats, duration);
         var chroma = analysis.Chroma.Length == analysis.Onsets.Length ? analysis.Chroma : null;
         var events = ChartRules.Quantize(onsets, analysis.Strengths, analysis.Pitches, grid, levels, chroma: chroma);
         var notes = ChartRules.BuildChartNotes(events, beats, duration, analysis.Sustain, analysis.EnvelopeRate, analysis.Envelope, analysis.EnvelopeRate);

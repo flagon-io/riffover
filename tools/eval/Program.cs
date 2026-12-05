@@ -43,7 +43,7 @@ foreach (var a in args)
             ?? throw new ArgumentException($"no ChartRules.{kv[0]} or ChartGenerator.{kv[0]}");
         if (prop.DeclaringType == typeof(ChartGenerator)) fresh = true; // analysis-time setting
         var num = double.Parse(kv[1], CultureInfo.InvariantCulture);
-        prop.SetValue(null, prop.PropertyType == typeof(int) ? (object)(int)num : num);
+        prop.SetValue(null, prop.PropertyType == typeof(int) ? (object)(int)num : prop.PropertyType == typeof(bool) ? (object)(num != 0) : num);
     }
 
     if (a.StartsWith("--delta=")) { Spectral.PeakDelta = double.Parse(a[8..], CultureInfo.InvariantCulture); fresh = true; }

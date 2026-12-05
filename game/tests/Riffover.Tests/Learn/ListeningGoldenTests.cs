@@ -161,6 +161,33 @@ public sealed class ListeningGoldenTests(ListeningGoldenFixture fx, ITestOutputH
         Assert.Equal(want.Shape, Shape(JsonDocument.Parse(fx.Json[name]).RootElement));
     }
 
+    /// <summary>
+    /// The chart's beats sit on the song's real beats: the median distance from each charted beat
+    /// to the nearest true beat (the synthesizer's grid) is small. The beat tracker alone is
+    /// coarse; the chart aligns its beats to the hits (<see cref="ChartRules.AlignBeats"/>).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void Beats_sit_on_the_true_beats(string name)
+    {
+        var spec = SyntheticSongs.Fixtures.First(s => s.Name == name);
+        double beat = 60.0 / spec.Bpm;
+        double t0 = (spec.QuietIntroSec > 0 ? spec.QuietIntroSec : 0.4) + spec.StartOffsetSec;
+        double Err(IEnumerable<double> beats)
+        {
+            var errs = beats.Where(b => b >= t0).Select(b =>
+            {
+                double k = Math.Round((b - t0) / (beat / 2)); // nearest true 8th
+                return Math.Abs(b - (t0 + k * beat / 2));
+            }).OrderBy(x => x).ToList();
+            return errs.Count == 0 ? double.NaN : errs[errs.Count / 2];
+        }
+
+        double charted = Err(fx.Charts[name].Beats), tracker = Err(Expected(name).Beats);
+        output.WriteLine($"{name}: median beat error {charted * 1000:0.0} ms (tracker alone {tracker * 1000:0.0} ms)");
+        Assert.True(charted <= 0.015, $"median beat error {charted * 1000:0.0} ms");
+    }
+
     /// <summary>Field names, nesting and JSON value kinds (ints vs floats kept apart), with arrays collapsed.</summary>
     internal static string Shape(JsonElement e) => e.ValueKind switch
     {

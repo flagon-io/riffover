@@ -28,7 +28,7 @@ public static class ChartRules
     public static IReadOnlyList<DifficultySpec> Difficulties { get; set; } = new[]
     {
         new DifficultySpec("easy", MaxLevel: 0, MinStrengthPct: 0, MinGapBeats: 0.9, MinGapSec: 0.26, Lanes: 3),
-        new DifficultySpec("medium", MaxLevel: 1, MinStrengthPct: 15, MinGapBeats: 0.45, MinGapSec: 0.16, Lanes: 4),
+        new DifficultySpec("medium", MaxLevel: 1, MinStrengthPct: 65, MinGapBeats: 0.45, MinGapSec: 0.16, Lanes: 4),
         new DifficultySpec("hard", MaxLevel: 2, MinStrengthPct: 5, MinGapBeats: 0.45, MinGapSec: 0.11, Lanes: 5),
         new DifficultySpec("expert", MaxLevel: OffGrid, MinStrengthPct: 20, MinGapBeats: 0.2, MinGapSec: 0.075, Lanes: 5),
     };
@@ -193,6 +193,72 @@ public static class ChartRules
 
         return doubled.ToArray();
     }
+
+    /// <summary>
+    /// The beat tracker's beats can sit a few tens of ms off the hits (its envelope frames are
+    /// coarse, and it smooths the tempo). Shift every beat by the median distance from the strong
+    /// onsets to the nearest 8th-note grid point, so notes snapped to the grid land on the hits.
+    /// </summary>
+    public static double[] AlignBeats(IReadOnlyList<double> beats, IReadOnlyList<double> onsets, IReadOnlyList<double> strengths)
+    {
+        var b = beats.ToArray();
+        if (!AlignBeatPhase || b.Length < 8 || onsets.Count < 16)
+        {
+            return b;
+        }
+
+        double cut = NumpyCompat.Percentile(strengths.ToArray(), 50);
+        var eighths = new List<double>(b.Length * 2);
+        for (int i = 0; i < b.Length; i++)
+        {
+            eighths.Add(b[i]);
+            if (i + 1 < b.Length)
+            {
+                eighths.Add((b[i] + b[i + 1]) / 2);
+            }
+        }
+
+        var grid = eighths.ToArray();
+        if (!AlignOnEighths)
+        {
+            grid = b;
+        }
+
+        double half = MedianBeat(b) * AlignWindowBeats; // only onsets clearly near a grid point
+        var d = new List<double>();
+        for (int i = 0; i < onsets.Count; i++)
+        {
+            if (strengths[i] < cut)
+            {
+                continue;
+            }
+
+            int j = Math.Clamp(NumpyCompat.SearchSortedLeft(grid, onsets[i]), 1, grid.Length - 1);
+            double near = Math.Abs(onsets[i] - grid[j - 1]) <= Math.Abs(grid[j] - onsets[i]) ? grid[j - 1] : grid[j];
+            double off = onsets[i] - near;
+            if (Math.Abs(off) < half)
+            {
+                d.Add(off);
+            }
+        }
+
+        if (d.Count < 16)
+        {
+            return b;
+        }
+
+        double shift = NumpyCompat.Median(d.ToArray());
+        return Math.Abs(shift) < 0.002 ? b : b.Select(x => x + shift).ToArray();
+    }
+
+    /// <summary>Whether <see cref="AlignBeats"/> runs (a switch for tools/eval).</summary>
+    public static bool AlignBeatPhase { get; set; } = true;
+
+    /// <summary>Align to 8th notes (true) or to beats only.</summary>
+    public static bool AlignOnEighths { get; set; } = true;
+
+    /// <summary>How near (in beats) an onset must be to a grid point to count toward the shift.</summary>
+    public static double AlignWindowBeats { get; set; } = 0.25;
 
     /// <summary>Snap onsets to the nearest grid point within tolerance; merge onsets that collide.</summary>
     public static Events Quantize(

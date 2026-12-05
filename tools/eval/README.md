@@ -116,6 +116,20 @@ How often the pitch moves the same way as the hand-made lanes (`--pitch`, expert
 
 Charting from a perfectly separated guitar part (the songs' own stems), with tempo still from the mix, lifts overall F1 from 0.495 to 0.538, most of it on easy (0.46 → 0.56). A source-separation model would get part of that, depending on how clean its guitar is.
 
+## 1.4.0: beat grid aligned to the hits
+
+The beat tracker's beats sat 25-45 ms off the actual hits (its frames are coarse and it smooths the tempo), so notes snapped to the grid on easy and medium landed late, often outside the 60 ms match window. The grid is now shifted by the median offset of the strong onsets from the nearest 8th note. On the synthetic test songs, beats moved from about 30 ms to about 12 ms from the true beats.
+
+| | 1.3.1 | 1.4.0 |
+| --- | --- | --- |
+| Easy F1 | 0.46 | 0.77 |
+| Medium F1 | 0.38 | 0.61 |
+| Hard F1 | 0.53 | 0.64 |
+| Expert F1 | 0.58 | 0.61 |
+| Overall F1 | 0.495 | 0.641 |
+
+More notes now land on the grid, so medium needs a higher strength cut (65th percentile) to stay near the hand-made density. One song (War of Freedom) still reads 35-40 ms late; its hand-made chart seems to be offset itself.
+
 Still weak, and the next things to work on:
 
 - **Lanes are close to chance.** The pitch we read at each onset barely follows the guitar. It's mostly the bass or a held chord. Even the isolated guitar stem agrees with the hand-made lanes only about 60% of the time. Better pitch (source separation, or tracking the lead line) is the big open problem. Repeats now make the patterns consistent, but which frets a riff gets is still mostly arbitrary.
