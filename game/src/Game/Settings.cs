@@ -183,6 +183,14 @@ public sealed class Settings
     /// </summary>
     public bool? NoFail { get; set; }
 
+    /// <summary>
+    /// Settings → SOURCES → LOCAL PROXY. Off (the default): Discover never connects to a local address, including a
+    /// proxy on this PC or the network (office networks, VPN tools), so a source can't reach devices on your network.
+    /// On, set by the player: Discover may connect to the system proxy even when it's local. Source links that point at
+    /// local addresses stay blocked either way.
+    /// </summary>
+    public bool AllowLocalProxy { get; set; }
+
     /// <summary>Short click/clunk sounds on misses and overstrums.</summary>
     public bool MissSounds { get; set; } = true;
 

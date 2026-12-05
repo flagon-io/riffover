@@ -623,7 +623,7 @@ public partial class Main
             m.MarketEmpty = _marketQuery.Length > 0 && _catalog.AllSongs().Count > 0
                 ? $"No songs match “{_marketQuery}”.\n\nBackspace to edit the search, Esc to clear it."
                 : _catalog.Status == CatalogStatus.Failed
-                    ? "Riffover's listings can't be reached right now.\n\nEverything else still works: your setlist, downloaded songs, LEARN, your songs folders and other sources. "
+                    ? "Riffover's listings can't be reached right now.\n\nEverything else still works: your setlist, downloaded songs, STUDIO, your songs folders and other sources. "
                       + $"It tries again when you come back here.\n\nLast error: {_catalog.LastError}"
                     : "Loading the free song list…";
             m.MarketRows = free.Select(FreeRow).ToList();
@@ -672,7 +672,7 @@ public partial class Main
         var official = _hub.Statuses.FirstOrDefault(s => s.Config.Official);
         if (official is { Health: SourceHealth.Unreachable })
         {
-            return "Riffover's listings can't be reached right now.\n\nEverything else still works: your setlist, downloaded songs, LEARN, your songs folders and your other sources. "
+            return "Riffover's listings can't be reached right now.\n\nEverything else still works: your setlist, downloaded songs, STUDIO, your songs folders and your other sources. "
                 + $"It tries again in a moment.\n\nLast error: {official.Error}{filtered}";
         }
 

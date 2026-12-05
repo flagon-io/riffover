@@ -113,8 +113,23 @@ public partial class Main
                 ? "Type or paste (Ctrl+V) the source's address, then Enter. Esc cancels."
                 : "Enter, then type or paste the source's address (https). With a guitar, open the source's riffover://add-source link instead; the game asks before adding it."),
             StartOrSubmitSourceInput));
+        list.Add(new MenuEntry("proxy", new MenuItem("LOCAL PROXY", _settings.AllowLocalProxy ? "ALLOWED" : "BLOCKED",
+            _settings.AllowLocalProxy
+                ? "DISCOVER may go through your system proxy even though it's on this PC or your network. Sources' own links still can't point at local addresses."
+                : "Office networks and VPN tools often send web traffic through a proxy on your own network. DISCOVER never connects to local addresses, so a source can't reach devices on your network; if DISCOVER can't reach anything at work or behind a VPN tool, allow your proxy here.",
+            Adjustable: true), ToggleLocalProxy, _ => ToggleLocalProxy()));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => SourcesBack()));
         return list;
+    }
+
+    private void ToggleLocalProxy()
+    {
+        _settings.AllowLocalProxy = !_settings.AllowLocalProxy;
+        _settings.Save();
+        _hub.RefreshBrowse();
+        Toast(_settings.AllowLocalProxy ? "Local proxy allowed" : "Local proxy blocked", _settings.AllowLocalProxy
+            ? "DISCOVER can now go through your system proxy."
+            : "DISCOVER won't connect to a proxy on your network.");
     }
 
     private void ToggleSource(string url)

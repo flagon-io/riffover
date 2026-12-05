@@ -33,6 +33,12 @@ public sealed class SourceClient : IDisposable
     private readonly HttpClient _local;
     private readonly string _userAgent;
 
+    /// <summary>
+    /// Whether the system proxy may be a local address (Settings → SOURCES → LOCAL PROXY, off unless the player turns it
+    /// on). Read on every connection, so changing the setting applies at once.
+    /// </summary>
+    public Func<bool> AllowLocalProxy { get; init; } = () => false;
+
     /// <summary>How long a request may take before the source counts as not answering.</summary>
     public TimeSpan RequestTimeout { get; init; } = Timeout;
 
@@ -43,8 +49,11 @@ public sealed class SourceClient : IDisposable
         _local = handler != null ? _public : new HttpClient(Handler(allowPrivate: true)) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
     }
 
-    /// <summary>A handler that never follows redirects itself and refuses non-public addresses unless <paramref name="allowPrivate"/>.</summary>
-    private static SocketsHttpHandler Handler(bool allowPrivate) => new()
+    /// <summary>
+    /// A handler that never follows redirects itself and refuses non-public addresses unless <paramref name="allowPrivate"/>,
+    /// or the connection is to the system proxy and <see cref="AllowLocalProxy"/> says so.
+    /// </summary>
+    private SocketsHttpHandler Handler(bool allowPrivate) => new()
     {
         AllowAutoRedirect = false,
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
@@ -54,10 +63,14 @@ public sealed class SourceClient : IDisposable
             var addresses = IPAddress.TryParse(ctx.DnsEndPoint.Host, out var literal)
                 ? new[] { literal }
                 : await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host, token);
-            var usable = addresses.Where(a => allowPrivate || SourceUrl.IsPublicAddress(a)).ToArray();
+            var proxy = IsSystemProxy(ctx);
+            var anyAddress = allowPrivate || (proxy && AllowLocalProxy());
+            var usable = addresses.Where(a => anyAddress || SourceUrl.IsPublicAddress(a)).ToArray();
             if (usable.Length == 0)
             {
-                throw new SourceException($"{ctx.DnsEndPoint.Host} is a private or local address");
+                throw new SourceException(proxy
+                    ? "your network's proxy is on a local address (to use it, turn on Settings → SOURCES → LOCAL PROXY)"
+                    : $"{ctx.DnsEndPoint.Host} is a private or local address");
             }
 
             var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
@@ -73,6 +86,28 @@ public sealed class SourceClient : IDisposable
             }
         },
     };
+
+    /// <summary>Whether this connection is to the system proxy for the request (rather than to the source itself).</summary>
+    private static bool IsSystemProxy(SocketsHttpConnectionContext ctx) =>
+        ctx.InitialRequestMessage.RequestUri is { } target && IsProxyFor(HttpClient.DefaultProxy, target, ctx.DnsEndPoint.Host, ctx.DnsEndPoint.Port);
+
+    /// <summary>Whether <paramref name="host"/>:<paramref name="port"/> is the proxy <paramref name="proxy"/> sends <paramref name="target"/> through.</summary>
+    public static bool IsProxyFor(IWebProxy proxy, Uri target, string host, int port)
+    {
+        try
+        {
+            if (proxy.IsBypassed(target) || proxy.GetProxy(target) is not { } via || via == target)
+            {
+                return false;
+            }
+
+            return string.Equals(via.Host, host, StringComparison.OrdinalIgnoreCase) && via.Port == port;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
 
     public Task<SourceManifest> ManifestAsync(SourceConfig src, CancellationToken token) =>
         GetAsync(src, SourceUrl.Endpoint(src.Url, ""), SourceProtocol.MaxManifestBytes, SourceProtocol.ParseManifest, token);

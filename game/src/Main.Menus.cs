@@ -75,6 +75,7 @@ public partial class Main
     private List<MenuEntry> BuildEntries(MediaSnapshot snap) => _phase switch
     {
         Phase.Menu => MainMenu(snap),
+        Phase.Studio => StudioMenu(snap),
         Phase.Settings => _settingsPage switch
         {
             SettingsPage.Sources => SourcesMenu(),
@@ -97,14 +98,47 @@ public partial class Main
                 $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
-        // PLAY is the main action once there are songs: the setlist, opened on the song that's
-        // playing now if it's in there. LEARN (or RE-LEARN) for what's playing comes second; with
-        // no songs yet, the menu starts on LEARN or the marketplace instead (SelectedIndex).
+        // PLAY, STUDIO, DISCOVER: songs Riffover knows, songs it doesn't know yet, and charts other people made.
+        // The main menu never shows what the music app is playing: that's STUDIO's business, entered on purpose.
         var count = _library.Count;
         list.Add(new MenuEntry("setlist", new MenuItem("PLAY", count == 0 ? "NO SONGS YET" : $"{count} song{(count == 1 ? "" : "s")}",
             count == 0
-                ? "No songs yet. LEARN one that's playing in your music app, or grab free songs from DISCOVER."
-                : "Your setlist: every song you've learned, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
+                ? "No songs yet. Chart one in STUDIO, or grab free songs from DISCOVER."
+                : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
+        list.Add(new MenuEntry("studio", new MenuItem("STUDIO", "NEW CHARTS",
+            "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."), EnterStudioMenu));
+
+        list.Add(new MenuEntry("market", new MenuItem("DISCOVER", "SONGS & CHARTS",
+            "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."),
+            EnterMarket));
+        if (UpdateEntry() is { } update)
+        {
+            list.Add(update);
+        }
+
+        list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", "Timing, audio offset, music app, guitar, sound."), EnterSettings));
+        list.Add(new MenuEntry("quit", new MenuItem("QUIT", "", "See you at the next show."), () => GetTree().Quit()));
+        return list;
+    }
+
+    private void EnterStudioMenu()
+    {
+        _phase = Phase.Studio;
+        _menuSel.Remove(Phase.Studio);
+    }
+
+    /// <summary>
+    /// STUDIO: making charts for songs Riffover doesn't know. LEARN (or RE-LEARN) what's playing in the music app, or GET
+    /// CHART when a source already has one. Only here does Riffover show and act on what the music app is playing.
+    /// </summary>
+    private List<MenuEntry> StudioMenu(MediaSnapshot snap)
+    {
+        var list = new List<MenuEntry>();
+        if (PinnedMissing)
+        {
+            list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP", "AUTO",
+                $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
+        }
 
         if (snap.HasTrack)
         {
@@ -138,16 +172,7 @@ public partial class Main
                 () => GetChartForPlaying(snap)));
         }
 
-        list.Add(new MenuEntry("market", new MenuItem("DISCOVER", "SONGS & CHARTS",
-            "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."),
-            EnterMarket));
-        if (UpdateEntry() is { } update)
-        {
-            list.Add(update);
-        }
-
-        list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", "Timing, audio offset, music app, guitar, sound."), EnterSettings));
-        list.Add(new MenuEntry("quit", new MenuItem("QUIT", "", "See you at the next show."), () => GetTree().Quit()));
+        list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }
 
@@ -340,8 +365,7 @@ public partial class Main
         if (_phase == Phase.Menu && _library.Count == 0)
         {
             // Nothing to play yet: start where songs come from.
-            var start = entries.FindIndex(e => e.Id is "learn" or "relearn" && e.Item.Enabled);
-            first = start >= 0 ? start : Math.Max(first, entries.FindIndex(e => e.Id == "market"));
+            first = Math.Max(first, entries.FindIndex(e => e.Id == "market"));
         }
 
         if (_phase == Phase.Results)
@@ -713,6 +737,11 @@ public partial class Main
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
                 break;
+            case Phase.Studio:
+                _crowd.MenuBack();
+                _phase = Phase.Menu;
+                _menuSel[Phase.Menu] = "studio";
+                break;
             case Phase.Market:
                 _crowd.MenuBack();
                 _marketMatch = null;
@@ -770,7 +799,7 @@ public partial class Main
 
         var start = _pendingStart;
         _pendingStart = null;
-        if (_phase is Phase.Menu or Phase.Setlist && snap.HasTrack && KeyOf(snap) == _pendingKey)
+        if (_phase is Phase.Menu or Phase.Studio or Phase.Setlist && snap.HasTrack && KeyOf(snap) == _pendingKey)
         {
             start(snap);
         }

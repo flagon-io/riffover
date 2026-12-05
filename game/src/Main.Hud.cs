@@ -100,6 +100,7 @@ public partial class Main
         m.BuildBadge = BuildBadge;
         m.Screen = _phase switch
         {
+            Phase.Studio => Screen.Studio,
             Phase.Setlist => Screen.Setlist,
             Phase.Part => Screen.Part,
             Phase.Market => Screen.Market,
@@ -118,7 +119,7 @@ public partial class Main
         // Menus show the app's live track; in-song screens show the song being played.
         var song = _phase switch
         {
-            Phase.Menu => snap,
+            Phase.Menu or Phase.Studio => snap,
             Phase.Cue when _cueSong != null => snap with { Title = _cueSong.Title, Artist = _cueSong.Artist },
             _ => _songSnap,
         };
@@ -201,6 +202,7 @@ public partial class Main
         m.Help = _phase switch
         {
             Phase.Menu => guitar ? "Strum ▲▼ choose · Green select" : "↑↓ choose · Enter select · F11 fullscreen",
+            Phase.Studio => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
             Phase.Setlist => guitar ? "Strum ▲▼ choose · Green play · Red back · Orange sort · Start re-learn · Select forget" : "↑↓ choose · Enter play · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
             Phase.Part => _partStep == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
@@ -254,6 +256,9 @@ public partial class Main
             Phase.Menu => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen") },
+            Phase.Studio => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Setlist => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Play"), P("orange", "Sort"), P("start", "Re-learn"), P("select", "Forget"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Play"), P("Tab", "Sort"), P("F5", "Re-learn"), P("F6", "Export chart"), P("Del", "Forget"), P("Esc", "Back") },

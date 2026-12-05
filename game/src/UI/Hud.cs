@@ -7,6 +7,7 @@ namespace Riffover.UI;
 public enum Screen
 {
     Menu,
+    Studio,
     Setlist,
     Part,
     Market,
@@ -405,6 +406,7 @@ public partial class Hud : CanvasLayer
         root.AddChild(_post);
 
         BuildMenu(root);
+        BuildStudio(root);
         BuildSetlist(root);
         BuildPart(root);
         BuildMarket(root);
@@ -421,6 +423,7 @@ public partial class Hud : CanvasLayer
         BuildToast(root);
 
         _groups[Screen.Menu] = _menu;
+        _groups[Screen.Studio] = _studio;
         _groups[Screen.Setlist] = _setlist;
         _groups[Screen.Part] = _part;
         _groups[Screen.Market] = _market;
@@ -779,30 +782,6 @@ public partial class Hud : CanvasLayer
         WireMenu(_menuList);
         Place(_menu, _menuList, Control.LayoutPreset.TopLeft, new Vector2(Margin, 214));
 
-        // Now playing in the music app: a fixed column on the right, part of the screen.
-        var (np, npCol) = Fixed(ColumnWidth, 300, 4);
-        _npEyebrow = Brand.Eyebrow("Now playing");
-        npCol.AddChild(_npEyebrow);
-        npCol.AddChild(Gap(2));
-        _npTitle = new Marquee(Brand.Text("", Brand.Display, 48), ColumnWidth) { Active = true };
-        Brand.Shadow(_npTitle.Label, 8);
-        npCol.AddChild(_npTitle);
-        _npArtist = Brand.Text("", Brand.Sans, 20, Brand.Dim);
-        _npArtist.ClipText = true;
-        _npArtist.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        npCol.AddChild(_npArtist);
-        npCol.AddChild(Gap(10));
-        npCol.AddChild(Hairline(ColumnWidth));
-        npCol.AddChild(Gap(8));
-        var status = Status();
-        _npDot = status.Dot;
-        _npStatus = status.Text;
-        npCol.AddChild(status.Row);
-        npCol.AddChild(Gap(4));
-        _npHint = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), ColumnWidth, 4);
-        npCol.AddChild(_npHint);
-        Place(_menu, np, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, 236), growLeft: true);
-
         // Top right: which development build this is, so nobody mistakes it for a finished game.
         _buildBadge = Brand.Text("", Brand.Tracked, 11, Brand.AmberHot, HorizontalAlignment.Right);
         Place(_menu, _buildBadge, Control.LayoutPreset.TopRight, new Vector2(-28, 22), growLeft: true);
@@ -816,46 +795,6 @@ public partial class Hud : CanvasLayer
         _buildBadge.Visible = m.BuildBadge.Length > 0;
         _buildBadge.Text = "◆  " + m.BuildBadge;
 
-        var app = m.AppName.Length > 0 ? m.AppName : "your music app";
-        var where = m.AppName.Length > 0 ? $" IN {m.AppName.ToUpperInvariant()}" : "";
-        var red = new Color("ff8a95");
-        if (m.PinnedMissing.Length > 0)
-        {
-            _npEyebrow.Text = "MUSIC APP";
-            _npTitle.Text = $"{m.PinnedMissing} isn't open";
-            _npArtist.Text = "Open it and play something.";
-            SetStatus(_npDot, _npStatus, "PINNED APP NOT RUNNING", red);
-            _npHint.Text = $"Or press Enter (USE ANY APP) to follow whatever's playing instead. Riffover only follows {m.PinnedMissing} because it's pinned in Settings → Music app.";
-        }
-        else if (m.HasTrack)
-        {
-            _npEyebrow.Text = (m.PlayerPlaying ? "NOW PLAYING" : "PAUSED") + where;
-            _npTitle.Text = m.Title;
-            _npArtist.Text = m.Artist;
-            if (!m.TimelineOk)
-            {
-                SetStatus(_npDot, _npStatus, "NO SONG POSITION", red);
-                _npHint.Text = $"{(m.AppName.Length > 0 ? m.AppName : "This app")} doesn't report song position, so Riffover can't line up notes. Try a desktop player (browser players are hit or miss).";
-            }
-            else if (m.Learned)
-            {
-                SetStatus(_npDot, _npStatus, m.BestLine.Length > 0 ? $"IN YOUR SETLIST  ·  {m.BestLine}" : "IN YOUR SETLIST  ·  NOT PLAYED YET", Brand.Green.Lightened(0.3f));
-                _npHint.Text = $"Choose PLAY: Riffover pauses {app}, rewinds to the top, counts you in, and you're on.";
-            }
-            else
-            {
-                SetStatus(_npDot, _npStatus, "NOT LEARNED YET", Brand.AmberHot);
-                _npHint.Text = $"Choose LEARN: Riffover rewinds it and listens once, all the way through (only {app}'s audio), then builds the chart.";
-            }
-        }
-        else
-        {
-            _npEyebrow.Text = "MUSIC APP";
-            _npTitle.Text = "Nothing playing";
-            _npArtist.Text = "Start any song in your music app.";
-            SetStatus(_npDot, _npStatus, "WAITING FOR A SONG", Brand.Faint);
-            _npHint.Text = "Riffover follows along: songs you've learned are ready to play, and new ones can be learned in one listen.";
-        }
     }
 
     // --- Setlist -------------------------------------------------------------------
@@ -1084,7 +1023,7 @@ public partial class Hud : CanvasLayer
         if (empty)
         {
             _setEmpty.Text = noSongs
-                ? "No songs yet.\n\nLearn one: play any song in your music app, go back to the main menu and choose LEARN. Riffover listens once and charts it.\n\nOr grab free songs from DISCOVER, or point Settings → Songs folder at charts you already have."
+                ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu and choose LEARN. Riffover listens once and charts it.\n\nOr grab free songs from DISCOVER, or point Settings → Songs folder at charts you already have."
                 : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
             _setBand.Show(null);
             return;
@@ -1382,7 +1321,7 @@ public partial class Hud : CanvasLayer
     private void ApplyToast()
     {
         var m = _m;
-        var show = m.Message.Length > 0 && m.Screen is Screen.Menu or Screen.Setlist && m.MessageAge < 9;
+        var show = m.Message.Length > 0 && m.Screen is Screen.Menu or Screen.Studio or Screen.Setlist && m.MessageAge < 9;
         _toast.Visible = show;
         if (!show)
         {
@@ -1410,6 +1349,7 @@ public partial class Hud : CanvasLayer
         _lastApply = _clock;
         var s = model.Screen;
         _menu.Visible = s == Screen.Menu;
+        _studio.Visible = s == Screen.Studio;
         _setlist.Visible = s == Screen.Setlist;
         _part.Visible = s == Screen.Part;
         _market.Visible = s == Screen.Market;
@@ -1436,7 +1376,7 @@ public partial class Hud : CanvasLayer
             Screen.Playing or Screen.Intro => 0f,
             Screen.Menu => 0.22f,
             Screen.Paused => 0.35f,
-            Screen.Setlist or Screen.Market or Screen.Settings or Screen.Results or Screen.Part => 0.55f,
+            Screen.Setlist or Screen.Market or Screen.Settings or Screen.Results or Screen.Part or Screen.Studio => 0.55f,
             _ => 0.45f,
         };
         ((ShaderMaterial)_post.Material).SetShaderParameter("dim", dim);
@@ -1445,6 +1385,9 @@ public partial class Hud : CanvasLayer
         {
             case Screen.Menu:
                 ApplyMenu();
+                break;
+            case Screen.Studio:
+                ApplyStudio();
                 break;
             case Screen.Setlist:
                 ApplySetlist(delta);

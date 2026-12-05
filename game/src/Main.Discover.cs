@@ -50,8 +50,8 @@ public partial class Main
     {
         Directory.CreateDirectory(PackagesDir);
         var agent = $"Riffover/{ThisBuild.Label}";
-        _hub = new DiscoverHub(new SourceClient(agent), System.IO.Path.Combine(DiscoverDir, "cache"), msg => GD.Print(msg));
-        _installClient = new SourceClient(agent);
+        _hub = new DiscoverHub(new SourceClient(agent) { AllowLocalProxy = () => _settings.AllowLocalProxy }, System.IO.Path.Combine(DiscoverDir, "cache"), msg => GD.Print(msg));
+        _installClient = new SourceClient(agent) { AllowLocalProxy = () => _settings.AllowLocalProxy };
         _installs = new DiscoverInstalls(System.IO.Path.Combine(DiscoverDir, "installed.json"));
 
         // Testing against a local copy of the website: --official-source=http://localhost:3103/api/discover (not in exported builds).
@@ -366,7 +366,7 @@ public partial class Main
             _matchTask = null;
         }
 
-        if (_phase != Phase.Menu || _matchTask != null || !snap.HasTrack || PlayingLocal || FindSong(snap) != null
+        if (_phase != Phase.Studio || _matchTask != null || !snap.HasTrack || PlayingLocal || FindSong(snap) != null
             || Now - _candidateSince < Math.Max(TrackSettleSec, MatchDebounceSec))
         {
             return;

@@ -211,8 +211,11 @@ public partial class Main
                 SetAccount(new Online.AccountClient(new System.Net.Http.HttpClient(), _account.ApiBase, store));
                 EnterAccountPage();
                 break;
-            case "menu-getchart":
-                _phase = Phase.Menu;
+            case "studio":
+                _phase = Phase.Studio;
+                break;
+            case "studio-getchart":
+                _phase = Phase.Studio;
                 _shotMatchPending = true;
                 break;
             case "market-installed":
@@ -390,7 +393,7 @@ public partial class Main
                 }
 
                 return _hub.SearchResults(_marketQuery) is { Pending: false } && _hub.Suggestions(_marketQuery).Count > 0;
-            case "menu-getchart":
+            case "studio-getchart":
                 if (_hub.Loading)
                 {
                     return false;
@@ -414,7 +417,7 @@ public partial class Main
                 if (_shotMatch is { IsCompleted: true } m)
                 {
                     _matchCache[_songSnap.TrackKey] = new MatchEntry(Now, m.Result);
-                    _menuSel[Phase.Menu] = "getchart";
+                    _menuSel[Phase.Studio] = "getchart";
                     _shotMatch = null;
                 }
 
@@ -606,7 +609,7 @@ public partial class Main
         m.Title = _songSnap.Title;
         m.Artist = _songSnap.Artist;
         m.PlayerPlaying = true;
-        if (_shot is "title" or "menu")
+        if (_shot is "title" or "menu" or "studio")
         {
             m.Learned = _learnedKeys.Contains(_songKey);
         }

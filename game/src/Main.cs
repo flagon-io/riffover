@@ -31,6 +31,7 @@ public partial class Main : Node
     private enum Phase
     {
         Menu,
+        Studio,
         Setlist,
         Part,
         Market,
@@ -477,7 +478,7 @@ public partial class Main : Node
     /// <summary>"0.1.0-dev.42" on development builds, "0.1.0 (local)" otherwise: recorded in charts.</summary>
     private static string GameVersion => ThisBuild.Label;
 
-    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Setlist or Phase.Part or Phase.Market or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results;
+    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Market or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results;
 
     private bool HandleGlobalKey(InputEventKey key)
     {
@@ -629,13 +630,13 @@ public partial class Main : Node
         if (TickShot())
         {
             DriveStage(now);
-            UpdateHud(_shot == "menu-getchart" ? _songSnap : snap);
+            UpdateHud(_shot is "studio" or "studio-getchart" ? _songSnap : snap);
             return;
         }
 
         switch (_phase)
         {
-            case Phase.Menu or Phase.Setlist or Phase.Part or Phase.Market or Phase.Settings or Phase.Paused or Phase.Results:
+            case Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Market or Phase.Settings or Phase.Paused or Phase.Results:
                 DrainMenuInputs();
                 TickPendingStart(snap);
                 break;
@@ -787,6 +788,14 @@ public partial class Main : Node
         _menuSel.Remove(Phase.Menu); // land on the primary choice
     }
 
+    /// <summary>Back to STUDIO (where learning starts) with a message: a learn that was cancelled or failed.</summary>
+    private void EnterStudio(string toast, string sub)
+    {
+        EnterMenu(toast, sub);
+        _phase = Phase.Studio;
+        _menuSel.Remove(Phase.Studio);
+    }
+
     // --- Learning ------------------------------------------------------------
 
     private void BeginLearning(MediaSnapshot snap)
@@ -800,13 +809,13 @@ public partial class Main : Node
 
         if (!_recorder.IsAvailable)
         {
-            EnterMenu("Can't learn songs on this platform", _recorder.LastError ?? "");
+            EnterStudio("Can't learn songs on this platform", _recorder.LastError ?? "");
             return;
         }
 
         if (!snap.TimelineOk)
         {
-            EnterMenu(NoTimelineTitle(snap), NoTimelineHint);
+            EnterStudio(NoTimelineTitle(snap), NoTimelineHint);
             return;
         }
 
@@ -850,7 +859,7 @@ public partial class Main : Node
         if (!_recorder.Start(snap.AppId))
         {
             DiscardLearnAudio();
-            EnterMenu("Couldn't start listening", _recorder.LastError ?? "");
+            EnterStudio("Couldn't start listening", _recorder.LastError ?? "");
             return;
         }
 
@@ -894,7 +903,7 @@ public partial class Main : Node
     private void CancelLearning(string banner, string sub)
     {
         DiscardLearnAudio();
-        EnterMenu(banner, sub);
+        EnterStudio(banner, sub);
     }
 
     private void TickLearning(MediaSnapshot snap, double now)
@@ -913,7 +922,7 @@ public partial class Main : Node
 
             if (changedTrack)
             {
-                EnterMenu("Song changed", "Pick LEARN again on the song you want.");
+                EnterStudio("Song changed", "Choose LEARN again on the song you want.");
             }
             else if (snap.State == PlaybackState.Playing && PositionNow(snap) <= RewindToleranceSec && now - _rewindAt > 0.25)
             {
@@ -921,7 +930,7 @@ public partial class Main : Node
             }
             else if (now - _rewindAt > RewindGiveUpSec)
             {
-                EnterMenu($"Couldn't rewind “{_songSnap.Title}”", $"Restart it in {AppLabel(_songSnap)} from the beginning, then choose LEARN.");
+                EnterStudio($"Couldn't rewind “{_songSnap.Title}”", $"Restart it in {AppLabel(_songSnap)} from the beginning, then choose LEARN.");
             }
 
             return;
@@ -994,7 +1003,7 @@ public partial class Main : Node
         var clip = _recorder.TakeClip();
         if (clip == null)
         {
-            EnterMenu("Couldn't build a chart", "No audio was heard from the music app.");
+            EnterStudio("Couldn't build a chart", "No audio was heard from the music app.");
             return;
         }
 
@@ -1044,7 +1053,7 @@ public partial class Main : Node
         }
         else
         {
-            EnterMenu("Couldn't build a chart", result.Message);
+            EnterStudio("Couldn't build a chart", result.Message);
         }
     }
 
@@ -1065,7 +1074,7 @@ public partial class Main : Node
         var song = FindSong(snap);
         if (song == null)
         {
-            EnterMenu($"“{snap.Title}” isn't in your setlist", "Choose LEARN to chart it first.");
+            EnterMenu($"“{snap.Title}” isn't in your setlist", "Chart it in STUDIO first.");
             return;
         }
 
