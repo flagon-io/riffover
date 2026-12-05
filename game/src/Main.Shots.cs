@@ -253,6 +253,12 @@ public partial class Main
                 break;
             case "intro" or "playing" or "surge" or "paused" or "results" or "drums" or "drums-pro" or "extras" or "lanes":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
+                if (_chart != null && !_chart.Has(Player1.Part.Instrument))
+                {
+                    // The saved part (bass, say) isn't in this chart: guitar, so the highway has notes.
+                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                }
+
                 if (_shot == "extras" && _chart != null)
                 {
                     // Open notes, taps and a 3/4 time signature, to check how they're drawn.
