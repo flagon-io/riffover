@@ -23,6 +23,7 @@ public partial class Main
         Main,
         Sources,
         Account,
+        Graphics,
     }
 
     private SettingsPage _settingsPage = SettingsPage.Main;

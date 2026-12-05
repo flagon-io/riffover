@@ -32,6 +32,10 @@ public partial class Main
     private int _shotSettled;
     private float? _shotCrowd, _shotSurge;
     private bool _shotSurgeOn, _shotFail, _shotEarn;
+    private int _shotStrip;      // --strip=N: save N frames (shot_00.png ...), --step frames apart
+    private int _shotStep = 4;
+    private int _shotMeasure;    // --measure=N: time N frames and print [perf] (frame, GPU, draws, triangles)
+    private readonly System.Collections.Generic.List<double> _shotTimes = new();
 
     private void InitShot()
     {
@@ -69,6 +73,46 @@ public partial class Main
                         case "earn": _shotEarn = true; break;
                     }
                 }
+            }
+            else if (arg.StartsWith("--strip=", StringComparison.Ordinal))
+            {
+                _shotStrip = int.Parse(arg["--strip=".Length..]);
+            }
+            else if (arg.StartsWith("--step=", StringComparison.Ordinal))
+            {
+                _shotStep = Math.Max(1, int.Parse(arg["--step=".Length..]));
+            }
+            else if (arg.StartsWith("--measure=", StringComparison.Ordinal))
+            {
+                _shotMeasure = int.Parse(arg["--measure=".Length..]);
+            }
+            else if (arg.StartsWith("--perf=", StringComparison.Ordinal))
+            {
+                // The crowd as if the player were doing this well (0..1), in the menus' demo too.
+                _stage.CrowdPerfOverride = float.Parse(arg["--perf=".Length..], System.Globalization.CultureInfo.InvariantCulture);
+            }
+            else if (arg.StartsWith("--graphics=", StringComparison.Ordinal))
+            {
+                // A preset (low, medium, high) for this run only.
+                if (Enum.TryParse<GraphicsPreset>(arg["--graphics=".Length..], true, out var preset))
+                {
+                    _graphics = GraphicsConfig.For(preset) with { Preset = preset };
+                    ApplyGraphics(save: false);
+                }
+            }
+            else if (arg.StartsWith("--cam=", StringComparison.Ordinal) && arg["--cam=".Length..].Split(',') is { Length: 6 } c)
+            {
+                // --cam=x,y,z,lookx,looky,lookz: a fixed camera, to look at the crowd up close.
+                var f = Array.ConvertAll(c, v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
+                _stage.CameraOverride = (new Vector3(f[0], f[1], f[2]), new Vector3(f[3], f[4], f[5]));
+            }
+            else if (arg == "--nohud")
+            {
+                _hud.Visible = false;
+            }
+            else if (arg.StartsWith("--crowd-mode=", StringComparison.Ordinal) && Enum.TryParse<Riffover.Stage.CrowdProgression>(arg["--crowd-mode=".Length..], true, out var mode))
+            {
+                _stage.CrowdMode = mode;
             }
         }
 
@@ -412,11 +456,41 @@ public partial class Main
             Banner("50 NOTE STREAK!");
         }
 
-        if (_shotFrames == 90)
+        if (_shotMeasure > 0 && _shotFrames >= 30)
+        {
+            // Time frames after a warm-up: CPU frame time, GPU time, and what the stage drew.
+            var vp = GetViewport().GetViewportRid();
+            RenderingServer.ViewportSetMeasureRenderTime(vp, true);
+            _shotTimes.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(vp));
+            if (_shotTimes.Count >= _shotMeasure)
+            {
+                var gpu = _shotTimes.Skip(5).OrderBy(t => t).ToList();
+                var draws = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
+                var prims = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame);
+                GD.Print($"[perf] {_graphics.Preset} {GetViewport().GetVisibleRect().Size} scale {_graphics.RenderScale}% crowd {_stage.CrowdCount} people, "
+                    + $"{_stage.CrowdFigureTriangles} tris/figure; GPU median {gpu[gpu.Count / 2]:0.00} ms, p95 {gpu[(int)(gpu.Count * 0.95)]:0.00} ms; "
+                    + $"fps {Engine.GetFramesPerSecond():0}; draws {draws}, primitives {prims}");
+                GetTree().Quit();
+            }
+
+            return true;
+        }
+
+        if (_shotFrames >= 90 && (_shotFrames - 90) % _shotStep == 0)
         {
             var img = GetViewport().GetTexture().GetImage();
-            img.SavePng(_shotOut.Length > 0 ? _shotOut : "user://shot.png");
-            GetTree().Quit();
+            var k = (_shotFrames - 90) / _shotStep;
+            var path = _shotOut.Length > 0 ? _shotOut : "user://shot.png";
+            if (_shotStrip > 0)
+            {
+                path = path.Replace(".png", $"_{k:00}.png");
+            }
+
+            img.SavePng(path);
+            if (k + 1 >= Math.Max(1, _shotStrip))
+            {
+                GetTree().Quit();
+            }
         }
 
         return true;

@@ -131,6 +131,12 @@ public sealed class Settings
 
     public float CrowdVolumeDb { get; set; } = -4f;
 
+    /// <summary>How the crowd's excitement spreads as you play well (Settings → CROWD REACTS).</summary>
+    public Riffover.Stage.CrowdProgression CrowdMode { get; set; } = Riffover.Stage.CrowdProgression.Ripple;
+
+    /// <summary>Settings → GRAPHICS: a preset (AUTO by default) and each setting. See <see cref="GraphicsConfig"/>.</summary>
+    public GraphicsConfig Graphics { get; set; } = new();
+
     /// <summary>
     /// Imported songs that came with their own audio stems play that audio in Riffover's own
     /// player (with your part dropping out when you miss), even when your music app has the song
@@ -205,6 +211,7 @@ public sealed class Settings
             {
                 var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
                 loaded.Sources = SourceList.Sanitize(loaded.Sources);
+                loaded.Graphics = (loaded.Graphics ?? new GraphicsConfig()).Sanitized();
                 return loaded;
             }
         }

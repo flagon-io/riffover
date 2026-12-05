@@ -79,6 +79,7 @@ public partial class Main
         {
             SettingsPage.Sources => SourcesMenu(),
             SettingsPage.Account => AccountMenu(),
+            SettingsPage.Graphics => GraphicsMenu(),
             _ => WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu()))),
         },
         Phase.Paused => PauseMenu(),
@@ -215,6 +216,7 @@ public partial class Main
             new("keyboard", new MenuItem("KEYBOARD PLAY", s.KeyboardTapMode ? "TAP FRETS" : "FRETS + STRUM",
                     s.KeyboardTapMode ? "Keyboard: press A S D F G as notes arrive. Guitars always strum." : "Keyboard: hold A S D F G and strum with Enter, Space or the arrow keys, like a guitar.", Adjustable: true),
                 () => ToggleTap(), _ => ToggleTap()),
+            GraphicsEntry(),
             new("crowd", new MenuItem("CROWD", CrowdLevels[CrowdLevel()].Label, "How loud the audience is. During songs it always sits well under the music.", Adjustable: true),
                 Adjust: d =>
                 {
@@ -224,6 +226,7 @@ public partial class Main
                     Save();
                     _crowd.Cheer();
                 }),
+            CrowdModeEntry(),
             new("nofail", new MenuItem("NO FAIL", NoFail ? "ON" : "OFF",
                     NoFail ? "Play every song to the end, however the crowd meter goes." : "If the crowd meter empties, the song ends: miss too much and you fail.", Adjustable: true),
                 () => ToggleNoFail(), _ => ToggleNoFail()),
@@ -706,6 +709,9 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Account:
                 AccountBack();
+                break;
+            case Phase.Settings when _settingsPage == SettingsPage.Graphics:
+                GraphicsBack();
                 break;
             case Phase.Market:
                 _crowd.MenuBack();

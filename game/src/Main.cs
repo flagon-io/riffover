@@ -178,6 +178,7 @@ public partial class Main : Node
 
         _stage = new StageScene { Name = "Stage" };
         AddChild(_stage);
+        InitGraphics();
         _crowd = new Crowd { Name = "Crowd", VolumeDb = _settings.CrowdVolumeDb };
         AddChild(_crowd);
         _hud = new Hud { Name = "Hud" };
@@ -481,8 +482,7 @@ public partial class Main : Node
                 return true;
             case Key.F11 when !key.Echo:
             case Key.Enter when key.AltPressed && !key.Echo:
-                var mode = DisplayServer.WindowGetMode();
-                DisplayServer.WindowSetMode(mode == DisplayServer.WindowMode.Fullscreen ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+                ToggleFullscreen();
                 return true;
             case Key.Bracketleft:
                 AdjustOffset(key.ShiftPressed ? -25 : -5);
@@ -604,6 +604,7 @@ public partial class Main : Node
         TickImport();
         TickDeepLinks();
         TickAccount();
+        TickGraphics(delta);
         var snap = _bridge.Current;
         TickDiscover(snap);
         if (_libraryDirty && IsMenuPhase)

@@ -7,6 +7,7 @@ uniform float beat;     // 0..1 within the beat, 0 on the beat
 uniform float energy;
 uniform vec2 grid = vec2(150.0, 56.0);
 uniform float seed;
+uniform bool detail = true; // off: no beat rings or sparkles (the LED wall setting)
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.5453);
@@ -29,7 +30,7 @@ void fragment() {
 	// A ring pulse from the center on every beat.
 	float d = distance(c * vec2(2.4, 1.0), vec2(1.2, 0.5));
 	float ring = 1.0 - smoothstep(0.0, 0.05, abs(d - (1.0 - beat) * 0.15 - beat * 1.4));
-	ring *= (1.0 - beat);
+	ring *= (1.0 - beat) * float(detail);
 
 	vec3 magenta = vec3(1.0, 0.18, 0.53);
 	vec3 amber = vec3(1.0, 0.7, 0.18);
@@ -38,7 +39,7 @@ void fragment() {
 	grad = mix(grad, amber, step(0.85, c.y) * 0.8);
 
 	vec3 lit = grad * eq * 0.28 + amber * ring * 1.1;
-	lit += hash(cell + floor(song_time * 6.0)) > 0.985 ? vec3(0.6) : vec3(0.0);
+	lit += detail && hash(cell + floor(song_time * 6.0)) > 0.985 ? vec3(0.6) : vec3(0.0);
 	vec3 base = vec3(0.02, 0.015, 0.03);
 	ALBEDO = (base + lit) * dot_mask;
 }

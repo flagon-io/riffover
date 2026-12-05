@@ -1,68 +1,60 @@
-// Rim-lit crowd silhouettes (MultiMesh), after the web crowd shader.
-// Per instance (INSTANCE_CUSTOM): x = beat phase / TAU, y = jump (hoppers > 0.6), z = sway amount,
-// w = tint. Per vertex (COLOR): r = raised-fist punch weight, g = head nod, b = phone screen.
+// The crowd (MultiMesh, one draw for everyone): faceted low-poly people, cel-shaded under concert
+// light. A dark room, a hot amber backlight from the stage, pink and cyan side rims, haze. Same as
+// the web stage's crowd shader (web/components/stage/shaders.ts).
 shader_type spatial;
-render_mode unshaded, fog_disabled;
+render_mode unshaded, fog_disabled, cull_back;
 
-uniform vec3 rim_a : source_color = vec3(1.0, 0.18, 0.53);
-uniform vec3 rim_b : source_color = vec3(0.55, 0.36, 0.96);
-uniform float rim_mix;
-uniform float energy;
-uniform float bounce; // 1 on the beat, easing to 0
-uniform float crowd_time;
+#include "res://assets/shaders/crowd_rig.gdshaderinc"
+
 uniform vec3 fog_color;
 uniform float fog_density;
+uniform float back_boost; // the LED wall's beat pulse, on the backlight
+uniform bool fog_on = true;
 
-varying float height;
-varying vec3 world;
-varying float screen;
-varying float tint;
-varying float flicker;
+varying vec3 v_albedo;
+varying vec3 v_glow;
+varying vec3 v_world;
 
 void vertex() {
-	vec4 c = INSTANCE_CUSTOM;
-	float phase = c.x * TAU;
-	height = VERTEX.y;
-	screen = COLOR.b;
-	tint = c.w;
-	flicker = 0.85 + 0.15 * sin(crowd_time * 2.0 + phase * 3.0);
+	vec3 o = MODEL_MATRIX[3].xyz;
+	float sx = length(MODEL_MATRIX[0].xyz);
+	vec3 n = NORMAL;
+	vec3 albedo;
+	vec3 glow;
+	crowd_rig(VERTEX, n, COLOR, UV, INSTANCE_CUSTOM, o, sx, albedo, glow);
+	v_albedo = albedo;
+	v_glow = glow;
+	NORMAL = n;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
-	// Fists punch up on the beat; heads nod toward the stage.
-	VERTEX.y += COLOR.r * bounce * (0.07 + energy * 0.07) * (0.6 + c.y * 0.8);
-	VERTEX += COLOR.g * vec3(0.0, -0.022, -0.03) * bounce;
-
-	// Arms-up fans sway side to side (same motion as the web crowd's rotation.z).
-	float sway = c.z * sin(crowd_time * 2.2 + phase) * 0.12;
-	mat2 r = mat2(vec2(cos(sway), sin(sway)), vec2(-sin(sway), cos(sway)));
-	VERTEX.xy = r * VERTEX.xy;
-	NORMAL.xy = r * NORMAL.xy;
-
-	// Hoppers jump on the beat; everyone else bobs.
-	VERTEX.y += c.y > 0.6 ? bounce * 0.22 * (0.6 + energy) : bounce * 0.05;
-
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+// Cel steps: three hard bands. Darker than a plain toon ramp, so backs go to silhouette and the
+// edges facing the lights carry the colour.
+float band(float d) {
+	float t = d * 0.5 + 0.5;
+	return t < 0.3333 ? 0.04 : t < 0.6667 ? 0.24 : 1.0;
 }
 
 void fragment() {
-	vec3 n = normalize(NORMAL);
-	float rim = pow(clamp(1.0 - max(dot(n, VIEW), 0.0), 0.0, 1.0), 2.6);
-	vec3 nw = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float back = max(dot(nw, normalize(vec3(0.0, 0.5, -1.0))), 0.0);
-	vec3 rim_col = mix(rim_a, rim_b, rim_mix);
-	float dist = distance(CAMERA_POSITION_WORLD, world);
-	float near_dark = smoothstep(5.0, 14.0, dist);
+	// Flat shading: one normal per face, from the screen-space slope of the position.
+	vec3 nv = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	if (dot(nv, VERTEX) > 0.0) {
+		nv = -nv;
+	}
+	vec3 n = normalize((INV_VIEW_MATRIX * vec4(nv, 0.0)).xyz);
 
-	// Mostly black, with a little variety in clothing so the crowd isn't one flat shape.
-	vec3 col = mix(vec3(0.010, 0.009, 0.014), vec3(0.026, 0.021, 0.03), tint * tint);
-	col += rim_col * rim * (0.32 + energy * 0.3) * smoothstep(0.6, 1.7, height) * (0.35 + 0.65 * near_dark);
-	col += rim_col * back * 0.06 * near_dark;
-	// The rig overhead catches the tops of heads, shoulders and raised arms.
-	col += rim_col * pow(max(nw.y, 0.0), 4.0) * smoothstep(1.05, 1.5, height) * (0.05 + energy * 0.05) * near_dark;
+	// Lights (direction toward each light; colour x intensity / pi, as in a Lambert toon ramp).
+	vec3 light = vec3(0.0039, 0.0023, 0.0128);
+	light += vec3(1.0, 0.448, 0.027) * 1.91 * (1.0 + back_boost) * band(dot(n, normalize(vec3(0.4, 3.5, -7.0))));
+	light += vec3(1.0, 0.047, 0.212) * 1.02 * band(dot(n, normalize(vec3(-6.0, 2.2, -3.0))));
+	light += vec3(0.042, 0.637, 1.0) * 0.76 * band(dot(n, normalize(vec3(6.0, 2.4, -3.0))));
+	light += vec3(0.102, 0.072, 1.0) * 0.08 * band(dot(n, normalize(vec3(0.0, 3.0, 7.0))));
 
-	float f = 1.0 - exp(-fog_density * fog_density * dist * dist);
-	col = mix(col, fog_color, f * 0.55);
-
-	// Phone screens glow through the haze.
-	col = mix(col, vec3(0.5, 0.68, 1.0) * 1.8 * flicker, step(0.5, screen) * (1.0 - f * 0.4));
+	vec3 col = v_albedo * light + v_glow;
+	if (fog_on) {
+		float d = distance(CAMERA_POSITION_WORLD, v_world);
+		float f = 1.0 - exp(-fog_density * fog_density * d * d);
+		col = mix(col, fog_color, f * (1.0 - 0.5 * step(0.01, v_glow.b)));
+	}
 	ALBEDO = col;
 }

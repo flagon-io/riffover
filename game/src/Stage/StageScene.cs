@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Riffover.Game;
 
 namespace Riffover.Stage;
 
@@ -110,6 +111,8 @@ public partial class StageScene : Node3D
     private readonly float[] _barZ = new float[16];
 
     private Camera3D _camera = null!;
+    private Godot.Environment _env = null!;
+    private EffectsLevel _effects = EffectsLevel.Full;
     private ShaderMaterial _board = null!;
     private ShaderMaterial _crowdMat = null!;
     private readonly List<ShaderMaterial> _led = new();
@@ -264,8 +267,9 @@ public partial class StageScene : Node3D
         UpdateGems();
         UpdateZones();
         UpdateFlames();
+        _sparks.Amount = _effects switch { EffectsLevel.Off => 0, EffectsLevel.Reduced => 0.4f, _ => 1 };
         _sparks.Update(dt);
-        UpdateCrowd(beatPhase);
+        UpdateCrowd(dt, beatPhase);
         _dust.Position = new Vector3(0, MathF.Sin((float)_clock * 0.1f) * 0.4f, 0);
         _dust.Rotation = new Vector3(0, MathF.Sin((float)_clock * 0.05f) * 0.05f, 0);
     }
@@ -301,6 +305,7 @@ public partial class StageScene : Node3D
         env.SetGlowLevel(3, 0.7f);
         env.SetGlowLevel(4, 0.45f);
         env.SetGlowLevel(5, 0.25f);
+        _env = env;
         AddChild(new WorldEnvironment { Environment = env });
 
         AddChild(new OmniLight3D { Position = new Vector3(-6, 7, -12), LightColor = new Color("ff2e88"), LightEnergy = 6f, OmniRange = 30f, OmniAttenuation = 1.2f });
@@ -366,8 +371,18 @@ public partial class StageScene : Node3D
         _camera.Position = new Vector3(0, 4.6f, 10.5f);
     }
 
+    /// <summary>Screenshots: a fixed camera (position, look-at) instead of the hero and play framings.</summary>
+    public (Vector3 Pos, Vector3 Look)? CameraOverride { get; set; }
+
     private void UpdateCamera()
     {
+        if (CameraOverride is { } fixedCam)
+        {
+            _camera.Position = fixedCam.Pos;
+            _camera.LookAt(fixedCam.Look, Vector3.Up);
+            return;
+        }
+
         var t = (float)_clock;
         var size = GetViewport().GetVisibleRect().Size;
         var portrait = size.X / Math.Max(1, size.Y) < 1;
@@ -441,7 +456,7 @@ public partial class StageScene : Node3D
         {
             m.SetShaderParameter("song_time", (float)_clock);
             m.SetShaderParameter("beat", beatPhase);
-            m.SetShaderParameter("energy", _energy);
+            m.SetShaderParameter("energy", Math.Max(_energy, _crowdEnergy * 0.7f));
         }
     }
 
@@ -596,7 +611,10 @@ public partial class StageScene : Node3D
         {
             var (g, mat) = _spots[i];
             var dir = i < 3 ? 1 : -1;
-            g.Rotation = new Vector3(-0.45f - MathF.Sin(t * 0.5f + i * 0.8f) * 0.3f, 0, dir * (0.25f + MathF.Sin(t * 0.35f + i * 1.7f) * 0.4f));
+            // They sweep harder (and quicker) the more the room is going.
+            var swing = 0.7f + _crowdEnergy * 0.6f;
+            var tt = t * (0.8f + _crowdEnergy * 0.5f);
+            g.Rotation = new Vector3(-0.45f - MathF.Sin(tt * 0.5f + i * 0.8f) * 0.3f * swing, 0, dir * (0.25f + MathF.Sin(tt * 0.35f + i * 1.7f) * 0.4f * swing));
             mat.SetShaderParameter("intensity", 0.75f + _energy * 0.4f + (1 - beatPhase) * 0.12f);
         }
     }
@@ -1034,90 +1052,192 @@ public partial class StageScene : Node3D
 
     // --- Crowd -----------------------------------------------------------------
 
+    /// <summary>How many people, and whether they get ink outlines (a second pass). Rebuilds the crowd.</summary>
+    public void SetCrowdQuality(CrowdTier tier, bool outlines)
+    {
+        _crowdOutlines = outlines;
+        if (_crowdBuilt && tier == _crowdTier)
+        {
+            _crowdNode.MaterialOverlay = outlines ? _crowdOutlineMat : null;
+            return;
+        }
+
+        _crowdTier = tier;
+        if (_crowdBuilt)
+        {
+            FillCrowd();
+        }
+    }
+
+    /// <summary>How the crowd's excitement spreads (Settings).</summary>
+    public CrowdProgression CrowdMode { get; set; } = CrowdProgression.Ripple;
+
+    /// <summary>How well the player is doing right now, 0..1 (ignored in the demo).</summary>
+    public float CrowdPerf { get; set; } = 0.5f;
+
+    /// <summary>A big moment (a streak, Surge, a solo, the end): the room erupts, scaled by <paramref name="amount"/>.</summary>
+    public void CrowdBurst(float amount) => _crowdBurst = Math.Max(_crowdBurst, Math.Clamp(amount, 0, 1));
+
+    /// <summary>Overrides the player's performance for the crowd (screenshots), or null.</summary>
+    public float? CrowdPerfOverride { get; set; }
+
     /// <summary>
-    /// Same seeded layout as the web crowd (positions, sizes, who's arms-up). Per-person motion
-    /// (hop, sway, fist pumps, head nods) runs in the vertex shader from per-instance data, so
-    /// the crowd costs two uniform writes a frame instead of re-uploading every transform.
+    /// The graphics settings the stage owns: crowd density and outlines, light beams, the LED walls'
+    /// detail, glow, haze and the highway's particles.
+    /// </summary>
+    public void ApplyQuality(GraphicsConfig g)
+    {
+        SetCrowdQuality(g.Crowd, g.CrowdOutlines);
+        foreach (var (group, _) in _spots)
+        {
+            group.Visible = g.Beams;
+        }
+
+        foreach (var m in _led)
+        {
+            m.SetShaderParameter("detail", g.LedDetail);
+        }
+
+        _env.GlowEnabled = g.Glow;
+        _env.FogEnabled = g.Fog;
+        foreach (var m in new[] { _crowdMat, _crowdOutlineMat })
+        {
+            m.SetShaderParameter("fog_on", g.Fog);
+        }
+
+        _effects = g.HighwayEffects;
+        _dust.Visible = g.HighwayEffects == EffectsLevel.Full;
+    }
+
+    /// <summary>Triangles in one person (the figure mesh, every optional part included).</summary>
+    public int CrowdFigureTriangles { get; private set; }
+
+    /// <summary>People on stage now.</summary>
+    public int CrowdCount => _crowdMesh?.InstanceCount ?? 0;
+
+    private CrowdTier _crowdTier = CrowdTier.High;
+    private bool _crowdOutlines = true;
+    private bool _crowdBuilt;
+    private MultiMesh _crowdMesh = null!;
+    private MultiMeshInstance3D _crowdNode = null!;
+    private ShaderMaterial _crowdOutlineMat = null!;
+    private float _crowdEnergy = 0.5f;
+    private float _crowdPerfShown = 0.5f;
+    private float _crowdBurst;
+
+    /// <summary>
+    /// The crowd (same people and layout as the web stage; see <see cref="CrowdModel"/>): one figure
+    /// mesh with every optional part, drawn once for everyone from a MultiMesh. Each person's look
+    /// (palette, hair, hat, top, build) and behaviour live in their instance data, and the vertex
+    /// shader poses and animates them, so a frame costs a few uniform writes. Outlines are the same
+    /// MultiMesh drawn again with an inverted-hull material.
     /// </summary>
     private void BuildCrowd()
     {
-        _crowdMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/crowd.gdshader") };
-        _crowdMat.SetShaderParameter("rim_a", new Color("ff2e88"));
-        _crowdMat.SetShaderParameter("rim_b", new Color("8b5cf6"));
-        _crowdMat.SetShaderParameter("fog_color", FogColor.SrgbToLinear());
-        _crowdMat.SetShaderParameter("fog_density", FogDensity);
-
-        var poses = Enum.GetValues<CrowdFigures.Pose>();
-        var groups = new List<(Transform3D Xf, Color Custom)>[poses.Length];
-        for (var g = 0; g < groups.Length; g++)
+        var shader = GD.Load<Shader>("res://assets/shaders/crowd.gdshader");
+        _crowdMat = new ShaderMaterial { Shader = shader };
+        _crowdOutlineMat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/crowd_outline.gdshader") };
+        var palette = new Godot.Collections.Array();
+        foreach (var hex in CrowdModel.Palette())
         {
-            groups[g] = new();
+            var c = new Color(hex).SrgbToLinear();
+            palette.Add(new Vector3(c.R, c.G, c.B));
         }
 
-        var rand = Seeded(42);
-        for (var i = 0; i < 560; i++)
+        foreach (var m in new[] { _crowdMat, _crowdOutlineMat })
         {
-            var side = i % 2 == 1 ? 1 : -1;
-            var x = side * (BoardW / 2 + 0.7f + rand() * 13.5f);
-            var z = -13 + MathF.Pow(rand(), 1.15f) * 18;
-            var scale = 0.9f + rand() * 0.25f;
-            var phase = rand() * MathF.Tau;
-            var rot = (rand() - 0.5f) * 0.6f;
-            var jump = rand();
-            var armsUp = rand() < 0.3f;
-
-            // Extra variety from a hash, so the shared PRNG sequence (and layout) stays the web's.
-            var h1 = Hash01(i * 2 + 1);
-            var h2 = Hash01(i * 2 + 2);
-            var pose = !armsUp ? CrowdFigures.Pose.ArmsDown
-                : h1 < 0.18f ? CrowdFigures.Pose.Phone
-                : h1 < 0.5f ? CrowdFigures.Pose.OneFist
-                : CrowdFigures.Pose.BothFists;
-            var width = 0.9f + h2 * 0.22f;
-            var basis = new Basis(Vector3.Up, rot).Scaled(new Vector3(scale * width, scale, scale * width));
-            var sway = armsUp ? (pose == CrowdFigures.Pose.Phone ? 0.4f : 1f) : 0f;
-            groups[(int)pose].Add((new Transform3D(basis, new Vector3(x, 0, z)), new Color(phase / MathF.Tau, jump, sway, Hash01(i + 7919))));
+            m.SetShaderParameter("palette", palette);
+            m.SetShaderParameter("fog_color", FogColor.SrgbToLinear());
+            m.SetShaderParameter("fog_density", FogDensity);
         }
 
-        for (var g = 0; g < groups.Length; g++)
+        var fig = CrowdModel.BuildFigure();
+        CrowdFigureTriangles = fig.Triangles;
+        var verts = new Vector3[fig.Positions.Count];
+        var normals = new Vector3[verts.Length];
+        var colors = new Color[verts.Length];
+        var uvs = new Vector2[verts.Length];
+        for (var i = 0; i < verts.Length; i++)
         {
-            var mm = new MultiMesh
-            {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-                UseCustomData = true,
-                Mesh = CrowdFigures.Build(poses[g]),
-                InstanceCount = groups[g].Count,
-            };
-            for (var i = 0; i < groups[g].Count; i++)
-            {
-                mm.SetInstanceTransform(i, groups[g][i].Xf);
-                mm.SetInstanceCustomData(i, groups[g][i].Custom);
-            }
-
-            // Hops and raised fists move vertices above the mesh's own bounds.
-            mm.CustomAabb = new Aabb(new Vector3(-20, -0.5f, -16), new Vector3(40, 3.5f, 24));
-            AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = _crowdMat });
+            var p = fig.Positions[i];
+            var n = fig.Normals[i];
+            var a = fig.Attrs[i];
+            verts[i] = new Vector3(p.X, p.Y, p.Z);
+            normals[i] = new Vector3(n.X, n.Y, n.Z);
+            colors[i] = new Color(a.Slot / 255f, a.Part / 255f, a.Rig / 255f, a.Forearm);
+            uvs[i] = new Vector2(fig.Deform[i].X, fig.Deform[i].Y);
         }
+
+        // Godot's front faces wind clockwise; the model winds counter-clockwise (three.js).
+        var indices = new int[fig.Indices.Count];
+        for (var i = 0; i < indices.Length; i += 3)
+        {
+            indices[i] = fig.Indices[i];
+            indices[i + 1] = fig.Indices[i + 2];
+            indices[i + 2] = fig.Indices[i + 1];
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Color] = colors;
+        arrays[(int)Mesh.ArrayType.TexUV] = uvs;
+        arrays[(int)Mesh.ArrayType.Index] = indices;
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+
+        _crowdMesh = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseCustomData = true,
+            Mesh = mesh,
+            // Jumps and raised arms reach past the figure's own bounds.
+            CustomAabb = new Aabb(new Vector3(-16, -0.5f, -15), new Vector3(32, 4, 16)),
+        };
+        _crowdNode = new MultiMeshInstance3D { Multimesh = _crowdMesh, MaterialOverride = _crowdMat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        AddChild(_crowdNode);
+        _crowdBuilt = true;
+        FillCrowd();
     }
 
-    /// <summary>Integer hash to [0, 1). Bit-exact with hash01 in the web scene, so both crowds match.</summary>
-    private static float Hash01(int n)
+    private void FillCrowd()
     {
-        var x = (uint)n;
-        x ^= x >> 16;
-        x *= 0x7feb352d;
-        x ^= x >> 15;
-        x *= 0x846ca68b;
-        x ^= x >> 16;
-        return (x >> 8) / 16777216f;
+        var people = CrowdModel.Layout(_crowdTier);
+        _crowdMesh.InstanceCount = 0;
+        _crowdMesh.InstanceCount = people.Count;
+        for (var i = 0; i < people.Count; i++)
+        {
+            var p = people[i];
+            var s = p.Scale;
+            var basis = new Basis(Vector3.Up, (float)p.Yaw) * Basis.FromScale(new Vector3(s.X, s.Y, s.Z));
+            _crowdMesh.SetInstanceTransform(i, new Transform3D(basis, new Vector3((float)p.X, 0, (float)p.Z)));
+            var (x, y, z, w) = CrowdModel.Pack(p);
+            _crowdMesh.SetInstanceCustomData(i, new Color(x, y, z, w));
+        }
+
+        _crowdNode.MaterialOverlay = _crowdOutlines ? _crowdOutlineMat : null;
     }
 
-    private void UpdateCrowd(float beatPhase)
+    private void UpdateCrowd(float dt, float beatPhase)
     {
-        _crowdMat.SetShaderParameter("bounce", MathF.Pow(1 - beatPhase, 3));
-        _crowdMat.SetShaderParameter("rim_mix", 0.5f + 0.5f * MathF.Sin((float)_clock * 0.3f));
-        _crowdMat.SetShaderParameter("energy", _energy);
-        _crowdMat.SetShaderParameter("crowd_time", (float)_clock);
+        // The demo (menus, the title) plays a good set; a real song follows the player.
+        var perf = CrowdPerfOverride ?? (Demo ? 0.62f + 0.3f * MathF.Sin((float)_clock * 0.07f) : CrowdPerf);
+        _crowdPerfShown += (perf - _crowdPerfShown) * (1 - MathF.Exp(-dt * 1.5f));
+        _crowdEnergy += (_crowdPerfShown - _crowdEnergy) * (1 - MathF.Exp(-dt * 0.8f));
+        _crowdBurst *= MathF.Exp(-dt * 0.7f);
+        var beat = (float)((_time - _beatOrigin) / _beatLen);
+        foreach (var m in new[] { _crowdMat, _crowdOutlineMat })
+        {
+            m.SetShaderParameter("beat", beat);
+            m.SetShaderParameter("crowd_time", (float)_clock);
+            m.SetShaderParameter("energy", _crowdEnergy);
+            m.SetShaderParameter("perf", _crowdPerfShown);
+            m.SetShaderParameter("burst", _crowdBurst);
+            m.SetShaderParameter("mode", (int)CrowdMode);
+        }
+
+        _crowdMat.SetShaderParameter("back_boost", MathF.Pow(1 - beatPhase, 3) * 0.3f * _crowdEnergy);
     }
 
     // --- Haze dust -------------------------------------------------------------
@@ -1179,8 +1299,12 @@ public partial class StageScene : Node3D
             stage.AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = Points() });
         }
 
+        /// <summary>1 = every spark, 0.5 = half, 0 = none (the highway effects setting).</summary>
+        public float Amount { get; set; } = 1;
+
         public void Burst(float x, Color c, int count = 16)
         {
+            count = (int)MathF.Round(count * Amount);
             var rng = Random.Shared;
             for (var n = 0; n < count; n++)
             {
