@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Riffover.Bridge;
 using Riffover.Charts;
@@ -10,7 +12,9 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|market|market-installed|discover|discover-search|menu-getchart|settings-sources|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
+/// The Discover shots (discover, discover-search, menu-getchart, settings-sources) wait for the sources to
+/// answer (up to 15 s); point Riffover's source at a local copy of the website with --official-source=….
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
 /// --size sets the window size (default: the project's 1280x720), to check the layout from a small
 /// window up to 1920x1080. setlist-long swaps in very long names, to check nothing resizes.
@@ -21,6 +25,8 @@ public partial class Main
     private string _shotOut = "";
     private int _shotFrames;
     private string _shotHide = "";
+    private int _shotWaited;
+    private int _shotSettled;
 
     private void InitShot()
     {
@@ -76,6 +82,20 @@ public partial class Main
                 break;
             case "market":
                 EnterMarket();
+                break;
+            case "discover":
+                EnterMarket();
+                break;
+            case "discover-search":
+                EnterMarket();
+                _shotQuery = "armygedon"; // typed once the sources have answered, typo and all
+                break;
+            case "settings-sources":
+                EnterSourcesPage();
+                break;
+            case "menu-getchart":
+                _phase = Phase.Menu;
+                _shotMatchPending = true;
                 break;
             case "market-installed":
                 // FREE SONGS with the first downloaded song selected (download one first).
@@ -152,12 +172,85 @@ public partial class Main
         return notes;
     }
 
+    private string _shotQuery = "";
+    private bool _shotMatchPending;
+    private Task<IReadOnlyList<Discover.Offer>>? _shotMatch;
+
+    /// <summary>Discover shots: whether the sources have answered what the shot shows.</summary>
+    private bool ShotReady()
+    {
+        switch (_shot)
+        {
+            case "discover" or "settings-sources":
+                return !_hub.Loading && (_shot != "discover" || DiscoverRows.Count > 0);
+            case "discover-search":
+                if (_hub.Loading)
+                {
+                    return false;
+                }
+
+                if (_shotQuery.Length > 0)
+                {
+                    foreach (var c in _shotQuery)
+                    {
+                        MarketSetQuery(_marketQuery + c);
+                    }
+
+                    _shotQuery = "";
+                    return false;
+                }
+
+                return _hub.SearchResults(_marketQuery) is { Pending: false } && _hub.Suggestions(_marketQuery).Count > 0;
+            case "menu-getchart":
+                if (_hub.Loading)
+                {
+                    return false;
+                }
+
+                if (_shotMatchPending)
+                {
+                    // A catalog song that isn't in this setlist, as if it were playing in the music app.
+                    var song = _catalog.Index?.Songs.FirstOrDefault(s => FindSong(new MediaSnapshot("", s.Title, s.Artist, "", PlaybackState.Playing, 30, s.DurationSec, DateTimeOffset.UtcNow, true)) == null);
+                    if (song == null)
+                    {
+                        return false;
+                    }
+
+                    _songSnap = new MediaSnapshot("", song.Title, song.Artist, "", PlaybackState.Playing, 30, song.DurationSec, DateTimeOffset.UtcNow, true);
+                    _shotMatch = _hub.MatchAsync(song.Artist, song.Title, song.DurationSec, "", System.Threading.CancellationToken.None);
+                    _shotMatchPending = false;
+                    return false;
+                }
+
+                if (_shotMatch is { IsCompleted: true } m)
+                {
+                    _matchCache[_songSnap.TrackKey] = new MatchEntry(Now, m.Result);
+                    _menuSel[Phase.Menu] = "getchart";
+                    _shotMatch = null;
+                }
+
+                return _shotMatch == null && MatchesFor(_songSnap).Count > 0;
+            default:
+                return true;
+        }
+    }
+
     /// <summary>True while a screenshot is being taken: skips the real game logic.</summary>
     private bool TickShot()
     {
         if (_shot == null)
         {
             return false;
+        }
+
+        if (_shotFrames == 89 && _shotWaited++ < 900)
+        {
+            // Hold the capture until the sources have answered, then a few frames more for the screen to show it.
+            _shotSettled = ShotReady() ? _shotSettled + 1 : 0;
+            if (_shotSettled < 10)
+            {
+                return true;
+            }
         }
 
         _shotFrames++;
