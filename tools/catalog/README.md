@@ -78,17 +78,25 @@ Only songs whose license allows redistribution in a game that may be sold: CC0, 
 
 ## Current songs
 
-67 songs: the 8 from the Frets on Fire packs with their hand-made charts, and 59 charted by Riffover's charter.
+299 songs: the 8 from the Frets on Fire packs with their hand-made charts, and 291 charted by Riffover's charter.
 
 | Artist | Songs | License | Chart |
 | --- | --- | --- | --- |
 | Muldjord (El Senator) | 4 | CC BY-SA 3.0 | hand-made |
 | Sectoid | 4 | MIT | hand-made |
-| Kevin MacLeod | 25 | CC BY 4.0 | generated |
-| TeknoAXE | 17 | CC BY 4.0 | generated |
-| Ozzed | 6 | CC BY-SA 3.0 | generated |
-| Mathias Klingner | 5 | CC BY 3.0 | generated |
-| Eric Skiff | 4 | CC BY 4.0 | generated |
+| Kevin MacLeod | 80 | CC BY 4.0 | generated |
+| TeknoAXE | 99 | CC BY 4.0 | generated |
+| Ozzed | 36 | CC BY-SA 3.0 | generated |
+| Eric Skiff | 12 | CC BY 4.0 | generated |
 | Balthasar | 2 | CC BY 3.0 | generated |
+| Mathias Klingner | 14 | CC BY 3.0 | generated |
+| Balthasar | 2 | CC BY 4.0 | generated |
+| Choknuty Propeller | 12 | CC BY 4.0 | generated |
+| Voodoo Puppets | 5 | CC BY 3.0 | generated |
+| Kerosyn | 9 | CC BY-SA 4.0 | generated |
+| Kenji | 7 | CC BY-SA 3.0 | generated |
+| Shearer | 4 | CC BY-SA 4.0 | generated |
+| Sonatema | 5 | CC0 1.0 | generated |
+| Steve Pordon | 4 | Public domain | generated |
 
 Every song, with its source page and credit: [docs/catalog-sources.md](../../docs/catalog-sources.md).
