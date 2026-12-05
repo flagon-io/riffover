@@ -1,0 +1,51 @@
+---
+title: Riffover keeps working without us
+description: "What Riffover needs from its servers (almost nothing), what happens if they're down or gone, and how your songs stay yours."
+section: Guides
+order: 3
+---
+
+# Riffover keeps working without us
+
+We plan to run Riffover for a long time. Even so, your game should never depend on that. If Riffover's servers are down for an afternoon, or gone for good, the game keeps working. Where it can't reach us, it says so plainly instead of breaking.
+
+## What runs on your PC
+
+Everything you need to play stays on your PC:
+
+- **Playing** a song along with your music app.
+- **LEARN:** the charter runs on your PC, from the audio your PC is playing.
+- **Your setlist:** learned charts, songs you've downloaded, and charts imported from a songs folder.
+- **Scores and settings.**
+
+None of this needs an account, a login or a connection. Your files sit in the game's data folder (on Windows, `%APPDATA%\Godot\app_userdata\Riffover\`):
+
+| Folder or file | What's in it |
+|---|---|
+| `charts/` | Charts you learned, as JSON ([chart format](chart-format.md)) |
+| `imported/` | Charts converted from your songs folder (the originals stay where they are) |
+| `songs/` | Songs you downloaded, each with its audio, chart, license and credits |
+| `catalog/` | The last copy of Riffover's song list, so it shows even offline |
+| `scores.json`, `settings.json` | Your scores and settings |
+
+They're plain files: back them up, move them to another PC, or open them in a text editor.
+
+## What uses the internet
+
+Only two things, and both are optional:
+
+- **Riffover's song list.** Discover downloads the list of free songs from `content.riffover.com`. If that fails, it shows the saved copy, and says the live list can't be reached. Songs you've already downloaded keep playing.
+- **Update checks** (dev builds). If the check fails, the game carries on with the version you have.
+
+## If Riffover goes away
+
+- **The game keeps launching and playing.** There's no online check at startup and nothing to expire.
+- **Discover isn't tied to us.** Discover browses sources, and Riffover's own listings are only one of them. Anyone can run a source using the open [source protocol](search-protocol.md), and you can add whichever sources you like. Community chart folders work too ([importing community charts](importing-charts.md)).
+- **The code is yours too.** Riffover is open source under the MIT License at [github.com/flagon-io/riffover](https://github.com/flagon-io/riffover). Anyone can build it, fork it and keep it going.
+
+## What we still have to do
+
+We're working toward this; it isn't all built yet:
+
+- **More sources in Discover.** Today it reads Riffover's song list only. The source protocol is a draft, and the game will add support for other sources next.
+- **Signed song lists and updates.** These would mean that if one of our domains ever lapsed, nobody else could use it to push files to your game. Until then, every download is checked against the size and checksum the song list declares. Downloads are only charts, audio, images and text; nothing from the song list is ever run.
