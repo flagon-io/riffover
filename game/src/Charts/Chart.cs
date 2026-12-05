@@ -26,7 +26,7 @@ public enum Instrument
     Vocals,
 }
 
-/// <summary>Where a chart came from: generated on this PC, or (later) made by a person.</summary>
+/// <summary>Where a chart came from: generated on this PC, or made by a person (catalog and imported charts).</summary>
 public enum ChartOrigin
 {
     Generated,
@@ -85,6 +85,12 @@ public sealed class Provenance
 
     /// <summary>Marketplace listing id, once charts can be shared; null for local charts.</summary>
     public string? ListingId { get; set; }
+
+    /// <summary>
+    /// For a chart imported from the player's songs folder: the song folder or .sng file it was
+    /// converted from (on this PC). Null for every other chart. Imported charts are never shared.
+    /// </summary>
+    public string? ImportedFrom { get; set; }
 }
 
 /// <summary>One gem on the highway. Lane 0..4 = green, red, yellow, blue, orange.</summary>

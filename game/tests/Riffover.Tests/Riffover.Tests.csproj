@@ -18,6 +18,9 @@
     <Compile Include="../../src/Charts/TrackKeys.cs" Link="Linked/TrackKeys.cs" />
     <Compile Include="../../src/Charts/Chart.cs" Link="Linked/Chart.cs" />
     <Compile Include="../../src/Charts/MidiChart.cs" Link="Linked/MidiChart.cs" />
+    <Compile Include="../../src/Charts/SongLibrary.Match.cs" Link="Linked/SongLibrary.Match.cs" />
+    <!-- Community chart import (song.ini, notes.chart, .sng, the folder scanner). -->
+    <Compile Include="../../src/Charts/Import/*.cs" Link="Linked/Import/%(Filename)%(Extension)" />
     <Compile Include="../../src/Catalog/CatalogIndex.cs" Link="Linked/CatalogIndex.cs" />
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
     <!-- The C# learn pass (port of tools/learn), engine-free by design. -->

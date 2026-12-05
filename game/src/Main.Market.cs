@@ -71,7 +71,7 @@ public partial class Main
     private List<SongEntry> MarketSongs =>
         _marketTab != MarketYours
             ? new List<SongEntry>()
-            : _library.Where(s => MatchesQuery(s.Title, s.Artist) && CatalogSongFor(s.TrackKey) == null).OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList();
+            : _library.Where(s => MatchesQuery(s.Title, s.Artist) && CatalogSongFor(s.TrackKey) == null && !s.Imported).OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>FREE SONGS: the catalog plus anything installed, filtered by the search.</summary>
     private List<CatalogSong> FreeSongs =>

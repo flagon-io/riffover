@@ -52,7 +52,7 @@ public partial class Main
     private static string KeyOfCatalog(CatalogSong s) => TrackKeys.Make(s.Artist, s.Title, s.DurationSec);
 
     /// <summary>The library entry for an installed song (null until its chart is registered).</summary>
-    private SongEntry? LibraryEntryFor(CatalogSong s) => _library.FirstOrDefault(e => e.TrackKey == KeyOfCatalog(s));
+    private SongEntry? LibraryEntryFor(CatalogSong s) => _library.FirstOrDefault(e => e.TrackKey == KeyOfCatalog(s) && !e.Imported);
 
     /// <summary>
     /// Hand the stage to the in-game player with this song loaded, paused at the top. Pauses the

@@ -75,7 +75,7 @@ public partial class Main
     private List<MenuEntry> BuildEntries(MediaSnapshot snap) => _phase switch
     {
         Phase.Menu => MainMenu(snap),
-        Phase.Settings => SettingsMenu(),
+        Phase.Settings => WithImportEntries(SettingsMenu()),
         Phase.Paused => PauseMenu(),
         Phase.Results => ResultsMenu(),
         _ => new List<MenuEntry>(),
@@ -881,6 +881,11 @@ public partial class Main
         {
             _crowd.MenuBack();
             Toast($"“{Short(song.Title)}” is a downloaded song", "Delete it from the marketplace's FREE SONGS tab, where you can also switch its chart.");
+            return;
+        }
+
+        if (ForgetImported(song))
+        {
             return;
         }
 

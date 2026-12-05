@@ -6,34 +6,11 @@ using Godot;
 
 namespace Riffover.Charts;
 
-/// <summary>A learned song, as listed on the setlist screen.</summary>
-public sealed record SongEntry(
-    string TrackKey,
-    string Title,
-    string Artist,
-    double Bpm,
-    double DurationSec,
-    int[] NoteCounts, // guitar, per Difficulty: Easy, Medium, Hard, Expert
-    DateTime LearnedAt,
-    string Path,
-    bool OldChart, // charted by an older generator: re-learning it gives a better chart
-    Provenance? Provenance, // null for charts made before charts recorded it
-    IReadOnlyDictionary<Instrument, int[]> Parts, // note counts per difficulty, for each instrument it has
-    bool NewerFormat = false) // written by a newer Riffover (chart version above ours): parts we don't know are ignored, the file is never rewritten
-{
-    public bool Has(Instrument instrument) => Parts.ContainsKey(instrument);
-
-    public int[] NotesFor(Instrument instrument) => Parts.TryGetValue(instrument, out var counts) ? counts : new int[4];
-
-    /// <summary>The pre-2026-12 key ("Artist — Title"), for migrating old scores.</summary>
-    public string LegacyKey => TrackKeys.Legacy(Artist, Title);
-}
-
 /// <summary>
 /// Every chart in the library, newest first. Charts are small, but scanning reads each one,
 /// so callers refresh on demand (startup, after learning or forgetting a song), not per frame.
 /// </summary>
-public static class SongLibrary
+public static partial class SongLibrary
 {
     /// <summary>
     /// A generated chart from an older charter than this build's, or from before charts recorded
@@ -62,76 +39,115 @@ public static class SongLibrary
             && made < current;
     }
 
+    /// <summary>Every chart read by the last <see cref="Scan"/>, including ones hidden by <see cref="Dedupe"/>.</summary>
+    public static IReadOnlyList<SongEntry> All { get; private set; } = Array.Empty<SongEntry>();
+
+    // Imported charts can number in the hundreds and only change on a rescan: their entries are
+    // kept between scans, by file, size and modified time.
+    private static readonly Dictionary<string, (long Size, DateTime Modified, SongEntry Entry)> ImportedCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The setlist: learned and downloaded charts (user://charts) plus charts imported from the
+    /// player's songs folders (user://imported), one per song (see <see cref="Dedupe"/>), newest first.
+    /// </summary>
     public static IReadOnlyList<SongEntry> Scan()
     {
         var songs = new List<SongEntry>();
         foreach (var file in Directory.EnumerateFiles(ChartLibrary.ChartsDir, "*.json"))
         {
-            try
+            if (Read(file, imported: false) is { } entry)
             {
-                var chart = Chart.Load(file);
-                var key = TrackKeys.Make(chart.Artist, chart.Title, chart.DurationSec);
-                var learnedAt = File.GetLastWriteTimeUtc(file);
-                songs.Add(new SongEntry(
-                    key,
-                    chart.Title,
-                    chart.Artist,
-                    chart.Bpm,
-                    chart.DurationSec,
-                    Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(d).Count).ToArray(),
-                    learnedAt,
-                    Migrate(file, key, learnedAt),
-                    IsOld(chart),
-                    chart.Provenance,
-                    chart.Instruments.ToDictionary(i => i, i => Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(i, d).Count).ToArray()),
-                    chart.Version > Chart.CurrentVersion));
-                var unknown = chart.Parts.Keys.Where(k => !Enum.TryParse<Instrument>(k, ignoreCase: true, out _)).ToArray();
-                if (unknown.Length > 0)
-                {
-                    GD.Print($"[library] {System.IO.Path.GetFileName(file)}: ignoring parts this build doesn't know ({string.Join(", ", unknown)})");
-                }
-            }
-            catch (Exception ex)
-            {
-                GD.PrintErr($"[library] skipping unreadable chart {System.IO.Path.GetFileName(file)}: {ex.Message}");
+                songs.Add(entry);
             }
         }
 
-        return songs.OrderByDescending(s => s.LearnedAt).ToList();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.EnumerateFiles(ChartLibrary.ImportedDir, "imported-*.json"))
+        {
+            seen.Add(file);
+            try
+            {
+                var info = new FileInfo(file);
+                if (ImportedCache.TryGetValue(file, out var hit) && hit.Size == info.Length && hit.Modified == info.LastWriteTimeUtc)
+                {
+                    songs.Add(hit.Entry);
+                    continue;
+                }
+
+                if (Read(file, imported: true) is { Imported: true } entry)
+                {
+                    ImportedCache[file] = (info.Length, info.LastWriteTimeUtc, entry);
+                    songs.Add(entry);
+                }
+            }
+            catch (IOException)
+            {
+                // Being rewritten by a rescan: picked up next time.
+            }
+        }
+
+        foreach (var gone in ImportedCache.Keys.Where(k => !seen.Contains(k)).ToList())
+        {
+            ImportedCache.Remove(gone);
+        }
+
+        All = songs;
+        return Dedupe(songs);
+    }
+
+    private static SongEntry? Read(string file, bool imported)
+    {
+        try
+        {
+            var chart = Chart.Load(file);
+            var key = TrackKeys.Make(chart.Artist, chart.Title, chart.DurationSec);
+            var learnedAt = File.GetLastWriteTimeUtc(file);
+            var unknown = chart.Parts.Keys.Where(k => !Enum.TryParse<Instrument>(k, ignoreCase: true, out _)).ToArray();
+            if (unknown.Length > 0)
+            {
+                GD.Print($"[library] {System.IO.Path.GetFileName(file)}: ignoring parts this build doesn't know ({string.Join(", ", unknown)})");
+            }
+
+            return new SongEntry(
+                key,
+                chart.Title,
+                chart.Artist,
+                chart.Bpm,
+                chart.DurationSec,
+                Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(d).Count).ToArray(),
+                learnedAt,
+                imported ? file : Migrate(file, key, learnedAt), // imported charts are named by their source, never moved
+                IsOld(chart),
+                chart.Provenance,
+                chart.Instruments.ToDictionary(i => i, i => Enum.GetValues<Difficulty>().Select(d => chart.NotesFor(i, d).Count).ToArray()),
+                chart.Version > Chart.CurrentVersion);
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[library] skipping unreadable chart {System.IO.Path.GetFileName(file)}: {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>
-    /// The library entry for a song as an app reports it: same normalized artist and title, and
-    /// a length within <see cref="TrackKeys.DurationToleranceSec"/> (apps often disagree by a
-    /// second). Unknown lengths match on artist and title alone. Closest length wins.
+    /// Where learning a song writes its chart: the song's own learned chart if it has one (a
+    /// re-learn replaces it), never an imported chart's file (that's a copy of the player's songs
+    /// folder, rewritten by every rescan; a learned chart it hides is reused), else a new file
+    /// named by <paramref name="trackKey"/>. Artist, title and length are the playing song's.
     /// </summary>
-    public static SongEntry? Find(IReadOnlyList<SongEntry> songs, string artist, string title, double durationSec)
+    public static string LearnPath(SongEntry? existing, string artist, string title, double durationSec, string trackKey)
     {
-        var a = TrackKeys.NormalizeArtist(artist);
-        var t = TrackKeys.NormalizeTitle(title);
-        if (t.Length == 0)
+        if (existing is { Imported: false })
         {
-            return null;
+            return existing.Path;
         }
 
-        SongEntry? best = null;
-        var bestGap = double.MaxValue;
-        foreach (var s in songs)
+        if (existing != null && Find(All.Where(e => !e.Imported).ToList(), artist, title, durationSec) is { } learned)
         {
-            if (TrackKeys.NormalizeTitle(s.Title) != t || TrackKeys.NormalizeArtist(s.Artist) != a)
-            {
-                continue;
-            }
-
-            var gap = durationSec <= 0 || s.DurationSec <= 0 ? TrackKeys.DurationToleranceSec : Math.Abs(s.DurationSec - durationSec);
-            if (gap <= TrackKeys.DurationToleranceSec && gap < bestGap)
-            {
-                best = s;
-                bestGap = gap;
-            }
+            return learned.Path;
         }
 
-        return best;
+        return ChartLibrary.ChartPath(trackKey);
     }
 
     /// <summary>

@@ -131,6 +131,12 @@ public sealed class Settings
     public float CrowdVolumeDb { get; set; } = -4f;
 
     /// <summary>
+    /// Folders of community charts to import (song folders with song.ini and notes.chart or
+    /// notes.mid, and .sng files), scanned at startup and on Rescan. See docs/importing-charts.md.
+    /// </summary>
+    public List<string> SongFolders { get; set; } = new();
+
+    /// <summary>
     /// DEV FLAG, not shown in the settings menu. Off (the default): the learn pass's audio stays
     /// in memory and is discarded; nothing is written. On: each pass's audio is also saved as a
     /// WAV under %TEMP%\Riffover\recordings (local only), for debugging the chart generator. Set "keepRecordings": true in

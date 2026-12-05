@@ -17,6 +17,13 @@ public static partial class ChartLibrary
 {
     public static string ChartsDir => EnsureDir("user://charts");
 
+    /// <summary>
+    /// Charts converted from the player's songs folders (see <see cref="Import.ImportScanner"/>),
+    /// with their index. Kept apart from <see cref="ChartsDir"/> so an import never overwrites a
+    /// learned chart, and a rescan can rewrite or remove them freely.
+    /// </summary>
+    public static string ImportedDir => EnsureDir("user://imported");
+
     public static string ChartPath(string trackKey) => System.IO.Path.Combine(ChartsDir, Slug(trackKey) + ".json");
 
     public static Chart? TryLoad(string path, out string? error)

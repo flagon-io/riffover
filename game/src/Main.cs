@@ -179,6 +179,7 @@ public partial class Main : Node
         system.PinnedAppId = _settings.PinnedPlayerAppId;
         system.Start();
         InitCatalog(system);
+        InitImport();
         _bridge = _switch; // the music app, or the game's own player for downloaded songs
         _recorder = AudioRecorderFactory.Create();
         _guitars = XboxOneGuitarsFactory.Create();
@@ -510,6 +511,7 @@ public partial class Main : Node
         PollControllers(now);
         TickUpdater();
         TickCatalog();
+        TickImport();
         var snap = _bridge.Current;
         if (_libraryDirty && IsMenuPhase)
         {
@@ -854,7 +856,7 @@ public partial class Main : Node
         var existing = SongLibrary.Find(_library, _songSnap.Artist, _songSnap.Title, _songSnap.DurationSec);
         _learnRequest = new LearnRequest(
             Audio: clip,
-            ChartPath: existing?.Path ?? ChartLibrary.ChartPath(_songKey),
+            ChartPath: SongLibrary.LearnPath(existing, _songSnap.Artist, _songSnap.Title, _songSnap.DurationSec, _songKey),
             Title: _songSnap.Title,
             Artist: _songSnap.Artist,
             DurationSec: _songSnap.DurationSec,
