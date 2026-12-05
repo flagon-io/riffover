@@ -42,7 +42,7 @@ If you find a page that doesn't work with your setup, please tell us: the page, 
 
 ## Making changes
 
-If you contribute, please keep it this way:
+If you contribute (see [CONTRIBUTING.md](CONTRIBUTING.md)), please keep it this way:
 
 - **Website:** test with the keyboard, and check new pages with an accessibility checker such as Lighthouse or axe. Use real buttons and links, label every control, and respect `prefers-reduced-motion`.
 - **Game:** every new screen must work with a guitar or gamepad alone, and never require typing. Don't use color as the only way to tell things apart.
