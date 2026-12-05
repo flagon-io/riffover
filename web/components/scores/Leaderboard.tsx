@@ -9,8 +9,6 @@ import {
   type BoardEntry,
   type BoardSort,
   boardTotals,
-  difficultyLabel,
-  instrumentLabel,
   leaderboard,
   type RankedChartInfo,
   songBoards,
