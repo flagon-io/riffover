@@ -26,7 +26,8 @@ import {
 } from "@/lib/discover/filters";
 import { formatLength, formatSize, freeToKeep, kindCopy, type MarketItem, type MarketKind, type MarketSort } from "@/lib/discover/listings";
 import { cn } from "@/lib/utils";
-import { Cover, DensityBars, KindTag, partsLine } from "./Bits";
+import { Cover, KindTag, originLabel } from "./Bits";
+import { differences, listingNorms, type Norms, normLine } from "@/lib/discover/norms";
 
 export const PAGE_SIZE = 24;
 
@@ -98,6 +99,9 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
   const query: Query & { sort: MarketSort } = { q: s.q, values: s.values, sort: s.sort, ranked: ranked?.q === q ? ranked.keys : null };
 
   const results = applyState(items, query);
+  // What nearly every result shares is said once, above the list; cards only mention where they differ.
+  const norms = listingNorms(results);
+  const shared = normLine(norms);
   const pages = Math.max(1, Math.ceil(results.length / PAGE_SIZE));
   const page = Math.min(s.page, pages);
   const shown = results.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -306,6 +310,12 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
         <span className="text-amber">{type === "all" ? "Songs and charts" : `${kindCopy[type].label}s`}</span> · {results.length}{" "}
         {results.length === 1 ? "listing" : "listings"}
         {pages > 1 ? ` · page ${page} of ${pages}` : ""}
+        {shared.length > 0 && (
+          <span className="text-white/40">
+            {" "}
+            · {shared.join(" · ")} unless marked
+          </span>
+        )}
       </p>
 
       {shown.length === 0 ? (
@@ -314,7 +324,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
         <ul className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 sm:gap-x-7 lg:grid-cols-4 2xl:grid-cols-5">
           {shown.map((i, n) => (
             <li key={`${i.source}:${i.id}`}>
-              <GridItem item={i} priority={page === 1 && n < 4} />
+              <GridItem item={i} norms={norms} priority={page === 1 && n < 4} />
             </li>
           ))}
         </ul>
@@ -322,7 +332,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
         <ul className="mt-2">
           {shown.map((i) => (
             <li key={`${i.source}:${i.id}`} className="border-b border-white/[0.07]">
-              <ListItem item={i} />
+              <ListItem item={i} norms={norms} />
             </li>
           ))}
         </ul>
@@ -409,25 +419,24 @@ function MetaLine({ item, className }: { item: MarketItem; className?: string })
 }
 
 /** A grid card: the cover in its own square box, the text below it; the text area lights the amber band on hover and focus. */
-function GridItem({ item, priority }: { item: MarketItem; priority: boolean }) {
+function GridItem({ item, norms, priority }: { item: MarketItem; norms: Norms; priority: boolean }) {
   return (
     <Link href={item.href} className="group block outline-none focus-visible:outline-none">
       <div className="relative transition-[outline-color] group-hover:outline-2 group-hover:outline-amber group-focus-visible:outline-2 group-focus-visible:outline-amber">
         <Cover item={item} size="sm" priority={priority} />
-        <KindTag kind={item.kind} className="absolute top-0 left-0" />
+        {item.kind !== norms.kind && <KindTag kind={item.kind} className="absolute top-0 left-0" />}
       </div>
       <div className="band-target mt-0 px-3 pt-3 pb-3 [--band-bleed:0px]">
         <h3 className="truncate font-display text-xl leading-tight uppercase sm:text-2xl">{item.title}</h3>
         <MetaLine item={item} className="mt-1" />
-        <p className="mt-2 truncate font-mono text-[10px] tracking-[0.18em] uppercase opacity-55">{partsLine(item)}</p>
-        <DensityBars item={item} className="mt-3 max-w-44" />
+        <Differences item={item} norms={norms} className="mt-2" />
       </div>
     </Link>
   );
 }
 
-/** A list row, like a row of the game's song list: thumbnail, title, the meta line, and size and density on the right. */
-function ListItem({ item }: { item: MarketItem }) {
+/** A list row, like a row of the game's song list: thumbnail, title, the meta line, what sets it apart, and its size. */
+function ListItem({ item, norms }: { item: MarketItem; norms: Norms }) {
   return (
     <Link href={item.href} className="band-row flex items-center gap-4 py-3 pr-6 outline-none focus-visible:outline-none sm:gap-6">
       <span className="w-14 shrink-0 sm:w-16">
@@ -436,19 +445,25 @@ function ListItem({ item }: { item: MarketItem }) {
       <span className="min-w-0 flex-1">
         <span className="block truncate font-display text-2xl leading-tight uppercase sm:text-3xl">{item.title}</span>
         <MetaLine item={item} />
-        <span className="mt-0.5 block truncate font-mono text-[10px] tracking-[0.18em] uppercase opacity-55">{partsLine(item)}</span>
-      </span>
-      <span className="hidden w-40 shrink-0 md:block">
-        <DensityBars item={item} showLabels />
+        <Differences item={item} norms={norms} className="mt-0.5" />
       </span>
       <span className="flex w-24 shrink-0 flex-col items-end gap-1 text-right">
-        <span data-tone className={cn("eyebrow text-[10px] font-semibold", item.kind === "song" ? "text-lane-green" : "text-lane-blue")}>
-          {item.kind === "song" ? "Free song" : "Chart"}
-        </span>
+        {item.kind !== norms.kind && (
+          <span data-tone className={cn("eyebrow text-[10px] font-semibold", item.kind === "song" ? "text-lane-green" : "text-lane-blue")}>
+            {item.kind === "song" ? "Free song" : "Chart"}
+          </span>
+        )}
         <span className="font-mono text-[11px] tracking-[0.12em] uppercase opacity-60">{formatSize(item.totalSize)}</span>
       </span>
     </Link>
   );
+}
+
+/** Only what sets this listing apart from the rest in view ("Guitar · Expert only · Hand-made chart"); nothing when it's like the others. */
+function Differences({ item, norms, className }: { item: MarketItem; norms: Norms; className?: string }) {
+  const diff = differences(item, norms, originLabel);
+  if (!diff.length) return null;
+  return <span className={cn("block truncate font-mono text-[10px] tracking-[0.18em] text-amber/80 uppercase", className)}>{diff.join(" · ")}</span>;
 }
 
 function EmptyState({ anything, onClear }: { anything: boolean; onClear: () => void }) {

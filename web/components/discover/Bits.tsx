@@ -46,11 +46,6 @@ export function chartLine(i: Pick<MarketItem, "chartOrigin" | "charter">) {
   return /pack$/i.test(i.charter) ? `${origin} from the ${i.charter}` : `${origin} by ${i.charter}`;
 }
 
-/** The game's under-title line: "GUITAR · DRUMS · HAND-MADE CHART". */
-export function partsLine(i: MarketItem) {
-  return [...i.instruments.map(cap), originLabel(i)].join(" · ");
-}
-
 /**
  * "Creative Commons: free to download and keep" (or public domain), linked to the license. Shown only for
  * CC, CC0 and public-domain license ids: it comes from the license field, nothing else.
@@ -89,56 +84,6 @@ export function StatRow({ stats, className }: { stats: { value: ReactNode; label
         </div>
       ))}
     </dl>
-  );
-}
-
-/** One line per part and difficulty: "Guitar, expert: 1,503 notes". */
-export function difficultySummary(item: MarketItem) {
-  if (!item.difficulties.length) return "Difficulties not listed";
-  const lines: string[] = [];
-  for (const inst of INSTRUMENTS) {
-    const p = item.parts?.[inst];
-    if (!p) continue;
-    for (const d of DIFFICULTIES) if (p[d]) lines.push(`${cap(inst)}, ${d}: ${p[d]!.toLocaleString("en-US")} notes`);
-  }
-  return lines.length ? lines.join(" · ") : `Difficulties: ${item.difficulties.join(", ")}`;
-}
-
-/** Note counts for the busiest part, per difficulty. */
-function densities(item: MarketItem) {
-  const part = item.parts?.guitar ?? item.parts?.drums ?? null;
-  const max = Math.max(1, ...DIFFICULTIES.map((d) => part?.[d] ?? 0));
-  return DIFFICULTIES.map((d) => {
-    const on = item.difficulties.includes(d);
-    const notes = part?.[d] ?? null;
-    return { d, on, notes, share: notes ? notes / max : on ? 1 : 0 };
-  });
-}
-
-/**
- * Four short density bars, easy to expert, in the game's difficulty colors: the length is the note count
- * against the busiest difficulty. Empty for a difficulty the chart doesn't have. The counts are in the
- * accessible name.
- */
-export function DensityBars({ item, className, showLabels = false }: { item: MarketItem; className?: string; showLabels?: boolean }) {
-  if (!item.difficulties.length) return null;
-  const summary = difficultySummary(item);
-  return (
-    <span role="img" aria-label={summary} title={summary} className={cn("grid grid-cols-4 gap-1.5", className)}>
-      {densities(item).map(({ d, on, notes, share }) => (
-        <span key={d} className="flex min-w-0 flex-col gap-1">
-          <span className="relative block h-1 bg-white/12">
-            {on && <span data-bar className="absolute inset-y-0 left-0 block" style={{ width: `${Math.max(12, share * 100)}%`, background: difficultyColor[d] }} />}
-          </span>
-          {showLabels && (
-            <span className={cn("truncate font-mono text-[9px] tracking-[0.12em] uppercase", on ? "text-current opacity-70" : "text-current opacity-30")}>
-              {d[0]}
-              {on && notes ? ` ${notes >= 1000 ? `${(notes / 1000).toFixed(1)}k` : notes}` : ""}
-            </span>
-          )}
-        </span>
-      ))}
-    </span>
   );
 }
 
