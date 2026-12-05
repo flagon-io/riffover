@@ -158,6 +158,42 @@
         "chart": "notes.mid",
         "license": "License.txt"
       }
+    },
+    {
+      "id": "sackjo22-all-the-time",
+      "folder": "cc-fervi-guitarmaster/sackjo22-all-the-time",
+      "title": "All the Time (The Hayburner Mix)",
+      "artist": "SackJo22",
+      "license": "cc-by-3.0",
+      "credit": "\"All The Time: The Hayburner Mix (with Blue Wave Theory)\" by SackJo22 (ccmixter.org), using \"Hayburner\" by Blue_Wave_Theory. CC BY 3.0. Hand-made chart by Fervi (IntinteDAO), CC BY 3.0, retimed by Riffover (offset -116 ms, drift -19 ms/min; notes unchanged).",
+      "source": "Frets on Fire song pack by Fervi (IntinteDAO), audio from ccMixter",
+      "sourceUrl": "https://ccmixter.org/files/SackJo22/54441",
+      "licenseCheckedOn": "2026-12-05",
+      "files": {
+        "song": "song.ogg",
+        "chart": "notes.mid",
+        "cover": "cover.png",
+        "license": "license.txt",
+        "readme": "readme.txt"
+      }
+    },
+    {
+      "id": "admiral-bob-recycle-our-love",
+      "folder": "cc-fervi-guitarmaster/admiral-bob-recycle-our-love",
+      "title": "Recycle Our Love",
+      "artist": "Admiral Bob",
+      "license": "cc-by-sa-3.0",
+      "credit": "\"Recycle Our Love\" by Admiral Bob (ccmixter.org). Audio CC BY 3.0. Hand-made chart by Fervi (IntinteDAO), retimed by Riffover (offset -166 ms, drift -1.5 ms/min; notes unchanged); the chart shares its license, CC BY-SA 3.0.",
+      "source": "Frets on Fire song pack by Fervi (IntinteDAO), audio from ccMixter",
+      "sourceUrl": "https://ccmixter.org/files/admiralbob77/24676",
+      "licenseCheckedOn": "2026-12-05",
+      "files": {
+        "song": "song.ogg",
+        "chart": "notes.mid",
+        "cover": "cover.png",
+        "license": "license.txt",
+        "readme": "readme.txt"
+      }
     }
   ]
 }
