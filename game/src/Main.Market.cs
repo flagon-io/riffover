@@ -283,7 +283,13 @@ public partial class Main
         m.MarketIndex = _marketIndex;
         m.MarketTop = _marketTop;
         m.MarketQuery = _marketQuery;
-        m.MarketBadge = _catalog.Status == CatalogStatus.Offline ? "OFFLINE · SAVED SONG LIST" : "RIFFOVER SOURCE · FREE SONGS · PLAYER CHARTS SOON";
+        // If Riffover's servers are down (or gone), say so plainly; nothing else in the game depends on them.
+        m.MarketBadge = _catalog.Status switch
+        {
+            CatalogStatus.Offline => "RIFFOVER'S LISTINGS UNREACHABLE · SHOWING SAVED LIST",
+            CatalogStatus.Failed => "RIFFOVER'S LISTINGS UNREACHABLE",
+            _ => "RIFFOVER SOURCE · FREE SONGS · PLAYER CHARTS SOON",
+        };
 
         if (_marketTab == MarketFree)
         {
@@ -291,7 +297,8 @@ public partial class Main
             m.MarketEmpty = _marketQuery.Length > 0 && _catalog.AllSongs().Count > 0
                 ? $"No songs match “{_marketQuery}”.\n\nBackspace to edit the search, Esc to clear it."
                 : _catalog.Status == CatalogStatus.Failed
-                    ? $"Couldn't reach the free song list.\n\nCheck your connection: it tries again when you come back here. ({_catalog.LastError})"
+                    ? "Riffover's listings can't be reached right now.\n\nEverything else still works: your setlist, downloaded songs, LEARN, your songs folders and other sources. "
+                      + $"It tries again when you come back here.\n\nLast error: {_catalog.LastError}"
                     : "Loading the free song list…";
             m.MarketRows = free.Select(FreeRow).ToList();
             m.MarketDetail = _marketIndex < free.Count ? FreeDetail(free[_marketIndex]) : null;

@@ -152,8 +152,8 @@ public partial class Main
             if (song == null)
             {
                 _catalog.Refresh(force: true);
-                Toast("Couldn't find that song", _catalog.Status == CatalogStatus.Failed
-                    ? "The free song list couldn't be reached. Check your connection and open the link again."
+                Toast(_catalog.Status == CatalogStatus.Failed ? "Riffover is unreachable" : "Couldn't find that song", _catalog.Status == CatalogStatus.Failed
+                    ? "Riffover's listings can't be reached right now, so this link can't open. Everything else still works; open the link again later."
                     : "It isn't in the free song list (any more). Try the link again later.");
                 return;
             }
@@ -270,7 +270,7 @@ public partial class Main
         catch (Exception ex)
         {
             GD.PrintErr($"[link] {link}: {ex.Message}");
-            return (null, "Riffover Discover couldn't be reached. Check your connection and open the link again.");
+            return (null, "Riffover's listings can't be reached right now, so this link can't open. Everything else still works; open the link again later.");
         }
     }
 
