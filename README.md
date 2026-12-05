@@ -4,6 +4,8 @@ Play along to any song on your PC.
 
 Riffover is a rhythm game that plays along with whatever music is playing on your Windows PC. Whatever app you play it in is the song picker and the sound: start any track like you normally would, choose **Learn**, and Riffover listens to it once and charts it for guitar and drums at four difficulties. Choose **Play**, pick your part (instrument, then difficulty), and it pauses your app, counts you in, and resumes on the beat with the note highway rolling.
 
+Already have community charts (song folders with `song.ini` and `notes.chart` or `notes.mid`, or `.sng` files)? Point **Settings → Songs folder** at them and they join your setlist; play the same song in your music app to play along. Only the charts are read, never the audio. See [importing charts](docs/importing-charts.md).
+
 No music app? The marketplace's **Free songs** tab has free, openly licensed songs with hand-made charts: download one and it plays inside Riffover.
 
 No music-service APIs, no logins. On Windows, Riffover reads the "now playing" state that apps publish to the system media controls (SMTC), the same thing the media flyout shows, and listens to that app's audio locally for analysis. The audio is deleted as soon as the chart is built.
@@ -35,7 +37,7 @@ game/            Godot 4 (.NET / C#) game
   src/Bridge/    Media bridge: picks a media session, reads it, sends play/pause/skip (Windows SMTC); the in-game player for downloaded songs
   src/Catalog/   The free song catalog: fetch, download (SHA-256 checked), install, decode for charting
   src/Audio/     Learn-pass audio capture (per-app WASAPI loopback), crowd audio, placeholder sounds
-  src/Charts/    Chart model, track keys, song library, the learn pass (Charts/Learn: audio -> chart)
+  src/Charts/    Chart model, track keys, song library, the learn pass (Charts/Learn: audio -> chart), community chart import (Charts/Import)
   src/Game/      Song clock, input (keyboard + guitar), judging/scoring, settings, scores
   src/Stage/     The 3D stage (highway, gems, crowd, lights)
   src/UI/        HUD and menus
@@ -171,9 +173,10 @@ flowchart LR
 - **Play pass:** choosing PLAY pauses the app through SMTC, reads the paused position, plays the crowd and a four-beat count-in at the song's tempo, then sends play, early by the app's start delay (`PlayLatencyMs`, adjustable per app). The song clock runs before the app resumes, so notes are already scrolling during the count-in.
 - **Sync:** SMTC reports "position P as of time T", and only occasionally. `SongClock` runs a local monotonic clock and slews toward each fresh reading, snapping only on big jumps. `AudioOffsetMs` handles output latency (Bluetooth and so on).
 - **Free songs:** `SongCatalog` reads `catalog.json` from content.riffover.com (the last good copy is kept for offline use) and downloads a song's files into `user://songs/<id>/`, checking each against its listed size and SHA-256. Its `chart.mid` becomes a normal library chart (`MidiChart`). Playing it switches the media bridge to `LocalAudioBridge`, which plays the backing track and guitar stem in sync inside Godot and reports position like a music app would.
+- **Imported charts:** `ImportScanner` finds community song folders and `.sng` files under the songs folders in Settings and converts their `notes.chart` / `notes.mid` into chart JSON in `user://imported/` (only what changed since the last scan; the audio is never read). They show on the setlist next to learned songs.
 - **Songs, not apps:** charts and scores are keyed by normalized artist + title + length, so a song learned from one app plays from another.
 
-Data lives in Godot's user directory: `%APPDATA%\Godot\app_userdata\Riffover\` (`charts\`, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). The project used to be called Overdub: on first launch, Riffover copies those from `app_userdata\Overdub\` if its own folder has none, and leaves the old folder as it is. Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
+Data lives in Godot's user directory: `%APPDATA%\Godot\app_userdata\Riffover\` (`charts\`, `imported\` for charts from your songs folder, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). The project used to be called Overdub: on first launch, Riffover copies those from `app_userdata\Overdub\` if its own folder has none, and leaves the old folder as it is. Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
 
 Details, including updates and controller detection: [docs/architecture.md](docs/architecture.md) and [docs/chart-format.md](docs/chart-format.md). The site's REST API (no resources yet) is described in [docs/api.md](docs/api.md).
 

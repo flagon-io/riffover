@@ -47,7 +47,8 @@ All times are **song time in seconds**, meaning the music app's playback positio
     },
     "createdAt": "2026-12-04T18:20:00Z",
     "author": null,              // display name of whoever made or shared it; null for your own
-    "listingId": null            // marketplace listing, once charts can be shared
+    "listingId": null,           // marketplace listing, once charts can be shared
+    "importedFrom": null         // imported charts: the song folder or .sng it came from
   }
 }
 ```
@@ -63,6 +64,12 @@ Version 1 files (the C# charter's raw output, and charts from the retired Python
 ### Downloaded songs
 
 Free songs from the marketplace come with a hand-made Frets on Fire `notes.mid`; `MidiChart` converts it into this format when the song is installed, with `origin: "authored"`, `author: "Frets on Fire pack"`, `source.app: "Riffover catalog"`, `source.url` the song's audio URL and `listingId` its catalog id. Only the difficulties the MIDI has are present; the game plays the nearest one for a missing difficulty. See [architecture](architecture.md#free-songs-gamesrccatalog-gamesrcmainlocalcs).
+
+### Imported charts
+
+Charts converted from the player's songs folder (community `song.ini` + `notes.chart` / `notes.mid` folders and `.sng` files) are stored in `user://imported/`, not `user://charts/`, with `origin: "authored"`, `author` from song.ini's `charter`, and `importedFrom` set to the source on this PC. Their `durationSec` is song.ini's `song_length`, or 0 when unknown. See [importing charts](importing-charts.md) for what's read, how notes map, and which chart wins when a song has both an imported and a learned chart.
+
+`MidiChart` reads guitar from a MIDI file's `PART GUITAR` track (or `T1 GEMS`) and drums from `PART DRUMS` when the file has named parts; a file without any (like the catalog's) is read whole as guitar.
 
 ### Sharing (planned)
 

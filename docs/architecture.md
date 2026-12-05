@@ -100,6 +100,8 @@ The session list refreshes on `SessionsChanged` / `CurrentSessionChanged`, with 
 
 Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normalized artist + title + length in seconds (`"queen|bohemian rhapsody|355"`). Normalization folds case, Unicode forms, curly quotes, dashes and whitespace. `SongLibrary.Find` matches artist and title exactly (after normalization) and lengths within 2s, since apps often disagree by a second; `Main.KeyOf` resolves every snapshot through it. Charts and scores saved under the older `"Artist — Title"` key are migrated when the library is scanned.
 
+`SongLibrary.Scan` lists learned and downloaded charts from `user://charts` and imported community charts from `user://imported`, keeping one chart per song (`SongLibrary.Dedupe`). Imported charts also match within 10s of length, and on artist and title alone when they don't know their length. The import scanner (`game/src/Charts/Import/ImportScanner.cs`) runs on the thread pool at startup and on Rescan, and `Main.TickImport` refreshes the setlist when it finishes. See [importing charts](importing-charts.md).
+
 ## Learn audio
 
 `WasapiLoopbackRecorder` captures the now-playing app's process tree (found by exe name, or by package app id for Store apps), falling back to the whole system mix. It downmixes to mono floats in memory (`MonoAccumulator` → `LearnClip`); no audio is written to disk. When the song ends, `LearnRunner` passes the clip to `ChartGenerator` (`game/src/Charts/Learn/`, engine-free; the only charter, tuned with `tools/eval`) and writes the chart through a temp file and a rename, so a crash never leaves half a chart. Startup sweeps WAVs older builds left in `%TEMP%\Riffover\learn\`, `%TEMP%\Overdub\learn\` (before the rename to Riffover) and `user://recordings`.
@@ -116,6 +118,7 @@ Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normaliz
 | NAudio capture | `WasapiLoopbackRecorder.OnDataAvailable` appends to the in-memory clip under a lock |
 | Learn task | `LearnRunner` runs `ChartGenerator` in a `Task` (it parallelizes the heavy DSP internally); `Main` polls `IsCompleted` each frame |
 | Catalog | `SongCatalog` fetches the catalog and downloads songs on the thread pool; finished downloads are queued for `Main`, which registers their charts |
+| Import | `ImportScanner` walks the songs folders and converts new or changed charts in a `Task`; `Main` polls it each frame |
 
 ## Timing
 
