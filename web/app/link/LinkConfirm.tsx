@@ -28,7 +28,7 @@ export default function LinkConfirm({ code, device }: { code: string; device: st
           disabled={pending}
           onClick={() => run(true)}
           aria-label={`Sign in ${device}`}
-          className="cut cut-chip inline-flex h-12 items-center justify-center bg-amber px-6 font-mono text-[13px] font-semibold uppercase tracking-[0.2em] text-ink transition-colors hover:bg-amber-hot disabled:opacity-50"
+          className="btn btn-primary"
         >
           {pending ? "Working…" : "Sign in"}
         </button>
@@ -36,7 +36,7 @@ export default function LinkConfirm({ code, device }: { code: string; device: st
           type="button"
           disabled={pending}
           onClick={() => run(false)}
-          className="cut inline-flex h-12 items-center justify-center border border-white/25 px-6 font-mono text-[13px] font-semibold uppercase tracking-[0.2em] text-white transition-colors hover:border-white/60 hover:bg-white/5 disabled:opacity-50"
+          className="btn btn-secondary"
         >
           Not me
         </button>

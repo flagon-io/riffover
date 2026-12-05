@@ -14,7 +14,6 @@ export default function ShopView({ category }: { category?: Category }) {
   return (
     <>
       <section className="relative overflow-hidden bg-night pt-20 pb-10 sm:pt-28">
-        <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-hot/15 blur-3xl" />
         <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
           <Eyebrow className="text-amber">{current ? "Shop" : "Gear & merch"}</Eyebrow>
           <h1 className="mt-4 font-display text-6xl uppercase leading-[0.95] sm:text-8xl">{current?.title ?? "Shop"}</h1>
@@ -182,7 +181,7 @@ function ProductCard({ p }: { p: Product }) {
               href={main.href}
               target="_blank"
               rel="sponsored noopener"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 cut bg-neutral-950 px-5 text-xs font-bold uppercase tracking-[0.08em] text-white transition-all hover:-translate-y-0.5 hover:bg-black"
+              className="btn btn-dark h-11 w-full gap-2"
             >
               Check price on Amazon <span aria-hidden="true">↗</span>
             </a>
@@ -295,7 +294,7 @@ function Featured({ p }: { p: Product }) {
                   href={v.href}
                   target="_blank"
                   rel="sponsored noopener"
-                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 cut bg-neutral-950 px-5 text-xs font-bold uppercase tracking-[0.08em] text-white transition-all hover:-translate-y-0.5 hover:bg-black"
+                  className="btn btn-dark h-11 shrink-0 gap-2"
                 >
                   Check price <span aria-hidden="true">↗</span>
                 </a>

@@ -210,7 +210,7 @@ export default function AvatarEditor({ name, image, hasUpload, useGravatar }: { 
             </div>
             <p className="text-sm text-white/60">Drag the square, or focus it and use the arrow keys.</p>
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={upload} disabled={busy} className="cut cut-chip inline-flex h-11 items-center bg-amber px-5 text-sm font-bold tracking-[0.06em] text-black uppercase hover:bg-amber-hot disabled:opacity-50">
+              <button type="button" onClick={upload} disabled={busy} className="btn btn-primary">
                 {busy ? "Saving…" : "Save avatar"}
               </button>
               <button type="button" onClick={() => setPicked(null)} disabled={busy} className={rowButtonClass}>

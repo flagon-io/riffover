@@ -236,7 +236,7 @@ export default function DiscoverBrowser({ items }: { items: MarketItem[] }) {
               >
                 Clear all
               </button>
-              <button type="button" onClick={() => setPanelOpen(false)} className="cut cut-chip eyebrow inline-flex h-10 items-center gap-2 bg-amber px-4 text-[12px] font-semibold text-ink hover:bg-amber-hot">
+              <button type="button" onClick={() => setPanelOpen(false)} className="btn btn-primary btn-sm h-10 gap-2">
                 Show {results.length} {results.length === 1 ? "listing" : "listings"}
               </button>
             </SheetFooter>
@@ -474,7 +474,7 @@ function EmptyState({ anything, onClear }: { anything: boolean; onClear: () => v
         {anything ? "No listings match all of that. Take a filter off, or start over." : "No listings yet. Check back soon, or share a song of your own."}
       </p>
       {anything && (
-        <button type="button" onClick={onClear} className="cut cut-chip eyebrow mt-6 inline-flex h-10 items-center gap-2 bg-amber px-4 text-[12px] font-semibold text-ink hover:bg-amber-hot">
+        <button type="button" onClick={onClear} className="btn btn-primary btn-sm mt-6 h-10 gap-2">
           Clear all
         </button>
       )}

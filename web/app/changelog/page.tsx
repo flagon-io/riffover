@@ -17,7 +17,6 @@ const areaColors = [lanes.green, lanes.red, lanes.yellow, lanes.blue, lanes.oran
 export default function Changelog() {
   return (
     <section className="relative overflow-hidden bg-night px-5 py-24 sm:py-32">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-hot/15 blur-3xl" />
       <SectionHeading as="h1" eyebrow="Release history" title="Changelog" />
       <p className="reveal mx-auto mt-6 max-w-2xl text-center text-lg text-white/70">
         What changed in each build. Every commit is on{" "}

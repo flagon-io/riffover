@@ -99,7 +99,7 @@ async function Profile({ params }: Props) {
           {own ? (
             <Link
               href="/settings/profile"
-              className="cut inline-flex h-10 items-center border border-white/25 px-5 font-mono text-[12px] font-semibold tracking-[0.2em] text-white uppercase hover:border-amber hover:text-amber"
+              className="btn btn-secondary h-10"
             >
               Edit profile
             </Link>
@@ -108,7 +108,7 @@ async function Profile({ params }: Props) {
           ) : (
             <Link
               href={`/sign-in?next=${encodeURIComponent(`/u/${p.username}`)}`}
-              className="cut cut-chip inline-flex h-10 items-center bg-amber px-5 font-mono text-[12px] font-semibold tracking-[0.2em] text-ink uppercase hover:bg-amber-hot"
+              className="btn btn-primary h-10"
             >
               Sign in to follow
             </Link>

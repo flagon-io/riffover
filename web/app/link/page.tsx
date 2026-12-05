@@ -21,7 +21,6 @@ const PLATFORM: Record<string, string> = { windows: "Windows", macos: "macOS", l
 export default function LinkPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   return (
     <section className="relative overflow-hidden bg-night px-5 pt-16 pb-24 sm:pt-24">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-hot/15 blur-3xl" aria-hidden="true" />
       <div className="relative mx-auto max-w-xl">
         <p className="eyebrow text-[11px] text-amber">Riffover account</p>
         <h1 className="mt-3 font-display text-5xl uppercase leading-[0.95] sm:text-6xl">Sign in the game</h1>
@@ -63,10 +62,10 @@ async function LinkBody({ searchParams }: { searchParams: Promise<{ code?: strin
         <p className="text-lg text-white/75">Sign in to your Riffover account here, and the game signs in with it.</p>
         {code.length === 8 && <CodeBox code={formatUserCode(code)} />}
         <div className="flex flex-wrap gap-3">
-          <Link href={`/sign-in?next=${encodeURIComponent(here)}`} className="cut cut-chip inline-flex h-12 items-center bg-amber px-6 font-mono text-[13px] font-semibold uppercase tracking-[0.2em] text-ink hover:bg-amber-hot">
+          <Link href={`/sign-in?next=${encodeURIComponent(here)}`} className="btn btn-primary">
             Sign in
           </Link>
-          <Link href={`/sign-up?next=${encodeURIComponent(here)}`} className="cut inline-flex h-12 items-center border border-white/25 px-6 font-mono text-[13px] font-semibold uppercase tracking-[0.2em] hover:border-white/60">
+          <Link href={`/sign-up?next=${encodeURIComponent(here)}`} className="btn btn-secondary">
             Make an account
           </Link>
         </div>
@@ -98,7 +97,7 @@ async function LinkBody({ searchParams }: { searchParams: Promise<{ code?: strin
               defaultValue={raw}
               className="cut-sm block h-12 w-full max-w-xs border border-white/15 bg-black/40 px-4 font-mono text-lg tracking-[0.2em] uppercase placeholder:text-white/25 focus:border-amber focus:outline-none"
             />
-            <button type="submit" className="cut cut-chip h-12 bg-amber px-6 font-mono text-[13px] font-semibold uppercase tracking-[0.2em] text-ink hover:bg-amber-hot">
+            <button type="submit" className="btn btn-primary">
               Next
             </button>
           </div>

@@ -74,7 +74,6 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
 
   return (
     <section id="get" className="relative overflow-hidden bg-night px-5 py-24 sm:py-32">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-hot/15 blur-3xl" />
       <SectionHeading as={as} eyebrow="Pre-alpha dev builds" title="Get Riffover" />
       <p className="reveal mx-auto mt-5 max-w-2xl text-center text-lg text-white/65">
         Start a song in your music app and play along. No account needed to play, and no song packs to buy.
@@ -106,7 +105,7 @@ export default async function Get({ as = "h2" }: { as?: HeadingLevel }) {
       <ul className="reveal mx-auto mt-10 grid max-w-3xl gap-x-8 gap-y-4 sm:grid-cols-3">
         {requirements.map((r) => (
           <li key={r.label} className="flex gap-2.5 text-sm">
-            <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-lane-green shadow-[0_0_8px_#3ddc84]" />
+            <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-lane-green" />
             <span>
               <span className="block font-bold text-white/85">{r.label}</span>
               <span className="mt-0.5 block text-white/60">{r.short}</span>

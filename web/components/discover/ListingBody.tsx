@@ -58,7 +58,6 @@ export function ListingBody({ item }: { item: MarketItem }) {
 export function ListingFrame({ children }: { children: React.ReactNode }) {
   return (
     <section className="relative overflow-hidden bg-ink px-5 pt-24 pb-24 sm:px-8 sm:pt-28">
-      <div className="pointer-events-none absolute -top-48 left-1/2 h-96 w-[70rem] -translate-x-1/2 rounded-full bg-hot/10 blur-3xl" aria-hidden="true" />
       <div className="relative mx-auto max-w-[76rem]">
         <EscBack />
         <div className="mt-8 border-t border-white/10 pt-10">{children}</div>

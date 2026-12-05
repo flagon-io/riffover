@@ -136,12 +136,6 @@
   color: transparent;
 }
 
-.text-glow {
-  text-shadow:
-    0 0 24px rgb(255 178 46 / 0.35),
-    0 0 80px rgb(255 46 136 / 0.25);
-}
-
 /* ---------- Scroll reveal (progressive: content is visible without support) ---------- */
 
 @supports (animation-timeline: view()) {
@@ -520,6 +514,7 @@ details[open] .faq-icon {
   .cut-lg,
   .cut-xl,
   .panel,
+  .btn,
   .keycap,
   .band-row::before,
   .band-target::before,
@@ -533,6 +528,111 @@ details[open] .faq-icon {
       0 100%,
       0 calc(var(--cut) * var(--cut-tl))
     );
+  }
+}
+
+/* ---------- Buttons: one system, the game's (Hud.Market's action buttons, Brand.Pill) ----------
+   Flat fills in the cut, bold tracked caps, no glow and no shadow. Primary: amber with ink type and the
+   chip. Secondary: a white/12 fill with white type. Danger: lane red. Dark: for the light (paper) pages.
+   Disabled: a white/4 fill with faint type, like a dimmed game button. Hover only shifts the fill; focus is
+   the site's amber outline, which follows the cut. Sizes: btn-sm (36px), btn (48px), btn-lg (56px).
+   Components-layer classes, so a page can still widen or space one with utilities (w-full, mt-6). */
+@layer components {
+  .btn {
+    --cut: 9px;
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 3rem;
+    padding: 0 1.5rem;
+    border-radius: var(--cut) 0 var(--cut) 0;
+    corner-shape: bevel;
+    background: rgb(255 255 255 / 0.12);
+    color: #fff;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition:
+      background-color 120ms ease-out,
+      color 120ms ease-out;
+  }
+  .btn-sm {
+    --cut: 6px;
+    height: 2.25rem;
+    padding: 0 1rem;
+    font-size: 0.6875rem;
+  }
+  .btn-lg {
+    height: 3.5rem;
+    padding: 0 2rem;
+    font-size: 0.875rem;
+  }
+  .btn-secondary:hover {
+    background: rgb(255 255 255 / 0.2);
+  }
+  .btn-primary {
+    background: var(--color-amber);
+    color: var(--color-ink);
+  }
+  .btn-primary:hover {
+    background: var(--color-amber-hot);
+  }
+  /* The chip: the cut-off piece at about half size, tucked into the bottom-right corner. */
+  .btn-primary::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: calc(var(--cut) * 0.55);
+    aspect-ratio: 1;
+    background: var(--color-amber);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    pointer-events: none;
+    transition: translate 160ms ease-out;
+  }
+  .btn-danger {
+    background: rgb(255 77 94 / 0.14);
+    color: #ff8f9b;
+  }
+  .btn-danger:hover {
+    background: rgb(255 77 94 / 0.24);
+  }
+  .btn-dark {
+    background: #0b0710;
+    color: #fff;
+  }
+  .btn-dark:hover {
+    background: #000;
+  }
+  .btn:is(:disabled, [aria-disabled="true"]) {
+    background: rgb(255 255 255 / 0.05);
+    color: rgb(255 255 255 / 0.4);
+  }
+  .btn-dark:is(:disabled, [aria-disabled="true"]) {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.2);
+    color: rgb(0 0 0 / 0.55);
+  }
+  .btn:is(:disabled, [aria-disabled="true"])::after {
+    display: none;
+  }
+}
+@media (hover: hover) {
+  .btn-primary:not(:disabled):hover::after {
+    translate: 1px 1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn-primary::after {
+    transition: none;
   }
 }
 

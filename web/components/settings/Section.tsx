@@ -70,6 +70,6 @@ export function Tag({ children, tone = "muted" }: { children: ReactNode; tone?: 
   return <span className={`cut-xs eyebrow inline-flex h-6 items-center px-2 text-[10px] font-semibold whitespace-nowrap ${tones[tone]}`}>{children}</span>;
 }
 
-/** Ghost button in the small cut, for small row actions (sign out a device, unfollow). */
+/** The small secondary button (.btn in globals.css) for row actions (sign out a device, unfollow). */
 export const rowButtonClass =
-  "cut-sm inline-flex h-9 items-center justify-center border border-white/20 px-4 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-white/85 transition-colors hover:border-white/50 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50";
+  "btn btn-secondary btn-sm";

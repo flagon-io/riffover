@@ -66,7 +66,6 @@ const sections = [
 export default function ContentPolicy() {
   return (
     <section className="relative overflow-hidden bg-ink px-5 pt-24 pb-24 sm:pt-32">
-      <div className="pointer-events-none absolute -top-48 left-1/2 h-96 w-[70rem] -translate-x-1/2 rounded-full bg-hot/10 blur-3xl" aria-hidden="true" />
       <div className="relative mx-auto max-w-4xl">
         <p className="eyebrow text-amber">Discover · Sharing songs and charts</p>
         <h1 className="mt-3 font-display text-5xl leading-[0.95] uppercase sm:text-7xl">Content policy</h1>

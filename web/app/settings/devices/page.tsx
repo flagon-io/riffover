@@ -100,7 +100,7 @@ async function Devices() {
         <p className="max-w-2xl text-sm leading-relaxed text-white/70">
           Signs out every copy of the game and every other browser. This browser stays signed in. Games keep playing, and ask you to sign in again before they upload scores.
         </p>
-        <ActionButton action={signOutEverywhereElse} disabled={others === 0} className="cut inline-flex h-12 items-center justify-center border border-lane-red/60 px-6 text-sm font-bold uppercase tracking-[0.06em] text-lane-red transition-colors hover:bg-lane-red/10 disabled:cursor-not-allowed disabled:opacity-50">
+        <ActionButton action={signOutEverywhereElse} disabled={others === 0} className="btn btn-danger">
           {others === 0 ? "Nothing else is signed in" : "Sign out everywhere else"}
         </ActionButton>
       </SettingsSection>

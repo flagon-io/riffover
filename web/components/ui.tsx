@@ -35,19 +35,11 @@ export function GemRow({ className = "", size = 10 }: { className?: string; size
 type ButtonProps = ComponentProps<"a"> & { variant?: "gold" | "ghost" | "dark"; size?: "sm" | "md" | "lg" };
 
 export function Button({ variant = "gold", size = "md", className = "", children, ...props }: ButtonProps) {
-  const sizes = {
-    sm: "h-9 px-4 text-[11px]",
-    md: "h-12 px-6 text-[13px]",
-    lg: "h-14 px-8 text-sm",
-  };
-  const variants = {
-    gold: "cut-chip bg-amber text-ink shadow-[0_10px_30px_-14px_rgb(255_178_46/0.8)] hover:bg-amber-hot",
-    ghost: "border border-white/20 bg-white/[0.06] text-white hover:border-white/45 hover:bg-white/12",
-    dark: "bg-black text-white hover:bg-neutral-800",
-  };
-  // Flat, tracked, in the cut shape, like the game's console buttons (PLAY, GENERATE CHART). The gold one
-  // carries the chip: the main action on any page.
-  const classes = `${size === "sm" ? "cut-sm" : "cut"} inline-flex items-center justify-center gap-2 font-mono font-semibold uppercase tracking-[0.2em] transition-colors duration-150 ${sizes[size]} ${variants[variant]} ${className}`;
+  // The site's one button system (.btn in globals.css), the game's buttons: flat fills in the cut, bold
+  // tracked caps. The gold one carries the chip: the main action on any page.
+  const sizes = { sm: "btn-sm", md: "", lg: "btn-lg" };
+  const variants = { gold: "btn-primary", ghost: "btn-secondary", dark: "btn-dark" };
+  const classes = `btn ${variants[variant]} ${sizes[size]} ${className}`;
   // Pages of this site go through <Link> for client-side navigation; anchors and other sites stay plain links.
   if (props.href?.startsWith("/")) {
     const { href, ...rest } = props;

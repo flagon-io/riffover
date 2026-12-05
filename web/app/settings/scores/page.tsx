@@ -43,7 +43,7 @@ export default function ScoresSettingsPage() {
         <a
           href="/settings/scores/export"
           download
-          className="cut inline-flex h-12 items-center justify-center border border-white/25 px-6 text-sm font-bold uppercase tracking-[0.06em] text-white transition-colors hover:border-white/60 hover:bg-white/5"
+          className="btn btn-secondary"
         >
           Download my data
         </a>

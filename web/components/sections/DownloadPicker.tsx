@@ -36,7 +36,7 @@ const noop = () => () => {};
 
 // Phones: full-width buttons with slightly tighter type, so "Pre-alpha installer · 61 MB" stays on one line at 360px.
 const button =
-  "inline-flex h-12 w-full items-center justify-center gap-2 cut px-4 text-[13px] font-bold uppercase tracking-[0.05em] sm:w-auto sm:min-w-52 sm:px-6 sm:text-sm sm:tracking-[0.08em]";
+  "btn w-full gap-2 px-4 sm:w-auto sm:min-w-52 sm:px-6";
 
 /** An OS toggle that starts on yours, and what you can get for the one selected. */
 export default function DownloadPicker({
@@ -57,7 +57,7 @@ export default function DownloadPicker({
   const current = systems.find((s) => s.id === os) ?? systems[0];
 
   return (
-    <div className="mx-auto max-w-3xl overflow-hidden cut-xl border border-white/12 bg-panel/70 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)]">
+    <div className="mx-auto max-w-3xl overflow-hidden cut-xl border border-white/12 bg-panel/70">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
         <div role="tablist" aria-label="Operating system" className="cut flex w-full bg-black/40 p-1 sm:w-auto">
           {systems.map((s) => {
@@ -94,16 +94,14 @@ export default function DownloadPicker({
                   key={o.label}
                   href={o.href}
                   rel="noopener"
-                  className={`${button} transition-all hover:-translate-y-0.5 ${
-                    o.primary ? "cut-chip bg-amber text-black hover:bg-amber-hot" : "border border-white/25 hover:border-white/60 hover:bg-white/5"
-                  }`}
+                  className={`${button} ${o.primary ? "btn-primary" : "btn-secondary"}`}
                 >
                   {o.label}
                 </a>
               ) : (
                 <span
                   key={o.label}
-                  className={`${button} ${o.primary ? "border border-amber/60 bg-amber/10 text-amber" : "border border-white/15 text-white/50"}`}
+                  className={`${button} ${o.primary ? "bg-amber/10 text-amber" : "bg-white/5 text-white/50"}`}
                 >
                   {o.primary && <span className="size-1.5 animate-pulse rounded-full bg-amber" />}
                   {o.soon}
@@ -111,7 +109,7 @@ export default function DownloadPicker({
               ),
             )
           ) : (
-            <span className={`${button} border border-white/10 text-white/55`}>Planned</span>
+            <span className={`${button} bg-white/5 text-white/55`}>Planned</span>
           )}
         </div>
         {current.supported && current.callout}

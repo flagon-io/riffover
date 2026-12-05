@@ -20,7 +20,6 @@ export default function Discover() {
   return (
     <>
       <section className="relative overflow-hidden bg-ink px-5 pt-24 sm:px-8 sm:pt-32">
-        <div className="pointer-events-none absolute -top-48 left-1/2 h-96 w-[70rem] -translate-x-1/2 rounded-full bg-hot/10 blur-3xl" aria-hidden="true" />
         <div className="relative mx-auto max-w-[76rem]">
           <p className="eyebrow text-amber">
             Songs and charts <span className="text-white/55">·</span> <span className="text-hot">Free songs, free culture</span>

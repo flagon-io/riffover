@@ -36,7 +36,7 @@ export default function ReportButton({ playId, avatarOf, label = "Report" }: { p
         placeholder="What looks wrong?"
         className="cut-sm h-8 w-48 border border-white/20 bg-black/40 px-2 text-sm focus:border-amber focus:outline-none"
       />
-      <button type="submit" disabled={pending} className="cut-sm h-8 border border-lane-red/60 px-3 font-mono text-[10px] uppercase tracking-[0.18em] text-lane-red disabled:opacity-50">
+      <button type="submit" disabled={pending} className="btn btn-danger btn-sm h-8">
         Send
       </button>
       <button type="button" onClick={() => setOpen(false)} className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/60">

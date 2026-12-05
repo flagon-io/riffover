@@ -44,17 +44,11 @@ export function Input(props: ComponentProps<"input">) {
   return <input {...props} className={`${inputClass} ${props.className ?? ""}`} />;
 }
 
-const buttonBase =
-  "cut inline-flex h-12 items-center justify-center gap-2 px-6 text-sm font-bold uppercase tracking-[0.06em] transition-all duration-200 disabled:cursor-not-allowed disabled:opacity-50";
-
 export function SubmitButton({ children, pending, variant = "gold", className = "", ...props }: ComponentProps<"button"> & { pending?: boolean; variant?: "gold" | "ghost" | "danger" }) {
-  const variants = {
-    gold: "cut-chip bg-amber text-black hover:bg-amber-hot",
-    ghost: "border border-white/25 text-white hover:border-white/60 hover:bg-white/5",
-    danger: "border border-lane-red/60 text-lane-red hover:bg-lane-red/10",
-  };
+  // The site's one button system (.btn in globals.css), like components/ui.tsx Button.
+  const variants = { gold: "btn-primary", ghost: "btn-secondary", danger: "btn-danger" };
   return (
-    <button type="submit" disabled={pending || props.disabled} {...props} className={`${buttonBase} ${variants[variant]} ${className}`}>
+    <button type="submit" disabled={pending || props.disabled} {...props} className={`btn ${variants[variant]} ${className}`}>
       {pending ? "Working…" : children}
     </button>
   );
@@ -77,7 +71,6 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "error" | 
 export function CardPage({ eyebrow, title, intro, children, wide = false }: { eyebrow: string; title: ReactNode; intro?: ReactNode; children: ReactNode; wide?: boolean }) {
   return (
     <section className="relative overflow-hidden bg-night px-5 pt-16 pb-24 sm:pt-24">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[60rem] -translate-x-1/2 rounded-full bg-hot/15 blur-3xl" />
       <div className={`relative mx-auto ${wide ? "max-w-3xl" : "max-w-md"}`}>
         <Eyebrow className="text-amber">{eyebrow}</Eyebrow>
         <h1 className="mt-4 font-display text-5xl uppercase leading-[0.95] sm:text-6xl">{title}</h1>
