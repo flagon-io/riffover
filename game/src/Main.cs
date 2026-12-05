@@ -541,8 +541,31 @@ public partial class Main : Node
             _judge.UseFills(chart.FillsFor(instrument, difficulty));
         }
 
-        _judge.UseBigRockEnding(chart.BigRockEndingsFor(instrument)?.FirstOrDefault());
+        var ending = chart.BigRockEndingsFor(instrument)?.FirstOrDefault();
+        _judge.UseBigRockEnding(ending);
         _barLines = chart.BarLines();
+
+        // What the stage marks on the highway: a lane strip on each lane with notes in a lane
+        // marker (never the kick), the solos, the ending, and the fills (shown while Surge is ready).
+        _zones.Clear();
+        _inSolo = _inEnding = false;
+        foreach (var lane in chart.LanesFor(instrument, difficulty) ?? new List<LaneMarker>())
+        {
+            var lanes = _judge.Notes.Where(n => lane.Contains(n.T) && !(OnDrums && n.Lane == Stage.StageScene.DrumKickLane) && !(n.Open && !OnDrums))
+                .Select(n => n.Lane).Distinct();
+            _zones.AddRange(lanes.Select(l => new Stage.StageZone(lane.T, lane.Len, Stage.ZoneKind.Lane, l)));
+        }
+
+        _zones.AddRange((chart.SolosFor(instrument, difficulty) ?? new List<Phrase>()).Select(p => new Stage.StageZone(p.T, p.Len, Stage.ZoneKind.Solo)));
+        if (OnDrums)
+        {
+            _zones.AddRange((chart.FillsFor(instrument, difficulty) ?? new List<Phrase>()).Select(p => new Stage.StageZone(p.T, p.Len, Stage.ZoneKind.Fill)));
+        }
+
+        if (ending != null)
+        {
+            _zones.Add(new Stage.StageZone(ending.T, ending.Len, Stage.ZoneKind.Ending));
+        }
     }
 
     private void SetPart(Part part)

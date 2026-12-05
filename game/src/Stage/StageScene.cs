@@ -9,8 +9,31 @@ namespace Riffover.Stage;
 /// <param name="Wobble">A held sustain with the whammy down: the tail waves.</param>
 /// <param name="Open">An open note: a violet bar across every lane.</param>
 /// <param name="Tap">A tap note: a dark, hollow cap ringed in the lane's color.</param>
+/// <param name="Cymbal">Drums: a cymbal, drawn as a wide dome with a bell instead of a pad gem.</param>
+/// <param name="Accent">Drums: an accent, a bigger, brighter gem.</param>
+/// <param name="Ghost">Drums: a ghost note, a smaller, dimmer gem.</param>
+/// <param name="Activation">Drums: the last note of a fill while Surge is ready: hitting it turns Surge on.</param>
 public readonly record struct GemView(double T, int Lane, double Len, bool Missed, bool Sustaining, bool Hopo = false, bool Surge = false, bool Wobble = false,
-    bool Open = false, bool Tap = false);
+    bool Open = false, bool Tap = false, bool Cymbal = false, bool Accent = false, bool Ghost = false, bool Activation = false);
+
+/// <summary>What a stretch of the highway is marked as.</summary>
+public enum ZoneKind
+{
+    /// <summary>A lane marker (roll, swell, tremolo, trill) on one lane.</summary>
+    Lane,
+
+    /// <summary>A drum fill, shown while Surge is ready.</summary>
+    Fill,
+
+    /// <summary>A big rock ending: play anything.</summary>
+    Ending,
+
+    /// <summary>A solo.</summary>
+    Solo,
+}
+
+/// <summary>A marked stretch of the highway in song time: a lane (<see cref="Lane"/>) for <see cref="ZoneKind.Lane"/>, the whole width otherwise.</summary>
+public readonly record struct StageZone(double T, double Len, ZoneKind Kind, int Lane = 0);
 
 /// <summary>
 /// The arena: a port of the website's three.js stage (web/components/stage/Scene.tsx) with the
@@ -81,6 +104,10 @@ public partial class StageScene : Node3D
     private readonly float[] _flash = new float[5];
     private readonly bool[] _held = new bool[5];
     private readonly List<GemView> _gems = new();
+    private readonly List<StageZone> _zones = new();
+    private MultiMesh _zoneStrips = null!;
+    private MultiMesh _cymbals = null!;
+    private const int MaxZones = 24;
     private IReadOnlyList<double>? _barLines;
     private readonly float[] _barZ = new float[16];
 
@@ -144,6 +171,13 @@ public partial class StageScene : Node3D
         Array.Copy(held, _held, 5);
         _gems.Clear();
         _gems.AddRange(gems);
+    }
+
+    /// <summary>The marked stretches of the highway for this frame (lanes, fills, endings, solos). Cleared by passing none.</summary>
+    public void SetZones(IEnumerable<StageZone> zones)
+    {
+        _zones.Clear();
+        _zones.AddRange(zones);
     }
 
     /// <summary>A note was hit on this lane: flash the fret, burst sparks, lift the crowd.</summary>
@@ -232,6 +266,7 @@ public partial class StageScene : Node3D
         UpdateFrets();
         UpdateKickBar();
         UpdateGems();
+        UpdateZones();
         UpdateFlames();
         _sparks.Update(dt);
         UpdateCrowd(beatPhase);
@@ -702,6 +737,72 @@ public partial class StageScene : Node3D
         // Surge notes wear a glowing ring so they read at a glance.
         _gemHalo = InstancedGlow(new TorusMesh { InnerRadius = 0.31f, OuterRadius = 0.37f, Rings = 48, RingSegments = 8 }, MaxGems);
         _tails = InstancedTails(new BoxMesh { Size = new Vector3(0.09f, 0.02f, 1), SubdivideDepth = 48 }, MaxTails);
+        // Cymbals: a wide, low dome in the lane's color (the cap on top is its bell).
+        _cymbals = Instanced(new CylinderMesh { TopRadius = 0.07f, BottomRadius = 0.31f, Height = 0.08f, RadialSegments = 36, Rings = 1 }, MaxGems,
+            PlasticInstanced(0.4f, 0.65f, 0.15f));
+        // Zones: flat translucent strips just above the board.
+        var strip = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true,
+            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+            RenderPriority = 1, // over the (transparent) board, whatever the sort says
+        };
+        _zoneStrips = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            Mesh = new BoxMesh { Size = new Vector3(1, 0.004f, 1) },
+            InstanceCount = MaxZones,
+            VisibleInstanceCount = 0,
+        };
+        AddChild(new MultiMeshInstance3D { Multimesh = _zoneStrips, MaterialOverride = strip });
+    }
+
+    private static readonly Color ZoneFill = new("bfe9ff");
+    private static readonly Color ZoneEnding = new("ffb22e");
+    private static readonly Color ZoneSolo = new("4dd8ff");
+
+    private void UpdateZones()
+    {
+        var zi = 0;
+        foreach (var z in Demo ? new List<StageZone>() : _zones)
+        {
+            var nearZ = Math.Min(StrikeZ, StrikeZ - (float)((z.T - _time) * Speed));
+            var farZ = Math.Max(FarZ + 1, StrikeZ - (float)((z.T + z.Len - _time) * Speed));
+            if (nearZ - farZ < 0.05f || zi >= MaxZones)
+            {
+                continue;
+            }
+
+            var lanes = Drums ? 4 : 5;
+            var laneW = Drums ? PadW : LaneW;
+            var (x, width) = z.Kind == ZoneKind.Lane
+                ? (X(z.Lane), laneW * 0.9f)
+                : (0f, laneW * lanes);
+            var color = z.Kind switch
+            {
+                ZoneKind.Lane => (Drums ? DrumColors : LaneColors)[Math.Clamp(z.Lane, 0, 4)],
+                ZoneKind.Fill => ZoneFill,
+                ZoneKind.Ending => ZoneEnding,
+                _ => ZoneSolo,
+            };
+            var alpha = z.Kind switch
+            {
+                ZoneKind.Lane => 0.07f,
+                ZoneKind.Fill => 0.1f + 0.04f * MathF.Sin((float)_clock * 6f),
+                ZoneKind.Ending => 0.12f + 0.04f * MathF.Sin((float)_clock * 8f),
+                _ => 0.015f,
+            };
+            var y = DeckY + (z.Kind == ZoneKind.Lane ? 0.016f : 0.012f);
+            _zoneStrips.SetInstanceTransform(zi, new Transform3D(Basis.Identity.Scaled(new Vector3(width, 1, nearZ - farZ)), new Vector3(x, y, (nearZ + farZ) / 2)));
+            _zoneStrips.SetInstanceColor(zi, new Color(color, alpha));
+            zi++;
+        }
+
+        _zoneStrips.VisibleInstanceCount = zi;
     }
 
     private MultiMesh Instanced(Mesh mesh, int count, Material material)
@@ -774,6 +875,8 @@ public partial class StageScene : Node3D
     private void UpdateGems()
     {
         var gi = 0;
+        var bi = 0;
+        var ci = 0;
         var ti = 0;
         var hi = 0;
         var ki = 0;
@@ -796,7 +899,7 @@ public partial class StageScene : Node3D
             {
                 if ((n.T > _time || n.Missed) && headZ <= StrikeZ + 4f)
                 {
-                    AddKickGem(ref ki, headZ, fadeIn, n.Missed ? missed : lane, n.Surge && !n.Missed);
+                    AddKickGem(ref ki, headZ, fadeIn, n.Missed ? missed : lane, (n.Surge || n.Activation) && !n.Missed);
                 }
 
                 continue;
@@ -847,14 +950,34 @@ public partial class StageScene : Node3D
             var ahead = n.T > _time || n.Missed;
             if (ahead && headZ <= StrikeZ + 4f && gi < MaxGems)
             {
-                var s = Math.Max(0.001f, fadeIn) * (Drums ? 1.15f : 1f);
+                // Drum dynamics: accents bigger and brighter, ghosts smaller and dimmer.
+                var dyn = Drums && !n.Missed ? n.Accent ? 1.12f : n.Ghost ? 0.78f : 1f : 1f;
+                var s = Math.Max(0.001f, fadeIn) * (Drums ? 1.15f : 1f) * dyn;
                 var basis = Basis.Identity.Scaled(new Vector3(s, s, s));
                 _gemRim.SetInstanceTransform(gi, new Transform3D(basis, new Vector3(x, DeckY + 0.035f, headZ)));
                 _gemRim.SetInstanceColor(gi, new Color(0.012f, 0.01f, 0.016f));
-                _gemBase.SetInstanceTransform(gi, new Transform3D(basis, new Vector3(x, DeckY + 0.085f, headZ)));
                 // Surge notes: an electric pearl body with a hint of the lane color, glowing.
-                var surge = n.Surge && !n.Missed;
-                _gemBase.SetInstanceColor(gi, surge ? SurgeLinear.Lerp(lane, 0.15f) * 2.2f : lane);
+                var surge = (n.Surge || n.Activation) && !n.Missed;
+                var body = surge ? SurgeLinear.Lerp(lane, n.Activation ? 0.05f : 0.15f) * (n.Activation ? 2.8f : 2.2f) : lane;
+                if (Drums && !n.Missed)
+                {
+                    body = n.Accent ? body * 1.9f : n.Ghost ? body * 0.5f : body;
+                }
+
+                var cymbal = Drums && n.Cymbal;
+                if (cymbal)
+                {
+                    _cymbals.SetInstanceTransform(ci, new Transform3D(basis, new Vector3(x, DeckY + 0.08f, headZ)));
+                    _cymbals.SetInstanceColor(ci, body);
+                    ci++;
+                }
+                else
+                {
+                    _gemBase.SetInstanceTransform(bi, new Transform3D(basis, new Vector3(x, DeckY + 0.085f, headZ)));
+                    _gemBase.SetInstanceColor(bi, body);
+                    bi++;
+                }
+
                 if (surge && hi < MaxGems)
                 {
                     var hs = s * (1f + 0.08f * haloPulse);
@@ -865,19 +988,27 @@ public partial class StageScene : Node3D
                 }
                 // HOPOs get a big white-hot cap so they read as "no strum needed". Taps get a big
                 // dark cap, so the gem reads as a hollow ring of its color: "just fret it".
-                var capScale = (n.Hopo || n.Tap) && !n.Missed ? 1.55f : 1f;
-                _gemCap.SetInstanceTransform(gi, new Transform3D(Basis.Identity.Scaled(new Vector3(s * capScale, s, s * capScale)), new Vector3(x, DeckY + 0.155f, headZ)));
-                _gemCap.SetInstanceColor(gi, n.Missed ? missed : n.Tap ? new Color(0.03f, 0.025f, 0.04f) : n.Hopo ? new Color(1.25f, 1.25f, 1.3f) : surge ? lane * 2.2f : new Color(0.92f, 0.92f, 0.95f));
-                if (n.Tap && !n.Missed)
+                // A cymbal's cap is its small bell, sitting on the dome.
+                var capScale = cymbal ? 0.6f : (n.Hopo || n.Tap) && !n.Missed ? 1.55f : 1f;
+                _gemCap.SetInstanceTransform(gi, new Transform3D(Basis.Identity.Scaled(new Vector3(s * capScale, s, s * capScale)), new Vector3(x, DeckY + (cymbal ? 0.13f : 0.155f), headZ)));
+                var cap = n.Missed ? missed : n.Tap ? new Color(0.03f, 0.025f, 0.04f) : n.Hopo ? new Color(1.25f, 1.25f, 1.3f) : surge ? lane * 2.2f : new Color(0.92f, 0.92f, 0.95f);
+                if (Drums && !n.Missed)
                 {
-                    _gemBase.SetInstanceColor(gi, (surge ? SurgeLinear.Lerp(lane, 0.3f) : lane) * 2.4f);
+                    cap = n.Accent ? new Color(1.4f, 1.4f, 1.45f) : n.Ghost ? new Color(0.35f, 0.35f, 0.4f) : cap;
+                }
+
+                _gemCap.SetInstanceColor(gi, cap);
+                if (n.Tap && !n.Missed && !cymbal && bi > 0)
+                {
+                    _gemBase.SetInstanceColor(bi - 1, (surge ? SurgeLinear.Lerp(lane, 0.3f) : lane) * 2.4f);
                 }
                 gi++;
             }
         }
 
         _gemRim.VisibleInstanceCount = gi;
-        _gemBase.VisibleInstanceCount = gi;
+        _gemBase.VisibleInstanceCount = bi;
+        _cymbals.VisibleInstanceCount = ci;
         _gemCap.VisibleInstanceCount = gi;
         _tails.VisibleInstanceCount = ti;
         _gemHalo.VisibleInstanceCount = hi;

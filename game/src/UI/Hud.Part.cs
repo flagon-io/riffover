@@ -319,6 +319,7 @@ public partial class Hud
         }
 
         _partDiffBand.Show(new Rect2(0, 26 + m.PartDifficulty * rowHeight + 3, PartColumnWidth - 24, rowHeight - 6));
+        _partCta.Position = new Vector2(_partCta.Position.X, 26 + m.PartRows.Count * rowHeight + 14);
     }
 
     /// <summary>Simple line-art instrument icons, drawn so they scale and tint with state.</summary>

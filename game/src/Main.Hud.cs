@@ -12,6 +12,9 @@ namespace Riffover;
 public partial class Main
 {
     private readonly List<GemView> _gemViews = new();
+    private readonly List<StageZone> _zones = new(); // the part's marked stretches, from LoadJudge
+    private readonly List<StageZone> _zoneViews = new();
+    private bool _inSolo, _inEnding;
     private readonly HudModel _model = new();
 
     /// <summary>
@@ -46,8 +49,38 @@ public partial class Main
 
             var sustaining = n.Hit && n.SustainActive;
             _gemViews.Add(new GemView(n.T, n.Lane, n.Note.Len, n.Missed, sustaining, n.Hopo,
-                Surge: n.SurgePhrase >= 0 && !n.SurgeLost, Wobble: sustaining && _judge.Whammy, Open: n.Open && !OnDrums, Tap: n.Tap));
+                Surge: n.SurgePhrase >= 0 && !n.SurgeLost, Wobble: sustaining && _judge.Whammy, Open: n.Open && !OnDrums, Tap: n.Tap,
+                Cymbal: OnDrums && n.Note.Cymbal, Accent: OnDrums && n.Note.Accent, Ghost: OnDrums && n.Note.Ghost,
+                Activation: n.Activation && _judge.SurgeReady && !n.Resolved));
         }
+
+        // Marked stretches ahead: lanes, solos, the ending, and fills while Surge is ready.
+        _zoneViews.Clear();
+        foreach (var z in _zones)
+        {
+            if (z.T + z.Len >= t - 1.0 && z.T <= t + 4.0 && (z.Kind != ZoneKind.Fill || _judge.SurgeReady))
+            {
+                _zoneViews.Add(z);
+            }
+        }
+
+        _stage.SetZones(_zoneViews);
+
+        // Call out a solo and the big rock ending as they start.
+        var inSolo = _judge.ActiveSolo != null;
+        if (inSolo && !_inSolo && _phase == Phase.Playing)
+        {
+            Banner("SOLO!");
+        }
+
+        _inSolo = inSolo;
+        var inEnding = _judge.InEnding(t);
+        if (inEnding && !_inEnding && _phase == Phase.Playing)
+        {
+            Banner("BIG ROCK ENDING! PLAY ANYTHING");
+        }
+
+        _inEnding = inEnding;
 
         var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
         var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;

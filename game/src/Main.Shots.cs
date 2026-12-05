@@ -107,6 +107,14 @@ public partial class Main
                 _partStep = _shot == "part-difficulty" ? 1 : 0;
                 _partInstrument = _shot == "part-soon" ? 1 : 0;
                 break;
+            case "part-expert-plus" when song != null:
+                // Drums with a 2x kick: five difficulties, Expert+ in its own color.
+                var withPlus = new System.Collections.Generic.Dictionary<Instrument, int[]>(song.Parts) { [Instrument.Drums] = new[] { 120, 240, 360, 480, 530 } };
+                EnterPartSelect(song with { Parts = withPlus }, Phase.Setlist);
+                _partInstrument = Math.Max(0, _partChoices.FindIndex(i => i.Instrument == Instrument.Drums));
+                _partStep = 1;
+                _partDifficulty = 4;
+                break;
             case "part-six" or "part-six-difficulty" when song != null:
                 // A song whose chart has every part: six columns (bass picked, for the difficulty shot).
                 var every = Enum.GetValues<Instrument>().Where(i => i != Instrument.Vocals).ToDictionary(i => i, _ => new[] { 120, 240, 360, 480 });
@@ -125,7 +133,7 @@ public partial class Main
 
                 _phase = Phase.Cue;
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "results" or "drums" or "extras":
+            case "intro" or "playing" or "surge" or "paused" or "results" or "drums" or "drums-pro" or "extras" or "lanes":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_shot == "extras" && _chart != null)
                 {
@@ -146,6 +154,32 @@ public partial class Main
                     _chart.TimeSignatures = new() { new TimeSignature { T = _chart.Beats.FirstOrDefault(), Num = 3, Den = 4 } };
                 }
 
+                if (_shot == "drums-pro" && _chart != null)
+                {
+                    // A pro kit: cymbals, accents, ghosts, a roll, and a fill with Surge ready.
+                    Player1.Part = new Part(Instrument.Drums, Difficulty.Expert);
+                    var drums = FakeDrums(_chart);
+                    foreach (var n in drums)
+                    {
+                        n.Cymbal = n.Lane is 2 or 4 && n.T % 1 < 0.6;
+                        n.Accent = n.Lane == 1 && n.T % 4 < 1;
+                        n.Ghost = n.Lane == 3;
+                    }
+
+                    _chart.Parts[Chart.Key(Instrument.Drums)] = new() { ["expert"] = drums };
+                    _chart.Lanes = new() { ["drums"] = new() { ["expert"] = new() { new LaneMarker { T = 41.5, Len = 1.2, Kind = LaneKind.Single } } } };
+                    _chart.Fills = new() { ["drums"] = new() { ["expert"] = new() { new Phrase { T = 42.4, Len = 0.8 } } } };
+                }
+
+                if (_shot == "lanes" && _chart != null)
+                {
+                    // Guitar: a trill, a solo and the big rock ending.
+                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    _chart.Lanes = new() { ["guitar"] = new() { ["expert"] = new() { new LaneMarker { T = 40.5, Len = 1.5, Kind = LaneKind.Double } } } };
+                    _chart.Solos = new() { ["guitar"] = new() { ["expert"] = new() { new Phrase { T = 39, Len = 3.5 } } } };
+                    _chart.BigRockEndings = new() { ["guitar"] = new() { new Phrase { T = 42.6, Len = 1.6 } } };
+                }
+
                 if (_shot == "drums" && _chart != null)
                 {
                     Player1.Part = new Part(Instrument.Drums, Difficulty.Expert);
@@ -158,6 +192,11 @@ public partial class Main
                 if (_chart != null)
                 {
                     LoadJudge(0);
+                    if (_shot == "drums-pro")
+                    {
+                        _judge.DebugSetSurge(0.6f, active: false); // fills show while Surge is ready
+                    }
+
                     // The Surge shot looks at the first Surge phrase as it comes in.
                     var phrase = _judge.Notes.FirstOrDefault(n => n.SurgePhrase >= 0);
                     var at = _shot == "surge" && phrase != null ? phrase.T - 0.6 : 40;
