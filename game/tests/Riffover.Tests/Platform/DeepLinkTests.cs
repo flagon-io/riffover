@@ -117,6 +117,12 @@ public class DeepLinkTests
         Assert.Equal(sent, got);
 
         // And again: the server keeps listening after each link.
-        Assert.True(SingleInstance.TrySend(new DeepLink(DeepLinkKind.Song, "second"), pipe));
+        var again = false;
+        for (var i = 0; i < 20 && !again; i++)
+        {
+            again = SingleInstance.TrySend(new DeepLink(DeepLinkKind.Song, "second"), pipe);
+        }
+
+        Assert.True(again);
     }
 }

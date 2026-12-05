@@ -85,17 +85,23 @@ public sealed class SourceClientTests
     }
 
     [Fact]
-    public async Task Times_out_after_five_seconds()
+    public void Gives_a_source_five_seconds_by_default()
     {
+        using var client = new SourceClient("t", new FakeHandler(_ => Task.FromResult(FakeHandler.Json(Manifest()))));
+        Assert.Equal(TimeSpan.FromSeconds(5), client.RequestTimeout);
+    }
+
+    [Fact]
+    public async Task Gives_up_on_a_source_that_doesnt_answer_in_time()
+    {
+        // A short timeout keeps this quick and independent of how busy the machine is.
         using var client = new SourceClient("t", new FakeHandler(async (r, token) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(30), token);
             return FakeHandler.Json(Manifest());
-        }));
-        var started = DateTime.UtcNow;
+        })) { RequestTimeout = TimeSpan.FromMilliseconds(200) };
         var ex = await Assert.ThrowsAsync<SourceException>(() => client.ManifestAsync(Src, CancellationToken.None));
-        Assert.Contains("5 seconds", ex.Message);
-        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(7));
+        Assert.Contains("didn't answer within 0.2 seconds", ex.Message);
     }
 
     [Fact]

@@ -31,6 +31,9 @@ public sealed class SingleInstance : IDisposable
     private readonly ConcurrentQueue<DeepLink> _received = new();
     private bool _warned;
 
+    /// <summary>Pipe instances this copy keeps open at once: one listening while another is being answered.</summary>
+    private const int MaxInstances = 4;
+
     private SingleInstance(string pipeName)
     {
         _pipeName = pipeName;
@@ -68,9 +71,54 @@ public sealed class SingleInstance : IDisposable
         {
             try
             {
-                await using var pipe = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                var pipe = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, MaxInstances, PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(_stop.Token);
+                try
+                {
+                    await pipe.WaitForConnectionAsync(_stop.Token);
+                }
+                catch
+                {
+                    await pipe.DisposeAsync();
+                    throw;
+                }
+
+                // Talk to this client on its own; the loop goes straight back to listening.
+                _ = TalkAsync(pipe, log);
+            }
+            catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                // Another copy already listening (it gets the links until it quits; then this one takes
+                // over). Keep going, quietly after the first time.
+                if (!_warned)
+                {
+                    log?.Invoke($"[link] pipe: {ex.Message}");
+                    _warned = true;
+                }
+
+                try
+                {
+                    await Task.Delay(ex is IOException ? 2000 : 250, _stop.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    /// <summary>One client: hello, its link, OK or NO. A client that hangs up or sends junk is just dropped.</summary>
+    private async Task TalkAsync(NamedPipeServerStream pipe, Action<string>? log)
+    {
+        await using (pipe)
+        {
+            try
+            {
                 using var talk = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                 talk.CancelAfter(TimeSpan.FromSeconds(3));
                 await WriteLineAsync(pipe, $"{Hello} {Environment.ProcessId}", talk.Token);
@@ -86,28 +134,9 @@ public sealed class SingleInstance : IDisposable
                     log?.Invoke("[link] ignored an invalid link from another copy");
                 }
             }
-            catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+            catch (Exception)
             {
-                return;
-            }
-            catch (Exception ex)
-            {
-                // A client that hung up or sent junk, or another copy already listening (it gets the links
-                // until it quits; then this one takes over). Keep going, quietly after the first time.
-                if (!_warned)
-                {
-                    log?.Invoke($"[link] pipe: {ex.Message}");
-                    _warned = true;
-                }
-
-                try
-                {
-                    await Task.Delay(ex is IOException ? 2000 : 250, _stop.Token);
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
+                // Hung up, too slow, or junk: nothing to do.
             }
         }
     }

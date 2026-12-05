@@ -33,6 +33,9 @@ public sealed class SourceClient : IDisposable
     private readonly HttpClient _local;
     private readonly string _userAgent;
 
+    /// <summary>How long a request may take before the source counts as not answering.</summary>
+    public TimeSpan RequestTimeout { get; init; } = Timeout;
+
     public SourceClient(string userAgent, HttpMessageHandler? handler = null)
     {
         _userAgent = userAgent;
@@ -97,7 +100,7 @@ public sealed class SourceClient : IDisposable
     public async Task<T> GetAsync<T>(SourceConfig src, string url, int maxBytes, Func<string, T> parse, CancellationToken token)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
-        cts.CancelAfter(Timeout);
+        cts.CancelAfter(RequestTimeout);
         try
         {
             using var response = await SendAsync(src.Local, url, cts.Token);
@@ -111,7 +114,7 @@ public sealed class SourceClient : IDisposable
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            throw new SourceException("it didn't answer within 5 seconds");
+            throw new SourceException($"it didn't answer within {Seconds(RequestTimeout)}");
         }
         catch (HttpRequestException ex)
         {
@@ -260,4 +263,6 @@ public sealed class SourceClient : IDisposable
             _local.Dispose();
         }
     }
+
+    private static string Seconds(TimeSpan t) => t.TotalSeconds >= 1 && t.TotalSeconds % 1 == 0 ? $"{t.TotalSeconds:0} seconds" : $"{t.TotalSeconds:0.##} seconds";
 }
