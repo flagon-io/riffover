@@ -212,6 +212,7 @@ public sealed class Settings
                 var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Json) ?? new Settings();
                 loaded.Sources = SourceList.Sanitize(loaded.Sources);
                 loaded.Graphics = (loaded.Graphics ?? new GraphicsConfig()).Sanitized();
+                loaded.FillMissing();
                 return loaded;
             }
         }
@@ -232,6 +233,22 @@ public sealed class Settings
         }
 
         return new Settings();
+    }
+
+    /// <summary>
+    /// A hand-edited file can say null for a list (or leave nulls in one): put the defaults back, so
+    /// nothing downstream (the guitar bindings above all) meets a null.
+    /// </summary>
+    private void FillMissing()
+    {
+        var defaults = new GuitarBindings();
+        Guitar ??= defaults;
+        Guitar.Frets = Guitar.Frets?.FindAll(b => b != null) is { Count: > 0 } frets ? frets : defaults.Frets;
+        Guitar.Strum = Guitar.Strum?.FindAll(b => b != null) is { Count: > 0 } strum ? strum : defaults.Strum;
+        PlayLatencyByApp ??= new();
+        PartDifficulty ??= new();
+        SongFolders = SongFolders?.FindAll(f => !string.IsNullOrWhiteSpace(f)) ?? new();
+        InstrumentKey ??= Chart.Key(Instrument.Guitar);
     }
 
     public void Save()
