@@ -94,29 +94,94 @@ public static class Synth
         return ToStream(buf);
     }
 
-    /// <summary>Drumstick click for the count-in. Accent is higher and louder.</summary>
-    public static AudioStreamWav Click(bool accent)
+    /// <summary>Drumstick click for the count-in: two sticks knocked together. Accent is a touch higher and louder.</summary>
+    public static AudioStreamWav Click(bool accent) => ToStream(StickClick(accent), stereo: true);
+
+    /// <summary>
+    /// Two hickory sticks knocked together, as interleaved stereo at 44.1 kHz. A short noise strike rings a handful of
+    /// wood modes (a low knock around 600 Hz up to a quick 5 kHz snap), each a damped resonator that dies in a few ms,
+    /// so it's a dry "tock" rather than a beep. Each channel gets its own strike and slightly detuned modes, the right a
+    /// fraction of a millisecond later, for a little width without sounding like two clicks.
+    /// </summary>
+    public static float[] StickClick(bool accent)
     {
-        var rng = new Random(accent ? 1 : 2);
-        var seconds = 0.09f;
-        var n = (int)(seconds * Rate);
-        var buf = new float[n];
-        var freq = accent ? 2600f : 2000f;
+        var n = (int)(0.08f * Rate);
+        var left = StickChannel(accent, seed: accent ? 21 : 31, detune: 1.000f, n);
+        var right = StickChannel(accent, seed: accent ? 22 : 32, detune: 1.013f, n);
+        const int delay = 8; // ~0.18 ms
+        var peak = 1e-6f;
+        for (var i = 0; i < n; i++)
+        {
+            peak = MathF.Max(peak, MathF.Max(MathF.Abs(left[i]), MathF.Abs(i >= delay ? right[i - delay] : 0)));
+        }
+
+        var level = (accent ? 0.85f : 0.62f) / peak;
+        var fade = (int)(0.012f * Rate);
+        var buf = new float[n * 2];
+        for (var i = 0; i < n; i++)
+        {
+            var tail = i > n - fade ? (n - i) / (float)fade : 1f;
+            buf[i * 2] = MathF.Tanh(left[i] * level * 1.1f) * tail;
+            buf[i * 2 + 1] = MathF.Tanh((i >= delay ? right[i - delay] : 0) * level * 1.1f) * tail;
+        }
+
+        return buf;
+    }
+
+    private static float[] StickChannel(bool accent, int seed, float detune, int n)
+    {
+        var rng = new Random(seed);
+        var pitch = (accent ? 1.12f : 1f) * detune;
+        // (Hz, amplitude, decay time constant in seconds): the stick's wood modes, lowest the knock, highest the snap.
+        var modes = new (float F, float A, float Tau)[]
+        {
+            (620f, 0.60f, 0.009f),
+            (1240f, 1.00f, 0.007f),
+            (2130f, 0.70f, 0.0055f),
+            (3350f, 0.42f, 0.004f),
+            (5100f, 0.22f, 0.0025f),
+        };
+        var y1 = new float[modes.Length];
+        var y2 = new float[modes.Length];
+        var c1 = new float[modes.Length];
+        var c2 = new float[modes.Length];
+        for (var m = 0; m < modes.Length; m++)
+        {
+            var r = MathF.Exp(-1f / (modes[m].Tau * Rate));
+            var w = MathF.Tau * modes[m].F * pitch / Rate;
+            c1[m] = 2 * r * MathF.Cos(w);
+            c2[m] = -r * r;
+        }
+
+        var strike = (int)(0.0014f * Rate); // the moment the sticks touch
+        var outBuf = new float[n];
         var hp = 0f;
         var prev = 0f;
         for (var i = 0; i < n; i++)
         {
-            var t = i / (float)Rate;
-            var noise = (float)(rng.NextDouble() * 2 - 1);
-            // Crude one-pole high-pass so the noise is "tick" rather than "hiss".
-            hp = 0.92f * (hp + noise - prev);
-            prev = noise;
-            var body = MathF.Sin(MathF.Tau * freq * t) * MathF.Exp(-t * 70f);
-            var snap = hp * MathF.Exp(-t * 160f);
-            buf[i] = (body * 0.6f + snap * 0.5f) * (accent ? 0.9f : 0.65f);
+            var x = 0f;
+            if (i < strike)
+            {
+                var win = 0.5f - 0.5f * MathF.Cos(MathF.Tau * i / strike);
+                x = (float)(rng.NextDouble() * 2 - 1) * win;
+            }
+
+            var sum = 0f;
+            for (var m = 0; m < modes.Length; m++)
+            {
+                var y = c1[m] * y1[m] + c2[m] * y2[m] + x * modes[m].A;
+                y2[m] = y1[m];
+                y1[m] = y;
+                sum += y * MathF.Sin(MathF.Tau * modes[m].F * pitch / Rate); // even out the resonators' gain
+            }
+
+            // A breath of the strike itself, high-passed, for the contact.
+            hp = 0.85f * (hp + x - prev);
+            prev = x;
+            outBuf[i] = sum + hp * 0.25f;
         }
 
-        return ToStream(buf);
+        return outBuf;
     }
 
     /// <summary>Muted-string clunk for misses and overstrums: short, low, a little detuned.</summary>
@@ -203,7 +268,7 @@ public static class Synth
         return result;
     }
 
-    private static AudioStreamWav ToStream(float[] samples)
+    private static AudioStreamWav ToStream(float[] samples, bool stereo = false)
     {
         var data = new byte[samples.Length * 2];
         for (var i = 0; i < samples.Length; i++)
@@ -218,7 +283,7 @@ public static class Synth
             Data = data,
             Format = AudioStreamWav.FormatEnum.Format16Bits,
             MixRate = Rate,
-            Stereo = false,
+            Stereo = stereo,
         };
     }
 

@@ -229,26 +229,29 @@ public partial class Main
             : "";
     }
 
-    /// <summary>The click track: <see cref="CalLead"/> s of silence, then a short click every beat (the first of each four higher).</summary>
+    /// <summary>The click track: <see cref="CalLead"/> s of silence, then the count-in's drumstick click every beat (the first of each four accented).</summary>
     private static AudioStreamWav ClickTrack()
     {
         const int rate = 44100;
         var total = (int)((CalLead + CalBeats * CalPeriod + 1.0) * rate);
-        var data = new byte[total * 2];
+        var data = new byte[total * 4]; // 16-bit stereo
+        var ticks = new[] { Audio.Synth.StickClick(accent: true), Audio.Synth.StickClick(accent: false) };
         for (var k = 0; k < CalBeats; k++)
         {
             var start = (int)Math.Round((CalLead + k * CalPeriod) * rate);
-            var freq = k % 4 == 0 ? 2000.0 : 1500.0;
-            for (var i = 0; i < rate * 0.03 && start + i < total; i++)
+            var tick = ticks[k % 4 == 0 ? 0 : 1];
+            for (var i = 0; i < tick.Length / 2 && start + i < total; i++)
             {
-                var t = i / (double)rate;
-                var v = Math.Sin(2 * Math.PI * freq * t) * Math.Exp(-t * 140) * 0.8;
-                var s = (short)(v * short.MaxValue);
-                data[(start + i) * 2] = (byte)(s & 0xff);
-                data[(start + i) * 2 + 1] = (byte)((s >> 8) & 0xff);
+                for (var ch = 0; ch < 2; ch++)
+                {
+                    var s = (short)Math.Clamp((int)(tick[i * 2 + ch] * short.MaxValue), short.MinValue, short.MaxValue);
+                    var at = ((start + i) * 2 + ch) * 2;
+                    data[at] = (byte)(s & 0xff);
+                    data[at + 1] = (byte)((s >> 8) & 0xff);
+                }
             }
         }
 
-        return new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = rate, Stereo = false, Data = data };
+        return new AudioStreamWav { Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = rate, Stereo = true, Data = data };
     }
 }
