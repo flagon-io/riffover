@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Riffover.Game.Vocals;
 
 namespace Riffover.Game;
 
@@ -51,6 +52,8 @@ public interface ISeatState
 /// dropped out, and how its last input came in (keyboard tap mode only applies to keys). Every seat is
 /// one of these, player 1's included. A seat played on this PC is fed inputs; a remote seat's judge
 /// only holds its notes for drawing, and its state comes from a feed (<see cref="ISeatFeed"/>).
+/// A seat on vocals is scored by its <see cref="Vocal"/> judge instead (phrases sung, not notes
+/// struck), and everything it reports comes from there.
 /// </summary>
 public sealed class Seat : ISeatState
 {
@@ -73,6 +76,9 @@ public sealed class Seat : ISeatState
 
     public Judge Judge { get; }
 
+    /// <summary>The judge of a vocal part, fed pitch readings from a voice (<see cref="OnVocals"/>).</summary>
+    public VocalJudge Vocal { get; } = new();
+
     public Health Health { get; }
 
     public Part Part
@@ -85,6 +91,8 @@ public sealed class Seat : ISeatState
 
     public bool OnDrums => Part.Instrument == Charts.Instrument.Drums;
 
+    public bool OnVocals => Part.Instrument == Charts.Instrument.Vocals;
+
     /// <summary>Their crowd meter emptied with fail on while others played on: out for this song.</summary>
     public bool Out { get; set; }
 
@@ -93,26 +101,49 @@ public sealed class Seat : ISeatState
 
     public bool LastInputWasGuitar { get; private set; }
 
-    public int Score => Judge.Score;
+    public int Score => OnVocals ? Vocal.Score : Judge.Score;
 
-    public int Streak => Judge.Streak;
+    public int Streak => OnVocals ? Vocal.Streak : Judge.Streak;
 
-    public int Multiplier => Judge.Multiplier;
+    public int MaxStreak => OnVocals ? Vocal.MaxStreak : Judge.MaxStreak;
+
+    public int Multiplier => OnVocals ? Vocal.Multiplier : Judge.Multiplier;
 
     float ISeatState.Health => Health.Value;
 
-    public float SurgeMeter => Judge.SurgeMeter;
+    public float SurgeMeter => OnVocals ? Vocal.SurgeMeter : Judge.SurgeMeter;
 
-    public bool SurgeActive => Judge.SurgeActive;
+    public bool SurgeActive => OnVocals ? Vocal.SurgeActive : Judge.SurgeActive;
 
-    public int AccuracyPct => (int)Math.Round(Judge.Accuracy * 100);
+    public double Accuracy => OnVocals ? Vocal.Accuracy : Judge.Accuracy;
 
-    public int Hits => Judge.Hits;
+    public int AccuracyPct => (int)Math.Round(Accuracy * 100);
 
-    public int Misses => Judge.Misses;
+    public int Hits => OnVocals ? Vocal.Hits : Judge.Hits;
+
+    public int Misses => OnVocals ? Vocal.Misses : Judge.Misses;
+
+    /// <summary>What Hits count toward: the notes there are to play, or the phrases there are to sing.</summary>
+    public int Playable => OnVocals ? Vocal.Playable : Judge.Playable;
+
+    public int Perfects => OnVocals ? Vocal.Perfects : Judge.Perfects;
+
+    /// <summary>How early or late the hits were on average; a voice has no strike line to be early for.</summary>
+    public double? MeanOffsetSec => OnVocals ? null : Judge.MeanOffsetSec;
+
+    /// <summary>Turns Surge on, if there's enough meter. True if it started.</summary>
+    public bool ActivateSurge() => OnVocals ? Vocal.ActivateSurge() : Judge.ActivateSurge();
+
+    /// <summary>How many notes the seat's part has loaded (what <see cref="Mark"/> is indexed by).</summary>
+    public int NoteCount => OnVocals ? Vocal.Notes.Count : Judge.Notes.Count;
 
     public NoteMark Mark(int index)
     {
+        if (OnVocals)
+        {
+            return Vocal.Mark(index);
+        }
+
         var notes = Judge.Notes;
         if (index < 0 || index >= notes.Count)
         {
@@ -165,8 +196,7 @@ public sealed class Seat : ISeatState
     /// <summary>This seat's state to share with other PCs (<see cref="ISeatFeed.Publish"/>).</summary>
     public SeatSnapshot Snapshot(long seq)
     {
-        var notes = Judge.Notes;
-        var marks = new NoteMark[notes.Count];
+        var marks = new NoteMark[NoteCount];
         for (var i = 0; i < marks.Length; i++)
         {
             marks[i] = Mark(i);

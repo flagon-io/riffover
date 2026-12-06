@@ -483,6 +483,16 @@ public partial class Main
                     }
                 }
 
+                if (_shot == "vocals" && _chart != null)
+                {
+                    // Player 1 sings (a made-up line on charts without one); in a band shot the others play.
+                    P1.Part = new Part(Instrument.Vocals, Difficulty.Expert);
+                    if (_chart.LeadVocalPart == null)
+                    {
+                        _chart.Vocals = new() { [Chart.LeadVocals] = FakeVocals(_chart) };
+                    }
+                }
+
                 if (_shot == "recording" && _chart != null && song != null)
                 {
                     // A take underway, guide on: the song's chart coming down, what's been played rising behind the strike line.
@@ -512,24 +522,22 @@ public partial class Main
                     // The Surge shot looks at the first Surge phrase as it comes in.
                     var phrase = P1.Judge.Notes.FirstOrDefault(n => n.SurgePhrase >= 0);
                     var at = _shot == "surge" && phrase != null ? phrase.T - 0.6 : 40;
-                    if (_shot == "vocals")
+                    if (_shot == "vocals" && _chart.LeadVocalPart is { } part)
                     {
-                        // The vocal track mid-line: a virtual singer a little sharp, missing a note here and there.
-                        var part = _chart.LeadVocalPart ?? FakeVocals(_chart);
-                        // Partway into a sung note, so the pitch cursor shows.
+                        // The vocal track mid-line: the virtual singer a little sharp, missing a note here and there,
+                        // into player 1's own judge (as a microphone would be).
                         if (part.Notes.FirstOrDefault(n => n.T >= at && !n.Spoken && n.Len > 0.2) is { } sungNote)
                         {
-                            at = sungNote.T + sungNote.Len * 0.6;
+                            at = sungNote.T + sungNote.Len * 0.6; // partway into a sung note, so the pitch cursor shows
                         }
 
-                        var judge = new Game.Vocals.VocalJudge();
-                        judge.Load(part, Difficulty.Expert);
+                        var judge = P1.Vocal;
                         var singer = new Game.Vocals.VirtualSinger(part, 16000) { OffBy = 0.35, Skip = 0.08 };
                         var tracker = new Game.Vocals.PitchTracker(16000);
                         var from = Math.Max(0, at - 12);
                         tracker.Push(singer.Render(from, at + 0.02), r => judge.Sing(r with { T = r.T + from }));
                         judge.Advance(at);
-                        _shotVocals = (part, judge);
+                        judge.DebugSetSurge(0.5f);
                     }
 
                     _clock.Set(at, Now, running: _shot is not ("paused" or "vocals"));
@@ -559,9 +567,6 @@ public partial class Main
                 break;
         }
     }
-
-    /// <summary>The part and judge the vocals shot draws (the vocal track with no microphone).</summary>
-    private (VocalPart Part, Game.Vocals.VocalJudge Judge)? _shotVocals;
 
     /// <summary>
     /// A sung part on the chart's beat grid, for the vocals shot on charts without one: lines of a beat a syllable from
@@ -766,6 +771,12 @@ public partial class Main
 
             ShowJudgement(P1, "PERFECT", "", Riffover.UI.Brand.AmberHot);
             Banner(P1, "SURGE READY!");
+        }
+
+        if (_shot == "vocals" && _shotFrames == 70)
+        {
+            ShowJudgement(P1, "GREAT", "+300", Riffover.UI.Brand.Green);
+            Banner(P1, "SURGE READY! SING OUT");
         }
 
         if (_shot is "playing" or "drums" && _shotFrames == 84)

@@ -328,6 +328,12 @@ public sealed class HudModel
 
     /// <summary>The vocal track to draw over the stage, or null with no one singing (Hud.Vocals.cs).</summary>
     public Game.Vocals.VocalTrackView? Vocals;
+
+    /// <summary>How many highways are on stage (a singer has none, so it can be fewer than the seats).</summary>
+    public int HighwayCount = 1;
+
+    /// <summary>The singer's meters and feedback, drawn on the vocal track (they have no highway).</summary>
+    public VocalSeatHud? VocalSeat;
     public double SongDuration;
 
     // The highway on screen (see StageScene.HighwayOnScreen), so hit feedback stays off the notes.
@@ -368,6 +374,9 @@ public sealed class HudModel
 public sealed class SeatHud
 {
     public int Seat;
+
+    /// <summary>Which highway is theirs, left to right (-1: none, they sing); slots skip the singer.</summary>
+    public int Lane = -1;
     public string Label = "";
     public int Score, Streak, Multiplier = 1, AccuracyPct;
     public bool SurgeActive;
@@ -382,6 +391,19 @@ public sealed class SeatHud
     public Color JudgeColor = Colors.White;
     public int JudgeSerial, BannerSerial;
     public int StreakMilestone, StreakSerial;
+}
+
+/// <summary>The seat singing: its crowd meter, Surge, and phrase ratings and banners, shown on the vocal track.</summary>
+public sealed class VocalSeatHud
+{
+    public float Health = 0.5f, SurgeMeter;
+    public bool SurgeActive, Out;
+    public string JudgeText = "", JudgeSub = "", BannerText = "";
+    public Color JudgeColor = Colors.White;
+    public int JudgeSerial, BannerSerial;
+
+    /// <summary>The microphone's loudness (dBFS) while it listens; null for the virtual singer.</summary>
+    public double? Listening;
 }
 
 /// <summary>One seat on part select: its step (0 instrument, 1 difficulty, 2 ready), focus, and what its device can play.</summary>

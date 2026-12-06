@@ -299,7 +299,7 @@ public class LobbyTests
     private static PartInputs Drives(int device) => InputDevices.Drives(device, device == Pad2 ? "Drum Kit" : device == Guitar ? "Guitar" : "");
 
     [Fact]
-    public void Alone_a_player_can_pick_any_part_on_any_device_but_vocals_stay_coming_soon()
+    public void Alone_a_player_can_pick_any_part_on_any_device_and_vocals_once_there_is_a_voice()
     {
         foreach (var device in new[] { Keyboard, XboxGuitar, Guitar, Pad2 })
         {
@@ -311,7 +311,10 @@ public class LobbyTests
                 Assert.True(lobby.CanPlay(0, instrument, connected, Drives), $"{instrument} on device {device}");
             }
 
-            Assert.False(lobby.CanPlay(0, Instrument.Vocals, connected, Drives));
+            Assert.False(lobby.CanPlay(0, Instrument.Vocals, connected, Drives)); // no microphone, no virtual singer
+            lobby.VoiceAvailable = true;
+            Assert.True(lobby.CanPlay(0, Instrument.Vocals, connected, Drives));
+            Assert.False(lobby.Suits(0, Instrument.Vocals, connected, Drives)); // a voice isn't the seat's device: never where it starts
         }
     }
 
@@ -345,14 +348,15 @@ public class LobbyTests
     }
 
     [Fact]
-    public void A_microphone_drives_voice_but_vocals_stay_coming_soon()
+    public void A_microphone_seat_can_sing()
     {
         var lobby = new Lobby();
         lobby.Used(XboxGuitar);
         var mic = InputDevices.FirstMicrophone;
         lobby.Join(mic);
         Assert.True(lobby.DrivesFor(1, new[] { XboxGuitar, mic }, d => InputDevices.Drives(d)).CanDrive(PartInput.Voice));
-        Assert.False(lobby.CanPlay(1, Instrument.Vocals, new[] { XboxGuitar, mic }, d => InputDevices.Drives(d))); // not playable yet
+        Assert.True(lobby.CanPlay(1, Instrument.Vocals, new[] { XboxGuitar, mic }, d => InputDevices.Drives(d)));
+        Assert.True(lobby.Suits(1, Instrument.Vocals, new[] { XboxGuitar, mic }, d => InputDevices.Drives(d)));
     }
 
     [Fact]

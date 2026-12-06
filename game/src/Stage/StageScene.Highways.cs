@@ -39,10 +39,15 @@ public partial class StageScene
     /// <summary>Only the highway: another seat's, added under the main stage, sharing its world and camera.</summary>
     public bool HighwayOnly { get; init; }
 
-    /// <summary>How many highways to show (the stage's own first, then <see cref="HighwayAt"/> 1 and up). Ignored by the demo loop.</summary>
+    /// <summary>
+    /// How many highways to show (the stage's own first, then <see cref="HighwayAt"/> 1 and up); 0 for none, when
+    /// everyone on stage sings. Ignored by the demo loop.
+    /// </summary>
     public int Highways { get; set; } = 1;
 
     private int HighwaysOn => Demo || HighwayOnly ? 1 : Math.Clamp(Highways, 1, MaxHighways);
+
+    private bool NoHighway => !Demo && !HighwayOnly && Highways <= 0;
 
     private Node3D _hw = null!;
     private Node3D _into = null!; // where Build* adds nodes: the stage, or the highway while building it
@@ -77,6 +82,7 @@ public partial class StageScene
 
     private void UpdateHighways()
     {
+        _hw.Visible = !NoHighway;
         var count = HighwaysOn;
         for (var i = 0; i < _others.Count; i++)
         {

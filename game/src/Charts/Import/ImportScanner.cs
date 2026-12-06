@@ -49,7 +49,7 @@ public sealed class ImportSummary
         Charter = chart.Provenance?.Author,
         Bpm = chart.Bpm,
         DurationSec = chart.DurationSec,
-        Parts = chart.Instruments.ToDictionary(Chart.Key, chart.NoteCounts),
+        Parts = chart.PartCounts().ToDictionary(kv => Chart.Key(kv.Key), kv => kv.Value),
     };
 }
 
@@ -84,7 +84,7 @@ public sealed record ImportScanResult(int Found, int Skipped, int Converted, int
 public static class ImportScanner
 {
     /// <summary>Bump when what's read into the index changes, so every source is read again on the next scan.</summary>
-    public const int ConverterVersion = 4;
+    public const int ConverterVersion = 5;
 
     public const string IndexFile = "index.json";
     private const int MaxDepth = 16;

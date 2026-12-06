@@ -45,6 +45,7 @@ public partial class Hud
         public Control Hud = null!;
         public VBoxContainer Col = null!;
         public Label Tag = null!, Score = null!, Streak = null!, Accuracy = null!, Judge = null!, JudgeSub = null!, Banner = null!;
+        public Control StreakBox = null!;
         public StreakPop Pop = null!;
         public Drawn RailMult = null!;
         public int RailMultShown = 1;
@@ -286,6 +287,7 @@ public partial class Hud
             var streakBox = HudBox("STREAK", w.Streak, out var style);
             hud.AddChild(streakBox);
             w.Pop = MakeStreakPop(streakBox, style, w.Streak);
+            w.StreakBox = streakBox;
             w.Accuracy = Brand.Text("", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f), HorizontalAlignment.Right);
             Brand.Shadow(w.Accuracy, 6);
             hud.AddChild(w.Accuracy);
@@ -484,6 +486,19 @@ public partial class Hud
         var count = Math.Max(1, seats.Count);
         LayoutSeats(count);
         var p1 = SeatOf(0);
+        _songCol.Visible = count < 3 && !(count == 2 && m.Vocals != null); // with two and a singer, the vocal track has the middle
+
+        // Three or four with a singer: just the scores across the top, so the vocal track fits under them.
+        var compact = count >= 3 && m.Vocals != null;
+        _p1StreakBox.Visible = _accuracy.Visible = !compact;
+        foreach (var sw in _seatW)
+        {
+            if (sw != null)
+            {
+                sw.StreakBox.Visible = sw.Accuracy.Visible = !compact;
+            }
+        }
+
         _scoreTag.Visible = count > 1 && !m.Editing && !m.Recording;
         _scoreTag.Text = p1?.Label ?? "";
 
@@ -602,8 +617,8 @@ public partial class Hud
                 continue;
             }
 
-            var bannerY = Math.Max(s!.HighwayFar.Y - 18 - w.Banner.Size.Y / 2, 64 + w.Banner.Size.Y / 2);
-            var judgeAt = SeatJudgeSpot(w.Judge, s, slot, count, bannerY);
+            var bannerY = Math.Max(s!.HighwayFar.Y - 18 - w.Banner.Size.Y / 2, Math.Max(64, VocalsBottom) + w.Banner.Size.Y / 2);
+            var judgeAt = SeatJudgeSpot(w.Judge, s, LaneOf(s, slot), Lanes(count), bannerY);
             var jt = (float)(_clock - w.JudgeAt);
             var ja = Math.Clamp(1f - (jt - 0.22f) / 0.25f, 0f, 1f);
             var pop = 1.18f - 0.18f * Math.Clamp(jt / 0.07f, 0f, 1f);
@@ -620,7 +635,7 @@ public partial class Hud
             w.Banner.PivotOffset = w.Banner.Size / 2;
             w.Banner.Scale = new Vector2(bs, bs);
             w.Banner.Modulate = new Color(1, 1, 1, ba);
-            w.BannerAnchor ??= SeatBannerCenter(s, slot, count, bannerY); // the camera sways: the banner doesn't follow it
+            w.BannerAnchor ??= SeatBannerCenter(s, LaneOf(s, slot), Lanes(count), bannerY); // the camera sways: the banner doesn't follow it
             w.Banner.Position = w.BannerAnchor.Value - w.Banner.Size / 2;
         }
     }
@@ -648,10 +663,16 @@ public partial class Hud
             }
 
             w.RailMult.Size = w.RailMult.CustomMinimumSize;
-            w.RailMult.Position = RailMultSpot(s, slot, count);
+            w.RailMult.Position = RailMultSpot(s, LaneOf(s, slot), Lanes(count));
             w.RailMult.QueueRedraw();
         }
     }
+
+    /// <summary>A seat's highway slot: its lane when known (a singer takes none), else its place among the seats.</summary>
+    private static int LaneOf(SeatHud s, int slot) => s.Lane >= 0 ? s.Lane : slot;
+
+    /// <summary>How many highways the seats' feedback is spread over.</summary>
+    private int Lanes(int seats) => _m.HighwayCount > 0 ? Math.Min(seats, _m.HighwayCount) : seats;
 
     private static Vector2 RailMultSpot(SeatHud s, int slot, int count)
     {

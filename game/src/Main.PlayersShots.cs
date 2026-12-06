@@ -11,7 +11,7 @@ namespace Riffover;
 /// 2p-results take the shot without the prefix with player 2 (drums, on the keyboard) in, and player 1 on a
 /// guitar; 3p- and 4p- add player 3 (guitar on a second Xbox guitar) and player 4 (guitar on a joypad).
 /// --shot=2p-join is part select alone with player 1 on a guitar: the join hint. Also: 2p-paused (the
-/// DIFFICULTY row) and 2p-results-unranked.
+/// DIFFICULTY row), 2p-results-unranked, and 2p-vocals (player 1 sings, the others play).
 /// </summary>
 public partial class Main
 {
@@ -86,7 +86,7 @@ public partial class Main
                     p.Difficulty = Math.Max(0, PartDifficulties(p).Count - 2);
                     p.Lobby.Ready = p.Step == 2;
                     break;
-                case "playing" when _chart != null:
+                case "playing" or "vocals" when _chart != null:
                     if (p.Judge.Notes.Count == 0)
                     {
                         if (p.Seat.OnDrums)

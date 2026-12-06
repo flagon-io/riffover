@@ -117,6 +117,12 @@ public sealed class VocalJudge
     public int Hits { get; private set; }
     public int Misses { get; private set; }
 
+    /// <summary>Phrases sung Perfect.</summary>
+    public int Perfects { get; private set; }
+
+    /// <summary>Phrases in the part (what Hits and Misses count toward).</summary>
+    public int Playable => _phrases.Count;
+
     public int BaseMultiplier => Math.Min(4, 1 + Streak);
     public int Multiplier => BaseMultiplier * (SurgeActive ? 2 : 1);
 
@@ -191,7 +197,7 @@ public sealed class VocalJudge
         _cursor = _settleCursor = 0;
         _lastReadingT = _lastAdvance = double.NaN;
         _creditTotal = _needTotal = 0;
-        Score = Streak = MaxStreak = Hits = Misses = 0;
+        Score = Streak = MaxStreak = Hits = Misses = Perfects = 0;
         SurgeMeter = 0;
         SurgeActive = false;
         LastReading = null;
@@ -208,6 +214,17 @@ public sealed class VocalJudge
                 Singable = notes.Sum(i => _noteSingable[i]),
             });
         }
+    }
+
+    /// <summary>For screenshots: a Surge meter to show.</summary>
+    public void DebugSetSurge(float meter) => SurgeMeter = meter;
+
+    /// <summary>A difficulty change mid-song: phrases already sung stay as they were; what's left is judged at the new one.</summary>
+    public void SetDifficulty(Difficulty difficulty)
+    {
+        Difficulty = difficulty;
+        Tolerance = ToleranceFor(difficulty);
+        Need = NeedFor(difficulty);
     }
 
     /// <summary>Notes into phrases: the chart's, or (when it has none) runs split at gaps of 1.5 s.</summary>
@@ -451,6 +468,11 @@ public sealed class VocalJudge
         _needTotal += p.Singable * Need;
 
         var kept = fill >= KeepsStreak;
+        if (p.Rating == VocalRating.Perfect)
+        {
+            Perfects++;
+        }
+
         if (kept)
         {
             Hits++;
@@ -470,7 +492,8 @@ public sealed class VocalJudge
 
         if (Health != null)
         {
-            var hit = (int)Math.Round(fill * p.Notes.Count);
+            // A kept phrase cheers the crowd on every note; a lost one loses the crowd for the share short of keeping it.
+            var hit = (int)Math.Round(Math.Min(1, fill / KeepsStreak) * p.Notes.Count);
             for (var i = 0; i < p.Notes.Count; i++)
             {
                 if (i < hit)

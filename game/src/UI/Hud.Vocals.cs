@@ -11,6 +11,9 @@ namespace Riffover.UI;
 /// left to the "now" line, the singer's pitch as a cursor with a short trail, the live meter of the
 /// line being sung at the right, and the lyric line under it with sung syllables lit (the next
 /// line fainter below). It draws <see cref="HudModel.Vocals"/> (<see cref="VocalTrack"/> lays it out).
+/// The singer has no highway, so their crowd meter and Surge run up the strip's left edge, each
+/// phrase's rating pops beside the now line, and their banners show under the lyrics
+/// (<see cref="HudModel.VocalSeat"/>).
 /// </summary>
 public partial class Hud
 {
@@ -19,10 +22,16 @@ public partial class Hud
     private const float VocalHeight = 150;
     private const float VocalNoteThick = 12;
 
+    /// <summary>The strip's left edge carries the singer's crowd meter and Surge: notes and ratings keep clear of it.</summary>
+    private const float VocalMeterRoom = 34;
+
     private Control _vocals = null!;
     private Drawn _vocalStrip = null!;
     private RichTextLabel _vocalLine = null!;
     private Label _vocalNext = null!;
+    private Label _vocalJudge = null!, _vocalJudgeSub = null!, _vocalBanner = null!;
+    private int _vocalJudgeSerial = -1, _vocalBannerSerial = -1;
+    private double _vocalJudgeAt = -10, _vocalBannerAt = -10;
     private readonly List<(double T, float Y, float OnPitch)> _vocalTrail = new();
 
     private static readonly Color VocalHit = new("3ddc84");
@@ -67,6 +76,104 @@ public partial class Hud
         _vocalNext.OffsetRight = -VocalSideMargin;
         _vocalNext.OffsetTop = VocalTop + VocalHeight + 48;
         _vocals.AddChild(_vocalNext);
+
+        _vocalJudge = Brand.Text("", Brand.Display, 26, Colors.White);
+        Brand.Shadow(_vocalJudge, 8);
+        _vocals.AddChild(_vocalJudge);
+        _vocalJudgeSub = Brand.Text("", Brand.MonoTracked, 11, Brand.Dim);
+        _vocals.AddChild(_vocalJudgeSub);
+        _vocalBanner = Brand.Text("", Brand.Display, 40, Brand.AmberHot, HorizontalAlignment.Center);
+        Brand.Shadow(_vocalBanner, 12);
+        _vocals.AddChild(_vocalBanner);
+    }
+
+    /// <summary>The singer's rating pop and banner, placed on the strip each frame (Process: they animate).</summary>
+    private void ProcessVocalFeedback()
+    {
+        if (!_vocals.Visible || _m.VocalSeat is not { } s)
+        {
+            if (_vocalJudge != null)
+            {
+                _vocalJudge.Visible = _vocalJudgeSub.Visible = _vocalBanner.Visible = false;
+            }
+
+            return;
+        }
+
+        if (s.JudgeSerial != _vocalJudgeSerial)
+        {
+            var first = _vocalJudgeSerial < 0;
+            _vocalJudgeSerial = s.JudgeSerial;
+            _vocalJudge.Text = s.JudgeText;
+            _vocalJudgeSub.Text = s.JudgeSub;
+            _vocalJudge.AddThemeColorOverride("font_color", s.JudgeColor);
+            _vocalJudgeAt = first ? -10 : _clock; // nothing to show for what was said before the song
+        }
+
+        if (s.BannerSerial != _vocalBannerSerial)
+        {
+            var first = _vocalBannerSerial < 0;
+            _vocalBannerSerial = s.BannerSerial;
+            _vocalBanner.Text = s.BannerText;
+            _vocalBannerAt = first ? -10 : _clock;
+        }
+
+        var strip = _vocalStrip.GetRect();
+        var nowX = strip.Position.X + (float)((_m.Vocals?.NowX ?? 0.2) * strip.Size.X);
+
+        // The rating: left of the now line where it fits (it's sung and gone there), else just right of it.
+        var jt = (float)(_clock - _vocalJudgeAt);
+        var ja = Math.Clamp(1f - (jt - 0.5f) / 0.3f, 0f, 1f);
+        var pop = 1.15f - 0.15f * Math.Clamp(jt / 0.08f, 0f, 1f);
+        var size = _vocalJudge.GetMinimumSize();
+        var x = nowX - 14 - size.X >= strip.Position.X + VocalMeterRoom ? nowX - 14 - size.X : nowX + 14;
+        _vocalJudge.Visible = _vocalJudgeSub.Visible = ja > 0;
+        _vocalJudge.PivotOffset = size / 2;
+        _vocalJudge.Scale = new Vector2(pop, pop);
+        _vocalJudge.Modulate = _vocalJudgeSub.Modulate = new Color(1, 1, 1, ja);
+        _vocalJudge.Position = new Vector2(x, strip.Position.Y + 10 - jt * 10f);
+        _vocalJudgeSub.Position = new Vector2(x + 2, _vocalJudge.Position.Y + size.Y - 4);
+
+        // The banner: under the lyrics, in the middle; in a band that's the highways' far end, so on the strip instead.
+        var bt = (float)(_clock - _vocalBannerAt);
+        var ba = Math.Clamp(Math.Min(bt / 0.12f, 1f - (bt - 1.4f) / 0.4f), 0f, 1f);
+        var bs = 0.85f + 0.15f * Math.Clamp(bt / 0.15f, 0f, 1f);
+        var bsize = _vocalBanner.GetMinimumSize();
+        _vocalBanner.Visible = ba > 0 && _vocalBanner.Text.Length > 0;
+        _vocalBanner.PivotOffset = bsize / 2;
+        _vocalBanner.Scale = new Vector2(bs, bs);
+        _vocalBanner.Modulate = new Color(1, 1, 1, ba);
+        var inStrip = _m.Seats.Count > 1;
+        if (inStrip)
+        {
+            _vocalBanner.Scale *= BannerScale(_m.Seats.Count);
+        }
+
+        _vocalBanner.Position = inStrip
+            ? strip.GetCenter() - bsize / 2
+            : new Vector2(strip.GetCenter().X - bsize.X / 2, strip.End.Y + 92);
+    }
+
+    /// <summary>With three or four on stage the seats' numbers run across the top: the strip goes under them, a little shorter.</summary>
+    private const float VocalBandTop = 112, VocalBandHeight = 120;
+
+    /// <summary>Where the vocal track and its lyrics end on screen (0 without one): banners keep below it.</summary>
+    private float VocalsBottom => _vocals.Visible ? _vocalPlacedTop + (_vocalStrip.OffsetBottom - _vocalStrip.OffsetTop) + 84 : 0;
+
+    private float _vocalPlacedTop = VocalTop;
+
+    private void PlaceVocals(float top, float height)
+    {
+        if (Math.Abs(top - _vocalPlacedTop) < 0.5f && Math.Abs(_vocalStrip.OffsetBottom - (top + height)) < 0.5f)
+        {
+            return;
+        }
+
+        _vocalPlacedTop = top;
+        _vocalStrip.OffsetTop = top;
+        _vocalStrip.OffsetBottom = top + height;
+        _vocalLine.OffsetTop = top + height + 8;
+        _vocalNext.OffsetTop = top + height + 48;
     }
 
     private void ApplyVocals()
@@ -121,6 +228,7 @@ public partial class Hud
         _vocalLine.AddThemeFontSizeOverride("normal_font_size", size);
         _vocalLine.Text = "[center]" + sb.ToString().TrimEnd() + "[/center]";
         _vocalNext.Text = v.NextLine;
+        PlaceVocals(_m.Seats.Count >= 3 ? VocalBandTop : VocalTop, _m.Seats.Count >= 3 ? VocalBandHeight : VocalHeight);
         _vocalStrip.QueueRedraw();
     }
 
@@ -155,9 +263,10 @@ public partial class Hud
         }
 
         var nowX = X(v.NowX);
+        var left = _m.VocalSeat != null ? VocalMeterRoom : 0; // past notes slide under the meters
         foreach (var n in v.Notes)
         {
-            var x0 = Math.Max(0, X(n.X0));
+            var x0 = Math.Max(left, X(n.X0));
             var x1 = Math.Min(w, X(n.X1));
             if (x1 <= x0)
             {
@@ -215,6 +324,23 @@ public partial class Hud
             var c = PitchColor((float)(v.CursorOnPitch ?? 0.5));
             d.DrawCircle(new Vector2(nowX, Y(cy)), 11, new Color(c, 0.25f));
             d.DrawCircle(new Vector2(nowX, Y(cy)), 7, c);
+        }
+
+        // The singer's crowd meter and Surge, up the left edge (they have no highway rails).
+        if (_m.VocalSeat is { } seat)
+        {
+            var crowd = new Rect2(8, 8, 6, h - 16);
+            d.DrawRect(crowd, new Color(1, 1, 1, 0.1f));
+            var hv = Math.Clamp(seat.Health, 0, 1);
+            var hc = seat.Out ? Brand.Faint : hv < 0.33f ? Brand.Danger : hv < 0.66f ? Brand.Amber : Brand.Green;
+            d.DrawRect(new Rect2(crowd.Position.X, crowd.End.Y - hv * crowd.Size.Y, crowd.Size.X, hv * crowd.Size.Y), hc);
+
+            var surge = new Rect2(20, 8, 6, h - 16);
+            d.DrawRect(surge, new Color(1, 1, 1, 0.1f));
+            var sv = Math.Clamp(seat.SurgeMeter, 0, 1);
+            var sc = seat.SurgeActive || sv >= 0.5f ? SurgeBlue : new Color(SurgeBlue, 0.55f);
+            d.DrawRect(new Rect2(surge.Position.X, surge.End.Y - sv * surge.Size.Y, surge.Size.X, sv * surge.Size.Y), sc);
+            d.DrawLine(new Vector2(surge.Position.X - 2, surge.GetCenter().Y), new Vector2(surge.End.X + 2, surge.GetCenter().Y), new Color(1, 1, 1, 0.35f), 1);
         }
 
         // The line's live meter: a bar up the right edge.

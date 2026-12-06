@@ -1017,7 +1017,7 @@ public partial class Main : Node
 
         // Never start a part the chart doesn't have (an older chart, or a part added since):
         // that would be an empty highway and a zero score saved over nothing. Pick again instead.
-        if (!chart.Has(MyPart.Instrument))
+        if (!chart.CanPlay(MyPart.Instrument))
         {
             var info = Instruments.Info(MyPart.Instrument);
             var (title, why) = Instruments.Explain(Instruments.StateOf(song, MyPart.Instrument) is var st && st == PartState.Ready ? PartState.NotInChart : st, info);
@@ -1250,7 +1250,7 @@ public partial class Main : Node
             _notPlayingSincePlay = -1;
             foreach (var p in LocalOnStage)
             {
-                if (!p.Seat.Out)
+                if (!p.Seat.Out && !Sings(p))
                 {
                     p.Judge.Update(songTime, delta, HeldNow(p));
                 }
@@ -1261,6 +1261,8 @@ public partial class Main : Node
             _notPlayingSincePlay = now;
         }
 
+        TickVocals(now, songTime, snap.State == PlaybackState.Playing); // Main.Vocals.cs
+
         if (_failPending)
         {
             _failPending = false;
@@ -1269,10 +1271,11 @@ public partial class Main : Node
         }
 
         var notes = OnStage.SelectMany(p => p.Judge.Notes).ToList();
-        var lastNoteEnd = notes.Select(n => n.End).DefaultIfEmpty(0).Max();
+        var sungEnd = OnStage.Where(Sings).SelectMany(p => p.Vocal.Notes).Select(n => n.T + n.Len).DefaultIfEmpty(0).Max();
+        var lastNoteEnd = Math.Max(sungEnd, notes.Select(n => n.End).DefaultIfEmpty(0).Max());
         var songOver = snap.State == PlaybackState.Stopped
             || (snap.DurationSec > 0 && songTime >= snap.DurationSec - 0.3)
-            || (notes.Count > 0 && songTime > lastNoteEnd + 4 && songTime > snap.DurationSec - 5);
+            || (lastNoteEnd > 0 && songTime > lastNoteEnd + 4 && songTime > snap.DurationSec - 5);
         if (songOver)
         {
             ShowResults(abandoned: false);
@@ -1374,7 +1377,7 @@ public partial class Main : Node
 
         var bandAbandoned = abandoned;
         var a = AccountPlay;
-        var judge = a.Judge;
+        var judge = a.Seat; // a judge's numbers, or a singer's
         var part = a.Part;
         if (a.Seat.Out)
         {

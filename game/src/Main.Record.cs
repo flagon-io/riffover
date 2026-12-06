@@ -148,7 +148,8 @@ public partial class Main
         var rec = _rec!;
         rec.Reviewing = false;
         rec.Live = null;
-        P1.Part = MyPart with { Difficulty = Difficulty.Expert }; // not remembered: the player's own pick comes back after
+        // Not remembered: the player's own pick comes back after. RECORD taps notes, so a singer records guitar.
+        P1.Part = MyPart with { Instrument = MyPart.Instrument == Instrument.Vocals ? Instrument.Guitar : MyPart.Instrument, Difficulty = Difficulty.Expert };
         if (SongByKey(rec.Key) is { } song)
         {
             StartSong(song); // its own audio, or the music app (cued there when it's on another song)

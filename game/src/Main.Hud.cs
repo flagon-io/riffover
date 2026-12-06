@@ -23,7 +23,7 @@ public partial class Main
         TickPlayers();
         var live = _phase is Phase.Intro or Phase.Playing or Phase.Paused or Phase.Editor;
         _stage.Demo = !live;
-        _stage.PlayView = live;
+        _stage.PlayView = live && !(_chart != null && OnStage.All(Sings)); // everyone singing: no highway, so the camera takes in the band
         _stage.Drums = OnDrums;
         _controls.DrumMode = live && KeyboardOnDrums; // keys become kick and pads (for whichever seat has the keyboard)
         if (!live)
@@ -160,13 +160,13 @@ public partial class Main
         m.Recording = _rec is { Reviewing: false };
         m.RecordNotes = _rec?.Live?.Count ?? 0;
         m.RecordTake = (_rec?.Takes.Count ?? 0) + 1;
-        var p1 = P1.Judge;
+        var p1 = P1.Seat;
         m.Score = p1.Score;
         m.Streak = p1.Streak;
         m.Multiplier = p1.Multiplier;
         m.SurgeMeter = p1.SurgeMeter;
         m.SurgeActive = p1.SurgeActive;
-        m.AccuracyPct = (int)Math.Round(p1.Accuracy * 100);
+        m.AccuracyPct = p1.AccuracyPct;
         m.Health = P1.Health.Value;
         m.StreakMilestone = P1.StreakMilestone;
         m.StreakSerial = P1.StreakSerial;
@@ -174,14 +174,17 @@ public partial class Main
         m.SongTime = Math.Max(0, SongTimeAt(now));
         m.SongDuration = _songSnap.DurationSec;
         m.SongProgress = _songSnap.DurationSec > 0 ? m.SongTime / _songSnap.DurationSec : 0;
-        m.Vocals = _shotVocals is { } sung ? Game.Vocals.VocalTrack.At(sung.Part, m.SongTime, sung.Judge) : null;
-        m.HighwayKnown = _stage.HighwayOnScreen(out m.StrikeLeft, out m.StrikeRight, out m.HighwayFar);
-        m.RailsKnown = _stage.RailCapsOnScreen(out m.RailCapLeft, out m.RailCapRight);
-        m.JudgeText = P1.JudgeText;
-        m.JudgeSub = P1.JudgeSub;
+        BuildVocalHud(m);
+        m.HighwayCount = _stage.Highways;
+        // A singer has no highway: their feedback goes on the vocal track (Hud.Vocals), not beside a strike line.
+        var p1Sings = Sings(P1) && _chart != null;
+        m.HighwayKnown = !p1Sings && _stage.HighwayOnScreen(out m.StrikeLeft, out m.StrikeRight, out m.HighwayFar);
+        m.RailsKnown = !p1Sings && _stage.RailCapsOnScreen(out m.RailCapLeft, out m.RailCapRight);
+        m.JudgeText = p1Sings ? "" : P1.JudgeText;
+        m.JudgeSub = p1Sings ? "" : P1.JudgeSub;
         m.JudgeColor = P1.JudgeColor;
         m.JudgeSerial = P1.JudgeSerial;
-        m.BannerText = P1.BannerText;
+        m.BannerText = p1Sings ? "" : P1.BannerText;
         m.BannerSerial = P1.BannerSerial;
         m.Results = _results;
         BuildPlaySeats(m);
@@ -225,6 +228,10 @@ public partial class Main
                     : _controls.TapMode
                         ? "RECORDING · tap A S D F G, Enter for an open note · Esc stop or start over"
                         : "RECORDING · hold A S D F G + strum Enter/Space/↑/↓ · Esc stop or start over",
+            Phase.Playing or Phase.Intro when Sings(P1) => _settings.VoiceInput == "virtual"
+                ? "The virtual singer sings the line · Shift Surge · Esc pause"
+                : guitar ? "Sing the lit words · sing out between lines, or tilt up or Select, for Surge · Start pause"
+                : "Sing the lit words · sing out between lines or press Shift for Surge · Esc pause",
             Phase.Playing or Phase.Intro when OnDrums => "Pads D F J K · kick Space · Shift Surge · Esc pause",
             Phase.Playing or Phase.Intro => guitar
                 ? "Hit the glowing phrases to charge Surge · tilt up or Select to unleash it · whammy sustains for more"

@@ -139,7 +139,15 @@ public partial class Main
             if (!SeatCanPlay(p, info.Instrument))
             {
                 _crowd.MenuBack();
-                Toast($"{who}{info.Name} needs a microphone", "Pick another part.");
+                if (SingerPicked(p) is { } singer)
+                {
+                    Toast($"{who}{singer.Label.ToLowerInvariant()} is singing", "One voice on this PC: one singer a song. Pick another part.");
+                }
+                else
+                {
+                    Toast($"{who}{info.Name} needs a microphone", "Plug one in, or pick the virtual singer in Settings → Microphone.");
+                }
+
                 return;
             }
 
@@ -303,6 +311,11 @@ public partial class Main
     /// <summary>Three or four seats: everyone picks in a panel, player 1 included (the columns don't fit beside three panels).</summary>
     private bool _hudPartPanels => _lobby.Multiplayer && _rec == null && _edit == null && _lobby.Count >= 3;
 
+    /// <summary>A part's line on its card: vocals say what they're sung with.</summary>
+    private string BlurbOf(InstrumentInfo info) => info.Instrument != Instrument.Vocals ? info.Blurb
+        : _settings.VoiceInput == "virtual" ? "The virtual singer sings the lead line for you (Settings → Microphone)."
+        : "Sing the lead line on your microphone, scored on pitch. Microphones are untested so far.";
+
     private void BuildPart(HudModel m)
     {
         var song = _partSong;
@@ -320,7 +333,7 @@ public partial class Main
             var line = state != PartState.Ready ? ""
                 : best == null ? "NOT PLAYED YET"
                 : $"BEST {best.Value.Best.Score:N0} · {best.Value.Best.AccuracyPct}% ON {Chart.DisplayName(best.Value.Difficulty).ToUpperInvariant()}";
-            return new PartCard(info.Name, info.Blurb, state == PartState.Ready, why, line, ribbon, state == PartState.ComingSoon, Chart.Key(info.Instrument));
+            return new PartCard(info.Name, BlurbOf(info), state == PartState.Ready, why, line, ribbon, state == PartState.ComingSoon, Chart.Key(info.Instrument));
         }).ToList();
 
         var instrument = _partChoices[Math.Clamp(P1.Instrument, 0, _partChoices.Count - 1)].Instrument;

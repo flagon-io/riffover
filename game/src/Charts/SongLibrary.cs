@@ -133,7 +133,7 @@ public static partial class SongLibrary
             dir,
             IsOld(chart),
             chart.Provenance,
-            chart.Instruments.ToDictionary(i => i, chart.NoteCounts));
+            chart.PartCounts());
     }
 
     private static SongEntry Imported(string source, ImportRecord record, ImportSummary s)

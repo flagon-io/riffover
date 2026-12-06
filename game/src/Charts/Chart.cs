@@ -524,13 +524,22 @@ public sealed class Chart
     /// <summary>Notes per difficulty (indexed by <see cref="Difficulty"/>), 0 for a difficulty the part doesn't have.</summary>
     public int[] NoteCounts(Instrument instrument)
     {
+        if (instrument == Instrument.Vocals)
+        {
+            // One line for every difficulty (what changes is how close to the note counts): Easy to Expert.
+            var sung = LeadVocalPart?.Notes.Count ?? 0;
+            return Enum.GetValues<Difficulty>().Select(d => d == Difficulty.ExpertPlus ? 0 : sung).ToArray();
+        }
+
         var byDifficulty = Parts.GetValueOrDefault(Key(instrument));
         return Enum.GetValues<Difficulty>().Select(d => byDifficulty?.GetValueOrDefault(Key(d))?.Count ?? 0).ToArray();
     }
 
     /// <summary>The difficulties a part has notes for, easiest first. Exactly those: none filled in.</summary>
     public List<Difficulty> Difficulties(Instrument instrument) =>
-        Parts.TryGetValue(Key(instrument), out var byDifficulty)
+        instrument == Instrument.Vocals
+            ? LeadVocalPart == null ? new List<Difficulty>() : new List<Difficulty> { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert }
+            : Parts.TryGetValue(Key(instrument), out var byDifficulty)
             ? Enum.GetValues<Difficulty>().Where(d => byDifficulty.TryGetValue(Key(d), out var n) && n.Count > 0).ToList()
             : new List<Difficulty>();
 
@@ -538,8 +547,26 @@ public sealed class Chart
     public bool Has(Instrument instrument) =>
         Parts.TryGetValue(Key(instrument), out var byDifficulty) && byDifficulty.Values.Any(v => v.Count > 0);
 
+    /// <summary>Whether a player can play this part of the chart: notes for an instrument, a lead vocal line for vocals.</summary>
+    public bool CanPlay(Instrument instrument) => instrument == Instrument.Vocals ? LeadVocalPart != null : Has(instrument);
+
     /// <summary>The instruments this chart can be played on.</summary>
     public IEnumerable<Instrument> Instruments => Enum.GetValues<Instrument>().Where(Has);
+
+    /// <summary>
+    /// The parts a player can pick, with notes per difficulty (<see cref="NoteCounts"/>): every instrument with
+    /// notes, and vocals when the chart has a lead vocal line. What the setlist and part select know a song by.
+    /// </summary>
+    public Dictionary<Instrument, int[]> PartCounts()
+    {
+        var parts = Instruments.Where(i => i != Instrument.Vocals).ToDictionary(i => i, NoteCounts);
+        if (LeadVocalPart != null)
+        {
+            parts[Instrument.Vocals] = NoteCounts(Instrument.Vocals);
+        }
+
+        return parts;
+    }
 
     public List<Note> NotesFor(Instrument instrument, Difficulty difficulty)
     {

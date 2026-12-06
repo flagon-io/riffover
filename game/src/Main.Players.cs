@@ -38,6 +38,8 @@ public partial class Main
 
         public Judge Judge => Seat.Judge;
 
+        public Game.Vocals.VocalJudge Vocal => Seat.Vocal;
+
         public Health Health => Seat.Health;
 
         public Part Part
@@ -192,6 +194,7 @@ public partial class Main
                 _crowd.Groan();
             }
         };
+        WireVocals(p); // Main.Vocals.cs
     }
 
     /// <summary>Each frame: back on the main menu, guests go home; with remote seats, this PC's seats are shared.</summary>
@@ -243,7 +246,11 @@ public partial class Main
     /// <summary>A drum kit: only pads (MIDI kits, and controllers that say they're drums).</summary>
     private bool IsDrumDevice(int device) => device != InputDevices.Keyboard && DeviceDrives(device) == PartInputs.Pads;
 
-    private bool SeatCanPlay(SeatPlay p, Instrument instrument) => _lobby.CanPlay(p.Index, instrument, ConnectedDevices(), DeviceDrives);
+    private bool SeatCanPlay(SeatPlay p, Instrument instrument)
+    {
+        _lobby.VoiceAvailable = VoiceAvailable;
+        return _lobby.CanPlay(p.Index, instrument, ConnectedDevices(), DeviceDrives) && (instrument != Instrument.Vocals || SingerPicked(p) == null);
+    }
 
     /// <summary>Whether a part suits the seat's device, for where part select starts it (never a lock).</summary>
     private bool SeatSuits(SeatPlay p, Instrument instrument) => _lobby.Suits(p.Index, instrument, ConnectedDevices(), DeviceDrives);
@@ -489,6 +496,23 @@ public partial class Main
         }
 
         var (instrument, difficulty) = (p.Part.Instrument, p.Part.Difficulty);
+        if (instrument == Instrument.Vocals)
+        {
+            if (carry != null)
+            {
+                p.Vocal.SetDifficulty(difficulty); // sung phrases stay settled; what's to come is judged at the new one
+                p.Health.UseDifficulty(difficulty);
+                return;
+            }
+
+            LoadVocalSeat(p, chart);
+            p.Seat.Begin();
+            p.Health.Reset(difficulty);
+            p.PendingDifficulty = null;
+            GD.Print($"[players] player {p.Index + 1} sings {p.Part}: {p.Vocal.Notes.Count} notes in {p.Vocal.Playable} phrases");
+            return;
+        }
+
         var drums = instrument == Instrument.Drums;
         var judge = p.Judge;
         judge.SetLeniency(_settings.Leniency, difficulty, drums);
@@ -650,7 +674,7 @@ public partial class Main
             _replayRec?.Surge(SongTimeAt(Now));
         }
 
-        if (p.Judge.ActivateSurge())
+        if (p.Seat.ActivateSurge())
         {
             GD.Print($"[surge] {(Multi ? $"player {p.Index + 1} " : "")}on at {SongTimeAt(Now):0.00}s");
         }
@@ -703,20 +727,25 @@ public partial class Main
                 p.TiltUp = false;
             }
 
-            TickAutoSurge(p.Index, p.Judge); // Main.AutoSurge.cs
+            if (!p.Seat.OnVocals)
+            {
+                TickAutoSurge(p.Index, p.Judge); // Main.AutoSurge.cs (a singer's goes on between phrases: TickVocals)
+            }
         }
     }
 
     /// <summary>The highways on stage, each frame of a song: one per seat, left to right.</summary>
     private void DriveHighways(double t)
     {
-        var seats = OnStage;
-        _stage.Highways = Multi ? seats.Count : 1;
+        // A singer has no highway (the vocal track is theirs): the others share the runway.
+        var band = OnStage;
+        var seats = band.Where(p => !Sings(p)).ToList();
+        _stage.Highways = Multi ? seats.Count : seats.Count == 0 ? 0 : 1;
         var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
         var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;
 
         // The crowd and band follow the band: the crowd meter most, then the streak, multiplier and Surge (the best of them).
-        _stage.CrowdPerf = seats.Max(p => CrowdPerfOf(StateOf(p)));
+        _stage.CrowdPerf = band.Max(p => CrowdPerfOf(StateOf(p)));
         for (var slot = 0; slot < seats.Count; slot++)
         {
             var p = seats[slot];
@@ -814,12 +843,15 @@ public partial class Main
             return;
         }
 
+        var lane = 0;
         foreach (var p in OnStage)
         {
             var s = StateOf(p);
+            var sings = Sings(p); // their feedback is on the vocal track
             var hud = new SeatHud
             {
                 Seat = p.Index,
+                Lane = sings ? -1 : lane++,
                 Label = s.Out ? $"{p.Label}  ·  FAILED" : $"{p.Label}  ·  {PartLabel(p.Part)}",
                 Score = s.Score,
                 Streak = s.Streak,
@@ -827,17 +859,17 @@ public partial class Main
                 SurgeActive = s.SurgeActive,
                 AccuracyPct = s.AccuracyPct,
                 Out = s.Out,
-                JudgeText = p.JudgeText,
-                JudgeSub = p.JudgeSub,
+                JudgeText = sings ? "" : p.JudgeText,
+                JudgeSub = sings ? "" : p.JudgeSub,
                 JudgeColor = p.JudgeColor,
                 JudgeSerial = p.JudgeSerial,
-                BannerText = p.BannerText,
+                BannerText = sings ? "" : p.BannerText,
                 BannerSerial = p.BannerSerial,
                 StreakMilestone = p.StreakMilestone,
                 StreakSerial = p.StreakSerial,
             };
-            hud.HighwayKnown = p.Highway.HighwayOnScreen(out hud.StrikeLeft, out hud.StrikeRight, out hud.HighwayFar);
-            hud.RailsKnown = p.Highway.RailCapsOnScreen(out hud.RailCapLeft, out hud.RailCapRight);
+            hud.HighwayKnown = !sings && p.Highway.HighwayOnScreen(out hud.StrikeLeft, out hud.StrikeRight, out hud.HighwayFar);
+            hud.RailsKnown = !sings && p.Highway.RailCapsOnScreen(out hud.RailCapLeft, out hud.RailCapRight);
             m.Seats.Add(hud);
         }
     }
@@ -848,7 +880,7 @@ public partial class Main
     private void ShowGuestResults(SeatPlay p, bool abandoned)
     {
         var s = StateOf(p);
-        var judge = p.Judge;
+        var judge = p.Seat; // a judge's numbers, or a singer's
         var pct = s.AccuracyPct;
         var total = p.Remote ? s.Hits + s.Misses : judge.Playable;
         if (p.Remote)

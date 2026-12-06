@@ -33,8 +33,8 @@ namespace Riffover.Charts;
 ///
 /// - Sung parts: <c>PART VOCALS</c> (lead) and <c>HARM1</c>-<c>HARM3</c> (harmonies): notes 36-84
 ///   (pitch) with the lyric on each note's start tick, 105 / 106 phrases, 116 star power, 96 / 97
-///   percussion (shown / sound only). Read whatever else the file has: a chart with only vocals
-///   isn't playable yet.
+///   percussion (shown / sound only). Vocals are sung alongside the band: a chart needs an
+///   instrument part as well, and one with only vocals is refused.
 ///
 /// Other tracks (venue, beat, pro guitar, the 6-fret tracks, vocal range and lyric shifts…)
 /// aren't read: songs folders are read in place and never rewritten, so they stay in the file.
@@ -302,7 +302,7 @@ public static class MidiChart
 
         if (chart.Parts.Count == 0)
         {
-            throw new InvalidDataException(hasParts ? "the MIDI file has no part Riffover can play" : "the MIDI file has no guitar notes");
+            throw new InvalidDataException(hasParts ? "the MIDI file has no instrument part Riffover can play (vocals alone aren't a song yet)" : "the MIDI file has no guitar notes");
         }
 
         return chart;

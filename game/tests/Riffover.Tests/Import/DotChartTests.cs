@@ -87,7 +87,7 @@ public class DotChartTests
     {
         var vocalsOnly = Fixtures.Midi(480, new[] { (0L, 500_000) }, ("PART VOCALS", new (long, long, int)[] { (0, 100, 96) }));
         var ex = Assert.Throws<InvalidDataException>(() => MidiChart.Read(vocalsOnly, "t", "a", 0));
-        Assert.Contains("no part Riffover can play", ex.Message);
+        Assert.Contains("no instrument part Riffover can play", ex.Message);
     }
 
     [Fact]

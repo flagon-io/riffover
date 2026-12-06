@@ -104,8 +104,12 @@ public class VocalsTests
         Assert.Equal(new[] { (0.0, 1.0) }, lead.Surge.Select(p => (p.T, p.Len)));
         Assert.Equal(new[] { 1.25 }, lead.Percussion);
         Assert.Equal(new[] { Math.Round(1300 / 960.0, 4) }, lead.HiddenPercussion);
-        // Vocals aren't a lane part: guitar is still the only playable instrument.
+        // Vocals aren't a lane part, but they're a part to pick: the setlist knows the song by both.
         Assert.Equal(new[] { Instrument.Guitar }, chart.Instruments);
+        Assert.Equal(new[] { Instrument.Guitar, Instrument.Vocals }, chart.PartCounts().Keys.OrderBy(i => i));
+        Assert.True(chart.CanPlay(Instrument.Vocals));
+        Assert.Equal(new[] { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert }, chart.Difficulties(Instrument.Vocals));
+        Assert.Equal(new[] { 5, 5, 5, 5, 0 }, chart.NoteCounts(Instrument.Vocals));
     }
 
     [Fact]
@@ -145,6 +149,9 @@ public class VocalsTests
         Assert.Null(chart.Vocals);
         Assert.Null(chart.LeadVocalPart);
         Assert.Empty(chart.Harmonies);
+        Assert.False(chart.CanPlay(Instrument.Vocals));
+        Assert.Empty(chart.Difficulties(Instrument.Vocals));
+        Assert.DoesNotContain(Instrument.Vocals, chart.PartCounts().Keys);
     }
 
     [Fact]
@@ -201,10 +208,10 @@ public class VocalsTests
     }
 
     [Fact]
-    public void A_file_with_only_vocals_is_not_playable_yet()
+    public void A_file_with_only_vocals_is_refused()
     {
         var ex = Assert.Throws<InvalidDataException>(() => Read(Midi(Lead)));
-        Assert.Contains("no part Riffover can play", ex.Message);
+        Assert.Contains("no instrument part Riffover can play", ex.Message);
     }
 
     private static byte[] ExportedMid(Chart chart) => ChartExporter.NotesMid(chart);

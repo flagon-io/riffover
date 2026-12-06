@@ -34,6 +34,7 @@ public partial class Hud
     /// <summary>Score, streak and accuracy, and the multiplier beside the highway: on screen while playing, paused and counting in.</summary>
     private Control _scoreHud = null!;
     private Label _scoreLabel = null!, _streakLabel = null!;
+    private Control _p1StreakBox = null!;
     private Label _playTitle = null!, _playArtist = null!, _score = null!, _streak = null!, _accuracy = null!, _songTime = null!;
     private Drawn _progress = null!;
     private Label _judge = null!, _judgeSub = null!, _banner = null!;
@@ -343,6 +344,7 @@ public partial class Hud
         streakBox.AddChild(streakRow);
         hud.AddChild(streakBox);
         _p1Pop = MakeStreakPop(streakBox, streakStyle, _streak); // pops on a streak milestone (no banner for it)
+        _p1StreakBox = streakBox;
         _accuracy = Brand.Text("", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f), HorizontalAlignment.Right);
         Brand.Shadow(_accuracy, 6);
         hud.AddChild(_accuracy);
@@ -428,6 +430,7 @@ public partial class Hud
         // Toward the middle: left of player 1's box alone (top-right), right of it with two, under it in a band.
         ProcessStreakPop(_p1Pop, _m.StreakMilestone, _m.StreakSerial, tagLeft: _m.Seats.Count < 2, under: _m.Seats.Count >= 3 ? _accuracy : null);
         ProcessPlaySeats();
+        ProcessVocalFeedback();
     }
 
     /// <summary>
@@ -445,13 +448,14 @@ public partial class Hud
             return (new Vector2(area.X / 2 + 140, area.Y / 2 + 40), new Vector2(area.X / 2, area.Y / 2 - 150));
         }
 
-        var bannerY = Math.Max(_m.HighwayFar.Y - 18 - _banner.Size.Y / 2, 64 + _banner.Size.Y / 2);
+        var bannerY = Math.Max(_m.HighwayFar.Y - 18 - _banner.Size.Y / 2, Math.Max(64, VocalsBottom) + _banner.Size.Y / 2);
         var banner = new Vector2(_m.HighwayFar.X, bannerY);
         if (_m.Seats.Count > 1 && _m.Seats[0] is { } p1)
         {
             // The far ends meet in the middle: each seat's banners go over their own side instead.
             var count = _m.Seats.Count;
-            return (SeatJudgeSpot(_judge, p1, 0, count, bannerY), SeatBannerCenter(p1, 0, count, bannerY));
+            var (lane, lanes) = (LaneOf(p1, 0), Lanes(count));
+            return (SeatJudgeSpot(_judge, p1, lane, lanes, bannerY), SeatBannerCenter(p1, lane, lanes, bannerY));
         }
 
         var judgeY = _m.StrikeRight.Y - 80;

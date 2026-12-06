@@ -391,9 +391,9 @@ public partial class Main
     private void StartReplay(Chart chart, double playableFrom)
     {
         _replayRec = null;
-        if (_shot != null)
+        if (_shot != null || AccountPlay.Seat.OnVocals)
         {
-            return;
+            return; // a sung run keeps its score on this PC: replays are notes struck, judged again by the server
         }
 
         try

@@ -395,13 +395,19 @@ public sealed class Lobby
     /// <summary>
     /// Whether a seat may pick an instrument: any part the game plays, on any device. Frets and pads stand in
     /// for each other (a guitar's frets tap drums, a kit's pads play five lanes, the keyboard does both), so
-    /// nobody is ever locked out of one; only a voice part needs a device with a voice (a microphone).
+    /// nobody is ever locked out of one; only a voice part needs a voice (<see cref="VoiceAvailable"/>, or a microphone device).
     /// </summary>
     public bool CanPlay(int seat, Instrument instrument, IEnumerable<int> connected, Func<int, PartInputs> drives)
     {
         var info = Instruments.Info(instrument);
-        return info.Playable && (info.Input != PartInput.Voice || DrivesFor(seat, connected, drives).CanDrive(PartInput.Voice));
+        return info.Playable && (info.Input != PartInput.Voice || VoiceAvailable || DrivesFor(seat, connected, drives).CanDrive(PartInput.Voice));
     }
+
+    /// <summary>
+    /// This PC has a voice any seat can sing with: a microphone input, or the virtual singer (Settings →
+    /// MICROPHONE). It isn't anyone's device, so it doesn't decide where a seat starts (<see cref="Suits"/>).
+    /// </summary>
+    public bool VoiceAvailable { get; set; }
 
     /// <summary>
     /// Whether an instrument suits the seat's devices, for what part select offers first: a drum kit starts on
