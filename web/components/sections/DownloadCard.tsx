@@ -1,29 +1,26 @@
 "use client";
 
-import { type MouseEvent, useRef, useState, useSyncExternalStore } from "react";
+import { type MouseEvent, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import InstallGuide from "@/components/sections/InstallGuide";
+import { SupportNotice } from "@/components/sections/SupportAmount";
+import type { BuildPlatform } from "@/lib/builds";
+import { type DownloadBuild, type OfferFile, comingToMacLinux, downloadPlatforms, filesFor, listOf, platformNames } from "@/lib/downloads";
 import { showInstallGuide } from "@/lib/install-guide";
+import { formatDollars, support } from "@/lib/support";
 
-/** The newest build's files, as the server read them from the dev build's manifest. Null: no build yet. */
-export type DownloadBuild = {
-  build: number;
-  date: string;
-  installer: { url: string; size: string };
-  portable: { url: string; size: string } | null;
-} | null;
+export type { DownloadBuild } from "@/lib/downloads";
 
-type Os = "windows" | "macos" | "linux" | "chromeos" | "mobile";
+export type Os = BuildPlatform | "chromeos" | "mobile";
 
-/** How the card names each system: "Riffover isn't out for macOS yet." */
-const NAMES: Record<Os, string> = { windows: "Windows", macos: "macOS", linux: "Linux", chromeos: "ChromeOS", mobile: "phones and tablets" };
+/** How the card names a system it has no build for: "Riffover isn't out for ChromeOS yet." */
+const osName = (os: Os) => (os === "chromeos" ? "ChromeOS" : os === "mobile" ? "phones and tablets" : platformNames[os].short);
 
 /**
- * Best guess at the system it's running on (a string, so useSyncExternalStore sees the same value each time).
- * iPads that ask for the desktop site say "Macintosh", so a Mac with a touch screen counts as a tablet.
+ * Best guess at the system it's running on. iPads that ask for the desktop site say "Macintosh", so a Mac
+ * with a touch screen counts as a tablet.
  */
-function detect(): Os {
-  const ua = navigator.userAgent;
-  if (/Android|iPhone|iPad|iPod|Mobile/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "mobile";
+export function detectOs(ua: string, touchPoints = 0): Os {
+  if (/Android|iPhone|iPad|iPod|Mobile/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return "mobile";
   if (/Windows/.test(ua)) return "windows";
   if (/Mac OS X|Macintosh/.test(ua)) return "macos";
   if (/CrOS/.test(ua)) return "chromeos";
@@ -31,41 +28,69 @@ function detect(): Os {
   return "windows";
 }
 
+/** What to expect the first time it runs (the builds are unsigned), per system. */
+const firstLaunch: Record<BuildPlatform, string> = {
+  windows: "Unsigned for now: if SmartScreen warns you, choose More info, then Run anyway.",
+  macos: "Unsigned for now: the first time, right-click Riffover and choose Open. Following your music app is coming to the Mac.",
+  linux: "Extract it and run Riffover.x86_64 (needs Vulkan). Following your music app is coming to Linux.",
+};
+
+/** macOS and Linux have builds; one the dev release is missing is only waiting for the next build. */
+const nextBuild = (os: Os) => os === "macos" || os === "linux";
+
 const noop = () => () => {};
+// A string, so useSyncExternalStore sees the same value each time.
+const detect = () => detectOs(navigator.userAgent, navigator.maxTouchPoints);
 
 /**
- * The page's one big button. On Windows it's the installer, free, with the build's size and date beside it.
- * Anywhere else it says plainly that Riffover isn't out for that system yet and still offers the Windows
- * download, for another PC. The server renders the Windows card and the client swaps in its guess on
- * hydration; both cards have the same rows, so nothing below moves. While showInstallGuide is on, a click on
- * the installer or the zip also opens the install steps in a window; the download has started by then.
+ * What the card offers on a system: its own files when the build has them ("native"), otherwise another
+ * system's (Windows first) for another computer. `files` is empty only when there's no build at all.
  */
-export default function DownloadCard({ build }: { build: DownloadBuild }) {
+export function pickOffer(build: DownloadBuild, os: Os): { native: boolean; platform: BuildPlatform; files: OfferFile[] } {
+  if (os !== "chromeos" && os !== "mobile") {
+    const own = filesFor(build, os);
+    if (own.length) return { native: true, platform: os, files: own };
+    if (!build) return { native: os === "windows", platform: "windows", files: [] };
+  }
+  const other = downloadPlatforms.find((p) => filesFor(build, p).length) ?? "windows";
+  return { native: false, platform: other, files: filesFor(build, other) };
+}
+
+/**
+ * The page's download card. `support` (Stripe is set up): $10 is the amount we ask, right at the button: the
+ * primary path is "Support & download", a plain form POST to Stripe Checkout that lands on the thank-you page
+ * with the download; beside it, "Download free" is the file itself, one click, never through checkout. Without
+ * Stripe it's the free download alone. `plain` drops the headline, for the thank-you page.
+ *
+ * The server renders the Windows card and the client swaps in its guess on hydration; every system's card has
+ * the same rows, so nothing below moves. While showInstallGuide is on, a click on a Windows download also opens
+ * the install steps in a window; the download has started by then.
+ */
+export default function DownloadCard({ build, support: asking = false, plain = false }: { build: DownloadBuild; support?: boolean; plain?: boolean }) {
   const os = useSyncExternalStore(noop, detect, (): Os => "windows");
   const [started, setStarted] = useState(false);
   const [copied, setCopied] = useState(false);
   const [guide, setGuide] = useState<{ kind: "installer" | "zip"; url: string } | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
-  const onWindows = os === "windows";
+
+  const offer = pickOffer(build, os);
+  const main = offer.files[0] ?? null;
+  const extra = offer.files[1] ?? null;
+  const name = platformNames[offer.platform];
+  const ask = asking && !!main;
+  const amount = formatDollars(support.suggested);
 
   /** A download link (data-kind) was clicked: its default action, the download, goes ahead; this only adds the steps. */
   function downloaded(e: MouseEvent<HTMLAnchorElement>) {
     setStarted(true);
-    if (!showInstallGuide) return;
     const link = e.currentTarget;
+    // The install steps are written for Windows (SmartScreen, the installer); other systems get the page's section.
+    if (!showInstallGuide || link.dataset.platform !== "windows") return;
     opener.current = link;
-    setGuide({ kind: link.dataset.kind === "zip" ? "zip" : "installer", url: link.href });
+    setGuide({ kind: link.dataset.kind === "portable" ? "zip" : "installer", url: link.href });
     setGuideOpen(true);
   }
-
-  const meta = build ? (
-    <>
-      Pre-alpha build #{build.build} · {build.date} · {build.installer.size}
-    </>
-  ) : (
-    "Pre-alpha builds are on the way"
-  );
 
   async function copyLink() {
     try {
@@ -76,54 +101,115 @@ export default function DownloadCard({ build }: { build: DownloadBuild }) {
     }
   }
 
+  const fileLink = (f: OfferFile, className: string, children: ReactNode) => (
+    <a href={f.url} rel="noopener" data-platform={f.platform} data-kind={f.kind} onClick={downloaded} className={className}>
+      {children}
+    </a>
+  );
+  const quiet = "underline underline-offset-4 hover:text-white";
+
   return (
     <div className="mx-auto max-w-2xl text-center">
-      {/* Row 1: what this system gets. */}
-      <p className="min-h-16 text-balance text-xl font-bold leading-tight text-white sm:min-h-0 sm:text-2xl">
-        {onWindows ? (
-          "Free for Windows 10 and 11."
-        ) : (
-          <>Riffover isn&apos;t out for {NAMES[os]} yet.</>
-        )}
-      </p>
-      <p className="mx-auto mt-2 min-h-12 max-w-lg text-balance text-sm leading-relaxed text-white/65 sm:min-h-6">
-        {onWindows
-          ? "No account needed to play, and no song packs to buy."
-          : "It's on Windows today, and meant for every system. There's no date for this one yet. Want it on a Windows PC?"}
+      {/* Row 1: which system this is for, or that it isn't out there yet. */}
+      <p className={`eyebrow text-[11px] ${offer.native ? "text-white/60" : "text-amber"}`}>
+        {offer.native ? <>For {name.long}</> : nextBuild(os) ? <>Next dev build</> : <>Coming later</>}
       </p>
 
-      {/* Row 2: the button. */}
-      <div className="mt-7 flex flex-col items-center gap-3">
-        {build ? (
-          <a
-            href={build.installer.url}
-            rel="noopener"
-            data-kind="installer"
-            onClick={downloaded}
-            className={`btn btn-lg w-full gap-3 sm:w-auto sm:min-w-80 ${onWindows ? "btn-primary" : "btn-secondary"}`}
-          >
-            <DownloadIcon />
-            Download for Windows
-          </a>
+      {/* Row 2: the headline. Natively, the amount we ask (or free); elsewhere, what's on offer instead. */}
+      {!plain && (
+        <>
+          <div className="mt-3 flex min-h-24 flex-col items-center justify-center sm:min-h-28">
+            {offer.native && ask ? (
+              <p className="flex items-center justify-center gap-3">
+                <span className="font-display text-7xl leading-none text-white sm:text-8xl">{amount}</span>
+                <span className="eyebrow text-left text-[11px] leading-snug text-amber">
+                  Suggested
+                  <br />
+                  support
+                </span>
+              </p>
+            ) : offer.native ? (
+              <p className="font-display text-7xl uppercase leading-none text-white sm:text-8xl">Free</p>
+            ) : (
+              <p className="text-balance text-2xl font-bold leading-tight text-white sm:text-3xl">
+                {nextBuild(os) ? <>The {osName(os)} build is coming in the next dev build.</> : <>Riffover isn&apos;t out for {osName(os)} yet.</>}
+              </p>
+            )}
+          </div>
+          <p className="mx-auto mt-3 min-h-15 max-w-lg text-balance text-sm leading-relaxed text-white/65 sm:min-h-12">
+            {!offer.native
+              ? nextBuild(os)
+                ? `Until then, here's the ${name.short} download, for another computer. Every system's is listed below.`
+                : `It's on ${listOf(downloadPlatforms.filter((p) => filesFor(build, p).length).map((p) => platformNames[p].short)) || name.short} today, and meant for every system. There's no date for this one yet. Want it on a computer?`
+              : ask
+                ? "It's what we ask, if you can: it keeps Riffover going and unlocks nothing. The free download is the whole game."
+                : "No account needed to play, and no song packs to buy."}
+          </p>
+        </>
+      )}
+
+      {/* Row 3: the buttons. Supporting goes to checkout; the free download is the file, straight away. */}
+      <div className={`flex flex-col items-center gap-3 ${plain ? "mt-5" : "mt-7"}`}>
+        {main ? (
+          <div className={`grid w-full gap-3 ${ask ? "sm:grid-cols-2" : "justify-items-center"}`}>
+            {ask && (
+              <form method="post" action="/download/checkout" className="contents">
+                <input type="hidden" name="amount" value={support.suggested} />
+                <button type="submit" className={`btn btn-lg w-full min-w-0 gap-2.5 px-4 max-sm:tracking-widest sm:px-5 ${offer.native ? "btn-primary" : "btn-secondary"}`}>
+                  <HeartIcon />
+                  {offer.native ? `Support & download · ${amount}` : `Support · ${amount}`}
+                </button>
+              </form>
+            )}
+            {fileLink(
+              main,
+              `btn btn-lg w-full ${ask ? "min-w-0 gap-2.5 px-4 max-sm:tracking-widest sm:px-5" : "min-w-0 gap-3 max-sm:px-5 sm:w-auto sm:min-w-80"} ${offer.native && !ask ? "btn-primary" : "btn-secondary"}`,
+              <>
+                <DownloadIcon />
+                {offer.native && ask ? "Download free" : `Download for ${name.short}`}
+              </>,
+            )}
+          </div>
         ) : (
           <span className="btn btn-lg w-full gap-3 bg-amber/10 text-amber sm:w-auto sm:min-w-80">
             <span className="size-2 animate-pulse rounded-full bg-amber" aria-hidden="true" />
             Builds on the way
           </span>
         )}
-        <p className="font-mono text-xs text-white/60">{meta}</p>
+        <p className="font-mono text-xs text-white/60">
+          {build && main ? (
+            <>
+              Pre-alpha build #{build.build} · {build.date} · {main.size}
+            </>
+          ) : (
+            "Pre-alpha builds are on the way"
+          )}
+        </p>
+        {/* The first launch on this system: every system has the line, so swapping systems moves nothing. */}
+        <p className="mx-auto min-h-15 max-w-lg text-balance text-xs leading-relaxed text-white/55 sm:min-h-10">
+          {firstLaunch[offer.platform]}
+          {offer.platform !== "windows" && (
+            <>
+              {" "}
+              <a href={comingToMacLinux} className={quiet}>
+                What works today
+              </a>
+            </>
+          )}
+        </p>
       </div>
+      {ask && <SupportNotice className="mx-auto mt-4 max-w-lg" />}
 
-      {/* Row 3: after the click, or the other ways to get it. Always one line tall, so it can change in place. */}
+      {/* Row 4: after the click, or the other ways to get it. Always the same height, so it can change in place. */}
       <p role="status" className="mx-auto mt-5 min-h-10 max-w-lg text-sm leading-relaxed text-white/70 sm:min-h-5">
-        {started && build ? (
+        {started && main ? (
           <>
             Your download has started. Next,{" "}
-            <a href="#install" className="font-semibold text-amber underline underline-offset-4 hover:text-amber-hot">
-              run the installer
+            <a href="/download#install" className="font-semibold text-amber underline underline-offset-4 hover:text-amber-hot">
+              {main.kind === "installer" ? "run the installer" : "see how to install"}
             </a>
             . Nothing yet?{" "}
-            <a href={build.installer.url} rel="noopener" className="underline underline-offset-4 hover:text-white">
+            <a href={main.url} rel="noopener" className={quiet}>
               Try again
             </a>
             .
@@ -133,23 +219,28 @@ export default function DownloadCard({ build }: { build: DownloadBuild }) {
             <button type="button" onClick={copyLink} className="font-semibold text-amber underline underline-offset-4 hover:text-amber-hot">
               {copied ? "Link copied" : "Copy this page's link"}
             </button>{" "}
-            to open it on your PC.
+            to open it on your computer.
           </>
-        ) : build?.portable ? (
+        ) : (
           <>
-            Or get the{" "}
-            <a href={build.portable.url} rel="noopener" data-kind="zip" onClick={downloaded} className="underline underline-offset-4 hover:text-white">
-              portable zip ({build.portable.size})
-            </a>
-            , which runs from any folder.{" "}
-            <a href="#platforms" className="underline underline-offset-4 hover:text-white">
+            {extra && (
+              <>
+                {fileLink(extra, quiet, `${extra.label} (${extra.size})`)}
+                {" · "}
+              </>
+            )}
+            {ask && (
+              <>
+                <a href="/download#support" className={quiet}>
+                  Another amount
+                </a>
+                {" · "}
+              </>
+            )}
+            <a href="/download#platforms" className={quiet}>
               Other systems
             </a>
           </>
-        ) : (
-          <a href="#platforms" className="underline underline-offset-4 hover:text-white">
-            Other systems
-          </a>
         )}
       </p>
       {guide && <InstallGuide open={guideOpen} kind={guide.kind} url={guide.url} returnTo={opener} onClose={() => setGuideOpen(false)} />}
@@ -161,6 +252,14 @@ function DownloadIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </svg>
+  );
+}
+
+function HeartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
     </svg>
   );
 }

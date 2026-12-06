@@ -8,7 +8,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/download",
   title: "Download",
-  description: `Download Riffover: pre-alpha dev builds for Windows 10 and 11, the only system it runs on today. Unstable, untested, straight from the work in progress, and not even early access yet. Open source and free to download.`,
+  description: `Download Riffover: pre-alpha dev builds, unstable, untested, straight from the work in progress, and not even early access yet. Open source and free to download, with $10 suggested as optional support.`,
 });
 
 export default function DownloadPage() {

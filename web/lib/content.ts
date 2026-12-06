@@ -314,10 +314,14 @@ export const worksWith = [
 ] as const;
 
 export const requirements = [
-  { label: "Windows 10 or 11", sub: "macOS and Linux are planned", short: "macOS and Linux are planned" },
   {
-    label: "Music playing on your PC",
-    sub: "Any app that shows up in Windows' media controls with a song position. Desktop players work best; browser players are hit or miss.",
+    label: "Windows, macOS or Linux",
+    sub: "Windows 10 (2004 or later) or 11; macOS 11 or later, Apple silicon or Intel; or Linux (x86_64). Following your music app is Windows-only for now; the rest plays on all three.",
+    short: "Windows 10 (2004+) or 11, macOS 11+, Linux x86_64",
+  },
+  {
+    label: "Music to play along with",
+    sub: "On Windows, any app that shows up in its media controls with a song position: desktop players work best, browser players are hit or miss. Everywhere, songs that come with their own audio, like the free ones on Explore.",
     short: "Any app in Windows' media controls; desktop players work best",
   },
   {
@@ -339,7 +343,7 @@ export const costAnswerFree =
 export const faqs: Faq[] = [
   {
     q: costQuestion,
-    a: "Nothing. The download is free and it's the whole game: Riffover is open source, and the code and every build on GitHub are free. If you'd like to support development, the download page takes an optional tip ($10 suggested). A tip unlocks nothing in the game; it keeps development going and puts a SUPPORTER badge on your profile.",
+    a: "Nothing. The download is free and it's the whole game: Riffover is open source, and the code and every build on GitHub are free. If you'd like to support development, the download page suggests $10 as optional support, with Download free right beside it. Support unlocks nothing in the game; it keeps development going and puts a SUPPORTER badge on your profile.",
   },
   {
     q: "Is it finished?",

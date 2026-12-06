@@ -16,7 +16,7 @@ No music-service APIs or logins: on Windows, Riffover reads the "now playing" st
 
 ## Download
 
-Free, and the whole game: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev). The Windows installer updates itself from the main menu.
+Free, and the whole game: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev). The download page suggests $10 to support development, with Download free right beside it; support unlocks nothing in the game. The Windows installer updates itself from the main menu.
 
 ## Docs
 

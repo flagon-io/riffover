@@ -1,14 +1,15 @@
 # Supporting Riffover (website)
 
-Riffover is free to download, and the download is the whole game. Under the free download, the download page has an optional **Support Riffover** section: a tip in any amount, with $10 suggested, quick picks ($5, $10, $20), a slider and a number field for more. Signed in, **Settings → Support and badges** has the same form. A tip unlocks nothing in the game: it keeps development going and earns the **SUPPORTER** badge on the player's profile.
+Riffover is free to download, and the download is the whole game. The download page's card asks **$10** as optional support, right at the button: **Support & download · $10** goes through Stripe Checkout and lands on the thank-you page with the download, and **Download free** beside it is the file itself, straight away. Lower down, the **Support Riffover** section (the card's "Another amount" link) takes any amount: quick picks ($5, $10, $20), a slider and a number field for more. Signed in, **Settings → Support and badges** has the same form. A tip unlocks nothing in the game: it keeps development going and earns the **SUPPORTER** badge on the player's profile.
 
-Support is optional for the site too. With no Stripe key, the page shows the free download only and never mentions support, and anything that reaches the checkout route is sent back to the download page with a plain message.
+Support is optional for the site too. With no Stripe key, the card is the free download alone (FREE, one button), the page never mentions support, and anything that reaches the checkout route is sent back to the download page with a plain message.
 
 ## How it works
 
 | Piece | Where |
 | --- | --- |
 | Amounts (suggested, picks, slider range, limits) | `web/lib/support.ts` |
+| The download card: $10 at the button, Download free beside it, the visitor's system picked | `web/components/sections/DownloadCard.tsx`, `web/lib/downloads.ts` |
 | The amount picker and form | `web/components/sections/SupportAmount.tsx`, `SupportForm.tsx` |
 | Checkout route: a plain form POST, so it works without JavaScript | `web/app/download/checkout/route.ts` |
 | Stripe calls (create a Checkout Session, read one back) | `web/lib/server/payments.ts` |
@@ -19,9 +20,9 @@ Support is optional for the site too. With no Stripe key, the page shows the fre
 | Configuration | `web/lib/server/env.ts` (`env.payments`), documented in `web/.env.example` |
 | Tests (Stripe stubbed, or test-signed webhook events) | `web/tests/payments.test.ts`, `web/tests/donations.test.ts` |
 
-1. The player picks an amount and presses **Chip in $N**.
+1. The player presses **Support & download · $10** on the card, or picks an amount in the Support Riffover section and presses **Chip in $N**. Both are the same form POST.
 2. The route checks the request is from our own site, the amount (whole dollars, $1 to $250) and a rate limit (20 an hour per address). Signed in, it fills in the account's email (`customer_email`) and attaches the account's id (`client_reference_id`, and `metadata.user_id`). Then it creates a Stripe Checkout Session (`metadata.kind = "support"`) and redirects to Stripe's page. Card details only ever go to Stripe.
-3. Stripe sends the player to `/download/thanks?session_id=…`, which reads the session back for the thank-you line, records the donation if the webhook hasn't yet, and shows the download again. If the session can't be read (an old link, Stripe down, no key), the page still says thanks and still has the download. Cancelling on Stripe's page returns to `/download#get`, the support section.
+3. Stripe sends the player to `/download/thanks?session_id=…`, which reads the session back for the thank-you line, records the donation if the webhook hasn't yet, and shows the download again. If the session can't be read (an old link, Stripe down, no key), the page still says thanks and still has the download. Cancelling on Stripe's page returns to `/download#get`, the download card, where Download free still is.
 4. Stripe sends `checkout.session.completed` to the webhook, which records the donation. Stripe emails the receipt.
 
 Every failure ends at the free download: no key, a malformed key, Stripe errors or timeouts, a bad amount, too many tries.
@@ -58,6 +59,8 @@ To try it end to end, put a test-mode key (`rk_test_…`) and a test-mode endpoi
 
 ## What the site says, and doesn't
 
-- The download is free and it's the whole game. Support is a tip that keeps development going; it unlocks nothing in the game. $10 is the suggested amount, never a price.
-- Never "pay what you want", a price, a discount or a coupon; never a "pay" button on the way to the download, which always comes first and never waits on the support section or the install window.
+- The download is free and it's the whole game. Support is a tip that keeps development going; it unlocks nothing in the game. $10 is what we ask, shown big at the download button as **suggested support**, never as a price.
+- The free download is always one obvious click: **Download free** sits right beside the $10 button and is the file itself. It never goes through checkout, a form, an email or the install window (which opens only after a download has started). Tests check this (`web/tests/download-card.test.ts`).
+- Without Stripe the card is the free download alone, with no $10 and no dead button.
+- Never "pay what you want", a price, a cost, a sale, a discount or a coupon. Support, tip, chip in.
 - Never names other stores, release dates or future prices.

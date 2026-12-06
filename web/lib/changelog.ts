@@ -97,6 +97,7 @@ export const releases: Release[] = [
         items: [
           "Pre-alpha dev builds for Windows, straight from the work in progress: an installer (per user, no admin) and a portable zip.",
           "Pre-alpha dev builds for macOS (Apple silicon and Intel) and Linux too. Free songs, community charts with their music, RECORD, EDIT, publishing, multiplayer, drum kits and accounts all work there; STUDIO's music-app tools (AUTO CHART, playing along with your music app) say COMING SOON ON MACOS or ON LINUX.",
+          "The download page offers your system's build first, with the others listed. It suggests $10 to support Riffover right at the button, on through to the download, and Download free sits beside it: the file, straight away.",
           "The installed game updates itself: UPDATE shows up on the main menu when a newer build is out.",
           "The title screen says which development build you're on, and which controller it sees.",
         ],

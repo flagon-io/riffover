@@ -5,5 +5,5 @@ export const size = ogSize;
 export const contentType = ogContentType;
 
 export default function Image() {
-  return ogImage({ title: "Download", line: `Pre-alpha dev builds, on Windows today. Free to download.` });
+  return ogImage({ title: "Download", line: `Pre-alpha dev builds. Free to download.` });
 }

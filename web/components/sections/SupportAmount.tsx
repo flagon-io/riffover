@@ -14,13 +14,24 @@ const NOTICES: Record<string, string> = {
 const noop = () => () => {};
 const readNotice = () => NOTICES[new URLSearchParams(window.location.search).get("support") ?? ""] ?? null;
 
+/** Why checkout sent you back, if it did: the download page shows it beside the button you pressed. */
+export function SupportNotice({ className = "" }: { className?: string }) {
+  const notice = useSyncExternalStore(noop, readNotice, () => null);
+  if (!notice) return null;
+  return (
+    <p role="status" className={`cut-sm border border-amber/40 bg-amber/10 px-3 py-2 text-sm text-white ${className}`}>
+      {notice}
+    </p>
+  );
+}
+
 /**
  * The amount picker for supporting Riffover: a slider, one-tap amounts and a number field for anything
- * else, starting on the suggestion. The download is free and separate, so this only picks a tip.
+ * else, starting on the suggestion. The download is free and separate, so this only picks a tip. `notice`: show
+ * why checkout sent you back (off where the page shows it elsewhere).
  */
-export default function SupportAmount({ amount, onChange }: { amount: number; onChange: (dollars: number) => void }) {
+export default function SupportAmount({ amount, onChange, notice = true }: { amount: number; onChange: (dollars: number) => void; notice?: boolean }) {
   const id = useId();
-  const notice = useSyncExternalStore(noop, readNotice, () => null);
   const clamp = (n: number) => (Number.isFinite(n) ? Math.min(support.max, Math.max(support.minPaid, Math.round(n))) : support.minPaid);
   const picks = support.picks.filter((p) => p >= support.minPaid);
 
@@ -82,11 +93,7 @@ export default function SupportAmount({ amount, onChange }: { amount: number; on
         {formatDollars(support.suggested)} suggested. Amounts in US dollars.
       </p>
 
-      {notice && (
-        <p role="status" className="cut-sm mt-4 border border-amber/40 bg-amber/10 px-3 py-2 text-sm text-white">
-          {notice}
-        </p>
-      )}
+      {notice && <SupportNotice className="mt-4" />}
     </fieldset>
   );
 }

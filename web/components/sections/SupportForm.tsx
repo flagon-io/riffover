@@ -12,13 +12,13 @@ import { formatDollars, support } from "@/lib/support";
  * then posts the suggestion). Signed in, the route fills in the account's email and links the donation to it,
  * so the SUPPORTER badge is there straight away; the line under the button says which applies.
  */
-export default function SupportForm() {
+export default function SupportForm({ notice = true }: { notice?: boolean }) {
   const [amount, setAmount] = useState<number>(support.suggested);
   const { data, isPending } = authClient.useSession();
   const name = data?.user ? ((data.user as { displayUsername?: string | null }).displayUsername ?? data.user.name) : null;
   return (
     <form method="post" action="/download/checkout">
-      <SupportAmount amount={amount} onChange={setAmount} />
+      <SupportAmount amount={amount} onChange={setAmount} notice={notice} />
       <input type="hidden" name="amount" value={amount} />
       <button type="submit" className="btn btn-primary mt-6 w-full sm:w-auto sm:min-w-52">
         Chip in {formatDollars(amount)}
@@ -33,7 +33,7 @@ export default function SupportForm() {
         ) : (
           <>
             Stripe takes the card and emails your receipt. Your SUPPORTER badge joins the account that verifies the email you give Stripe, or{" "}
-            <Link href="/sign-in?next=%2Fdownload%23get" className="underline underline-offset-4 hover:text-white">
+            <Link href="/sign-in?next=%2Fdownload%23support" className="underline underline-offset-4 hover:text-white">
               sign in
             </Link>{" "}
             first.
