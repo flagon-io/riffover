@@ -36,7 +36,7 @@ export const featureChapters: FeatureChapter[] = [
         visual: "stage",
         eyebrow: "Any song · guitar or drums",
         title: "Any song you can play",
-        body: "Riffover follows along with your music app and charts whatever you pick, from deep cuts to this week's releases. Then pick your part and your difficulty: shred guitar on one track and hold down the beat on drums on the next. Each part keeps its own best scores. Vocals are on the way.",
+        body: "Riffover follows along with your music app and charts whatever you pick, from deep cuts to this week's releases. Then pick your part and your difficulty: shred guitar on one track and hold down the beat on drums on the next. Each part keeps its own best scores. On songs whose chart has vocals, grab a microphone and sing, scored on pitch.",
       },
       {
         visual: "surge",

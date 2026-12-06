@@ -47,7 +47,7 @@ Write a song folder with `song.ini` and `notes.mid` or `notes.chart`, or a singl
 
 | | Riffover |
 | --- | --- |
-| **Instruments** | Guitar, bass, rhythm, keys (five frets) and drums. Vocals, 6-fret and pro guitar aren't playable yet; they stay in your files. |
+| **Instruments** | Guitar, bass, rhythm, keys (five frets), drums and lead vocals (`PART VOCALS`, scored on pitch). Harmonies, 6-fret and pro guitar aren't playable yet; they stay in your files. A chart needs an instrument part besides vocals. |
 | **Difficulties** | Easy, medium, hard, expert, and Expert+ for drums with 2x kick. A part shows exactly the difficulties it has. |
 | **Guitar** | Five frets and open notes; HOPOs by the format's rule, forced HOPO / strum and taps as charted; star power as Surge; solos with a bonus; tremolo and trill lanes; big rock endings. |
 | **Drums** | Four-lane, pro (cymbals and toms) and five-lane kits; accents, ghosts and flams; fills as Surge activation; rolls and swells; disco flip; big rock endings. |

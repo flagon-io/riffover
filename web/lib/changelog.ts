@@ -39,6 +39,8 @@ export const releases: Release[] = [
           "Settings → CALIBRATE: strum along to clicks, then to a gem with the sound off, and Riffover sets your audio and video offsets for this setup. VIDEO OFFSET moves the picture on its own.",
           "Timing windows narrow with difficulty, like the classic guitar games: ±70 ms on Expert up to ±100 ms on Easy, a little more on drums.",
           "On songs with their own audio the highway locks onto what's coming out of your speakers, and with VSync it's drawn a refresh ahead so gems cross the line on the beat.",
+          "Vocals on songs whose chart has a lead vocal line: the lyrics scroll across the top with each note at its pitch, your voice is the dot on the now line (any octave counts), and each line is rated as it ends. Sing out between lines to unleash Surge. One player sings while up to three others play.",
+          "Settings → MICROPHONE: sing into a microphone or let the virtual singer sing the part, pick the microphone and watch it hear you, and CALIBRATE MIC measures how late it hears. Microphones are untested with Riffover so far.",
         ],
       },
       {
@@ -63,6 +65,7 @@ export const releases: Release[] = [
           "The stage on riffover.com matches: Surge's lightning, arcs, energy grid and charge front play on the website's highway too, and its in-song card drops centre banners for a streak box that pops with a \"25 STREAK\" tag and a multiplier that doubles to 8× in Surge blue.",
           "Settings → GRAPHICS: LOW, MEDIUM and HIGH presets, and AUTO, which picks one for your PC. LOW holds 60 fps at 1080p on laptop integrated graphics.",
           "Your controller is read 240 times a second whatever the frame rate, so timing is judged the same at 30 fps as at 144.",
+          "Settings → GRAPHICS → SYNC: VSync, off, or VARIABLE REFRESH for G-SYNC and FreeSync screens, which shows each frame the moment it's drawn, held just under your screen's refresh rate: no tearing and no waiting.",
         ],
       },
       {
@@ -148,7 +151,6 @@ export const releases: Release[] = [
       {
         area: "Coming",
         items: [
-          "Vocals.",
           "Following your music app and AUTO CHART on macOS and Linux.",
         ],
       },

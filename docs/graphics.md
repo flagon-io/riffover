@@ -61,7 +61,7 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 | Haze | The stage haze the lights shine through. |
 | Highway effects | Full, reduced or off: sparks when you hit notes, dust drifting in the lights, and Surge's lightning. Reduced (LOW) draws Surge lighter (no energy field under the board, fewer bolts); off keeps Surge to a steady glow with no lightning, flicker or flash. |
 | Frame rate cap | 30, 60, 120, 144 or unlimited. |
-| VSync | Waits for your screen, so there's no tearing. |
+| Sync | OFF draws as fast as it can (or at the cap), with some tearing. VSYNC waits for your screen: no tearing. VARIABLE REFRESH is for G-SYNC and FreeSync screens: each frame shows the moment it's drawn and the frame rate is held just under the refresh rate (144 Hz → 138 FPS, 240 → 224), so there's no tearing and no wait. Turn variable refresh on in your graphics driver too; it works best in fullscreen. |
 | Window | Windowed, borderless or fullscreen, and the window's size when windowed. |
 
 How the crowd reacts to your playing (**CROWD REACTS**: from the front, all together, or big moments only) is on the main Settings page, since it's taste rather than speed.

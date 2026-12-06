@@ -58,7 +58,7 @@ Every feature below has a conformance test reading it from `notes.mid` and from 
 | Easy, Medium, Hard, Expert | Supported. The part select lists exactly the difficulties the part has; a saved difficulty the song doesn't have plays the nearest one it does |
 | Expert+ (2x kick) | Supported as its own difficulty: Expert plus the 2x kick notes (`.mid` 95, `.chart` N 32), shown as **Expert+** |
 | A file with no `PART` tracks | Read whole as guitar (older single-track packs) |
-| Vocals and harmonies | Read from `PART VOCALS` and `HARM1`-`HARM3` in notes.mid: pitches, lyrics, phrases, star power and percussion. Not playable yet (singing is coming); kept through every save. notes.chart has no sung pitches, only lyrics, which aren't read |
+| Vocals and harmonies | Read from `PART VOCALS` and `HARM1`-`HARM3` in notes.mid: pitches, lyrics, phrases, star power and percussion. The lead line is playable (Vocals on part select); harmonies aren't sung yet. Kept through every save. notes.chart has no sung pitches, only lyrics, which aren't read |
 | 6-fret, pro guitar / bass, pro keys, venue | Not playable: Riffover has no such instrument. Kept untouched in the file |
 
 ### Guitar-style parts
