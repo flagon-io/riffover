@@ -32,6 +32,24 @@ jobs:
       # The chart eval harness has to keep compiling against the charter it scores.
       - run: dotnet build tools/eval -c Release
 
+  # The macOS and Linux builds compile without the Windows parts (no WINDOWS symbol): this keeps that path building,
+  # and runs the tests on a case-sensitive file system with Unix file permissions.
+  game-linux:
+    name: Game (C# build + tests, Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet build game/Riffover.csproj -c Debug -warnaserror
+      - run: dotnet test game/tests/Riffover.Tests -c Debug -warnaserror
+
   web:
     name: Website (Next.js)
     runs-on: ubuntu-latest

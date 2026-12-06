@@ -1,13 +1,19 @@
 name: Dev build
 
 # Cuts a new pre-alpha dev build, on purpose: run it from the Actions tab (Dev build → Run workflow)
-# or with `gh workflow run dev-build.yml` (optionally `-f notes="what changed"`). It exports main
-# with Godot, packages an installer and a portable zip, and replaces the rolling "dev" pre-release
-# with them. The game's updater and the download page read latest.json from it.
+# or with `gh workflow run dev-build.yml` (optionally `-f notes="what changed"`). It exports the game with
+# Godot for Windows, macOS and Linux, packages a Windows installer and a portable zip, a macOS app (zipped)
+# and a Linux tarball, and replaces the rolling "dev" pre-release with them. The game's updater and the
+# download page read latest.json from it.
+#
+# A dry run builds everything and keeps it as workflow artifacts, but publishes nothing:
+#   gh workflow run dev-build.yml --ref <branch> -f publish=false
 #
 # Stable download links (what the site and the updater use):
 #   https://github.com/flagon-io/riffover/releases/download/dev/RiffoverSetup.exe
 #   https://github.com/flagon-io/riffover/releases/download/dev/Riffover-windows-portable.zip
+#   https://github.com/flagon-io/riffover/releases/download/dev/Riffover-macos.zip
+#   https://github.com/flagon-io/riffover/releases/download/dev/Riffover-linux-x86_64.tar.gz
 #   https://github.com/flagon-io/riffover/releases/download/dev/latest.json
 
 on:
@@ -17,10 +23,15 @@ on:
         description: What's new in this build (shown on the release and to players)
         required: false
         default: ""
+      publish:
+        description: Publish to the "dev" release (off for a dry run that only keeps the files as artifacts)
+        type: boolean
+        required: false
+        default: true
 
-# Starting another build replaces one still in progress.
+# Starting another build replaces one still in progress. Dry runs only replace dry runs of the same branch.
 concurrency:
-  group: dev-build
+  group: ${{ inputs.publish == false && format('dev-build-dry-{0}', github.ref) || 'dev-build' }}
   cancel-in-progress: true
 
 permissions:
@@ -31,8 +42,30 @@ env:
   GODOT_TAG: 4.7.2-stable
 
 jobs:
+  # One stamp for every platform's build: the version, build number, commit and time.
+  stamp:
+    name: Stamp
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.stamp.outputs.version }}
+      build: ${{ steps.stamp.outputs.build }}
+      commit: ${{ steps.stamp.outputs.commit }}
+      date: ${{ steps.stamp.outputs.date }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: stamp
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' game/project.godot)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "commit=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
   windows:
     name: Windows dev build
+    needs: stamp
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -111,27 +144,23 @@ jobs:
         uses: actions/cache@v6
         with:
           path: game/.godot
-          key: godot-import-${{ env.GODOT_TAG }}-${{ hashFiles('game/**/*.import', 'game/assets/**') }}
-          restore-keys: godot-import-${{ env.GODOT_TAG }}-
+          key: godot-import-${{ runner.os }}-${{ env.GODOT_TAG }}-${{ hashFiles('game/**/*.import', 'game/assets/**') }}
+          restore-keys: godot-import-${{ runner.os }}-${{ env.GODOT_TAG }}-
 
       - name: Stamp the build
-        id: stamp
+        env:
+          VERSION: ${{ needs.stamp.outputs.version }}
+          BUILD: ${{ needs.stamp.outputs.build }}
+          COMMIT: ${{ needs.stamp.outputs.commit }}
+          DATE: ${{ needs.stamp.outputs.date }}
         run: |
-          $version = (Select-String -Path game/project.godot -Pattern '^config/version="(.+)"').Matches[0].Groups[1].Value
-          $build = [int]$env:GITHUB_RUN_NUMBER
-          $commit = $env:GITHUB_SHA.Substring(0, 7)
-          $date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-          @{ version = $version; channel = "dev"; build = $build; commit = $commit; date = $date } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM game/build_info.json
+          @{ version = $env:VERSION; channel = "dev"; build = [int]$env:BUILD; commit = $env:COMMIT; date = $env:DATE } | ConvertTo-Json | Set-Content -Encoding utf8NoBOM game/build_info.json
           Get-Content game/build_info.json
           # The exe's file and product version: 0.1.0.<build>, written into its resources at export.
           (Get-Content game/export_presets.cfg) `
-            -replace '^application/file_version=.*', "application/file_version=`"$version.$build`"" `
-            -replace '^application/product_version=.*', "application/product_version=`"$version.$build`"" |
+            -replace '^application/file_version=.*', "application/file_version=`"$env:VERSION.$env:BUILD`"" `
+            -replace '^application/product_version=.*', "application/product_version=`"$env:VERSION.$env:BUILD`"" |
             Set-Content -Encoding utf8NoBOM game/export_presets.cfg
-          "version=$version" >> $env:GITHUB_OUTPUT
-          "build=$build" >> $env:GITHUB_OUTPUT
-          "commit=$commit" >> $env:GITHUB_OUTPUT
-          "date=$date" >> $env:GITHUB_OUTPUT
 
       - name: Export with Godot
         run: |
@@ -155,7 +184,7 @@ jobs:
           # The icon and version details are written into the exe at export; check they took.
           $vi = (Get-Item build/Riffover/Riffover.exe).VersionInfo
           $vi | Format-List CompanyName, ProductName, FileDescription, FileVersion, ProductVersion, LegalCopyright
-          $expected = "${{ steps.stamp.outputs.version }}.${{ steps.stamp.outputs.build }}"
+          $expected = "${{ needs.stamp.outputs.version }}.${{ needs.stamp.outputs.build }}"
           if ($vi.CompanyName -ne "Flagon, Inc." -or $vi.FileVersion -notlike "$expected*") {
             throw "Riffover.exe resources weren't set (company '$($vi.CompanyName)', version '$($vi.FileVersion)')"
           }
@@ -167,51 +196,347 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /Qp "/DAppVersion=${{ steps.stamp.outputs.version }}" "/DBuild=${{ steps.stamp.outputs.build }}" "/DSourceDir=$PWD\build\Riffover" "/DOutputDir=$PWD\build" tools/installer/riffover.iss
+          & $iscc /Qp "/DAppVersion=${{ needs.stamp.outputs.version }}" "/DBuild=${{ needs.stamp.outputs.build }}" "/DSourceDir=$PWD\build\Riffover" "/DOutputDir=$PWD\build" tools/installer/riffover.iss
           if (-not (Test-Path build/RiffoverSetup.exe)) { throw "no installer" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: riffover-windows
+          path: |
+            build/RiffoverSetup.exe
+            build/Riffover-windows-portable.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: macOS dev build
+    needs: stamp
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/godot
+            ${{ runner.temp }}/templates
+          key: godot-${{ env.GODOT_TAG }}-mono-macos-v1
+
+      - name: Download Godot (.NET) and the macOS export template
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_TAG"
+          dl="$RUNNER_TEMP/dl"
+          mkdir -p "$dl" "$RUNNER_TEMP/godot"
+          curl -fsSL "$base/Godot_v${GODOT_TAG}_mono_macos.universal.zip" -o "$dl/godot.zip"
+          # ditto keeps the app's symlinks, permissions and signature.
+          ditto -x -k "$dl/godot.zip" "$RUNNER_TEMP/godot"
+          curl -fsSL "$base/Godot_v${GODOT_TAG}_mono_export_templates.tpz" -o "$dl/templates.tpz"
+          # Keep only what a macOS export needs; the full set is over a gigabyte.
+          python3 - "$dl/templates.tpz" <<'PY'
+          import sys, zipfile, os
+          out = os.path.join(os.environ['RUNNER_TEMP'], 'templates')
+          os.makedirs(out, exist_ok=True)
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for n in z.namelist():
+                  base = n.split('/', 1)[-1]
+                  if base in ('macos.zip', 'version.txt'):
+                      with z.open(n) as src, open(os.path.join(out, base), 'wb') as dst:
+                          dst.write(src.read())
+          print(sorted(os.listdir(out)))
+          PY
+          rm -rf "$dl"
+
+      - name: Install export templates
+        run: |
+          dest="$HOME/Library/Application Support/Godot/export_templates/$GODOT_VERSION.stable.mono"
+          mkdir -p "$dest"
+          cp "$RUNNER_TEMP"/templates/* "$dest/"
+          godot=$(find "$RUNNER_TEMP/godot" -path "*.app/Contents/MacOS/Godot" -type f | head -n 1)
+          test -n "$godot" || { echo "Godot executable not found"; exit 1; }
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+
+      - name: Build (no warnings)
+        run: dotnet build game/Riffover.csproj -c Release -warnaserror
+
+      - name: Cache Godot imports
+        uses: actions/cache@v6
+        with:
+          path: game/.godot
+          key: godot-import-${{ runner.os }}-${{ env.GODOT_TAG }}-${{ hashFiles('game/**/*.import', 'game/assets/**') }}
+          restore-keys: godot-import-${{ runner.os }}-${{ env.GODOT_TAG }}-
+
+      - name: Stamp the build
+        env:
+          VERSION: ${{ needs.stamp.outputs.version }}
+          BUILD: ${{ needs.stamp.outputs.build }}
+          COMMIT: ${{ needs.stamp.outputs.commit }}
+          DATE: ${{ needs.stamp.outputs.date }}
+        run: |
+          printf '{"version":"%s","channel":"dev","build":%s,"commit":"%s","date":"%s"}\n' "$VERSION" "$BUILD" "$COMMIT" "$DATE" > game/build_info.json
+          cat game/build_info.json
+          # The app's CFBundleShortVersionString and CFBundleVersion.
+          sed -i '' -e "s/^application\/short_version=.*/application\/short_version=\"$VERSION\"/" \
+            -e "s/^application\/version=.*/application\/version=\"$VERSION.$BUILD\"/" game/export_presets.cfg
+
+      - name: Export with Godot
+        run: |
+          mkdir -p build/macos
+          "$GODOT" --headless --path game --import
+          # Headless Godot can hang on the way out after writing everything: five minutes, then stop it.
+          "$GODOT" --headless --path game --export-release "macOS" ../build/macos/godot.zip &
+          pid=$!
+          for _ in $(seq 300); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          if kill -0 $pid 2>/dev/null; then echo "::warning::Godot didn't exit after exporting; stopping it"; kill -9 $pid; fi
+          test -f build/macos/godot.zip || { echo "export produced no zip"; exit 1; }
+
+      # Unsigned by any developer (no Apple account, no notarization), but Apple silicon only runs signed code, so
+      # the whole app gets an ad-hoc signature. Players open it once with right-click → Open (docs/getting-started.md).
+      - name: Sign ad hoc and zip the app
+        run: |
+          cd build/macos
+          mkdir out
+          ditto -x -k godot.zip out
+          app=$(find out -maxdepth 1 -name "*.app" | head -n 1)
+          test -n "$app" || { echo "no .app in the export"; ls -la out; exit 1; }
+          if [ "$(basename "$app")" != "Riffover.app" ]; then mv "$app" out/Riffover.app; fi
+          codesign --force --deep --sign - out/Riffover.app
+          codesign --verify --deep --strict --verbose=2 out/Riffover.app
+          cp ../../game/THIRD_PARTY_NOTICES.txt out/
+          exe=out/Riffover.app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" out/Riffover.app/Contents/Info.plist)
+          lipo -archs "$exe"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" out/Riffover.app/Contents/Info.plist
+          (cd out && ditto -c -k --sequesterRsrc . ../../Riffover-macos.zip)
+          cd ../..
+          ls -la build/Riffover-macos.zip
+          unzip -l build/Riffover-macos.zip | tail -n 30
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: riffover-macos
+          path: build/Riffover-macos.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  linux:
+    name: Linux dev build
+    needs: stamp
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/godot
+            ${{ runner.temp }}/templates
+          key: godot-${{ env.GODOT_TAG }}-mono-linux-x86_64-v1
+
+      - name: Download Godot (.NET) and the Linux export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_TAG"
+          dl="$RUNNER_TEMP/dl"
+          mkdir -p "$dl" "$RUNNER_TEMP/godot"
+          curl -fsSL "$base/Godot_v${GODOT_TAG}_mono_linux_x86_64.zip" -o "$dl/godot.zip"
+          unzip -q "$dl/godot.zip" -d "$RUNNER_TEMP/godot"
+          curl -fsSL "$base/Godot_v${GODOT_TAG}_mono_export_templates.tpz" -o "$dl/templates.tpz"
+          # Keep only what a Linux x86_64 export needs; the full set is over a gigabyte.
+          python3 - "$dl/templates.tpz" <<'PY'
+          import sys, zipfile, os
+          out = os.path.join(os.environ['RUNNER_TEMP'], 'templates')
+          os.makedirs(out, exist_ok=True)
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              for n in z.namelist():
+                  base = n.split('/', 1)[-1]
+                  if (base.startswith('linux_') and base.endswith('.x86_64')) or base == 'version.txt':
+                      with z.open(n) as src, open(os.path.join(out, base), 'wb') as dst:
+                          dst.write(src.read())
+          print(sorted(os.listdir(out)))
+          PY
+          rm -rf "$dl"
+
+      - name: Install export templates
+        run: |
+          dest="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable.mono"
+          mkdir -p "$dest"
+          cp "$RUNNER_TEMP"/templates/* "$dest/"
+          chmod +x "$dest"/linux_*
+          godot=$(find "$RUNNER_TEMP/godot" -name "Godot_v*_mono_linux.x86_64" -type f | head -n 1)
+          test -n "$godot" || { echo "Godot executable not found"; exit 1; }
+          chmod +x "$godot"
+          echo "GODOT=$godot" >> "$GITHUB_ENV"
+
+      - name: Build (no warnings)
+        run: dotnet build game/Riffover.csproj -c Release -warnaserror
+
+      - name: Cache Godot imports
+        uses: actions/cache@v6
+        with:
+          path: game/.godot
+          key: godot-import-${{ runner.os }}-${{ env.GODOT_TAG }}-${{ hashFiles('game/**/*.import', 'game/assets/**') }}
+          restore-keys: godot-import-${{ runner.os }}-${{ env.GODOT_TAG }}-
+
+      - name: Stamp the build
+        env:
+          VERSION: ${{ needs.stamp.outputs.version }}
+          BUILD: ${{ needs.stamp.outputs.build }}
+          COMMIT: ${{ needs.stamp.outputs.commit }}
+          DATE: ${{ needs.stamp.outputs.date }}
+        run: |
+          printf '{"version":"%s","channel":"dev","build":%s,"commit":"%s","date":"%s"}\n' "$VERSION" "$BUILD" "$COMMIT" "$DATE" > game/build_info.json
+          cat game/build_info.json
+
+      - name: Export with Godot
+        run: |
+          mkdir -p build/linux/Riffover
+          "$GODOT" --headless --path game --import
+          # Headless Godot can hang on the way out after writing everything: five minutes, then stop it.
+          timeout -s KILL 300 "$GODOT" --headless --path game --export-release "Linux" ../build/linux/Riffover/Riffover.x86_64 \
+            || echo "::warning::Godot exited with $? (stopped after five minutes, or failed); checking the files"
+          for f in Riffover.x86_64 Riffover.pck data_Riffover_linuxbsd_x86_64; do
+            test -e "build/linux/Riffover/$f" || { echo "export produced no $f"; ls -la build/linux/Riffover; exit 1; }
+          done
+          chmod +x build/linux/Riffover/Riffover.x86_64
+          cp game/THIRD_PARTY_NOTICES.txt build/linux/Riffover/
+          ls -la build/linux/Riffover
+
+      - name: Tarball
+        run: |
+          # tar keeps the binary's executable bit, which a zip made here might not.
+          tar -C build/linux -czf build/Riffover-linux-x86_64.tar.gz Riffover
+          tar -tvzf build/Riffover-linux-x86_64.tar.gz | head -n 20
+          ls -la build/Riffover-linux-x86_64.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: riffover-linux
+          path: build/Riffover-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Manifest and publish
+    needs: [stamp, windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: riffover-*
+          path: build
+          merge-multiple: true
 
       - name: Manifest and notes
         env:
           BUILD_NOTES: ${{ inputs.notes }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.stamp.outputs.version }}
+          BUILD: ${{ needs.stamp.outputs.build }}
+          COMMIT: ${{ needs.stamp.outputs.commit }}
+          DATE: ${{ needs.stamp.outputs.date }}
         run: |
-          $base = "https://github.com/${{ github.repository }}/releases/download/dev"
-          function Asset($name) {
-            $f = Get-Item "build/$name"
-            @{ name = $name; url = "$base/$name"; sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(); size = $f.Length }
+          ls -la build
+          python3 - <<'PY'
+          import hashlib, json, os
+          env = os.environ
+          base = f"https://github.com/{env['REPO']}/releases/download/dev"
+          def asset(name):
+              path = os.path.join('build', name)
+              h = hashlib.sha256()
+              with open(path, 'rb') as f:
+                  for chunk in iter(lambda: f.read(1 << 20), b''):
+                      h.update(chunk)
+              return {"name": name, "url": f"{base}/{name}", "sha256": h.hexdigest(), "size": os.path.getsize(path)}
+          installer = asset("RiffoverSetup.exe")
+          portable = asset("Riffover-windows-portable.zip")
+          manifest = {
+              "channel": "dev",
+              "version": env["VERSION"],
+              "build": int(env["BUILD"]),
+              "commit": env["COMMIT"],
+              "date": env["DATE"],
+              # Windows, as before: the game's updater reads installer.
+              "installer": installer,
+              "portable": portable,
+              # Every download, per OS (lib/builds.ts on the site).
+              "downloads": [
+                  {"platform": "windows", "kind": "installer", **installer},
+                  {"platform": "windows", "kind": "portable", **portable},
+                  {"platform": "macos", "kind": "app", **asset("Riffover-macos.zip")},
+                  {"platform": "linux", "kind": "portable", **asset("Riffover-linux-x86_64.tar.gz")},
+              ],
           }
-          @{
-            channel = "dev"
-            version = "${{ steps.stamp.outputs.version }}"
-            build = [int]"${{ steps.stamp.outputs.build }}"
-            commit = "${{ steps.stamp.outputs.commit }}"
-            date = "${{ steps.stamp.outputs.date }}"
-            installer = (Asset "RiffoverSetup.exe")
-            portable = (Asset "Riffover-windows-portable.zip")
-          } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM build/latest.json
-          Get-Content build/latest.json
-          $notes = $env:BUILD_NOTES.Trim()
-          if (-not $notes) { $notes = "Built from the latest changes on main." }
-          @"
-          **Pre-alpha dev build #${{ steps.stamp.outputs.build }}. Unstable.** Not a release, not even early access: built from ``${{ steps.stamp.outputs.commit }}`` with no manual testing. Expect bugs and breaking changes between builds.
+          with open('build/latest.json', 'w') as f:
+              json.dump(manifest, f, indent=2)
+              f.write('\n')
+          print(json.dumps(manifest, indent=2))
+          PY
+          notes="$(printf '%s' "$BUILD_NOTES" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          [ -n "$notes" ] || notes="Built from the latest changes on main."
+          {
+            echo "**Pre-alpha dev build #$BUILD. Unstable.** Not a release, not even early access: built from \`$COMMIT\` with no manual testing. Expect bugs and breaking changes between builds."
+            echo
+            echo "- **RiffoverSetup.exe** (Windows): installs for your user (no admin) and updates itself from the main menu."
+            echo "- **Riffover-windows-portable.zip** (Windows): unzip and run; doesn't update itself."
+            echo "- **Riffover-macos.zip** (macOS 11 or newer, Apple silicon and Intel): unzip, then right-click Riffover and choose Open the first time."
+            echo "- **Riffover-linux-x86_64.tar.gz** (Linux, x86_64): extract and run Riffover.x86_64."
+            echo
+            echo "Not signed by a developer: Windows SmartScreen may warn about an unrecognized app (choose *More info*, then *Run anyway*), and macOS asks you to confirm opening it. On macOS and Linux, STUDIO's music-app tools (AUTO CHART, following your music app) are coming soon; everything else works. Learned songs, scores and settings stay in your user folder across updates."
+            echo
+            echo "**What's new:** $notes"
+          } > build/notes.md
+          cat build/notes.md
 
-          - **RiffoverSetup.exe**: installs for your user (no admin) and updates itself from the main menu.
-          - **Riffover-windows-portable.zip**: unzip and run; doesn't update itself.
-
-          Unsigned: Windows SmartScreen may warn about an unrecognized app. Choose *More info*, then *Run anyway*. Learned songs, scores and settings stay in your user folder across updates and uninstalls.
-
-          **What's new:** $notes
-          "@ | Set-Content -Encoding utf8NoBOM build/notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manifest
+          path: |
+            build/latest.json
+            build/notes.md
+          retention-days: 14
 
       - name: Publish the dev release
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD: ${{ needs.stamp.outputs.build }}
         run: |
           # The "dev" release and its tag are made once, by hand (Actions' token isn't allowed to create a
           # tag on commits that touch workflows). Each build updates that release in place: same tag,
           # same download links. latest.json goes up last, so it never points at a file still uploading.
-          $title = "Pre-alpha dev build #${{ steps.stamp.outputs.build }}"
-          gh release view dev *> $null
-          if ($LASTEXITCODE -ne 0) { throw "No 'dev' release yet: create it once with: gh release create dev --prerelease --title dev --notes dev" }
-          gh release edit dev --prerelease --title $title --notes-file build/notes.md
-          gh release upload dev build/RiffoverSetup.exe build/Riffover-windows-portable.zip --clobber
+          if ! gh release view dev > /dev/null 2>&1; then
+            echo "No 'dev' release yet: create it once with: gh release create dev --prerelease --title dev --notes dev"
+            exit 1
+          fi
+          gh release edit dev --prerelease --title "Pre-alpha dev build #$BUILD" --notes-file build/notes.md
+          gh release upload dev build/RiffoverSetup.exe build/Riffover-windows-portable.zip build/Riffover-macos.zip build/Riffover-linux-x86_64.tar.gz --clobber
           gh release upload dev build/latest.json --clobber
