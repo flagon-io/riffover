@@ -2,6 +2,7 @@ import DocsSidebar from "@/components/docs/DocsSidebar";
 import { groupDocs } from "@/lib/docs";
 import { getDocs } from "./data";
 import "./docs.css";
+import { HeroBackdrop } from "@/components/PageHero";
 
 export const ensureStatic = "navigation";
 
@@ -19,8 +20,9 @@ export default async function DocsLayout({ children }: { children: React.ReactNo
         Skip to article
       </a>
       {/* The screen title, as in the game's menus: a tracked eyebrow, the name in Anton, a rule across the page. */}
-      <div className="border-b border-white/10">
-        <div className="mx-auto max-w-7xl px-5 pt-8 pb-5 sm:px-8 sm:pt-10">
+      <div className="relative isolate overflow-hidden border-b border-white/10">
+        <HeroBackdrop glow="docs" base="ink" seed={13} />
+        <div className="relative mx-auto max-w-7xl px-5 pt-10 pb-7 sm:px-8 sm:pt-14 sm:pb-9">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.24em] text-amber">Riffover · Documentation</p>
           <p className="mt-1 font-display text-4xl uppercase leading-none text-white sm:text-5xl">Docs</p>
         </div>

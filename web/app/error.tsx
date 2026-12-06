@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui";
+import { HeroBackdrop } from "@/components/PageHero";
 
 /**
  * Something on this page broke while it loaded (a server it needs didn't answer, say). The site's own frame
@@ -9,10 +10,7 @@ import { Button } from "@/components/ui";
 export default function PageError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <section className="relative isolate overflow-hidden bg-ink px-5 pt-24 pb-28 text-center sm:pt-32 sm:pb-36">
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem] bg-[radial-gradient(60%_60%_at_50%_0%,rgb(255_77_94/0.18),transparent)]"
-        aria-hidden="true"
-      />
+      <HeroBackdrop glow="miss" align="center" base="ink" seed={41} className="inset-x-0 top-0 h-[36rem]" />
       <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber">Error · Dropped note</p>
       <h1 className="mt-5 font-display text-[clamp(3rem,11vw,7rem)] uppercase leading-[0.95]">
         This page <span className="gold">didn&apos;t load.</span>

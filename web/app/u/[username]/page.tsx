@@ -14,6 +14,7 @@ import { findProfile, followState } from "@/lib/server/profiles";
 import { difficultyLabel, instrumentLabel, type PlayView, profileStats, songHref } from "@/lib/server/scores";
 import { getCurrentUser } from "@/lib/server/session";
 import { cn } from "@/lib/utils";
+import { HeroBackdrop } from "@/components/PageHero";
 
 /** Profiles are made at runtime; the page renders per request. */
 export const instant = false;
@@ -36,7 +37,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default function ProfilePage({ params }: Props) {
   return (
-    <section className="bg-night px-5 pt-12 pb-24 sm:pt-16">
+    <section className="relative isolate bg-night px-5 pt-12 pb-24 sm:pt-16">
+      <HeroBackdrop glow="scores" seed={43} className="inset-x-0 top-0 h-[24rem]" />
       <div className="mx-auto max-w-6xl">
         <Suspense fallback={<ProfileSkeleton />}>
           <Profile params={params} />

@@ -8,12 +8,14 @@ import { Loading, SkeletonButton, SkeletonLine } from "@/components/skeleton";
 import { Button } from "@/components/ui";
 import { site } from "@/lib/site";
 import { getCurrentUser } from "@/lib/server/session";
+import { HeroBackdrop } from "@/components/PageHero";
 
 export const metadata: Metadata = { title: "Share a song or chart", robots: { index: false } };
 
 export default function UploadPage() {
   return (
-    <section className="relative overflow-hidden bg-ink px-5 pt-24 pb-24 sm:pt-32">
+    <section className="relative isolate overflow-hidden bg-ink px-5 pt-24 pb-24 sm:pt-32">
+      <HeroBackdrop glow="explore" base="ink" seed={5} className="inset-x-0 top-0 h-[30rem]" />
       <div className="relative mx-auto max-w-3xl">
         <p className="eyebrow text-amber">Explore · Share</p>
         <h1 className="mt-3 font-display text-5xl leading-[0.95] uppercase sm:text-7xl">Share a song or chart</h1>

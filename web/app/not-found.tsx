@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button, GemRow } from "@/components/ui";
 import { laneColors, pages } from "@/lib/site";
+import { HeroBackdrop } from "@/components/PageHero";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -12,10 +13,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <section className="relative isolate overflow-hidden bg-ink px-5 pt-24 pb-28 text-center sm:pt-32 sm:pb-36">
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem] bg-[radial-gradient(60%_60%_at_50%_0%,rgb(255_77_94/0.18),transparent)]"
-        aria-hidden="true"
-      />
+      <HeroBackdrop glow="miss" align="center" base="ink" seed={41} className="inset-x-0 top-0 h-[36rem]" />
 
       <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber">404 · Missed note</p>
       <h1 className="mt-5 font-display text-[clamp(3.5rem,13vw,9rem)] uppercase leading-[0.95]">

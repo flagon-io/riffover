@@ -10,6 +10,7 @@ import { pageMetadata } from "@/lib/meta";
 import { searchKey } from "@/lib/explore/filters";
 import { loadExplore } from "@/lib/server/catalog";
 import { ratingsOrEmpty } from "@/lib/server/ratings";
+import { HeroBackdrop } from "@/components/PageHero";
 
 export const metadata = pageMetadata({
   path: "/explore",
@@ -21,7 +22,8 @@ export const metadata = pageMetadata({
 export default function Explore() {
   return (
     <>
-      <section className="relative overflow-hidden bg-ink px-5 pt-24 sm:px-8 sm:pt-32">
+      <section className="relative isolate overflow-hidden bg-ink px-5 pt-24 sm:px-8 sm:pt-32">
+        <HeroBackdrop glow="explore" base="ink" seed={3} />
         <div className="relative mx-auto max-w-[76rem]">
           <p className="eyebrow text-amber">
             Songs and charts <span className="text-white/55">·</span> <span className="text-hot">Free songs, free culture</span>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Eyebrow } from "./ui";
+import { HeroBackdrop } from "./PageHero";
 
 /**
  * A legal page that hasn't been written yet: a visible draft banner and the outline the real text will
@@ -7,7 +8,8 @@ import { Eyebrow } from "./ui";
  */
 export default function DraftLegal({ title, intro, sections }: { title: string; intro: ReactNode; sections: { heading: string; note: string }[] }) {
   return (
-    <section className="relative overflow-hidden bg-night px-5 pt-16 pb-24 sm:pt-24">
+    <section className="relative isolate overflow-hidden bg-night px-5 pt-16 pb-24 sm:pt-24">
+      <HeroBackdrop glow="calm" intensity={0.8} seed={31} className="inset-x-0 top-0 h-[34rem]" />
       <div className="relative mx-auto max-w-3xl">
         <p className="cut border border-amber/50 bg-amber/10 px-4 py-3 text-sm font-bold uppercase tracking-[0.12em] text-amber" role="note">
           Draft: pending legal review

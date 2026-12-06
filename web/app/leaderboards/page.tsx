@@ -7,6 +7,7 @@ import { Loading, SkeletonLine, SkeletonText } from "@/components/skeleton";
 import { pageMetadata } from "@/lib/meta";
 import { difficultyLabel, instrumentLabel, latestPlays, siteStats, songHref, TRENDING_PERIODS, type TrendingPeriod, trendingSongs } from "@/lib/server/scores";
 import { cn } from "@/lib/utils";
+import { HeroBackdrop } from "@/components/PageHero";
 
 export const metadata: Metadata = pageMetadata({
   path: "/leaderboards",
@@ -34,7 +35,8 @@ const PERIOD_LABEL: Record<TrendingPeriod, string> = { week: "This week", month:
 
 export default function LeaderboardsPage({ searchParams }: { searchParams: Promise<Params> }) {
   return (
-    <section className="bg-night px-5 pt-12 pb-24 sm:pt-16">
+    <section className="relative isolate bg-night px-5 pt-12 pb-24 sm:pt-16">
+      <HeroBackdrop glow="scores" seed={11} className="inset-x-0 top-0 h-[30rem]" />
       <div className="mx-auto max-w-6xl">
         <p className="eyebrow text-[11px] text-amber">Verified scores</p>
         <h1 className="mt-2 font-display text-5xl leading-[0.95] uppercase sm:text-7xl">Leaderboards</h1>

@@ -1,4 +1,5 @@
 import Stage from "@/components/stage/Stage";
+import { PageHero } from "@/components/PageHero";
 import { type HeadingLevel, SectionHeading, subheading } from "@/components/ui";
 import { steps, stepsIntro } from "@/lib/content";
 import { laneColors } from "@/lib/site";
@@ -6,11 +7,21 @@ import { laneColors } from "@/lib/site";
 export default function Steps({ as = "h2" }: { as?: HeadingLevel }) {
   const Title = subheading(as);
   const visuals = [<Learn key="learn" />, <CountIn key="count" />, <Stage key="hw" variant="game" />];
+  // On its own page it opens with the site's page hero; on the home page, with a section heading.
+  const page = as === "h1";
+  const eyebrow = "How it works";
+  const title = "Any song to the stage in three steps.";
   return (
-    <section id="how" className="bg-paper px-5 py-24 text-neutral-950 sm:py-32">
-      <SectionHeading as={as} tone="light" eyebrow="How it works" title="Any song to the stage in three steps." />
-      <p className="reveal mx-auto mt-6 max-w-2xl text-center text-base leading-relaxed text-neutral-700 sm:text-lg">{stepsIntro}</p>
-      <ol className="mx-auto mt-12 grid max-w-6xl gap-6 sm:mt-16 md:grid-cols-3">
+    <>
+      {page && <PageHero glow="steps" seed={59} size="lg" width="max-w-6xl" eyebrow={eyebrow} title={title} lede={stepsIntro} />}
+      <section id="how" className={`bg-paper px-5 text-neutral-950 ${page ? "py-14 sm:py-20" : "py-24 sm:py-32"}`}>
+      {!page && (
+        <>
+          <SectionHeading as={as} tone="light" eyebrow={eyebrow} title={title} />
+          <p className="reveal mx-auto mt-6 max-w-2xl text-center text-base leading-relaxed text-neutral-700 sm:text-lg">{stepsIntro}</p>
+        </>
+      )}
+      <ol className={`mx-auto grid max-w-6xl gap-6 md:grid-cols-3 ${page ? "" : "mt-12 sm:mt-16"}`}>
         {steps.map((s, i) => (
           // From md up the cards share row tracks (subgrid), so each row (picture, number, title, body, points)
           // lines up across all three, and the rule above the points sits at one height.
@@ -37,7 +48,8 @@ export default function Steps({ as = "h2" }: { as?: HeadingLevel }) {
           </li>
         ))}
       </ol>
-    </section>
+      </section>
+    </>
   );
 }
 

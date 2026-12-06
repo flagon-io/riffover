@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SectionHeading } from "@/components/ui";
+import { PageHero } from "@/components/PageHero";
 import { releases } from "@/lib/changelog";
 import { lanes, site } from "@/lib/site";
 import { pageMetadata } from "@/lib/meta";
@@ -16,17 +16,25 @@ const areaColors = [lanes.green, lanes.red, lanes.yellow, lanes.blue, lanes.oran
 
 export default function Changelog() {
   return (
-    <section className="relative overflow-hidden bg-night px-5 py-24 sm:py-32">
-      <SectionHeading as="h1" eyebrow="Release history" title="Changelog" />
-      <p className="reveal mx-auto mt-6 max-w-2xl text-center text-lg text-white/70">
-        What changed in each build. Every commit is on{" "}
-        <a href={`${site.repo}/commits/main`} rel="noopener" className="underline underline-offset-4 hover:text-white">
-          GitHub
-        </a>
-        ; this is the version for players.
-      </p>
-
-      <ol className="mx-auto mt-16 max-w-3xl space-y-14">
+    <>
+      <PageHero
+        glow="changelog"
+        seed={53}
+        eyebrow="Release history"
+        title="Changelog"
+        width="max-w-3xl"
+        lede={
+          <>
+            What changed in each build. Every commit is on{" "}
+            <a href={`${site.repo}/commits/main`} rel="noopener" className="underline underline-offset-4 hover:text-white">
+              GitHub
+            </a>
+            ; this is the version for players.
+          </>
+        }
+      />
+      <section className="bg-night px-5 pt-6 pb-24 sm:pb-32">
+      <ol className="mx-auto mt-10 max-w-3xl space-y-14">
         {releases.map((r) => (
           <li key={r.version} className="reveal relative grid gap-6 sm:grid-cols-[9rem_1fr]">
             <div className="sm:pt-1">
@@ -69,6 +77,7 @@ export default function Changelog() {
           ← Get Riffover
         </Link>
       </p>
-    </section>
+      </section>
+    </>
   );
 }

@@ -14,6 +14,7 @@ import SurgeVisual from "@/components/sections/SurgeVisual";
 import { Eyebrow, GemRow } from "@/components/ui";
 import { type FeatureChapter, type FeatureVisual, featureChapters, featuresIntro } from "@/lib/content";
 import { lanes } from "@/lib/site";
+import { HeroBackdrop } from "@/components/PageHero";
 
 /*
  * The Features page: a title with an index of four chapters (PLAY, FIND, MAKE, YOURS), then each chapter with a
@@ -35,10 +36,7 @@ export default function Features() {
 function FeaturesTop() {
   return (
     <section className="relative isolate overflow-hidden bg-ink px-5 pt-32 pb-16 sm:pt-40 sm:pb-20" aria-labelledby="features-title">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[radial-gradient(55%_60%_at_85%_0%,rgb(139_92_246/0.28),transparent_70%),radial-gradient(40%_50%_at_10%_10%,rgb(255_46_136/0.18),transparent_70%)]"
-      />
+      <HeroBackdrop glow="features" base="ink" seed={19} />
       <div className="reveal mx-auto max-w-6xl">
         <Eyebrow className="text-amber">Features</Eyebrow>
         <h1 id="features-title" className="mt-5 max-w-5xl font-display text-[clamp(3.25rem,9vw,8rem)] uppercase leading-[0.92] text-white">

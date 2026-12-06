@@ -7,6 +7,7 @@ import { Loading, SkeletonBlock, SkeletonButton, SkeletonLine, SkeletonText } fr
 import { findPending, formatUserCode, normalizeUserCode } from "@/lib/server/devices";
 import { getCurrentUser } from "@/lib/server/session";
 import LinkConfirm from "./LinkConfirm";
+import { HeroBackdrop } from "@/components/PageHero";
 
 export const metadata: Metadata = { title: "Sign in on a device", robots: { index: false } };
 
@@ -20,7 +21,8 @@ const PLATFORM: Record<string, string> = { windows: "Windows", macos: "macOS", l
  */
 export default function LinkPage({ searchParams }: { searchParams: Promise<{ code?: string }> }) {
   return (
-    <section className="relative overflow-hidden bg-night px-5 pt-16 pb-24 sm:pt-24">
+    <section className="relative isolate overflow-hidden bg-night px-5 pt-16 pb-24 sm:pt-24">
+      <HeroBackdrop glow="calm" seed={37} className="inset-x-0 top-0 h-[26rem]" />
       <div className="relative mx-auto max-w-xl">
         <p className="eyebrow text-[11px] text-amber">Riffover account</p>
         <h1 className="mt-3 font-display text-5xl uppercase leading-[0.95] sm:text-6xl">Sign in the game</h1>

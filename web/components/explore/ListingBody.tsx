@@ -6,6 +6,7 @@ import { listingOgImage } from "@/lib/og";
 import { sourceLabel } from "./Bits";
 import EscBack from "./EscBack";
 import { Credits, Difficulties, FileTable, ListingHero } from "./Listing";
+import { HeroBackdrop } from "@/components/PageHero";
 
 /** Title, description and share card text for a listing page (catalog or community); the image comes from the route's opengraph-image.tsx. */
 export function listingMetadata(item: ExploreItem): Metadata {
@@ -57,7 +58,8 @@ export function ListingBody({ item }: { item: ExploreItem }) {
 /** The frame around a listing page: the stage background, a back link like the game's ESC hint. */
 export function ListingFrame({ children }: { children: React.ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-ink px-5 pt-24 pb-24 sm:px-8 sm:pt-28">
+    <section className="relative isolate overflow-hidden bg-ink px-5 pt-24 pb-24 sm:px-8 sm:pt-28">
+      <HeroBackdrop glow="explore" base="ink" seed={7} className="inset-x-0 top-0 h-[34rem]" />
       <div className="relative mx-auto max-w-[76rem]">
         <EscBack />
         <div className="mt-8 border-t border-white/10 pt-10">{children}</div>

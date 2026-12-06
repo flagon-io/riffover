@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { pageMetadata } from "@/lib/meta";
 import { site } from "@/lib/site";
+import { HeroBackdrop } from "@/components/PageHero";
 
 export const ensureStatic = "navigation";
 
@@ -65,7 +66,8 @@ const sections = [
 
 export default function ContentPolicy() {
   return (
-    <section className="relative overflow-hidden bg-ink px-5 pt-24 pb-24 sm:pt-32">
+    <section className="relative isolate overflow-hidden bg-ink px-5 pt-24 pb-24 sm:pt-32">
+      <HeroBackdrop glow="calm" intensity={0.8} base="ink" seed={23} className="inset-x-0 top-0 h-[32rem]" />
       <div className="relative mx-auto max-w-4xl">
         <p className="eyebrow text-amber">Explore · Sharing songs and charts</p>
         <h1 className="mt-3 font-display text-5xl leading-[0.95] uppercase sm:text-7xl">Content policy</h1>
