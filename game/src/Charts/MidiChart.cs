@@ -31,8 +31,13 @@ namespace Riffover.Charts;
 /// - <c>EVENTS</c>: <c>[section …]</c> / <c>[prc_…]</c> text events become sections; <c>[coda]</c> starts the ending.
 /// - Tempo (FF 51) and time signature (FF 58) meta events, on any track.
 ///
-/// Other tracks (vocals, venue, beat, pro guitar, the 6-fret tracks…) aren't read: songs folders
-/// are read in place and never rewritten, so they stay in the file.
+/// - Sung parts: <c>PART VOCALS</c> (lead) and <c>HARM1</c>-<c>HARM3</c> (harmonies): notes 36-84
+///   (pitch) with the lyric on each note's start tick, 105 / 106 phrases, 116 star power, 96 / 97
+///   percussion (shown / sound only). Read whatever else the file has: a chart with only vocals
+///   isn't playable yet.
+///
+/// Other tracks (venue, beat, pro guitar, the 6-fret tracks, vocal range and lyric shifts…)
+/// aren't read: songs folders are read in place and never rewritten, so they stay in the file.
 ///
 /// A file with no PART tracks at all (older single-track packs, like the free catalog's) is read
 /// whole, as guitar. HOPOs are settled with the notes.mid rules (threshold a third of a beat plus
@@ -57,6 +62,22 @@ public static class MidiChart
     };
 
     private static readonly string[] DrumTracks = { "PART DRUMS", "PART DRUM" };
+
+    /// <summary>Sung tracks per <see cref="Chart.Vocals"/> key, first one found wins.</summary>
+    private static readonly (string Key, string[] Names)[] VocalTracks =
+    {
+        (Chart.LeadVocals, new[] { "PART VOCALS" }),
+        ("harm1", new[] { "HARM1", "PART HARM1" }),
+        ("harm2", new[] { "HARM2", "PART HARM2" }),
+        ("harm3", new[] { "HARM3", "PART HARM3" }),
+    };
+
+    public const int VocalLowestPitch = 36;
+    public const int VocalHighestPitch = 84;
+    public const int VocalPercussionNote = 96;
+    public const int VocalHiddenPercussionNote = 97;
+    public const int VocalPhraseNote = 105;
+    public const int VocalAltPhraseNote = 106;
 
     public const int TapNote = 104;
     public const int StarPowerNote = 116;
@@ -258,6 +279,14 @@ public static class MidiChart
                     break;
                 }
             }
+
+            foreach (var (key, names) in VocalTracks)
+            {
+                if (names.Select(n => tracks.FirstOrDefault(t => Named(t, n))).OfType<Track>().FirstOrDefault() is { } track && VocalPart(track) is { } vocals)
+                {
+                    chart.Vocals[key] = vocals;
+                }
+            }
         }
 
         foreach (var track in tracks.Where(t => Named(t, "EVENTS")))
@@ -434,6 +463,52 @@ public static class MidiChart
 
         part.SharePhrases(Difficulty.Expert, Difficulty.ExpertPlus);
         return part;
+    }
+
+    /// <summary>
+    /// A sung track: notes 36-84 with the lyric on each note's start tick (a text or lyric event;
+    /// <c>[…]</c> events aren't lyrics), phrases from 105 and 106, star power 116, and percussion
+    /// 96 (shown) and 97 (sound only). Null when it has no sung notes.
+    /// </summary>
+    private static TickVocals? VocalPart(Track track)
+    {
+        var lyrics = track.Texts.Where(t => t.Text.Length > 0 && !t.Text.StartsWith('['))
+            .GroupBy(t => t.Tick).ToDictionary(g => g.Key, g => g.First().Text);
+        var vocals = new TickVocals();
+        foreach (var (on, off, key, _) in track.Notes.OrderBy(n => n.On))
+        {
+            if (key is >= VocalLowestPitch and <= VocalHighestPitch)
+            {
+                vocals.Notes.Add(new TickVocalNote(on, Math.Max(on, off), key, lyrics.GetValueOrDefault(on, "")));
+            }
+            else if (key is VocalPhraseNote or VocalAltPhraseNote)
+            {
+                vocals.Phrases.Add(new TickPhrase(on, Math.Max(off, on + 1)));
+            }
+            else if (key == StarPowerNote)
+            {
+                vocals.StarPower.Add(new TickPhrase(on, Math.Max(off, on + 1)));
+            }
+            else if (key == VocalPercussionNote)
+            {
+                vocals.Percussion.Add(on);
+            }
+            else if (key == VocalHiddenPercussionNote)
+            {
+                vocals.HiddenPercussion.Add(on);
+            }
+        }
+
+        if (vocals.Notes.Count == 0)
+        {
+            return null;
+        }
+
+        // 105 and 106 often mark the same phrases (one per singer in older files): keep each once.
+        var phrases = vocals.Phrases.Distinct().OrderBy(p => p.On).ToList();
+        vocals.Phrases.Clear();
+        vocals.Phrases.AddRange(phrases);
+        return vocals;
     }
 
     /// <summary>The drum kit: song.ini's pro_drums / five_lane_drums when one is true, else pro with tom markers, five-lane with the fifth pad, else four-lane.</summary>

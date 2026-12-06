@@ -33,7 +33,7 @@ Your songs are never copied, converted or changed. The scan reads each song once
                   skipped, and when it was first found
 ```
 
-When you play a song, its chart is read from where it is. A rescan only rereads songs whose fingerprint changed, so it's quick when nothing did. Because the files are never rewritten, everything in them Riffover doesn't play (vocals, venue, the 6-fret and pro guitar tracks, art, video) stays exactly as it was: there's a test that scans a folder and checks every byte and timestamp is unchanged. A songs folder that's missing at scan time (an unplugged drive) keeps its songs on the setlist until it's back or removed from Settings. Bump `ImportScanner.ConverterVersion` when what goes into the listing changes, so every song is read again.
+When you play a song, its chart is read from where it is. A rescan only rereads songs whose fingerprint changed, so it's quick when nothing did. Because the files are never rewritten, everything in them Riffover doesn't play (venue, the 6-fret and pro guitar tracks, art, video) stays exactly as it was: there's a test that scans a folder and checks every byte and timestamp is unchanged. A songs folder that's missing at scan time (an unplugged drive) keeps its songs on the setlist until it's back or removed from Settings. Bump `ImportScanner.ConverterVersion` when what goes into the listing changes, so every song is read again.
 
 ## What's supported
 
@@ -58,7 +58,8 @@ Every feature below has a conformance test reading it from `notes.mid` and from 
 | Easy, Medium, Hard, Expert | Supported. The part select lists exactly the difficulties the part has; a saved difficulty the song doesn't have plays the nearest one it does |
 | Expert+ (2x kick) | Supported as its own difficulty: Expert plus the 2x kick notes (`.mid` 95, `.chart` N 32), shown as **Expert+** |
 | A file with no `PART` tracks | Read whole as guitar (older single-track packs) |
-| Vocals, harmonies, 6-fret, pro guitar / bass, pro keys, venue | Not playable: Riffover has no such instrument. Kept untouched in the file |
+| Vocals and harmonies | Read from `PART VOCALS` and `HARM1`-`HARM3` in notes.mid: pitches, lyrics, phrases, star power and percussion. Not playable yet (singing is coming); kept through every save. notes.chart has no sung pitches, only lyrics, which aren't read |
+| 6-fret, pro guitar / bass, pro keys, venue | Not playable: Riffover has no such instrument. Kept untouched in the file |
 
 ### Guitar-style parts
 
@@ -138,4 +139,4 @@ To convert between the formats, `tools/chartexport` rewrites any song folder or 
 dotnet run --project tools/chartexport -c Release -- <song folder or .sng>... --out <folder> [--format chart|mid|sng]
 ```
 
-It writes every part, difficulty and marker in the tables above (forced flags only where the target format's natural rule would read a note differently, Expert+ kicks, cymbals, dynamics, flams, fills, lanes, solos, disco flips, sections, time signatures) and keeps the song.ini keys that don't change how the notes read. The round trips are tested. Tracks Riffover doesn't read (vocals, venue, 6-fret, pro guitar) aren't in the rewritten file; the original is untouched. See [tools/chartexport](../tools/chartexport/README.md).
+It writes every part, difficulty and marker in the tables above (forced flags only where the target format's natural rule would read a note differently, Expert+ kicks, cymbals, dynamics, flams, fills, lanes, solos, disco flips, sections, time signatures) and keeps the song.ini keys that don't change how the notes read. The round trips are tested. Vocals and harmonies are written back to notes.mid whole; a notes.chart or .sng export carries the lead vocal's lyrics and phrases as `lyric` and `phrase_start` / `phrase_end` events (that format has no sung pitches). Tracks Riffover doesn't read (venue, 6-fret, pro guitar) aren't in the rewritten file; the original is untouched. See [tools/chartexport](../tools/chartexport/README.md).

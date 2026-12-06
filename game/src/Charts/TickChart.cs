@@ -63,6 +63,19 @@ public readonly record struct TickSection(long Tick, string Name);
 
 public readonly record struct TickLane(long On, long Off, LaneKind Kind);
 
+/// <summary>A sung note in ticks: its pitch (MIDI note number) and its lyric as written.</summary>
+public readonly record struct TickVocalNote(long On, long Off, int Pitch, string Lyric);
+
+/// <summary>A sung part in ticks (see <see cref="VocalPart"/>).</summary>
+public sealed class TickVocals
+{
+    public List<TickVocalNote> Notes { get; } = new();
+    public List<TickPhrase> Phrases { get; } = new();
+    public List<TickPhrase> StarPower { get; } = new();
+    public List<long> Percussion { get; } = new();
+    public List<long> HiddenPercussion { get; } = new();
+}
+
 /// <summary>One instrument's notes and phrases, per difficulty.</summary>
 public sealed class TickPart
 {
@@ -127,6 +140,9 @@ public sealed class TickChart
     public List<TickTimeSignature> TimeSignatures { get; } = new();
     public List<TickSection> Sections { get; } = new();
     public Dictionary<Instrument, TickPart> Parts { get; } = new();
+
+    /// <summary>Sung parts by <see cref="Chart.Vocals"/> key ("lead", "harm1"…).</summary>
+    public Dictionary<string, TickVocals> Vocals { get; } = new();
 
     /// <summary>
     /// The drum part's kit. Readers set it from song.ini (pro_drums, five_lane_drums) or the notes
@@ -330,6 +346,27 @@ public sealed class TickChart
         if (Sections.Count > 0)
         {
             chart.Sections = Sections.OrderBy(s => s.Tick).Select(s => new Section { T = S(s.Tick), Name = s.Name }).ToList();
+        }
+
+        foreach (var (key, vocals) in Vocals.Where(v => v.Value.Notes.Count > 0))
+        {
+            List<Phrase> Spans(IEnumerable<TickPhrase> phrases) => phrases.Where(p => p.Off > p.On).OrderBy(p => p.On).Distinct()
+                .Select(p => new Phrase { T = S(p.On), Len = Math.Round(S(p.Off) - S(p.On), 4) }).ToList();
+            chart.Vocals ??= new();
+            chart.Vocals[key] = new VocalPart
+            {
+                Notes = vocals.Notes.OrderBy(n => n.On).Select(n => new VocalNote
+                {
+                    T = S(n.On),
+                    Len = Math.Round(S(Math.Max(n.On, n.Off)) - S(n.On), 4),
+                    Pitch = n.Pitch,
+                    Lyric = n.Lyric,
+                }).ToList(),
+                Phrases = Spans(vocals.Phrases),
+                Surge = Spans(vocals.StarPower),
+                Percussion = vocals.Percussion.Distinct().Order().Select(S).ToList(),
+                HiddenPercussion = vocals.HiddenPercussion.Distinct().Order().Select(S).ToList(),
+            };
         }
 
         return chart;

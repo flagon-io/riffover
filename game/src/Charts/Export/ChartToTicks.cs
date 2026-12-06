@@ -166,6 +166,24 @@ public sealed class ChartToTicks
             }
         }
 
+        foreach (var (key, vocals) in source.Vocals ?? new Dictionary<string, VocalPart>())
+        {
+            if (vocals.Notes.Count == 0)
+            {
+                continue;
+            }
+
+            TickPhrase Span(Phrase p) => new(T(p.T), Math.Max(T(p.T) + 1, T(p.T + p.Len)));
+            var sung = new TickVocals();
+            sung.Notes.AddRange(vocals.Notes.Where(n => n.T - shift >= -0.0005).OrderBy(n => n.T)
+                .Select(n => new TickVocalNote(T(n.T), Math.Max(T(n.T) + 1, T(n.T + n.Len)), n.Pitch, n.Lyric)));
+            sung.Phrases.AddRange(vocals.Phrases.Select(Span));
+            sung.StarPower.AddRange(vocals.Surge.Select(Span));
+            sung.Percussion.AddRange(vocals.Percussion.Select(T));
+            sung.HiddenPercussion.AddRange(vocals.HiddenPercussion.Select(T));
+            ticks.Vocals[key] = sung;
+        }
+
         return ticks;
     }
 

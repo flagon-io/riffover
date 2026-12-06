@@ -59,6 +59,7 @@ Everything else uses the standard keys: `name`, `artist`, `album`, `charter` (`R
 | In the game | In the song folder |
 | --- | --- |
 | Parts (guitar, bass, rhythm, keys, drums) | `PART GUITAR`, `PART BASS`, `PART RHYTHM`, `PART KEYS`, `PART DRUMS` tracks |
+| Vocals (lead and up to three harmonies) | `PART VOCALS` and `HARM1`-`HARM3`: notes 36-84 (the pitch) with each syllable as a lyric event on its note, phrases 105 (106 for the second and third harmony), star power 116, percussion 96 (shown) and 97 (sound only). Lyrics keep the community's marks (`-` joins the next syllable, `=` shows a hyphen, `#` or `^` is spoken, `+` slides the previous syllable to a new pitch) |
 | Difficulties | Easy, Medium, Hard, Expert note ranges; **Expert+** is Expert with the 2x kick notes (note 95). Saved everywhere (scores, settings, the search protocol) as open-ended ids: `easy`, `medium`, `hard`, `expert`, `expert_plus`. A part has exactly the difficulties the chart gives it. |
 | Surge phrases | Star power (note 116). A generated chart gets phrases placed at the song's turns (below), written as star power, so they're there in other games too. |
 | Solos, lanes, fills, big rock endings | Notes 103, 126 / 127, 120-124 and the `[coda]` event, as the format documents them |

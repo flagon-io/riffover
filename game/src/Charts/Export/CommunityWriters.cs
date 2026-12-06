@@ -47,9 +47,18 @@ public static class DotChartWriter
 
         sb.Append("}\n[Events]\n{\n");
         var coda = chart.Parts.GetValueOrDefault(Instrument.Drums)?.BigRockEndings.Select(p => (long?)p.On).Min();
-        var globals = chart.Sections.Select(s => (s.Tick, $"E \"section {Quote(s.Name)}\""))
-            .Concat(coda is { } c ? new[] { (c, "E \"coda\"") } : Array.Empty<(long, string)>());
-        foreach (var (tick, line) in globals.OrderBy(e => e.Item1))
+        var globals = chart.Sections.Select(s => (s.Tick, 1, $"E \"section {Quote(s.Name)}\""))
+            .Concat(coda is { } c ? new[] { (c, 1, "E \"coda\"") } : Array.Empty<(long, int, string)>());
+        // notes.chart has no sung pitches, but other games show its lyrics as karaoke: the lead
+        // vocal's phrases and syllables (slides carry no syllable of their own).
+        if (chart.Vocals.GetValueOrDefault(Chart.LeadVocals) is { Notes.Count: > 0 } lead)
+        {
+            globals = globals
+                .Concat(lead.Phrases.SelectMany(p => new[] { (p.On, 0, "E \"phrase_start\""), (p.Off, -1, "E \"phrase_end\"") }))
+                .Concat(lead.Notes.Where(n => n.Lyric.Length > 0 && n.Lyric.TrimEnd('$') != "+").Select(n => (n.On, 2, $"E \"lyric {Quote(n.Lyric)}\"")));
+        }
+
+        foreach (var (tick, _, line) in globals.OrderBy(e => e.Item1).ThenBy(e => e.Item2))
         {
             sb.Append(CultureInfo.InvariantCulture, $"  {tick} = {line}\n");
         }
@@ -205,7 +214,10 @@ public static class DotChartWriter
 /// 2x kicks (from Expert+), 110-112 tom markers on a pro kit, 109 flams, 120-124 fills (a
 /// <c>[coda]</c> on EVENTS before a big rock ending), accents and ghosts as velocity 127 / 1 with
 /// <c>[ENABLE_CHART_DYNAMICS]</c>, disco flips as <c>[mix d drums0d]</c>. Plain notes are written
-/// an eighth of a beat long; sustains at least a third of a beat (the format's cutoff).
+/// an eighth of a beat long; sustains at least a third of a beat (the format's cutoff). Sung parts
+/// go to <c>PART VOCALS</c> and <c>HARM1</c>-<c>HARM3</c>: pitched notes 36-84 with each lyric as a
+/// lyric event on its note, phrases 105 (106 for the second and third harmony), star power 116,
+/// percussion 96 / 97.
 /// </summary>
 public static class MidiFileWriter
 {
@@ -213,6 +225,12 @@ public static class MidiFileWriter
     {
         (Instrument.Guitar, "PART GUITAR"), (Instrument.Bass, "PART BASS"), (Instrument.Rhythm, "PART RHYTHM"),
         (Instrument.Keys, "PART KEYS"), (Instrument.Drums, "PART DRUMS"),
+    };
+
+    /// <summary>Sung tracks per <see cref="Chart.Vocals"/> key.</summary>
+    private static readonly (string Key, string Name)[] VocalTracks =
+    {
+        (Chart.LeadVocals, "PART VOCALS"), ("harm1", "HARM1"), ("harm2", "HARM2"), ("harm3", "HARM3"),
     };
 
     private static readonly int[] Bases = { 60, 72, 84, 96 };
@@ -387,30 +405,35 @@ public static class MidiFileWriter
                 }
             }
 
-            // A key can't overlap itself: cut each note at the next one on its key.
-            foreach (var group in spans.GroupBy(s => s.Key))
+            AddSpans(track, spans);
+            tracks.Add(track);
+        }
+
+        foreach (var (key, trackName) in VocalTracks)
+        {
+            if (chart.Vocals.GetValueOrDefault(key) is not { Notes.Count: > 0 } vocals)
             {
-                var list = group.OrderBy(s => s.On).ToList();
-                for (var i = 0; i < list.Count; i++)
+                continue;
+            }
+
+            var track = new List<(long Tick, int Order, byte[] Bytes)> { (0, 0, Meta(0x03, Encoding.ASCII.GetBytes(trackName))) };
+            var spans = new List<(long On, long Off, int Key, int Vel)>();
+            foreach (var n in vocals.Notes)
+            {
+                spans.Add((n.On, Math.Max(n.On + 1, n.Off), Math.Clamp(n.Pitch, MidiChart.VocalLowestPitch, MidiChart.VocalHighestPitch), 100));
+                if (n.Lyric.Length > 0)
                 {
-                    if (i > 0 && list[i].On == list[i - 1].On)
-                    {
-                        continue;
-                    }
-
-                    var off = list[i].Off;
-                    var next = list.Skip(i + 1).FirstOrDefault(s => s.On > list[i].On);
-                    if (next != default)
-                    {
-                        off = Math.Min(off, next.On);
-                    }
-
-                    off = Math.Max(off, list[i].On + 1);
-                    track.Add((list[i].On, 3, new byte[] { 0x90, (byte)group.Key, (byte)list[i].Vel }));
-                    track.Add((off, 0, new byte[] { 0x80, (byte)group.Key, 0 }));
+                    track.Add((n.On, 1, Meta(0x05, Encoding.UTF8.GetBytes(n.Lyric))));
                 }
             }
 
+            // Lead and the first harmony mark phrases with 105; the other harmonies with 106 (their own lengths).
+            var phraseKey = key is "harm2" or "harm3" ? MidiChart.VocalAltPhraseNote : MidiChart.VocalPhraseNote;
+            spans.AddRange(vocals.Phrases.Select(p => (p.On, p.Off, phraseKey, 100)));
+            spans.AddRange(vocals.StarPower.Select(p => (p.On, p.Off, MidiChart.StarPowerNote, 100)));
+            spans.AddRange(vocals.Percussion.Select(t => (t, t + plain, MidiChart.VocalPercussionNote, 100)));
+            spans.AddRange(vocals.HiddenPercussion.Select(t => (t, t + plain, MidiChart.VocalHiddenPercussionNote, 100)));
+            AddSpans(track, spans);
             tracks.Add(track);
         }
 
@@ -433,6 +456,33 @@ public static class MidiFileWriter
         }
 
         return file.ToArray();
+    }
+
+    /// <summary>Note on / off events for spans. A key can't overlap itself: each note is cut at the next one on its key.</summary>
+    private static void AddSpans(List<(long Tick, int Order, byte[] Bytes)> track, List<(long On, long Off, int Key, int Vel)> spans)
+    {
+        foreach (var group in spans.GroupBy(s => s.Key))
+        {
+            var list = group.OrderBy(s => s.On).ToList();
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (i > 0 && list[i].On == list[i - 1].On)
+                {
+                    continue;
+                }
+
+                var off = list[i].Off;
+                var next = list.Skip(i + 1).FirstOrDefault(s => s.On > list[i].On);
+                if (next != default)
+                {
+                    off = Math.Min(off, next.On);
+                }
+
+                off = Math.Max(off, list[i].On + 1);
+                track.Add((list[i].On, 3, new byte[] { 0x90, (byte)group.Key, (byte)list[i].Vel }));
+                track.Add((off, 0, new byte[] { 0x80, (byte)group.Key, 0 }));
+            }
+        }
     }
 
     /// <summary>A "PS" modifier phrase: on at <paramref name="on"/> (before the notes there), off at <paramref name="off"/>.</summary>

@@ -184,6 +184,64 @@ public sealed class Note
     public Note Clone() => (Note)MemberwiseClone();
 }
 
+/// <summary>
+/// One sung syllable: when, how long, which pitch, and its lyric as the chart writes it. The
+/// lyric keeps the community's marks so a chart is written back as it came: a trailing
+/// <c>-</c> joins the syllable to the next one in the same word, <c>=</c> is a hyphen to show,
+/// <c>#</c> or <c>^</c> makes it spoken (not judged on pitch), and <c>+</c> alone continues the
+/// previous syllable on a new pitch (a slide). See <see cref="Display"/> for the text to show.
+/// </summary>
+public sealed class VocalNote
+{
+    /// <summary>Song time in seconds.</summary>
+    public double T { get; set; }
+
+    /// <summary>Length in seconds.</summary>
+    public double Len { get; set; }
+
+    /// <summary>MIDI note number, 36 (C2) to 84 (C6). Kept for spoken notes, where it means little.</summary>
+    public int Pitch { get; set; }
+
+    /// <summary>The syllable as written in the chart, marks included.</summary>
+    public string Lyric { get; set; } = "";
+
+    /// <summary>Spoken or shouted: scored on being heard, not on pitch.</summary>
+    public bool Spoken => Lyric.EndsWith('#') || Lyric.EndsWith('^') || Lyric.EndsWith("#$") || Lyric.EndsWith("^$");
+
+    /// <summary>A slide: carries the previous syllable on to this note's pitch, with no new syllable.</summary>
+    public bool Slide => Lyric.TrimEnd('$') == "+";
+
+    /// <summary>Joins the next syllable with no space ("ev-" "er" shows "ever").</summary>
+    public bool JoinsNext => Lyric.TrimEnd('#', '^', '$').EndsWith('-') || Lyric.TrimEnd('#', '^', '$').EndsWith('=');
+
+    /// <summary>The syllable to show, marks removed: "" for a slide, a hyphen kept where the chart wrote <c>=</c>.</summary>
+    public string Display => Slide ? "" : Lyric.TrimEnd('$').TrimEnd('#', '^').TrimEnd('-').Replace('=', '-').Replace("§", "‿").Trim();
+
+    public VocalNote Clone() => (VocalNote)MemberwiseClone();
+}
+
+/// <summary>
+/// A sung part: the lead vocal or one harmony line. Its notes, the phrases they're sung in (lyrics
+/// show a phrase at a time and each phrase is scored), its Surge phrases, and percussion hits (a
+/// tambourine or cowbell tapped on the microphone).
+/// </summary>
+public sealed class VocalPart
+{
+    public List<VocalNote> Notes { get; set; } = new();
+
+    /// <summary>Lyric phrases, earliest first.</summary>
+    public List<Phrase> Phrases { get; set; } = new();
+
+    /// <summary>Surge (star power) phrases, earliest first.</summary>
+    public List<Phrase> Surge { get; set; } = new();
+
+    /// <summary>Song times of percussion hits shown to the singer.</summary>
+    public List<double> Percussion { get; set; } = new();
+
+    /// <summary>Song times of percussion hits that only play a sound (not shown, not scored).</summary>
+    public List<double> HiddenPercussion { get; set; } = new();
+}
+
 /// <summary>A stretch of a part, in song time: a Surge (star power) phrase or a solo. Notes starting in [t, t + len) are in it.</summary>
 public sealed class Phrase
 {
@@ -302,6 +360,25 @@ public sealed class Chart
     /// chart is written back as it came.
     /// </summary>
     public Dictionary<string, List<Phrase>>? DiscoFlips { get; set; }
+
+    /// <summary>
+    /// Sung parts: <see cref="LeadVocals"/> and the harmony lines <c>harm1</c> to <c>harm3</c>.
+    /// Null when the chart has none. Not in <see cref="Parts"/>, since sung notes have a pitch
+    /// and a lyric instead of a lane.
+    /// </summary>
+    public Dictionary<string, VocalPart>? Vocals { get; set; }
+
+    /// <summary>The key of the lead vocal part in <see cref="Vocals"/>.</summary>
+    public const string LeadVocals = "lead";
+
+    /// <summary>The harmony keys in <see cref="Vocals"/>, in order.</summary>
+    public static readonly string[] HarmonyVocals = { "harm1", "harm2", "harm3" };
+
+    /// <summary>The lead vocal part, when the chart has one with notes.</summary>
+    public VocalPart? LeadVocalPart => Vocals?.GetValueOrDefault(LeadVocals) is { Notes.Count: > 0 } v ? v : null;
+
+    /// <summary>The harmony lines that have notes, in order.</summary>
+    public List<VocalPart> Harmonies => HarmonyVocals.Select(k => Vocals?.GetValueOrDefault(k)).OfType<VocalPart>().Where(v => v.Notes.Count > 0).ToList();
 
     /// <summary>The kit the drum part was charted for. Null when the chart has no drums.</summary>
     public DrumKit? Drums { get; set; }
