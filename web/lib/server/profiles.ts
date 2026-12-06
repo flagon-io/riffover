@@ -1,5 +1,7 @@
 import { and, count, desc, eq, ne, sql } from "drizzle-orm";
 import { USERNAME_MAX, usernameProblem } from "@/lib/account-rules";
+import type { EarnedBadge } from "@/lib/badges";
+import { listBadges } from "./badges";
 import { getDb } from "./db";
 import { follow, user, usernameRedirect } from "./db/schema";
 
@@ -25,6 +27,8 @@ export type Profile = {
   isPublic: boolean;
   followers: number;
   following: number;
+  /** Badges earned, in catalogue order (lib/badges.ts). Shown only when the profile is public (or to its owner). */
+  badges: EarnedBadge[];
 };
 
 export type ProfileLookup = { kind: "found"; profile: Profile } | { kind: "moved"; username: string } | { kind: "missing" };
@@ -46,6 +50,7 @@ export async function findProfile(name: string): Promise<ProfileLookup> {
   }
   const [followers] = await db.select({ n: count() }).from(follow).where(eq(follow.followeeId, u.id));
   const [following] = await db.select({ n: count() }).from(follow).where(eq(follow.followerId, u.id));
+  const badges = await listBadges(u.id);
   const username = u.username ?? u.name;
   return {
     kind: "found",
@@ -60,6 +65,7 @@ export async function findProfile(name: string): Promise<ProfileLookup> {
       isPublic: u.profilePublic,
       followers: followers.n,
       following: following.n,
+      badges,
     },
   };
 }

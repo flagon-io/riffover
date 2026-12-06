@@ -26,13 +26,13 @@ export default function Privacy() {
           note: "To be written: signing the game in creates a device session named after the device (for example \"Riffover on Windows\"), with when it was last used and an approximate city and country taken from our host's request headers (no precise location and no IP address is stored with it). You can sign out any device, or all others, from Settings. The game stores its sign-in in the operating system's protected storage.",
         },
         {
-          heading: "Payments",
-          note: "To be written: if you pay on the download page, Stripe runs the checkout page and handles your card. We never see or store card details. Stripe shares the payment with us (amount, time, and the email and country you gave it) for our records, receipts, refunds and taxes. Paying doesn't create an account or link to one.",
+          heading: "Supporting Riffover",
+          note: "To be written: if you support Riffover (an optional tip on the download page or in Settings), Stripe runs the checkout page and handles your card. We never see or store card details. Stripe shares the payment with us (amount, time, and the email and country you gave it) for our records, receipts, refunds and taxes. We keep the email and amount of each support payment so we can link it to your account and show a SUPPORTER badge on your profile: it links to the account you were signed in to at checkout, or, later, to an account that verifies the same email address. Supporting doesn't create an account. The badge is public on your profile; the email and amounts are not, and only you see your own support history, in Settings.",
         },
         { heading: "How it's used", note: "To be written: running accounts and Explore, security, and product emails for those who opt in." },
         { heading: "Site analytics", note: "To be written: the site counts page views and visits with Vercel Web Analytics, which uses no cookies and doesn't identify individual visitors." },
         { heading: "Who it's shared with", note: "To be written: the service providers that host the site, its database and its file storage." },
-        { heading: "Your choices", note: "To be written: changing your details, email preference and profile privacy; downloading your scores from Settings; and deleting your account, which deletes your profile, follows, device sessions, scores and stored replays." },
+        { heading: "Your choices", note: "To be written: changing your details, email preference and profile privacy; downloading your scores from Settings; deleting your account, which deletes your profile, badges, follows, device sessions, scores and stored replays; and asking us to delete the email and amount we keep with your support payments." },
         { heading: "Changes to this statement", note: "To be written: how changes are announced." },
       ]}
     />

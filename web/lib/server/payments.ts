@@ -1,11 +1,13 @@
 import Stripe from "stripe";
 import { support } from "@/lib/support";
+import { recordDonation, SUPPORT_KIND } from "./donations";
 import { env } from "./env";
 
 /*
- * Pay what you want, through Stripe Checkout: the card form is Stripe's own page, and this server only
- * creates the session and reads it back. Nothing here is required: with no key, paying is off and every
- * call says so instead of throwing, and the download itself never depends on a payment.
+ * Supporting Riffover (an optional tip; the game is free), through Stripe Checkout: the card form is Stripe's
+ * own page, and this server only creates the session and reads it back. Nothing here is required: with no key,
+ * support is off and every call says so instead of throwing, and the download itself never depends on it.
+ * Completed payments are recorded for the SUPPORTER badge in lib/server/donations.ts.
  */
 
 let client: { key: string; stripe: Stripe } | null = null;
@@ -21,8 +23,14 @@ export const paymentsEnabled = () => env.payments.stripeKey() !== undefined;
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; reason: "unavailable" | "error" };
 
-/** A Checkout Session for `dollars` (already checked: whole, at least support.minPaid). */
-export async function createCheckout(dollars: number, origin: string): Promise<CheckoutResult> {
+/** Who is signed in when checkout starts, so the payment links to their account straight away. */
+export type CheckoutAccount = { id: string; email: string };
+
+/**
+ * A Checkout Session for `dollars` (already checked: whole, at least support.minPaid). Signed in, the account's
+ * email is filled in and its id rides along (client_reference_id), so the donation links to it on completion.
+ */
+export async function createCheckout(dollars: number, origin: string, account: CheckoutAccount | null = null): Promise<CheckoutResult> {
   const s = stripe();
   if (!s) return { ok: false, reason: "unavailable" };
   const product = env.payments.productId();
@@ -40,18 +48,20 @@ export async function createCheckout(dollars: number, origin: string): Promise<C
               ? { product }
               : {
                   product_data: {
-                    name: "Riffover",
-                    description: "Pay what you want. Riffover is open source: it's the same game at any price, and paying supports its development.",
+                    name: "Support Riffover",
+                    description: "A tip for Riffover, a free, open-source game. It unlocks nothing in the game: it keeps development going and adds a SUPPORTER badge to your profile.",
                   },
                 }),
           },
         },
       ],
       automatic_tax: { enabled: env.payments.automaticTax() },
-      payment_intent_data: { description: "Riffover (pay what you want)" },
-      metadata: { kind: "pay_what_you_want" },
+      payment_intent_data: { description: "Support for Riffover" },
+      metadata: { kind: SUPPORT_KIND, ...(account ? { user_id: account.id } : {}) },
+      ...(account ? { client_reference_id: account.id, customer_email: account.email } : {}),
       success_url: `${origin}/download/thanks?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/download`,
+      // Changed your mind: back to the support section of the download page.
+      cancel_url: `${origin}/download#get`,
     });
     return session.url ? { ok: true, url: session.url } : { ok: false, reason: "error" };
   } catch (e) {
@@ -60,15 +70,24 @@ export async function createCheckout(dollars: number, origin: string): Promise<C
   }
 }
 
-/** What a finished checkout paid, for the thank-you page. Null when it can't be read or isn't paid. */
-export async function paidCheckout(sessionId: string): Promise<{ dollars: number } | null> {
+/**
+ * What a finished checkout gave, for the thank-you page, and whether it's on an account. Records the donation
+ * too (the webhook may not have arrived yet; the session id keeps it to one record). Null when it can't be read
+ * or isn't a paid support checkout.
+ */
+export async function paidCheckout(sessionId: string): Promise<{ dollars: number; linked: boolean } | null> {
   const s = stripe();
   if (!s || !/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) return null;
+  let session: Stripe.Checkout.Session;
   try {
-    const session = await s.checkout.sessions.retrieve(sessionId);
-    if (session.payment_status !== "paid" || session.metadata?.kind !== "pay_what_you_want") return null;
-    return { dollars: Math.round((session.amount_subtotal ?? 0) / 100) };
+    session = await s.checkout.sessions.retrieve(sessionId);
   } catch {
     return null;
   }
+  if (session.payment_status !== "paid" || session.metadata?.kind !== SUPPORT_KIND) return null;
+  const recorded = await recordDonation(session).catch((e) => {
+    console.error("[payments] recording from the thank-you page failed:", e instanceof Error ? e.message : e);
+    return null;
+  });
+  return { dollars: Math.round((session.amount_subtotal ?? 0) / 100), linked: !!recorded?.userId };
 }

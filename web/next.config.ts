@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Pricing lives on the download page (pay what you want, under the free download). Both spellings go
+      // Old /pricing links go to the download page (free, with optional support under it). Both spellings go
       // straight there, ahead of the trailing-slash rule below (the first rule that matches wins).
       { source: "/pricing", missing: apiHost, destination: "/download", permanent: true },
       { source: "/pricing/", missing: apiHost, destination: "/download", permanent: true },

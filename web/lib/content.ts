@@ -297,14 +297,14 @@ export type Faq = { q: string; a: string };
 
 export const costQuestion = "What does it cost?";
 
-/** The cost answer when paying is switched off (no Stripe key): see lib/server/price.ts. */
+/** The cost answer when support is switched off (no Stripe key): see lib/server/payments.ts. */
 export const costAnswerFree =
   "Nothing. Riffover is free and open source, and every build on GitHub is free to download.";
 
 export const faqs: Faq[] = [
   {
     q: costQuestion,
-    a: "Whatever you want, including nothing. The download is free, and under it the download page lets you pay what you want ($10 suggested) if you'd like to support development: Riffover is open source, so it's the same game at any price. Paying unlocks nothing extra, and the code and every build on GitHub stay free.",
+    a: "Nothing. The download is free and it's the whole game: Riffover is open source, and the code and every build on GitHub are free. If you'd like to support development, the download page takes an optional tip ($10 suggested). A tip unlocks nothing in the game; it keeps development going and puts a SUPPORTER badge on your profile.",
   },
   {
     q: "Is it finished?",

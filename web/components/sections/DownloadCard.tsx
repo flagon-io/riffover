@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { type MouseEvent, useRef, useState, useSyncExternalStore } from "react";
+import InstallGuide from "@/components/sections/InstallGuide";
+import { showInstallGuide } from "@/lib/install-guide";
 
 /** The newest build's files, as the server read them from the dev build's manifest. Null: no build yet. */
 export type DownloadBuild = {
@@ -35,13 +37,27 @@ const noop = () => () => {};
  * The page's one big button. On Windows it's the installer, free, with the build's size and date beside it.
  * Anywhere else it says plainly that Riffover isn't out for that system yet and still offers the Windows
  * download, for another PC. The server renders the Windows card and the client swaps in its guess on
- * hydration; both cards have the same rows, so nothing below moves.
+ * hydration; both cards have the same rows, so nothing below moves. While showInstallGuide is on, a click on
+ * the installer or the zip also opens the install steps in a window; the download has started by then.
  */
-export default function DownloadCard({ build, paid = false }: { build: DownloadBuild; /** On the thank-you page: no "free" pitch. */ paid?: boolean }) {
+export default function DownloadCard({ build }: { build: DownloadBuild }) {
   const os = useSyncExternalStore(noop, detect, (): Os => "windows");
   const [started, setStarted] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [guide, setGuide] = useState<{ kind: "installer" | "zip"; url: string } | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
   const onWindows = os === "windows";
+
+  /** A download link (data-kind) was clicked: its default action, the download, goes ahead; this only adds the steps. */
+  function downloaded(e: MouseEvent<HTMLAnchorElement>) {
+    setStarted(true);
+    if (!showInstallGuide) return;
+    const link = e.currentTarget;
+    opener.current = link;
+    setGuide({ kind: link.dataset.kind === "zip" ? "zip" : "installer", url: link.href });
+    setGuideOpen(true);
+  }
 
   const meta = build ? (
     <>
@@ -65,16 +81,14 @@ export default function DownloadCard({ build, paid = false }: { build: DownloadB
       {/* Row 1: what this system gets. */}
       <p className="min-h-16 text-balance text-xl font-bold leading-tight text-white sm:min-h-0 sm:text-2xl">
         {onWindows ? (
-          paid ? "For Windows 10 and 11." : "Free for Windows 10 and 11."
+          "Free for Windows 10 and 11."
         ) : (
           <>Riffover isn&apos;t out for {NAMES[os]} yet.</>
         )}
       </p>
       <p className="mx-auto mt-2 min-h-12 max-w-lg text-balance text-sm leading-relaxed text-white/65 sm:min-h-6">
         {onWindows
-          ? paid
-            ? "Download it as often as you like. No account needed to play."
-            : "No account needed to play, and no song packs to buy."
+          ? "No account needed to play, and no song packs to buy."
           : "It's on Windows today, and meant for every system. There's no date for this one yet. Want it on a Windows PC?"}
       </p>
 
@@ -84,7 +98,8 @@ export default function DownloadCard({ build, paid = false }: { build: DownloadB
           <a
             href={build.installer.url}
             rel="noopener"
-            onClick={() => setStarted(true)}
+            data-kind="installer"
+            onClick={downloaded}
             className={`btn btn-lg w-full gap-3 sm:w-auto sm:min-w-80 ${onWindows ? "btn-primary" : "btn-secondary"}`}
           >
             <DownloadIcon />
@@ -123,7 +138,7 @@ export default function DownloadCard({ build, paid = false }: { build: DownloadB
         ) : build?.portable ? (
           <>
             Or get the{" "}
-            <a href={build.portable.url} rel="noopener" className="underline underline-offset-4 hover:text-white">
+            <a href={build.portable.url} rel="noopener" data-kind="zip" onClick={downloaded} className="underline underline-offset-4 hover:text-white">
               portable zip ({build.portable.size})
             </a>
             , which runs from any folder.{" "}
@@ -137,6 +152,7 @@ export default function DownloadCard({ build, paid = false }: { build: DownloadB
           </a>
         )}
       </p>
+      {guide && <InstallGuide open={guideOpen} kind={guide.kind} url={guide.url} returnTo={opener} onClose={() => setGuideOpen(false)} />}
     </div>
   );
 }

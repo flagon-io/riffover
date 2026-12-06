@@ -25,7 +25,7 @@ Riffover is an independent game by Flagon, Inc. It isn't affiliated with or endo
 
 ## Download
 
-Pre-alpha dev builds for Windows are cut by hand from `main` when there's something worth trying: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev). The download page is pay what you want, $0 included; paying unlocks nothing, and it's the same MIT-licensed game at any price.
+Pre-alpha dev builds for Windows are cut by hand from `main` when there's something worth trying: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev). The download is free and it's the whole MIT-licensed game; the download page takes an optional tip to support development, which unlocks nothing in the game.
 
 - **RiffoverSetup.exe** installs for your user (no admin) to `%LOCALAPPDATA%\Programs\Riffover` and updates itself: when a newer build is out, the main menu shows **UPDATE**.
 - **Riffover-windows-portable.zip**: unzip and run. It tells you when there's a newer build but doesn't install it.
@@ -232,7 +232,7 @@ npm run build
 
 - Copy (features, steps, FAQ, requirements) lives in `web/lib/content.ts`, the changelog in `web/lib/changelog.ts`, and the shop's gear list in `web/lib/shop.ts`.
 - The download page reads the newest development build's `latest.json` from GitHub (`web/lib/builds.ts`, cached for a minute), so new builds show up without a deploy. Until a build exists it shows "builds on the way".
-- **Pay what you want:** the download page has a price slider ($10 suggested, down to $0) that pays through Stripe Checkout. It's optional: with no `STRIPE_SECRET_KEY` the page offers the free download only. The amounts live in `web/lib/support.ts`; setup is in [docs/payments.md](docs/payments.md).
+- **Support:** the download is free. Under it, the download page (and Settings → Support and badges) take an optional tip ($10 suggested) through Stripe Checkout; it unlocks nothing in the game and earns a SUPPORTER badge. With no `STRIPE_SECRET_KEY` the page offers the free download only. The amounts live in `web/lib/support.ts`; setup, including the webhook, is in [docs/payments.md](docs/payments.md).
 - The hero and gameplay scenes are a real-time three.js stage in `web/components/stage/`. It loads after the page is interactive, pauses when it's offscreen, and shows a single still frame for visitors who prefer reduced motion.
 
 **Deploys:** the site's Vercel project (team `flagon`) builds `web/` on every push. Pushes to `main` go to production at [www.riffover.com](https://www.riffover.com) (the bare riffover.com and the riftover.com typo domain redirect there; the typo redirect is a Cloudflare rule, not Vercel); other branches get preview URLs, which sit behind Vercel Authentication. DNS is in Cloudflare: keep the records pointing at Vercel DNS-only (grey cloud) so Vercel can issue and renew the certificate.

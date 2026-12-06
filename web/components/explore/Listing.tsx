@@ -4,7 +4,6 @@ import { Button } from "@/components/ui";
 import { contentsLine, formatLabel, formatLength, formatSize, freeToKeep, kindCopy, type ExploreItem } from "@/lib/explore/listings";
 import { chartLine, Cover, DifficultyTable, KeepBadge, KindTag, sourceLabel, StatRow } from "./Bits";
 import CopyButton from "./CopyButton";
-import { priceClause } from "@/lib/server/price";
 import { type Rating, ratingCount, upPercent } from "@/lib/explore/ratings";
 
 /** "94% · Liked by 210 ratings" in the stat row, or "— · No ratings yet". */
@@ -49,7 +48,7 @@ export function OpenInRiffover({ item }: { item: ExploreItem }) {
         <Link href="/download" className="text-amber underline underline-offset-4 hover:decoration-2">
           Download it
         </Link>
-        : {priceClause()}, on Windows for now. Nothing happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the
+        : it&apos;s free, on Windows for now. Nothing happened? Start Riffover once after installing, then press the button again; your browser may ask before it opens the
         app.
       </p>
     </div>

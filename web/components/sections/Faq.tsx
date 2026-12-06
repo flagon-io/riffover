@@ -2,11 +2,11 @@ import { PageHero } from "@/components/PageHero";
 import { type HeadingLevel, SectionHeading } from "@/components/ui";
 import { costAnswerFree, costQuestion, faqs as allFaqs } from "@/lib/content";
 import { JsonLd, faqPage } from "@/lib/jsonld";
-import { payWhatYouWant } from "@/lib/server/price";
+import { paymentsEnabled } from "@/lib/server/payments";
 
 export default function Faq({ as = "h2" }: { as?: HeadingLevel }) {
-  // With paying switched off, the cost answer says free instead of describing a slider that isn't there.
-  const faqs = payWhatYouWant() ? allFaqs : allFaqs.map((f) => (f.q === costQuestion ? { ...f, a: costAnswerFree } : f));
+  // With support switched off, the cost answer leaves out the optional tip, which isn't there.
+  const faqs = paymentsEnabled() ? allFaqs : allFaqs.map((f) => (f.q === costQuestion ? { ...f, a: costAnswerFree } : f));
   // On its own page it opens with the site's page hero; as a section of another page, with a section heading.
   const page = as === "h1";
   const eyebrow = "Roadie notes";

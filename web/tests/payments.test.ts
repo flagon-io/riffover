@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseAmount, support } from "@/lib/support";
+import { type Jar, signUp } from "./helpers";
 
 // Stripe is never called for real: the SDK is swapped for a stub that records what the route asked for.
 const calls = vi.hoisted(() => ({ create: [] as unknown[], fail: false, retrieve: null as unknown }));
@@ -22,10 +23,12 @@ const { POST: checkout } = await import("@/app/download/checkout/route");
 const { paidCheckout, paymentsEnabled } = await import("@/lib/server/payments");
 
 const ORIGIN = "http://localhost:3100";
-const post = (amount: string | null, origin: string | null = ORIGIN) => {
+const post = (amount: string | null, origin: string | null = ORIGIN, jar?: Jar) => {
   const body = new FormData();
   if (amount !== null) body.set("amount", amount);
-  return checkout(new Request(`${ORIGIN}/download/checkout`, { method: "POST", body, headers: origin ? { origin } : {} }));
+  const headers: Record<string, string> = origin ? { origin } : {};
+  if (jar) headers.cookie = jar.header();
+  return checkout(new Request(`${ORIGIN}/download/checkout`, { method: "POST", body, headers }));
 };
 const location = (res: Response) => res.headers.get("location");
 
@@ -49,7 +52,7 @@ describe("checkout with no Stripe key", () => {
     expect(paymentsEnabled()).toBe(false);
     const res = await post("10");
     expect(res.status).toBe(303);
-    expect(location(res)).toBe(`${ORIGIN}/download?pay=unavailable#get`);
+    expect(location(res)).toBe(`${ORIGIN}/download?support=unavailable#get`);
   });
   it("ignores a malformed key instead of trying it", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "pk_live_publishable_is_not_a_secret");
@@ -68,7 +71,7 @@ describe("checkout with a Stripe key", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("sends you to Stripe Checkout for the amount you picked", async () => {
+  it("sends you to Stripe Checkout for the amount you picked, signed out: no account attached", async () => {
     const res = await post("12");
     expect(res.status).toBe(303);
     expect(location(res)).toBe("https://checkout.stripe.com/c/pay/cs_test_abc");
@@ -78,14 +81,29 @@ describe("checkout with a Stripe key", () => {
       success_url: string;
       cancel_url: string;
       automatic_tax: { enabled: boolean };
-      metadata: { kind: string };
+      metadata: Record<string, string>;
+      client_reference_id?: string;
+      customer_email?: string;
     };
     expect(params.mode).toBe("payment");
     expect(params.line_items[0].price_data).toMatchObject({ unit_amount: 1200, currency: "usd" });
     expect(params.success_url).toBe(`${ORIGIN}/download/thanks?session_id={CHECKOUT_SESSION_ID}`);
-    expect(params.cancel_url).toBe(`${ORIGIN}/download`);
+    // Cancelling goes back to the support section of the download page.
+    expect(params.cancel_url).toBe(`${ORIGIN}/download#get`);
     expect(params.automatic_tax.enabled).toBe(false);
-    expect(params.metadata.kind).toBe("pay_what_you_want");
+    expect(params.metadata).toEqual({ kind: "support" });
+    expect(params.client_reference_id).toBeUndefined();
+    expect(params.customer_email).toBeUndefined();
+  });
+  it("signed in, fills in the account's email and attaches its id, so the donation links straight away", async () => {
+    const { jar, email } = await signUp("checkout-signed-in");
+    const res = await post("10", ORIGIN, jar);
+    expect(location(res)).toBe("https://checkout.stripe.com/c/pay/cs_test_abc");
+    const params = calls.create[0] as { client_reference_id: string; customer_email: string; metadata: Record<string, string>; cancel_url: string };
+    expect(params.customer_email).toBe(email);
+    expect(params.client_reference_id).toMatch(/\S+/);
+    expect(params.metadata).toEqual({ kind: "support", user_id: params.client_reference_id });
+    expect(params.cancel_url).toBe(`${ORIGIN}/download#get`);
   });
   it("turns on Stripe Tax only when asked", async () => {
     vi.stubEnv("STRIPE_AUTOMATIC_TAX", "1");
@@ -94,7 +112,7 @@ describe("checkout with a Stripe key", () => {
   });
   it("sends free and bad amounts back without calling Stripe", async () => {
     for (const amount of ["0", "9.99", "abc", null, "100000"]) {
-      expect(location(await post(amount))).toBe(`${ORIGIN}/download?pay=amount#get`);
+      expect(location(await post(amount))).toBe(`${ORIGIN}/download?support=amount#get`);
     }
     expect(calls.create).toHaveLength(0);
   });
@@ -104,25 +122,23 @@ describe("checkout with a Stripe key", () => {
   });
   it("says so when Stripe fails, and keeps the free download", async () => {
     calls.fail = true;
-    expect(location(await post("10"))).toBe(`${ORIGIN}/download?pay=error#get`);
+    expect(location(await post("10"))).toBe(`${ORIGIN}/download?support=error#get`);
   });
   it("reads a paid session back, and nothing else", async () => {
-    calls.retrieve = { payment_status: "paid", amount_subtotal: 1500, metadata: { kind: "pay_what_you_want" } };
-    expect(await paidCheckout("cs_test_abc")).toEqual({ dollars: 15 });
-    calls.retrieve = { payment_status: "unpaid", amount_subtotal: 1500, metadata: { kind: "pay_what_you_want" } };
+    calls.retrieve = { payment_status: "paid", amount_subtotal: 1500, metadata: { kind: "support" } };
+    expect(await paidCheckout("cs_test_abc")).toEqual({ dollars: 15, linked: false });
+    calls.retrieve = { payment_status: "unpaid", amount_subtotal: 1500, metadata: { kind: "support" } };
+    expect(await paidCheckout("cs_test_abc")).toBeNull();
+    calls.retrieve = { payment_status: "paid", amount_subtotal: 1500, metadata: { kind: "something_else" } };
     expect(await paidCheckout("cs_test_abc")).toBeNull();
     expect(await paidCheckout("not-a-session")).toBeNull();
   });
 });
 
-describe("price copy", () => {
-  afterEach(() => vi.unstubAllEnvs());
-  it("says pay what you want only while paying is on, and free otherwise", async () => {
-    const { priceSentence, priceClause } = await import("@/lib/server/price");
-    vi.stubEnv("STRIPE_SECRET_KEY", "");
-    expect(priceSentence()).toBe("Free to download.");
-    expect(priceClause()).toBe("it's free");
-    vi.stubEnv("STRIPE_SECRET_KEY", "rk_live_0123456789abcdef");
-    expect(priceSentence()).toBe("Pay what you want, even nothing.");
+describe("support copy", () => {
+  it("never reads as a price", async () => {
+    const { faqs, costAnswerFree } = await import("@/lib/content");
+    const text = [...faqs.map((f) => f.a), costAnswerFree].join(" ");
+    expect(text).not.toMatch(/pay what you want|discount|coupon|steam/i);
   });
 });

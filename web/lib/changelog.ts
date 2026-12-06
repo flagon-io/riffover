@@ -132,6 +132,7 @@ export const releases: Release[] = [
           "Sign the game in with a code (Settings → ACCOUNT), from your browser or a QR code on your phone. No password in the game.",
           "Signed in, each run uploads as a replay in the background and the server judges it again, for verified scores on every song's leaderboard.",
           "Offline, replays wait on your PC and upload later. Signed out, nothing changes: your scores stay on your PC.",
+          "Badges on your riffover.com profile: SUPPORTER for chipping in to support development (optional; the game is free), PRE-ALPHA PLAYER for joining now, and PUBLISHER for a chart approved on Explore.",
         ],
       },
       {

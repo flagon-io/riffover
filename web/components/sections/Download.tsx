@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BadgeIcon } from "@/components/badges/Badges";
 import DownloadCard, { type DownloadBuild } from "@/components/sections/DownloadCard";
+import { installSteps } from "@/components/sections/install-steps";
 import SupportForm from "@/components/sections/SupportForm";
 import { formatBuildDate, formatSize, getDevBuild, type DevBuild } from "@/lib/builds";
 import { latest } from "@/lib/changelog";
@@ -20,15 +22,16 @@ export function downloadBuild(dev: DevBuild | null): DownloadBuild {
 }
 
 /** The download button on its own, from the newest build, for the thank-you page. */
-export async function DownloadNow({ paid = false }: { paid?: boolean }) {
-  return <DownloadCard build={downloadBuild(await getDevBuild())} paid={paid} />;
+export async function DownloadNow() {
+  return <DownloadCard build={downloadBuild(await getDevBuild())} />;
 }
 
 const link = "underline underline-offset-4 hover:text-white";
 
 /**
- * The download page: one button for your system up top, then what happens after the click, paying (only
- * if you want to, and only when paying is switched on), what you need, every system, and the build's details.
+ * The download page: one button for your system up top (free, and nothing stands in front of it), then what
+ * happens after the click, supporting Riffover (an optional tip, only when Stripe is set up), what you need,
+ * every system, and the build's details.
  */
 export default async function Download() {
   const dev = await getDevBuild();
@@ -65,17 +68,11 @@ export default async function Download() {
             After you download
           </h2>
           <ol className="mt-10 grid gap-4 md:grid-cols-3">
-            <Step n={1} title="Run the installer">
-              It&apos;s unsigned, so Windows SmartScreen may say &ldquo;Windows protected your PC&rdquo;. Choose <b className="text-white">More info</b>, then{" "}
-              <b className="text-white">Run anyway</b>. The portable zip needs no installing: unzip it anywhere.
-            </Step>
-            <Step n={2} title="Play a song">
-              In any app that shows up in Windows&apos; media controls with a song position. Desktop players work best; browser players are hit or miss.
-            </Step>
-            <Step n={3} title="Open Riffover">
-              Play on your keyboard or a guitar controller. The installed game shows UPDATE on its menu when a newer build is out, and your songs, scores and
-              settings stay through updates.
-            </Step>
+            {installSteps("any").map((s, i) => (
+              <Step key={s.title} n={i + 1} title={s.title}>
+                {s.body}
+              </Step>
+            ))}
           </ol>
           <p className="mt-8 text-center text-sm text-white/60">
             Stuck?{" "}
@@ -97,13 +94,32 @@ export default async function Download() {
             <div>
               <p className="eyebrow text-[11px] text-amber">Optional</p>
               <h2 id="support-title" className="mt-3 text-3xl font-bold uppercase tracking-tight sm:text-4xl">
-                Pay what you want, if you like
+                Support Riffover
               </h2>
               <p className="mt-5 leading-relaxed text-white/70">
-                The download is free and it&apos;s the whole game. Riffover is open source (MIT), so it&apos;s the same at any price: paying unlocks nothing.
-                It supports development.
+                The download is free and it&apos;s the whole game. Riffover is open source (MIT). If you&apos;d like to help keep it going, chip in a tip:
+                any amount helps.
               </p>
-              <p className="mt-4 leading-relaxed text-white/70">Already downloaded? You can pay any time, and the thank-you page has the download again.</p>
+              <ul className="mt-6 space-y-4">
+                <li className="flex gap-3">
+                  <BadgeIcon id="supporter" size="sm" />
+                  <span className="text-sm leading-relaxed text-white/70">
+                    <b className="text-white">A SUPPORTER badge</b> on your profile, linked by your account or the email you give Stripe.
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <span aria-hidden="true" className="mt-2 size-2 shrink-0 rounded-full bg-lane-green" />
+                  <span className="text-sm leading-relaxed text-white/70">
+                    <b className="text-white">It keeps development going.</b> It unlocks nothing in the game: everyone plays the same Riffover.
+                  </span>
+                </li>
+              </ul>
+              <p className="mt-6 text-sm leading-relaxed text-white/60">
+                Already downloaded? You can chip in any time. We keep the email and amount to link your badge; amounts are never shown.{" "}
+                <Link href="/privacy" className={link}>
+                  Privacy
+                </Link>
+              </p>
             </div>
             <div className="cut-xl border border-white/12 bg-panel/70 p-6 sm:p-8">
               <SupportForm />

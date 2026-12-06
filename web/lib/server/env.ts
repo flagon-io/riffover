@@ -69,7 +69,7 @@ export const env = {
   payments: {
     /**
      * A Stripe secret or restricted key (sk_… or rk_…; a restricted key with Checkout Sessions write is
-     * enough). Unset or malformed: paying is switched off, and the download page offers the free download only.
+     * enough). Unset or malformed: support payments are switched off, and the download page offers the free download only.
      */
     stripeKey: () => {
       const v = optional("STRIPE_SECRET_KEY");
@@ -82,6 +82,15 @@ export const env = {
     },
     /** "1" asks Stripe Tax to add sales tax and VAT at checkout. Only once Stripe Tax is set up on the account. */
     automaticTax: () => optional("STRIPE_AUTOMATIC_TAX") === "1",
+    /**
+     * The signing secret of the Stripe webhook endpoint (whsec_…) that sends checkout.session.completed to
+     * /download/webhook. Unset or malformed: the webhook refuses every event, and support payments are only
+     * recorded when the payer reaches the thank-you page.
+     */
+    webhookSecret: () => {
+      const v = optional("STRIPE_WEBHOOK_SECRET");
+      return v && /^whsec_[A-Za-z0-9+/=]+$/.test(v) ? v : undefined;
+    },
   },
   /**
    * Hook for later: a public origin that serves approved Explore files (a CDN in front of a public copy).

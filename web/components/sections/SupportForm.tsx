@@ -1,24 +1,45 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import PayWhatYouWant from "@/components/sections/PayWhatYouWant";
+import SupportAmount from "@/components/sections/SupportAmount";
+import { authClient } from "@/lib/auth-client";
 import { formatDollars, support } from "@/lib/support";
 
 /**
- * Paying, apart from downloading: pick an amount and go to Stripe Checkout, which lands on the thank-you
- * page with the download. A plain form POST to /download/checkout, so it works without JavaScript too
- * (the amount field then posts the suggestion).
+ * Supporting Riffover, apart from downloading: pick an amount and go to Stripe Checkout, which lands on the
+ * thank-you page. A plain form POST to /download/checkout, so it works without JavaScript too (the amount field
+ * then posts the suggestion). Signed in, the route fills in the account's email and links the donation to it,
+ * so the SUPPORTER badge is there straight away; the line under the button says which applies.
  */
 export default function SupportForm() {
   const [amount, setAmount] = useState<number>(support.suggested);
+  const { data, isPending } = authClient.useSession();
+  const name = data?.user ? ((data.user as { displayUsername?: string | null }).displayUsername ?? data.user.name) : null;
   return (
     <form method="post" action="/download/checkout">
-      <PayWhatYouWant amount={amount} onChange={setAmount} />
+      <SupportAmount amount={amount} onChange={setAmount} />
       <input type="hidden" name="amount" value={amount} />
       <button type="submit" className="btn btn-primary mt-6 w-full sm:w-auto sm:min-w-52">
-        Pay {formatDollars(amount)}
+        Chip in {formatDollars(amount)}
       </button>
-      <p className="mt-3 text-xs leading-relaxed text-white/60">Stripe takes the card and emails your receipt. You come back to a thank-you page with the download.</p>
+      {/* Three lines reserved, so the signed-in line swapping in after load moves nothing. */}
+      <p className="mt-3 min-h-15 text-xs leading-relaxed text-white/60" aria-live="polite">
+        {isPending ? null : name ? (
+          <>
+            Signed in as <b className="text-white">{name}</b>: your SUPPORTER badge goes straight onto your account. Stripe takes the card and emails your
+            receipt.
+          </>
+        ) : (
+          <>
+            Stripe takes the card and emails your receipt. Your SUPPORTER badge joins the account that verifies the email you give Stripe, or{" "}
+            <Link href="/sign-in?next=%2Fdownload%23get" className="underline underline-offset-4 hover:text-white">
+              sign in
+            </Link>{" "}
+            first.
+          </>
+        )}
+      </p>
     </form>
   );
 }

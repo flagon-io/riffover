@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, lt, type SQL } from "drizzle-orm";
 import { audioIssues, fileKind, fileRoles, type FileRole, issuesToErrors, licenseById, storedName, uploadRequestSchema } from "@/lib/explore/package";
 import { checkFile, sha256Hex } from "@/lib/explore/validate";
+import { awardBadge } from "./badges";
 import { getDb } from "./db";
 import { submission, submissionFile, user } from "./db/schema";
 import { env } from "./env";
@@ -324,6 +325,8 @@ export async function review(admin: CurrentUser, id: string, action: "approve" |
     .update(submission)
     .set({ status, rejectReason: action === "reject" ? trimmed : null, reviewedBy: admin.id, reviewedAt: now, updatedAt: now })
     .where(eq(submission.id, id));
+  // A first approved listing makes its uploader a PUBLISHER (it stays if a listing is later taken down).
+  if (status === "approved") await awardBadge(sub.userId, "publisher", "explore", id, now);
   return { ok: true, value: { id, status } };
 }
 

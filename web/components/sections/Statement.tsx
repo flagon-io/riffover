@@ -1,9 +1,8 @@
 import { Button } from "@/components/ui";
 import { worksWith } from "@/lib/content";
-import { payWhatYouWant } from "@/lib/server/price";
 
 export function Statement() {
-  const facts = ["Open source", payWhatYouWant() ? "Pay what you want" : "Free", "On Windows now, more to come", "Pre-alpha"];
+  const facts = ["Open source", "Free", "On Windows now, more to come", "Pre-alpha"];
   return (
     <section id="statement" className="bg-ink px-5 pt-20 pb-24 text-center sm:pt-24">
       <div className="reveal mx-auto max-w-3xl">

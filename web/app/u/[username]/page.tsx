@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { type ReactNode, Suspense } from "react";
+import { BadgeRow } from "@/components/badges/Badges";
 import FollowButton from "@/components/scores/FollowButton";
 import { compact, DEVICE_LABEL, formatAccuracy, formatDate, formatMonth, formatPlayTime, formatScore } from "@/components/scores/format";
 import ReportButton from "@/components/scores/ReportButton";
@@ -82,6 +83,7 @@ async function Profile({ params }: Props) {
             @{p.username} · Joined {formatMonth(p.joinedAt)}
           </p>
           {visible && p.bio && <p className="mt-4 max-w-2xl text-white/75">{p.bio}</p>}
+          {visible && <BadgeRow badges={p.badges} className="mt-4" />}
         </div>
         <div className="flex flex-col items-start gap-4 sm:items-end">
           <dl className="flex gap-6 font-mono text-[12px] tracking-[0.14em] text-white/60 uppercase">

@@ -108,6 +108,7 @@ export function profileJson(p: Profile, stats: ProfileStats | null, url: (path?:
     main_instrument: p.mainInstrument,
     followers: p.followers,
     following: p.following,
+    badges: p.badges.map((b) => ({ id: b.id, name: b.name, description: b.description, awarded_at: iso(b.awardedAt) })),
     lifetime: {
       plays: stats.lifetime.plays,
       songs: stats.lifetime.songs,

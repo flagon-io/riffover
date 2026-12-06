@@ -1,7 +1,13 @@
 /** The /settings sections, in sidebar order, under their group labels. */
 export const SETTINGS_GROUPS = [
   { label: "Profile", items: [{ href: "/settings/profile", label: "Public profile" }] },
-  { label: "Account", items: [{ href: "/settings/account", label: "Account" }] },
+  {
+    label: "Account",
+    items: [
+      { href: "/settings/account", label: "Account" },
+      { href: "/settings/support", label: "Support and badges" },
+    ],
+  },
   {
     label: "Access",
     items: [

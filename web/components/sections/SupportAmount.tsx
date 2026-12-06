@@ -3,22 +3,22 @@
 import { useId, useSyncExternalStore } from "react";
 import { formatDollars, support } from "@/lib/support";
 
-/** Why the checkout route sent you back (?pay=…), in words. */
+/** Why the checkout route sent you back (?support=…), in words. */
 const NOTICES: Record<string, string> = {
-  unavailable: "Paying isn't switched on yet. The download above is free either way.",
-  error: "Checkout couldn't start just now. Try again in a minute. The download above is free either way.",
-  busy: "That's a lot of tries. Give it a few minutes. The download above is free either way.",
+  unavailable: "Support isn't switched on yet. The download is free either way.",
+  error: "Checkout couldn't start just now. Try again in a minute. The download is free either way.",
+  busy: "That's a lot of tries. Give it a few minutes. The download is free either way.",
   amount: `Pick a whole-dollar amount from $${support.minPaid} to $${support.max}.`,
 };
 
 const noop = () => () => {};
-const readNotice = () => NOTICES[new URLSearchParams(window.location.search).get("pay") ?? ""] ?? null;
+const readNotice = () => NOTICES[new URLSearchParams(window.location.search).get("support") ?? ""] ?? null;
 
 /**
  * The amount picker for supporting Riffover: a slider, one-tap amounts and a number field for anything
- * else, starting on the suggestion. Free is the download button itself, so this only picks paid amounts.
+ * else, starting on the suggestion. The download is free and separate, so this only picks a tip.
  */
-export default function PayWhatYouWant({ amount, onChange }: { amount: number; onChange: (dollars: number) => void }) {
+export default function SupportAmount({ amount, onChange }: { amount: number; onChange: (dollars: number) => void }) {
   const id = useId();
   const notice = useSyncExternalStore(noop, readNotice, () => null);
   const clamp = (n: number) => (Number.isFinite(n) ? Math.min(support.max, Math.max(support.minPaid, Math.round(n))) : support.minPaid);
@@ -30,7 +30,7 @@ export default function PayWhatYouWant({ amount, onChange }: { amount: number; o
 
       <div className="mt-4 flex items-center gap-4">
         <label htmlFor={`${id}-slider`} className="sr-only">
-          Price in US dollars
+          Amount in US dollars
         </label>
         <input
           id={`${id}-slider`}
@@ -79,7 +79,7 @@ export default function PayWhatYouWant({ amount, onChange }: { amount: number; o
         ))}
       </div>
       <p className="mt-2 text-xs text-white/60">
-        {formatDollars(support.suggested)} suggested. Prices in US dollars.
+        {formatDollars(support.suggested)} suggested. Amounts in US dollars.
       </p>
 
       {notice && (

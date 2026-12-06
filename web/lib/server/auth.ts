@@ -4,8 +4,10 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { twoFactor, username } from "better-auth/plugins";
 import { isCountryCode, PASSWORD_HINT, PASSWORD_MAX, passwordOk, USERNAME_MAX, usernameOk } from "@/lib/account-rules";
+import { awardNewAccountBadges } from "./badges";
 import { verifyChallenge } from "./challenge";
 import { getDb } from "./db";
+import { linkDonationsToUser } from "./donations";
 import { play, schema } from "./db/schema";
 import { emailEnabled, sendEmail } from "./email";
 import { env } from "./env";
@@ -83,9 +85,18 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
       user: {
         create: {
           before: async (data) => ({ data: { ...data, marketingOptInAt: data.marketingOptIn === true ? new Date() : null } }),
+          after: async (created) => {
+            await awardNewAccountBadges(created.id, created.createdAt).catch(logHookError("badges"));
+            if (created.emailVerified) await linkDonationsToUser(created.id, created.email).catch(logHookError("donations"));
+          },
         },
         update: {
           before: async (data) => ("marketingOptIn" in data ? { data: { ...data, marketingOptInAt: data.marketingOptIn === true ? new Date() : null } } : { data }),
+          // A verified address (just verified, or a change confirmed at the new address) links the donations made
+          // with it and earns SUPPORTER. Unverified addresses never link (lib/server/donations.ts).
+          after: async (updated) => {
+            if (updated.emailVerified) await linkDonationsToUser(updated.id, updated.email).catch(logHookError("donations"));
+          },
         },
       },
     },
@@ -145,6 +156,9 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
     ],
   });
 }
+
+/** After-hooks never fail the sign-up or verification they follow; a missed link is retried at the next one. */
+const logHookError = (what: string) => (e: unknown) => console.error(`[auth] ${what} hook failed:`, e instanceof Error ? e.message : e);
 
 /** A deleted account's replays leave storage with it. Best effort: a missing object isn't a reason to keep the account. */
 async function deleteStoredReplays(db: Awaited<ReturnType<typeof getDb>>, userId: string) {

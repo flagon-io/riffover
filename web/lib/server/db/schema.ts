@@ -556,6 +556,48 @@ export const songlistItem = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.listId, t.songKey] }), index("songlist_item_user_rev_idx").on(t.userId, t.rev)],
 );
 
+/*
+ * Badges (lib/badges.ts is the catalogue; lib/server/badges.ts awards them). One row per player and badge,
+ * awarded once and kept: `source` says what earned it ("donation", "account", "explore") and `ref` points at
+ * the record behind it (a donation id, a submission id) when there is one.
+ */
+export const userBadge = pgTable(
+  "user_badge",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** A badge id from lib/badges.ts, e.g. "supporter". */
+    badgeId: text("badge_id").notNull(),
+    awardedAt: timestamp("awarded_at", { withTimezone: true }).notNull().defaultNow(),
+    source: text("source").notNull(),
+    ref: text("ref"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.badgeId] })],
+);
+
+/*
+ * Completed support payments from Stripe Checkout (lib/server/donations.ts), recorded from the webhook and the
+ * thank-you page, once each by the checkout session id. `email` is the address Stripe collected, lowercased, so
+ * a donation made signed out links to the account that later verifies that address. Never shown publicly.
+ */
+export const donation = pgTable(
+  "donation",
+  {
+    id: text("id").primaryKey(),
+    stripeSessionId: text("stripe_session_id").notNull().unique(),
+    /** In the currency's smallest unit (cents), before any tax Stripe added. */
+    amount: integer("amount").notNull(),
+    currency: text("currency").notNull(),
+    email: text("email"),
+    /** The account it's linked to: the one signed in at checkout, or the one that verified `email`. */
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("donation_user_id_idx").on(t.userId), index("donation_email_idx").on(t.email)],
+);
+
 export const schema = {
   user,
   session,
@@ -579,4 +621,6 @@ export const schema = {
   chartVote,
   songlist,
   songlistItem,
+  userBadge,
+  donation,
 };

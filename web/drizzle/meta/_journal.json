@@ -64,6 +64,13 @@
       "when": 1796516508165,
       "tag": "0008_published_charts",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796522554277,
+      "tag": "0009_badges_donations",
+      "breakpoints": true
     }
   ]
 }
