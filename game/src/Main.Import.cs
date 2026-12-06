@@ -91,10 +91,12 @@ public partial class Main
             _libraryDirty = true;
         }
 
-        if (_importManual)
+        // A songs folder that's gone (moved, renamed, an unplugged drive) is said on every scan, not only a manual one:
+        // its songs stay listed until it's back, and they can't play meanwhile.
+        if (_importManual || result.MissingRoots.Count > 0)
         {
             Toast(ImportSummary(result),
-                result.MissingRoots.Count > 0 ? $"Couldn't find {Short(result.MissingRoots[0], 60)}. Is the drive connected?"
+                result.MissingRoots.Count > 0 ? $"Couldn't find {Short(result.MissingRoots[0], 60)}. Moved it? Add the new folder in Settings, SONGS FOLDER."
                 : result.Found > 0 ? "They're in your setlist. Play the same song in your music app to play along."
                 : "No song folders with notes.chart or notes.mid (or .sng files) were found there.");
         }
@@ -139,6 +141,8 @@ public partial class Main
                 1 => ("ADD A FOLDER…", $"{where}. Enter picks another folder to import from; Riffover scans every one."),
                 _ when removing != null => ($"REMOVE {_songsStep - 1} OF {folders.Count}",
                     $"{Short(removing, 70)}. Enter stops importing from it (it asks first): its charts leave your setlist. Nothing in the folder is touched, and your scores stay."),
+                _ when _importTask == null && _importLast is { MissingRoots.Count: > 0 } gone => ($"{gone.MissingRoots.Count} FOLDER{(gone.MissingRoots.Count == 1 ? "" : "S")} MISSING",
+                    $"Couldn't find {Short(gone.MissingRoots[0], 60)}: its songs stay listed until it's back, but can't play. Moved it? ◀ ▶ to add the new folder, then remove the old one."),
                 _ => (_importTask != null ? "SCANNING…" : _importLast is { } r ? $"{r.Found} FOUND" + (r.Skipped > 0 ? $" · {r.Skipped} SKIPPED" : "") : "RESCAN",
                     $"{where}. Enter rescans for new or changed charts (only charts are read, never the audio). ◀ ▶ to add a folder or remove one."),
             };

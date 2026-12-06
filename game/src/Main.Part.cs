@@ -281,6 +281,13 @@ public partial class Main
             return;
         }
 
+        // Its folder is gone (moved, renamed, an unplugged drive): say so, rather than wait for the music app to play it.
+        if (ImportedSourceMissing(song) is { } gone)
+        {
+            Toast("Couldn't find this song's folder", $"{Short(gone, 60)}. Moved it? Add the new folder in Settings, SONGS FOLDER.");
+            return;
+        }
+
         DeactivateLocal();
         var snap = _bridge.Current;
         if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == song.TrackKey && Settled)

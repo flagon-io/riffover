@@ -189,6 +189,16 @@ public partial class Main
         return stems.Count > 0 ? stems : null;
     }
 
+    /// <summary>
+    /// Where an imported song was read from, when that folder (or .sng) no longer exists and the song would play its own
+    /// audio; null otherwise. Its songs folder is missing, so the scan kept it listed (see ImportScanner).
+    /// </summary>
+    private static string? MissingSource(string? source) =>
+        source != null && !System.IO.Directory.Exists(source) && !System.IO.File.Exists(source) ? source : null;
+
+    private string? ImportedSourceMissing(SongEntry song) =>
+        song.Imported && (_settings.PreferSongAudio || !HasMusicApp) ? MissingSource(song.Provenance?.ImportedFrom) : null;
+
     /// <summary>Start reading an imported song's stems in the background (once; only one song is kept).</summary>
     private void PrefetchStems(SongEntry song)
     {
