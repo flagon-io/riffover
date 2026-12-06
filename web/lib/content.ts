@@ -1,65 +1,156 @@
 import { lanes } from "./site";
 
-export const features = [
+/**
+ * The Features page, as four chapters (PLAY, FIND, MAKE, YOURS: the game's PLAY, EXPLORE, STUDIO order, then what stays yours). Each has one or two hero features shown beside a
+ * mock of the game's screen (`visual`, drawn in components/sections/Features.tsx) and a short list of the rest.
+ * Show.tsx on the home page and the How it works chapters say the same things; keep them in step.
+ */
+export type FeatureVisual = "stage" | "surge" | "learn" | "record" | "catalog" | "getchart" | "files" | "results";
+
+export type FeatureChapter = {
+  id: "play" | "make" | "find" | "yours";
+  label: string;
+  color: string;
+  title: string;
+  /** One line for the chapter index at the top of the page. */
+  pitch: string;
+  intro: string;
+  heroes: { visual: FeatureVisual; eyebrow: string; title: string; body: string }[];
+  more: { title: string; line: string }[];
+  stats?: { value: string; label: string }[];
+};
+
+export const featuresIntro =
+  "Play any song on guitar or drums. Find more to play. Make the chart your own. Keep all of it on your PC.";
+
+export const featureChapters: FeatureChapter[] = [
   {
+    id: "play",
+    label: "Play",
     color: lanes.green,
-    title: "Any song you can play",
-    body: "If your music app plays it, it's playable. Riffover follows along and charts whatever you pick, from deep cuts to this week's releases.",
+    title: "Any song. Your part. Your stage.",
+    pitch: "Guitar or drums on whatever your music app plays.",
+    intro: "If your music app plays it, it's playable. Pick a part and a difficulty, and the band and the crowd come in with you.",
+    heroes: [
+      {
+        visual: "stage",
+        eyebrow: "Any song · guitar or drums",
+        title: "Any song you can play",
+        body: "Riffover follows along with your music app and charts whatever you pick, from deep cuts to this week's releases. Then pick your part and your difficulty: shred guitar on one track and hold down the beat on drums on the next. Each part keeps its own best scores. Vocals are on the way.",
+      },
+      {
+        visual: "surge",
+        eyebrow: "Surge",
+        title: "Nail the glow. Unleash Surge.",
+        body: "Some phrases glow electric blue. Nail every note in them to charge your Surge meter, then tilt your guitar up (or hit Select, or Shift) to unleash it: double multiplier and a highway that crackles. Work the whammy on a glowing sustain for extra charge.",
+      },
+    ],
+    more: [
+      {
+        title: "Real controllers",
+        line: "Xbox 360 guitars and Xbox One and Series guitars like the PDP Riffmaster work with no setup, tilt and whammy included. Anything else takes a ten-second binding wizard.",
+      },
+      { title: "Or just a keyboard", line: "No controller? Guitar on A S D F G, drums on D F J K and Space." },
+      {
+        title: "A stage that plays along",
+        line: "A band on the deck (guitar, vocals, bass and drums) plays the song with you while a low-poly crowd bounces to the beat. Both erupt at your streaks, your Surge and a strong finish.",
+      },
+      { title: "A crowd you can hear", line: "The crowd is real recordings, and the applause at the end follows how you played." },
+    ],
   },
   {
-    color: lanes.red,
-    title: "Studio learns in one listen",
-    body: "Open STUDIO with a song playing, open CREATE and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it.",
-  },
-  {
-    color: "#ff2e88",
-    title: "Riff over it. Fix it.",
-    body: "RECORD any song and play whatever you like: every strum, chord, hold, hammer-on and drum hit is written down, and the take you keep becomes your own chart, with Hard, Medium and Easy made from it. The chart editor fixes any chart right on the highway: step through the song, toggle notes with your keyboard or guitar, and test from any spot. It edits the chart, never the music.",
-  },
-  {
-    color: lanes.yellow,
-    title: "Guitar or drums, every song",
-    body: "Pick a song, pick your part, then pick your difficulty. Shred guitar on one track and hold down the beat on drums on the next. Each part keeps its own best scores. Vocals are on the way.",
-  },
-  {
+    id: "find",
+    label: "Find",
     color: lanes.blue,
-    title: "Surge",
-    body: "Some phrases glow electric blue. Nail every note in them to charge your Surge meter, then tilt your guitar up (or hit Select, or Shift) to unleash it: double multiplier and a highway that crackles. Work the whammy on a glowing sustain for extra charge.",
+    title: "Find more to play.",
+    pitch: "Free songs, shared charts, and the charts you already have.",
+    intro: "Explore has free songs that play right inside Riffover, charts other players shared, and every song source you add.",
+    heroes: [
+      {
+        visual: "catalog",
+        eyebrow: "Explore",
+        title: "Free songs, ready to play",
+        body: "Browse free, openly licensed songs with hand-made charts that play right inside Riffover, no music app needed. Charts other players shared come from every source you've added, rated by the players who finished them.",
+      },
+      {
+        visual: "getchart",
+        eyebrow: "Studio · Get chart",
+        title: "A chart for the song that's playing",
+        body: "Playing something already? GET CHART in STUDIO finds charts made for that exact recording, best rated first, no typing needed.",
+      },
+    ],
+    more: [
+      {
+        title: "Bring your charts",
+        line: "Point Riffover at your songs folder (song.ini with notes.chart or notes.mid, or .sng files) and they join your setlist.",
+      },
+      { title: "Any source you like", line: "Add any song source you like: the protocol is open." },
+      { title: "On this PC", line: "Everything Riffover keeps, biggest first, so clearing space is one list." },
+    ],
   },
   {
-    color: lanes.orange,
-    title: "Real controllers",
-    body: "Xbox 360 guitars and Xbox One and Series guitars like the PDP Riffmaster work with no setup, tilt and whammy included. Anything else takes a ten-second binding wizard. No controller? Guitar on A S D F G, drums on D F J K and Space.",
-  },
-  {
+    id: "make",
+    label: "Make",
     color: "#ff2e88",
-    title: "Your audio stays home",
-    body: "Learning and playing songs needs no account and no API keys. Riffover reads what your computer already knows about your music and analyzes the audio on your PC. That audio is never saved or uploaded, and it's gone the moment the chart is built.",
+    title: "Make the chart yours.",
+    pitch: "AUTO CHART in one listen, RECORD your own take, fix any note.",
+    intro: "STUDIO turns the song that's playing into a chart, writes down what you play over it, and fixes any chart note by note.",
+    heroes: [
+      {
+        visual: "learn",
+        eyebrow: "Studio · Auto chart",
+        title: "Studio learns in one listen",
+        body: "Open STUDIO with a song playing, open CREATE and choose AUTO CHART. The first time through, Riffover tracks the beat, follows the melody up and down the neck for guitar, and picks out the kick, snare, hats and cymbals for drums. The second time, you play it.",
+      },
+      {
+        visual: "record",
+        eyebrow: "Studio · Record & edit",
+        title: "Riff over it. Fix it.",
+        body: "RECORD any song and play whatever you like: every strum, chord, hold, hammer-on and drum hit is written down, and the take you keep becomes your own chart. The chart editor fixes any chart right on the highway: step through the song, toggle notes with your keyboard or guitar, and test from any spot.",
+      },
+    ],
+    more: [
+      { title: "Every chart kept as a version", line: "Chart a song again and the one you had is kept. YOUR CHARTS picks the one PLAY uses." },
+      { title: "Easier charts from your take", line: "Play it on Expert, and Hard, Medium and Easy are made from it." },
+      { title: "Edits the chart, never the music", line: "The song plays from its own audio or your music app. Only the notes change." },
+      {
+        title: "Pre-alpha, getting better",
+        line: "Learned charts nail the rhythm and follow the melody, but a busy mix can hide the guitar part. They improve every build.",
+      },
+    ],
   },
   {
-    color: lanes.green,
-    title: "Explore",
-    body: "Browse free songs with hand-made charts that play right inside Riffover, and charts other players shared, from every source you've added, rated by the players who finished them. Playing something already? GET CHART in STUDIO finds charts made for that exact recording, best rated first, no typing needed. Add any song source you like: the protocol is open. ON THIS PC shows everything Riffover keeps, biggest first, so clearing space is one list.",
-  },
-  {
-    color: lanes.red,
-    title: "Yours to keep",
-    body: "No account needed to play, and nothing that expires. Your charts, songs and scores are plain files on your PC, and the game is open source. Already have community charts? Point Riffover at your songs folder (song.ini with notes.chart or notes.mid, or .sng files) and they join your setlist. If our servers ever go away, Riffover keeps working, and says plainly what it can't reach.",
-  },
-  {
-    color: lanes.blue,
-    title: "A stage that plays along",
-    body: "A low-poly crowd bounces to the beat, and a band on the deck (guitar, vocals, bass and drums) plays the song with you. Both erupt at your streaks, your Surge and a strong finish. The crowd you hear is real recordings, and the applause at the end follows how you played.",
-  },
-  {
+    id: "yours",
+    label: "Yours",
     color: lanes.orange,
-    title: "Runs on a laptop",
-    body: "Settings has LOW, MEDIUM and HIGH graphics, and AUTO picks one for your PC. LOW holds 60 fps at 1080p on the graphics built into ordinary laptops. Your timing never depends on the frame rate: Riffover reads your controller 240 times a second.",
-  },
-  {
-    color: "#ff2e88",
-    title: "Scores that count",
-    body: "Accounts are optional. Choose SIGN IN on the main menu, confirm the code in your browser, and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile, an avatar and friends to follow. Signed out, your scores stay on your PC as always.",
+    title: "Yours to keep.",
+    pitch: "Your audio stays home, your files stay yours, scores count if you want.",
+    intro: "No account needed to play, and nothing that expires. What you make lives on your PC, and the game is open source.",
+    stats: [
+      { value: "Never", label: "is your audio saved or uploaded. It's gone the moment the chart is built." },
+      { value: "0", label: "accounts or API keys needed to learn and play songs." },
+      { value: "60 fps", label: "at 1080p on LOW, on the graphics built into ordinary laptops." },
+      { value: "240", label: "times a second Riffover reads your controller, whatever the frame rate." },
+    ],
+    heroes: [
+      {
+        visual: "files",
+        eyebrow: "Plain files · open source",
+        title: "Still yours if we go away",
+        body: "Your charts, songs and scores are plain files on your PC, and the game is open source. Riffover reads what your computer already knows about your music and analyzes the audio right there. If our servers ever go away, Riffover keeps working, and says plainly what it can't reach.",
+      },
+      {
+        visual: "results",
+        eyebrow: "Optional account",
+        title: "Scores that count",
+        body: "Choose SIGN IN on the main menu, confirm the code in your browser, and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile, an avatar and friends to follow.",
+      },
+    ],
+    more: [
+      { title: "Runs on a laptop", line: "LOW, MEDIUM and HIGH graphics, and AUTO picks one for your PC." },
+      { title: "Signed out, still kept", line: "Without an account, your scores stay on your PC as always." },
+      { title: "Nothing that expires", line: "Your charts, songs and scores never expire, and none of them need an account." },
+    ],
   },
 ];
 
@@ -222,8 +313,8 @@ export const faqs: Faq[] = [
     a: "Not even close, and we'd rather you knew before you download. Riffover is pre-alpha. What's out now are unstable development builds, cut straight from the work in progress with nobody testing them by hand first. That's earlier than early access. Expect bugs, missing features and things that change between builds. They're unsigned, so Windows SmartScreen may warn you (choose More info, then Run anyway). The installed version updates itself from the main menu, and your songs, scores and settings stay put.",
   },
   {
-    q: "What are PLAY, STUDIO and EXPLORE?",
-    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open CREATE and choose AUTO CHART, or GET CHART when a source already has one for that recording. Every chart you make is kept as a version, so charting again never loses the one you had: YOUR CHARTS lets you pick the version you play and delete the rest. STUDIO is also the only screen that shows what your music app is playing. RECORD lets you riff over any song: Riffover writes down everything you play, and the take you save becomes your own chart, with Hard, Medium and Easy made from it. EDIT IT opens a chart in the editor, right on the highway: step through the song, toggle notes with your keyboard or guitar, play it from any spot and test it, then save the edit as a version. It edits the chart, never the music. Coming to STUDIO next: PUBLISH, to share a version on Explore. EXPLORE is for finding and managing songs: free songs that play right in Riffover, charts from every source you've added (rated by the players who finished them), and ON THIS PC, everything Riffover keeps, biggest first, to clear space.",
+    q: "What are PLAY, EXPLORE and STUDIO?",
+    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. EXPLORE is for finding and managing songs: free songs that play right in Riffover, charts from every source you've added (rated by the players who finished them), and ON THIS PC, everything Riffover keeps, biggest first, to clear space. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open CREATE and choose AUTO CHART, or GET CHART when a source already has one for that recording. Every chart you make is kept as a version, so charting again never loses the one you had: YOUR CHARTS lets you pick the version you play and delete the rest. STUDIO is also the only screen that shows what your music app is playing. RECORD lets you riff over any song: Riffover writes down everything you play, and the take you save becomes your own chart, with Hard, Medium and Easy made from it. EDIT IT opens a chart in the editor, right on the highway: step through the song, toggle notes with your keyboard or guitar, play it from any spot and test it, then save the edit as a version. It edits the chart, never the music. Coming to STUDIO next: PUBLISH, to share a version on Explore.",
   },
   {
     q: "Will it run on my PC?",

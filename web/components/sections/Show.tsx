@@ -4,8 +4,8 @@ import { lanes } from "@/lib/site";
 
 /*
  * The home page's "more than a highway" section: the stage that plays along, and scores that count. Two
- * cards, each with what you get and a link to the details. Copy stays in step with the Features cards
- * ("A stage that plays along", "Runs on a laptop", "Scores that count") in lib/content.ts.
+ * cards, each with what you get and a link to the details. Copy stays in step with the Features
+ * page's PLAY and YOURS chapters (featureChapters in lib/content.ts).
  */
 const cards = [
   {

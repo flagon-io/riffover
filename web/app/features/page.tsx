@@ -8,13 +8,14 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/features",
   title: "Features",
-  description: "Guitar or drums on any song, four difficulties, Surge, real guitar controllers, a stage that reacts to you, optional leaderboards, and a setlist that is your own library.",
+  description:
+    "Play any song on guitar or drums, with Surge, real guitar controllers and a stage that plays along. Find free songs and charts in Explore, AUTO CHART, RECORD and edit your own, and keep it all on your PC, with optional verified leaderboards.",
 });
 
 export default function FeaturesPage() {
   return (
     <>
-      <Features as="h1" />
+      <Features />
       <Related
         links={[
           { href: "/how-it-works", title: "How it works", line: "From a song in your music app to the stage in three steps." },
