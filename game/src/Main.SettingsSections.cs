@@ -25,6 +25,8 @@ public partial class Main
             new[] { "crowd", "misses" }),
         new("controllers", "CONTROLLERS", "Bind a guitar or a drum kit, and look for USB-MIDI drum kits.",
             new[] { "bind", "drumkits", "binddrums" }),
+        new("mic", "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",
+            new[] { "voiceinput", "micdevice", "micdelay", "miccal" }),
         new("songs", "SONGS & MUSIC", "Your songs folders, the music app to follow, whose audio plays, and EXPLORE's sources.",
             new[] { "songs", "player", "songaudio", "sources" }),
     };
@@ -40,6 +42,7 @@ public partial class Main
 
     private List<MenuEntry> Sectioned(List<MenuEntry> all)
     {
+        all.InsertRange(Math.Max(0, all.Count - 1), VoiceEntries());
         var back = all.FirstOrDefault(e => e.Id == "back") ?? new MenuEntry("back", new MenuItem("BACK"), () => Back());
         if (_settingsSection is { } open)
         {

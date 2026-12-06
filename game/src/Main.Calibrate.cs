@@ -22,6 +22,8 @@ public partial class Main
         AudioDone,
         VideoRun,
         VideoDone,
+        MicRun, // Main.Voice.cs: clicks play and the microphone listens for them
+        MicDone,
     }
 
     /// <summary>Clicks (and gems) per run, and how far apart: 100 BPM, an easy tempo to tap to.</summary>
@@ -39,7 +41,7 @@ public partial class Main
     private double _calHeardOffset = double.NaN; // heard stream position minus local time, smoothed
     private double _calLastLocal;
 
-    private bool CalibrationRunning => _phase == Phase.Calibrate && _calStage is CalStage.AudioRun or CalStage.VideoRun;
+    private bool CalibrationRunning => _phase == Phase.Calibrate && _calStage is CalStage.AudioRun or CalStage.VideoRun or CalStage.MicRun;
 
     private void EnterCalibration()
     {
@@ -79,9 +81,16 @@ public partial class Main
     {
         _calPlayer?.Stop();
         _controls.ClearQueue();
+        var mic = _calStage is CalStage.MicRun or CalStage.MicDone;
+        if (mic)
+        {
+            Mic.Recording = null;
+            Mic.Stop();
+        }
+
         EnterSettings();
-        _settingsSection = "sync";
-        _menuSel[Phase.Settings] = "calibrate";
+        _settingsSection = mic ? "mic" : "sync";
+        _menuSel[Phase.Settings] = mic ? "miccal" : "calibrate";
     }
 
     /// <summary>The click stream's position as heard (what's coming out of the speakers), on the local clock.</summary>
@@ -92,7 +101,7 @@ public partial class Main
 
     private void TickCalibration(double now)
     {
-        if (_calStage == CalStage.AudioRun && _calPlayer is { Playing: true } player)
+        if (_calStage is CalStage.AudioRun or CalStage.MicRun && _calPlayer is { Playing: true } player)
         {
             // Lock onto the heard position the way the song clock does: the error halves every 0.1 s.
             var heard = player.GetPlaybackPosition() + AudioServer.GetTimeSinceLastMix() - AudioServer.GetOutputLatency();
@@ -108,6 +117,21 @@ public partial class Main
             {
                 _calTaps.Add(_calStage == CalStage.AudioRun ? HeardClickAt(input.LocalTime) : CalJudgeAt(input.LocalTime));
             }
+        }
+
+        if (_calStage == CalStage.MicRun)
+        {
+            TickMicCalibration(now);
+            _calTaps.Clear(); // the microphone listens; taps don't count
+            if (HeardClickAt(now) >= CalLead + (CalBeats - 1) * CalPeriod + 0.8)
+            {
+                _calPlayer?.Stop();
+                FinishMicCalibration();
+                _calStage = CalStage.MicDone;
+                _menuSel[Phase.Calibrate] = _micResult != null ? "use" : "again";
+            }
+
+            return;
         }
 
         var end = CalLead + (CalBeats - 1) * CalPeriod + 0.8;
@@ -127,6 +151,11 @@ public partial class Main
 
     private List<MenuEntry> CalibrationMenu()
     {
+        if (_calStage == CalStage.MicDone)
+        {
+            return MicCalibrationMenu();
+        }
+
         var list = new List<MenuEntry>();
         var audio = _calStage == CalStage.AudioDone;
         var old = audio ? _settings.AudioOffsetMs : _settings.VideoOffsetMs;
@@ -189,7 +218,8 @@ public partial class Main
     private void BuildCalibrationHud(HudModel m, double now)
     {
         var audio = _calStage is CalStage.AudioRun or CalStage.AudioDone;
-        m.CalStep = audio ? "STEP 1 OF 2  ·  AUDIO" : "STEP 2 OF 2  ·  VIDEO";
+        var micStage = _calStage is CalStage.MicRun or CalStage.MicDone;
+        m.CalStep = micStage ? "MICROPHONE  ·  UNTESTED" : audio ? "STEP 1 OF 2  ·  AUDIO" : "STEP 2 OF 2  ·  VIDEO";
         m.CalRunning = CalibrationRunning;
         m.CalVideo = _calStage == CalStage.VideoRun;
         m.CalGems.Clear();
@@ -198,6 +228,16 @@ public partial class Main
             case CalStage.AudioRun:
                 m.CalTitle = "STRUM ON EVERY CLICK";
                 m.CalLede = "Listen, and strum (or press Enter) right on each click, as evenly as you can. There's nothing to watch: this measures your sound, not your screen. Pause any music first.";
+                break;
+            case CalStage.MicRun:
+                m.CalTitle = "LISTENING FOR THE CLICKS";
+                m.CalLede = "Put your microphone near your speakers and stay quiet: it listens for each click. Wearing headphones? Clap once on every click instead.";
+                break;
+            case CalStage.MicDone:
+                m.CalTitle = _micResult == null ? "LET'S TRY THAT AGAIN" : $"MIC DELAY  {_micResult.DelayMs} MS";
+                m.CalLede = _micResult == null
+                    ? "The microphone didn't hear enough of the clicks."
+                    : $"How late your microphone hears. Riffover moves your singing back by this much. Steady to within {_micResult.SpreadMs} ms.";
                 break;
             case CalStage.VideoRun:
                 m.CalTitle = "STRUM AS THE GEM HITS THE LINE";
@@ -223,10 +263,12 @@ public partial class Main
                 break;
         }
 
-        var heardAt = audio ? HeardClickAt(now) : CalJudgeAt(now);
+        var heardAt = audio || micStage ? HeardClickAt(now) : CalJudgeAt(now);
         var beat = (int)Math.Floor((heardAt - CalLead) / CalPeriod) + 1;
         m.CalStatus = CalibrationRunning
-            ? heardAt < CalLead - 0.3 ? "GET READY…" : $"{Math.Clamp(beat, 0, CalBeats)} / {CalBeats}  ·  {_calTaps.Count} TAPS"
+            ? heardAt < CalLead - 0.3 ? "GET READY…"
+            : micStage ? $"{Math.Clamp(beat, 0, CalBeats)} / {CalBeats}  ·  LISTENING"
+            : $"{Math.Clamp(beat, 0, CalBeats)} / {CalBeats}  ·  {_calTaps.Count} TAPS"
             : "";
     }
 

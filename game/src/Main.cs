@@ -566,6 +566,7 @@ public partial class Main : Node
             return;
         }
 
+        TickMicMonitor(now); // Settings → MICROPHONE shows the microphone hearing you (Main.Voice.cs)
         switch (_phase)
         {
             case Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Paused or Phase.Results:

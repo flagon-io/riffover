@@ -158,6 +158,15 @@ public sealed class Settings
     /// </summary>
     public bool PreferSongAudio { get; set; } = true;
 
+    /// <summary>What a vocal part is sung with: "mic" (a microphone) or "virtual" (the virtual singer, for trying vocals with none).</summary>
+    public string VoiceInput { get; set; } = "mic";
+
+    /// <summary>The microphone to use, by the name the OS gives it; null for the system default.</summary>
+    public string? MicDevice { get; set; }
+
+    /// <summary>How late the microphone hears, in ms (Settings → MICROPHONE → CALIBRATE MIC measures it).</summary>
+    public int MicDelayMs { get; set; } = 30;
+
     /// <summary>
     /// Folders of community charts to import (song folders with song.ini and notes.chart or
     /// notes.mid, and .sng files), scanned at startup and on Rescan. See docs/importing-charts.md.

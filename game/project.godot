@@ -18,6 +18,10 @@ config/icon="res://icon.svg"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.0235, 0.0157, 0.0392, 1)
 
+[audio]
+
+driver/enable_input=true
+
 [display]
 
 window/size/viewport_width=1280
