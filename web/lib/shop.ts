@@ -17,7 +17,7 @@
  *   played on one. Mics are described plainly, with no claim about what Riffover does with them.
  */
 
-export type Category = "guitars" | "drums-mics" | "accessories" | "merch";
+export type Category = "guitars" | "drums" | "mics" | "accessories" | "merch";
 
 /** How a guitar gets going in Riffover. */
 export type Setup = "default" | "bind";
@@ -128,7 +128,7 @@ export const products: Product[] = [
   // Drum kits: electronic kits with USB-MIDI, the way a kit talks to a computer.
   {
     id: "alesis-nitro-max",
-    category: "drums-mics",
+    category: "drums",
     maker: "Alesis",
     name: "Alesis Nitro Max",
     edition: "8-piece mesh kit, USB-MIDI",
@@ -140,7 +140,7 @@ export const products: Product[] = [
   },
   {
     id: "alesis-turbo-mesh",
-    category: "drums-mics",
+    category: "drums",
     maker: "Alesis",
     name: "Alesis Turbo Mesh Kit",
     edition: "7-piece mesh kit, USB-MIDI",
@@ -151,7 +151,7 @@ export const products: Product[] = [
   },
   {
     id: "alesis-debut",
-    category: "drums-mics",
+    category: "drums",
     maker: "Alesis",
     name: "Alesis Debut Kit",
     edition: "Kids' mesh kit",
@@ -162,7 +162,7 @@ export const products: Product[] = [
   },
   {
     id: "roland-td-02kv",
-    category: "drums-mics",
+    category: "drums",
     maker: "Roland",
     name: "Roland TD-02KV",
     edition: "V-Drums kit, USB-MIDI",
@@ -174,7 +174,7 @@ export const products: Product[] = [
   // Microphones: USB, so no audio interface needed.
   {
     id: "hyperx-solocast",
-    category: "drums-mics",
+    category: "mics",
     maker: "HyperX",
     name: "HyperX SoloCast",
     edition: "USB-C desk mic",
@@ -183,7 +183,7 @@ export const products: Product[] = [
   },
   {
     id: "fifine-k669b",
-    category: "drums-mics",
+    category: "mics",
     maker: "FIFINE",
     name: "FIFINE K669B",
     edition: "USB desk mic",
@@ -193,7 +193,7 @@ export const products: Product[] = [
   },
   {
     id: "blue-yeti",
-    category: "drums-mics",
+    category: "mics",
     maker: "Logitech for Creators",
     name: "Blue Yeti",
     edition: "USB desk mic",
@@ -260,11 +260,18 @@ export const categories: { id: Category; label: string; href: string; title: str
     lede: "Riffover is better with a guitar in your hands. These are the controllers we'd look at first, and what it takes to set each one up.",
   },
   {
-    id: "drums-mics",
-    label: "Drums & mics",
-    href: "/shop/drums-mics",
-    title: "Drums & mics",
-    lede: "Electronic drum kits and USB microphones we'd look at: kits that connect to a computer over USB-MIDI, and mics that plug straight in with no audio interface.",
+    id: "drums",
+    label: "Drums",
+    href: "/shop/drums",
+    title: "Drums",
+    lede: "Electronic drum kits we'd look at, all of them kits that connect to a computer over USB-MIDI.",
+  },
+  {
+    id: "mics",
+    label: "Mics",
+    href: "/shop/mics",
+    title: "Mics",
+    lede: "USB microphones we'd look at, all of them plugging straight into your computer with no audio interface.",
   },
   {
     id: "accessories",
