@@ -98,9 +98,39 @@ public class ChartRulesTests
     }
 
     [Fact]
-    public void Compress_lanes()
+    public void Lanes_never_move_against_a_clear_pitch_move()
     {
-        Assert.Equal(new[] { 0, 0, 1, 2, 2 }, ChartRules.CompressLanes(new[] { 0, 1, 2, 3, 4 }, 3));
+        // A riff that climbs four steps, falls back, then climbs again: every move is a clear
+        // interval, so no fret should go the opposite way, even at the edges of the neck.
+        var pitch = new[] { 50, 52, 55, 57, 60, 50, 52, 55, 57, 60, 62, 64.0 };
+        foreach (int nLanes in new[] { 3, 4, 5 })
+        {
+            var lanes = ChartRules.AssignLanes(pitch, nLanes);
+            for (int i = 1; i < pitch.Length; i++)
+            {
+                int dl = Math.Sign(lanes[i] - lanes[i - 1]);
+                Assert.True(dl == 0 || dl == Math.Sign(pitch[i] - pitch[i - 1]), $"{nLanes} lanes: {string.Join(",", lanes)}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Three_lanes_keep_the_movement_of_a_riff()
+    {
+        // Planned on three frets directly: a step up and back down still moves on easy.
+        var lanes = ChartRules.AssignLanes(new[] { 55, 57, 55, 57, 55.0 }, 3);
+        Assert.All(lanes, l => Assert.InRange(l, 0, 2));
+        Assert.True(lanes[1] > lanes[0] && lanes[2] < lanes[1] && lanes[3] > lanes[2], string.Join(",", lanes));
+    }
+
+    [Fact]
+    public void Only_repeats_whose_notes_line_up_are_copied()
+    {
+        var beats = Enumerable.Range(0, 17).Select(i => i * 0.5).ToArray(); // four bars of 4/4 at 120 BPM
+        // Bar 0: quarter notes. Bar 1 repeats it note for note; bar 2 has a different rhythm.
+        var t = new[] { 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.25, 4.75, 5.25 };
+        var confirmed = ChartRules.ConfirmedRepeats(t, new[] { -1, 0, 0, -1 }, beats);
+        Assert.Equal(new[] { -1, 0, -1, -1 }, confirmed);
     }
 
     private static (ChartRules.Events Events, Dictionary<string, List<ChartRules.NoteOut>> Notes) Song()

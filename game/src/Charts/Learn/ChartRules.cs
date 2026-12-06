@@ -355,20 +355,31 @@ public static class ChartRules
         return p;
     }
 
-    /// <summary>Map a pitch sequence to lanes by contour, gently pulled toward a local-range target.</summary>
+    /// <summary>
+    /// Map a pitch sequence to lanes. The whole sequence is planned at once (Viterbi over the
+    /// lanes), so the frets follow the music's movement, up the neck when the riff goes up, and
+    /// a phrase that climbs starts low enough to climb instead of hitting the top fret and
+    /// bouncing back down. Costs, per note:
+    /// moving against the pitch (<see cref="LaneWrongWay"/>), standing still while the pitch
+    /// moves (<see cref="LaneMissedMove"/>), moving on the same sound struck again
+    /// (<see cref="LaneSameMove"/>), a jump bigger or smaller than the interval suggests
+    /// (<see cref="LaneStepError"/>), and the distance from where the note sits in its local
+    /// pitch range (<see cref="LaneRangePull"/>), which keeps the chart centred.
+    /// </summary>
     public static int[] AssignLanes(IReadOnlyList<double> pitch, int nLanes = NLanes, int window = 8, IReadOnlyList<double[]>? chroma = null)
     {
         bool hasChroma = chroma is not null && chroma.Count == pitch.Count;
         var p = FillPitch(pitch);
         int n = p.Length;
         var lanes = new int[n];
-        if (n == 0)
+        if (n == 0 || nLanes <= 1)
         {
             return lanes;
         }
 
+        // Where each note sits in the pitch range of the notes around it.
         double mid = (nLanes - 1) / 2.0;
-        var target = new int[n];
+        var target = new double[n];
         for (int i = 0; i < n; i++)
         {
             int lo = Math.Max(0, i - window), hi = Math.Min(n, i + window + 1);
@@ -377,55 +388,95 @@ public static class ChartRules
             double med = NumpyCompat.MedianSorted(local);
             double spread = Math.Max(NumpyCompat.PercentileSorted(local, 90) - NumpyCompat.PercentileSorted(local, 10), 3.0);
             double z = (p[i] - med) / spread;
-            target[i] = (int)Math.Clamp(NumpyCompat.Rint(mid + z * (nLanes - 1)), 0, nLanes - 1);
+            target[i] = Math.Clamp(mid + z * (nLanes - 1), 0, nLanes - 1);
         }
 
-        lanes[0] = target[0];
+        // cost[i, l]: the cheapest plan for notes 0..i that puts note i on lane l; from[i, l] its previous lane.
+        var cost = new double[n, nLanes];
+        var from = new int[n, nLanes];
+        for (int l = 0; l < nLanes; l++)
+        {
+            cost[0, l] = LaneRangePull * Math.Abs(l - target[0]);
+        }
+
         for (int i = 1; i < n; i++)
         {
             double d = p[i] - p[i - 1];
-            int prev = lanes[i - 1];
-            int lane;
             // The same chord or note struck again stays on its fret, the way a repeated chug or
             // power chord is charted. Pitch height alone is too noisy to see that.
-            bool sameSound = hasChroma && Similarity(chroma![i], chroma[i - 1]) >= SameSound && Math.Abs(d) < 2;
-            if (Math.Abs(d) < 0.5 || sameSound)
+            bool same = Math.Abs(d) < 0.5 || (hasChroma && Similarity(chroma![i], chroma[i - 1]) >= SameSound && Math.Abs(d) < 2);
+            int dir = Math.Sign(d);
+            int want = Math.Min(nLanes - 1, Math.Abs(d) <= 3 ? 1 : (Math.Abs(d) <= 7 ? 2 : 3));
+            for (int l = 0; l < nLanes; l++)
             {
-                lane = prev;
-            }
-            else
-            {
-                int step = Math.Abs(d) <= 3 ? 1 : (Math.Abs(d) <= 7 ? 2 : 3);
-                lane = prev + NumpyCompat.Sign(d) * step;
-                // Drift back toward the local target so we don't pin to an edge.
-                if (Math.Abs(lane - target[i]) > 2)
+                double best = double.PositiveInfinity;
+                int arg = 0;
+                for (int k = 0; k < nLanes; k++)
                 {
-                    lane += Math.Sign(target[i] - lane);
+                    int move = l - k;
+                    double step;
+                    if (same)
+                    {
+                        step = LaneSameMove * Math.Abs(move);
+                    }
+                    else if (move == 0)
+                    {
+                        step = LaneMissedMove;
+                    }
+                    else if (Math.Sign(move) != dir)
+                    {
+                        step = LaneWrongWay + LaneStepError * Math.Abs(move);
+                    }
+                    else
+                    {
+                        step = LaneStepError * Math.Abs(Math.Abs(move) - want);
+                    }
+
+                    double c = cost[i - 1, k] + step;
+                    if (c < best)
+                    {
+                        best = c;
+                        arg = k;
+                    }
                 }
 
-                lane = Math.Clamp(lane, 0, nLanes - 1);
-                // If clipping erased the movement, bounce: the direction matters more than the fret.
-                if (lane == prev)
-                {
-                    lane = Math.Clamp(prev - NumpyCompat.Sign(d), 0, nLanes - 1);
-                }
+                cost[i, l] = best + LaneRangePull * Math.Abs(l - target[i]);
+                from[i, l] = arg;
             }
+        }
 
-            lanes[i] = lane;
+        int last = 0;
+        for (int l = 1; l < nLanes; l++)
+        {
+            if (cost[n - 1, l] < cost[n - 1, last])
+            {
+                last = l;
+            }
+        }
+
+        lanes[n - 1] = last;
+        for (int i = n - 1; i > 0; i--)
+        {
+            lanes[i - 1] = from[i, lanes[i]];
         }
 
         return lanes;
     }
 
-    public static int[] CompressLanes(IReadOnlyList<int> lanes, int nLanes)
-    {
-        if (nLanes >= NLanes)
-        {
-            return lanes.ToArray();
-        }
+    /// <summary>Lane planner cost of moving against the pitch (see <see cref="AssignLanes"/>).</summary>
+    public static double LaneWrongWay { get; set; } = 2.0;
 
-        return lanes.Select(l => (int)NumpyCompat.Rint((double)(l * (nLanes - 1)) / (NLanes - 1))).ToArray();
-    }
+    /// <summary>Lane planner cost of staying on a fret while the pitch moves.</summary>
+    public static double LaneMissedMove { get; set; } = 0.6;
+
+    /// <summary>Lane planner cost per fret of moving on the same sound struck again.</summary>
+    public static double LaneSameMove { get; set; } = 1.0;
+
+    /// <summary>Lane planner cost per fret of a jump bigger or smaller than the interval suggests.</summary>
+    public static double LaneStepError { get; set; } = 0.4;
+
+    /// <summary>Lane planner cost per fret of distance from where the note sits in its local pitch range.</summary>
+    public static double LaneRangePull { get; set; } = 0.3;
 
     /// <summary>
     /// Indices of events kept for a difficulty. Greedy: strongest-first within each gap. Notes in
@@ -847,10 +898,60 @@ public static class ChartRules
     }
 
     /// <summary>Harmony match (mean per-beat pitch-class cosine) for two bars to count as the same riff.</summary>
-    public static double SameRiff { get; set; } = 0.8;
+    public static double SameRiff { get; set; } = 0.9;
 
     /// <summary>Rhythm match (cosine of the 16th-note onset patterns) for two bars to count as the same riff.</summary>
     public static double RiffRhythm { get; set; } = 0.7;
+
+    /// <summary>
+    /// The repeats (from <see cref="RepeatedBars"/>) worth copying for one difficulty's notes
+    /// <paramref name="t"/> (ascending): those whose notes already fall on most of the same 16ths
+    /// as the bar they repeat. Elsewhere the bars matched in sound but not in what's charted this
+    /// time, and copying would spread one take's mistakes to every repeat. -1 = not copied.
+    /// </summary>
+    public static int[] ConfirmedRepeats(IReadOnlyList<double> t, int[] source, IReadOnlyList<double> beats)
+    {
+        var confirmed = Enumerable.Repeat(-1, source.Length).ToArray();
+        if (source.Length == 0 || t.Count == 0 || beats.Count < 2)
+        {
+            return confirmed;
+        }
+
+        var b = beats.ToArray();
+        double step = MedianBeat(b);
+        var slotsInBar = new Dictionary<int, HashSet<int>>();
+        foreach (double ti in t)
+        {
+            // A note a hair before the bar line belongs to the bar it starts.
+            double p = BeatPos(b, step, ti);
+            int bar = (int)Math.Floor((p + 0.05) / BarBeats);
+            if (!slotsInBar.TryGetValue(bar, out var set))
+            {
+                slotsInBar[bar] = set = new HashSet<int>();
+            }
+
+            set.Add((int)Math.Round((p - bar * BarBeats) * 4));
+        }
+
+        for (int bar = 0; bar < source.Length; bar++)
+        {
+            if (source[bar] < 0 || !slotsInBar.TryGetValue(bar, out var here) || !slotsInBar.TryGetValue(source[bar], out var there))
+            {
+                continue;
+            }
+
+            int both = here.Count(there.Contains);
+            if (both >= RiffNoteMatch * (here.Count + there.Count - both))
+            {
+                confirmed[bar] = source[bar];
+            }
+        }
+
+        return confirmed;
+    }
+
+    /// <summary>Share of 16ths with a note (of those with a note in either bar) that a repeated bar must share with the bar it repeats to be copied.</summary>
+    public static double RiffNoteMatch { get; set; } = 0.5;
 
     /// <summary>
     /// Replace every repeated bar's notes with a copy of the bar it repeats (same beat positions,
@@ -960,7 +1061,6 @@ public static class ChartRules
         var repeats = envelope is null ? Array.Empty<int>() : RepeatedBars(events, beats, envelope, envelopeRate);
         double beatLen = MedianBeat(beats);
         bool hasChroma = events.Chroma.Length == events.Count;
-        var baseLanes = AssignLanes(events.Pitch, chroma: hasChroma ? events.Chroma : null);
         var outp = new Dictionary<string, List<NoteOut>>();
         int[]? previous = null;
         foreach (var spec in Difficulties)
@@ -969,11 +1069,9 @@ public static class ChartRules
             previous = idx;
             var t = idx.Select(i => events.T[i]).ToArray();
             var chroma = hasChroma ? idx.Select(i => events.Chroma[i]).ToArray() : null;
-            // Recompute lanes on the reduced sequence so the contour still reads at this density.
-            int[] lanes = idx.Length > 2
-                ? AssignLanes(idx.Select(i => events.Pitch[i]).ToArray(), chroma: chroma)
-                : idx.Select(i => baseLanes[i]).ToArray();
-            lanes = CompressLanes(lanes, spec.Lanes);
+            // Lanes are planned on this difficulty's own notes and frets, so the contour still
+            // reads at this density and a move on five frets doesn't round away on three.
+            int[] lanes = AssignLanes(idx.Select(i => events.Pitch[i]).ToArray(), spec.Lanes, chroma: chroma);
             var sizes = ChordSizes(idx.Select(i => events.Level[i]).ToArray(), idx.Select(i => events.Strength[i]).ToArray(),
                 ChordShare.TryGetValue(spec.Name, out double share) ? share : 0);
             var lens = SustainLengths(t, beatLen, duration, loudness, loudnessRate);
@@ -990,7 +1088,7 @@ public static class ChartRules
                 }
             }
 
-            outp[spec.Name] = ApplyRepeats(list, repeats, beats);
+            outp[spec.Name] = ApplyRepeats(list, ConfirmedRepeats(t, repeats, beats), beats);
         }
 
         return outp;

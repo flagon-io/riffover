@@ -70,7 +70,30 @@ var songs = Directory.EnumerateFiles(root, "notes.mid", SearchOption.AllDirector
     .Where(d => only is null || Path.GetFileName(d).Contains(only, StringComparison.OrdinalIgnoreCase))
     .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase).ToList();
 
+if (args.Contains("--pitchlab"))
+{
+    // Pitch readers against the hand-made expert lanes; --stem=guitar reads the guitar alone.
+    var tallies = PitchLab.Readers.Select(_ => new PitchLab.Tally()).ToArray();
+    foreach (var dir in songs)
+    {
+        var reference = Midi.Read(Path.Combine(dir, "notes.mid"));
+        if (!reference.Difficulties.TryGetValue("expert", out var ex)) continue;
+        var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase))
+            .Where(f => stems is null || Path.GetFileNameWithoutExtension(f).Equals(stems, StringComparison.OrdinalIgnoreCase)).OrderBy(f => f).ToArray();
+        var (mono, rate) = Mix(oggs);
+        var (onsets, spectra, midi) = PitchLab.Spectra(Resampler.Resample(mono, rate, ChartGenerator.SampleRate));
+        var one = PitchLab.Readers.Select(_ => new PitchLab.Tally()).ToArray();
+        PitchLab.Score(ex, onsets, spectra, midi, one);
+        PitchLab.Score(ex, onsets, spectra, midi, tallies);
+        Console.WriteLine($"   {Path.GetFileName(dir),-24} agree: {string.Join(" ", one.Select(t => t.Agree.ToString("0.00")))}");
+    }
+
+    PitchLab.Print(tallies);
+    return 0;
+}
+
 var all = new List<Score>();
+var against = new List<(string Diff, double Share)>();
 foreach (var dir in songs)
 {
     string name = Path.GetFileName(dir);
@@ -106,6 +129,7 @@ foreach (var dir in songs)
         var ours = chart.Difficulties.TryGetValue(diff, out var o) ? o : new List<ChartJsonNote>();
         var s = Score.Compute(name, diff, refNotes, ours, 60 / reference.Bpm);
         all.Add(s);
+        against.Add((diff, Against(ours, analysis)));
         Console.WriteLine($"   {diff,-7}{s.RefCount,6}{s.OurCount,6}{s.Density,6:0.00}{s.Precision,6:0.00}{s.Recall,6:0.00}{s.F1,6:0.00}{s.F1Loose,6:0.00}{s.MedianOffsetMs,8:0}{s.LaneExact,6:0.00}{s.Contour,8:0.00}{s.RefChords,6:0.00}/{s.OurChords,-4:0.00}{s.RefSustain,5:0.00}/{s.OurSustain,-4:0.00}{s.RefSame,5:0.00}/{s.OurSame,-4:0.00}{s.RefRiff,5:0.00}/{s.OurRiff,-4:0.00}");
         if (detail)
         {
@@ -120,13 +144,14 @@ if (all.Count > 0)
     Console.WriteLine("== Mean over songs");
     foreach (var g in all.GroupBy(s => s.Difficulty))
     {
-        Console.WriteLine($"   {g.Key,-7} dens {g.Average(s => s.Density):0.00}  P {g.Average(s => s.Precision):0.00}  R {g.Average(s => s.Recall):0.00}  F1 {g.Average(s => s.F1):0.00}  F1* {g.Average(s => s.F1Loose):0.00}  contour {g.Average(s => s.Contour):0.00}  lane {g.Average(s => s.LaneExact):0.00}  sus {g.Average(s => s.RefSustain):0.00}/{g.Average(s => s.OurSustain):0.00}  chord {g.Average(s => s.RefChords):0.00}/{g.Average(s => s.OurChords):0.00}  same {g.Average(s => s.RefSame):0.00}/{g.Average(s => s.OurSame):0.00}  riff {g.Average(s => s.RefRiff):0.00}/{g.Average(s => s.OurRiff):0.00}");
+        Console.WriteLine($"   {g.Key,-7} dens {g.Average(s => s.Density):0.00}  P {g.Average(s => s.Precision):0.00}  R {g.Average(s => s.Recall):0.00}  F1 {g.Average(s => s.F1):0.00}  F1* {g.Average(s => s.F1Loose):0.00}  contour {g.Average(s => s.Contour):0.00}  lane {g.Average(s => s.LaneExact):0.00}  sus {g.Average(s => s.RefSustain):0.00}/{g.Average(s => s.OurSustain):0.00}  chord {g.Average(s => s.RefChords):0.00}/{g.Average(s => s.OurChords):0.00}  same {g.Average(s => s.RefSame):0.00}/{g.Average(s => s.OurSame):0.00}  riff {g.Average(s => s.RefRiff):0.00}/{g.Average(s => s.OurRiff):0.00}  against {against.Where(a => a.Diff == g.Key).Average(a => a.Share):0.00}");
     }
 
     Console.WriteLine($"   overall F1 {all.Average(s => s.F1):0.000}  F1* {all.Average(s => s.F1Loose):0.000}  contour {all.Average(s => s.Contour):0.000}");
     Console.WriteLine();
     Console.WriteLine("   P/R/F1: notes within ±60 ms of a reference note. F1*: within ±120 ms. dens: ours/ref note count.");
     Console.WriteLine("   off: median (ours - ref) of matched notes. lane: same lane. contour: matched consecutive pairs moving the same way (up/down/same).");
+    Console.WriteLine("   against: our consecutive notes whose lanes move opposite to the pitch we heard (ours only; a riff going up should go up the frets).");
     Console.WriteLine("   sus/chord/same/riff are ref/ours. same: consecutive notes on the same lane. riff: when an 8-note rhythm repeats one heard before, the share whose frets repeat too.");
 }
 
@@ -234,6 +259,36 @@ static (float[] Mono, int Rate) Mix(string[] files)
     }
 
     return (mix, rate);
+}
+
+// Of our consecutive notes (chords as their lowest lane) where both the lane and the analysis'
+// pitch move, the share moving opposite ways: notes going down the frets while the riff goes up.
+static double Against(List<ChartJsonNote> ours, LearnAnalysis a)
+{
+    var on = a.Onsets;
+    double PitchAt(double t)
+    {
+        t += ChartRules.OnsetLatency;
+        int j = Array.BinarySearch(on, t);
+        if (j < 0) j = ~j;
+        int best = -1; double bd = 0.08;
+        foreach (int k in new[] { j - 1, j })
+        {
+            if (k >= 0 && k < on.Length && Math.Abs(on[k] - t) <= bd) { best = k; bd = Math.Abs(on[k] - t); }
+        }
+        return best < 0 ? double.NaN : a.Pitches[best];
+    }
+    var ev = ours.GroupBy(n => Math.Round(n.T * 100)).Select(g => (T: g.First().T, Lane: g.Min(n => n.Lane))).OrderBy(e => e.T).ToList();
+    int moved = 0, wrong = 0;
+    for (int i = 1; i < ev.Count; i++)
+    {
+        double p0 = PitchAt(ev[i - 1].T), p1 = PitchAt(ev[i].T);
+        int dl = Math.Sign(ev[i].Lane - ev[i - 1].Lane);
+        if (dl == 0 || double.IsNaN(p0) || double.IsNaN(p1) || Math.Abs(p1 - p0) < 0.5) continue;
+        moved++;
+        if (Math.Sign(p1 - p0) != dl) wrong++;
+    }
+    return moved == 0 ? 0 : (double)wrong / moved;
 }
 
 static string BpmNote(double reference, double ours)

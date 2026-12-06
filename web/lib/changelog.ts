@@ -46,6 +46,7 @@ export const releases: Release[] = [
         items: [
           "Learns a song in one listen and charts guitar and drums at four difficulties, on your PC.",
           "Drum parts from the mix: kick, snare, hi-hat, toms and cymbals.",
+          "AUTO CHART's notes move with the music: up the frets when a riff climbs, down when it falls, planned on each difficulty's own frets. A returning riff is played the same way when its notes really repeat.",
           "Every chart records which charter version and game build made it, so older charts are offered a re-learn.",
           "Re-learn or forget any song from the setlist; your scores stay.",
           "RECORD in STUDIO: riff over any song and everything you play is written down. Save the take you like as a version, with Hard, Medium and Easy made from it and, if you ask, notes lined up to the beat.",

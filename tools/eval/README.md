@@ -40,12 +40,13 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--diff=expert` | Only one difficulty |
 | `--stats` | Note spacing in beats, notes per second, sustain share and lane spread: hand-made vs ours |
 | `--detail` | Timeline of the first 40 s, hand-made vs ours, lanes as GRYBO |
-| `--pitch` | Whether the analysis' pitch moves with the hand-made lanes |
+| `--pitch` | Whether the analysis' pitch moves with the hand-made lanes: up/same/down agreement and the full confusion |
+| `--pitchlab` | Scores several ways of reading pitch (root, top line, centroids, what's newly struck) against the hand-made expert lanes, without charting. Add `--stem=guitar` for the clean guitar |
 | `--stem=guitar` | Analyze one stem alone |
 | `--part=guitar` | Analyze the full mix with that stem as the separated charted part: tempo from the mix, notes and pitch from the part. What a perfect source-separation model would give |
-| `--fresh` | Ignore the analysis cache |
+| `--fresh` | Ignore the analysis cache. The cache knows the audio, not the code: use it after changing the analysis |
 | `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
-| `--set=SameRiff=0.8` | Set a numeric `ChartRules` or `ChartGenerator` setting (`SameRiff`, `RiffRhythm`, `SameSound`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings re-analyze |
+| `--set=SameRiff=0.8` | Set a numeric `ChartRules` or `ChartGenerator` setting (`SameRiff`, `RiffRhythm`, `RiffNoteMatch`, `SameSound`, `LaneWrongWay`, `LaneMissedMove`, `LaneSameMove`, `LaneStepError`, `LaneRangePull`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings re-analyze and aren't cached |
 | `--spec=easy:0:0:0.9:0.26:3` | Override one difficulty: `name:maxLevel:minStrengthPct:minGapBeats:minGapSec:lanes` |
 
 ## The numbers
@@ -62,6 +63,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `chord r/o`, `sus r/o` | Share of chords and sustains, hand-made / ours |
 | `same r/o` | Consecutive notes on the same lane, hand-made / ours |
 | `riff r/o` | When an 8-note rhythm repeats one heard earlier, the share whose frets repeat too. Hand-made charts play a returning riff the same way |
+| `against` | (Mean only.) Of our consecutive notes where both the fret and the pitch we heard move, the share moving opposite ways: notes going down the neck while the riff goes up |
 
 Hand-made charts are one charter's taste, not ground truth. Use the numbers to catch regressions and find what's systematically off, not to chase a perfect score.
 
@@ -135,3 +137,27 @@ Still weak, and the next things to work on:
 - **Lanes are close to chance.** The pitch we read at each onset barely follows the guitar. It's mostly the bass or a held chord. Even the isolated guitar stem agrees with the hand-made lanes only about 60% of the time. Better pitch (source separation, or tracking the lead line) is the big open problem. Repeats now make the patterns consistent, but which frets a riff gets is still mostly arbitrary.
 - **Few holds on expert.** Notes are close together, so few can ring long enough.
 - **Precision on easy and medium.** We pick the strongest onsets, but those are often drums, not the guitar part.
+
+## Lanes follow the music
+
+Mean over the 8 songs, before / after (`riff` hand-made in brackets). The charter version stays 1.4.0 while nothing has shipped:
+
+| | Easy | Medium | Hard | Expert | Overall |
+| --- | --- | --- | --- | --- | --- |
+| F1 | 0.77 / 0.77 | 0.61 / 0.61 | 0.64 / 0.63 | 0.61 / 0.63 | 0.641 / 0.645 |
+| Contour | 0.40 / 0.50 | 0.39 / 0.47 | 0.42 / 0.46 | 0.44 / 0.46 | 0.415 / 0.469 |
+| Against the pitch | 0.38 / 0.23 | 0.35 / 0.20 | 0.32 / 0.16 | 0.30 / 0.12 | |
+| Riff repeats (0.80 / 0.73 / 0.70 / 0.69) | 0.66 / 0.61 | 0.70 / 0.53 | 0.71 / 0.56 | 0.80 / 0.56 | |
+
+Contour rose on 7 of the 8 songs (Mutilated Mime 0.47 → 0.60, Metal Madness 0.49 → 0.56; War of Freedom 0.45 → 0.44).
+
+- **Pitch was not the bottleneck.** `--pitchlab` tried the top line (the lead), the spectrum's centroid, a salience centroid, the root above the bass octave, the root without HPSS, and the root of only what's newly struck (the spectrum after the onset minus the one before). The shipped root was best on the mix: up/same/down agreement 0.50, and when both move, the right direction 0.62. On the clean guitar stem the root reaches 0.67, so a separation model would add little to lanes. These hand-made lanes follow pitch only loosely, so much of a chart's fret choice is the charter's taste.
+- **Repeats were.** Every bar that sounded like an earlier one was replaced by a copy of it, timing and frets. With copying off, contour went from 0.42 to 0.50 and F1 from 0.641 to 0.657: copying spread one take's mistakes to every repeat, and the bar matcher was loose. Now the harmony must match more closely (`SameRiff` 0.8 → 0.9), and a repeat is copied only when its notes already fall on at least half the same 16ths (`RiffNoteMatch`). Riff repeats drop from 0.70-0.80 to 0.53-0.61, against the hand-made 0.69-0.80. That's the trade: fewer, surer repeats.
+- **Lanes are planned, not walked.** `AssignLanes` was greedy: at the top or bottom fret it bounced the opposite way to the music, and easy and medium were planned on five frets and then rounded down to three or four, which merged moves away. The planner now looks at the whole phrase (Viterbi over the frets) on each difficulty's own frets, with costs for moving against the pitch, standing still while it moves, moving on the same sound struck again, a jump the wrong size, and straying from the note's place in its local range. On its own it changed contour little (0.415 → 0.417); its weights barely matter. With repeats fixed, it's what keeps notes moving with the music.
+
+Still weak:
+
+- **Lanes still agree with the hand-made ones under half the time.** Contour 0.47, with 0.33 for chance. Better pitch won't close that; matching a charter's taste (patterns, how often to move) might, but that's overfitting one person's charts.
+- **Too many same-fret repeats on hard and expert** (0.62-0.69, hand-made 0.47-0.49). The root really doesn't move under a chugging riff; hand-made charts move anyway.
+- **Holds.** 1.4.0's beat alignment cut easy holds from 0.46 to 0.20 (hand-made 0.67), and they're still there.
+- **Drums aren't scored.** The eval reads guitar notes only, and these packs have no drum charts.
