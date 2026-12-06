@@ -12,6 +12,105 @@ import {
 } from "@/lib/shop";
 import { site } from "@/lib/site";
 
+const heroTexts: { id: string; title: string; lede: string }[] = [
+    {
+        id: "all",
+        title: "Shop",
+        lede: "Riffover plays fine on a keyboard, but it was made for a guitar. Start with one of these, look over drum kits and mics, add what you need, and look out for Riffover merch.",
+    },
+    ...categories.map((c) => ({ id: c.id, title: c.title, lede: c.lede })),
+];
+
+/** One of several blocks shown in the same grid cell: the others are laid out but invisible, so the cell keeps the tallest's height. */
+function Stacked({ current, items }: { current: string; items: { id: string; node: ReactNode }[] }) {
+    return (
+        <div className="grid">
+            {items.map((it) => (
+                <div
+                    key={it.id}
+                    className={`col-start-1 row-start-1 ${it.id === current ? "" : "invisible"}`}
+                    aria-hidden={it.id === current ? undefined : true}
+                >
+                    {it.node}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/** The hero's backdrop: a dark low-poly field lit by stage glows in the fret colors, fading into the page. */
+function HeroBackdrop() {
+    // Deterministic jittered grid, cut into triangles, each shaded by a little noise.
+    const cols = 16;
+    const rows = 6;
+    const w = 1600;
+    const h = 520;
+    const jitter = (i: number, j: number, k: number) => {
+        const x = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
+        return x - Math.floor(x);
+    };
+    const pt = (i: number, j: number): [number, number] => {
+        const edgeX = i === 0 || i === cols;
+        const edgeY = j === 0 || j === rows;
+        return [
+            (i / cols) * w + (edgeX ? 0 : (jitter(i, j, 1) - 0.5) * (w / cols) * 0.7),
+            (j / rows) * h + (edgeY ? 0 : (jitter(i, j, 2) - 0.5) * (h / rows) * 0.7),
+        ];
+    };
+    const tris: { d: string; o: number }[] = [];
+    for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+            const a = pt(i, j);
+            const b = pt(i + 1, j);
+            const c = pt(i, j + 1);
+            const d = pt(i + 1, j + 1);
+            const flip = jitter(i, j, 3) > 0.5;
+            const pair = flip ? [[a, b, d], [a, d, c]] : [[a, b, c], [b, d, c]];
+            pair.forEach((t, k) =>
+                tris.push({
+                    d: `M${t.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("L")}Z`,
+                    o: 0.025 + jitter(i, j, 4 + k) * 0.07,
+                }),
+            );
+        }
+    }
+    return (
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+            <svg className="absolute inset-0 size-full" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="xMidYMid slice">
+                <defs>
+                    <radialGradient id="shop-glow-amber" cx="78%" cy="18%" r="55%">
+                        <stop offset="0" stopColor="var(--color-amber)" stopOpacity="0.32" />
+                        <stop offset="1" stopColor="var(--color-amber)" stopOpacity="0" />
+                    </radialGradient>
+                    <radialGradient id="shop-glow-hot" cx="96%" cy="85%" r="45%">
+                        <stop offset="0" stopColor="var(--color-hot)" stopOpacity="0.22" />
+                        <stop offset="1" stopColor="var(--color-hot)" stopOpacity="0" />
+                    </radialGradient>
+                    <radialGradient id="shop-glow-blue" cx="52%" cy="0%" r="40%">
+                        <stop offset="0" stopColor="var(--color-lane-blue)" stopOpacity="0.16" />
+                        <stop offset="1" stopColor="var(--color-lane-blue)" stopOpacity="0" />
+                    </radialGradient>
+                    <linearGradient id="shop-fade" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0" stopColor="var(--color-night)" stopOpacity="0.92" />
+                        <stop offset="0.45" stopColor="var(--color-night)" stopOpacity="0.55" />
+                        <stop offset="1" stopColor="var(--color-night)" stopOpacity="0" />
+                    </linearGradient>
+                </defs>
+                <g>
+                    {tris.map((t, i) => (
+                        <path key={i} d={t.d} fill="#ffffff" fillOpacity={t.o} stroke="#ffffff" strokeOpacity="0.035" strokeWidth="1" />
+                    ))}
+                </g>
+                <rect width={w} height={h} fill="url(#shop-glow-blue)" />
+                <rect width={w} height={h} fill="url(#shop-glow-amber)" />
+                <rect width={w} height={h} fill="url(#shop-glow-hot)" />
+                <rect width={w} height={h} fill="url(#shop-fade)" />
+            </svg>
+            <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-b from-transparent to-night" />
+        </div>
+    );
+}
+
 /** The shop, all of it (`category` unset) or one category; each is its own page so filters are real links. */
 export default function ShopView({ category }: { category?: Category }) {
     const current = categories.find((c) => c.id === category);
@@ -20,18 +119,36 @@ export default function ShopView({ category }: { category?: Category }) {
 
     return (
         <>
-            <section className="relative overflow-hidden bg-night pt-20 pb-10 sm:pt-28">
+            <section className="relative isolate overflow-hidden bg-night pt-20 pb-10 sm:pt-28">
+                <HeroBackdrop />
                 <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
                     <Eyebrow className="text-amber">
                         {current ? "Shop" : "Gear & merch"}
                     </Eyebrow>
-                    <h1 className="mt-4 font-display text-6xl uppercase leading-[0.95] sm:text-8xl">
-                        {current?.title ?? "Shop"}
-                    </h1>
-                    <p className="mt-5 max-w-2xl text-lg text-white/70">
-                        {current?.lede ??
-                            "Riffover plays fine on a keyboard, but it was made for a guitar. Start with one of these, look over drum kits and mics, add what you need, and look out for Riffover merch."}
-                    </p>
+                    {/* Every page's heading and lede sit stacked in one grid cell, only the current one visible, so the
+                        hero is always as tall as the tallest of them at any width and switching tabs never moves the page. */}
+                    <Stacked
+                        current={current?.id ?? "all"}
+                        items={heroTexts.map((t) => ({
+                            id: t.id,
+                            node: (
+                                <h1 className="mt-4 font-display text-6xl uppercase leading-[0.95] sm:text-8xl">
+                                    {t.title}
+                                </h1>
+                            ),
+                        }))}
+                    />
+                    <Stacked
+                        current={current?.id ?? "all"}
+                        items={heroTexts.map((t) => ({
+                            id: t.id,
+                            node: (
+                                <p className="mt-5 max-w-2xl text-lg text-white/70">
+                                    {t.lede}
+                                </p>
+                            ),
+                        }))}
+                    />
                 </div>
             </section>
 
