@@ -9,31 +9,31 @@ import { listPublished, MAX_BODY_BYTES, parsePublish, publishChart, publishedJso
  * publishes a version of a chart, or updates the listing the player already has for that song.
  */
 export const GET = withDevice("charts:write", async ({ request }, caller) => {
-    const limited = await throttle(`charts:read:${caller.userId}`, 600, 60 * 60);
-    if (limited) return limited;
-    const site = siteOrigin(request);
-    return json({
-        charts: (await listPublished(caller.userId)).map((c) => publishedJson(c, site)),
-    });
+  const limited = await throttle(`charts:read:${caller.userId}`, 600, 60 * 60);
+  if (limited) return limited;
+  const site = siteOrigin(request);
+  return json({
+    charts: (await listPublished(caller.userId)).map((c) => publishedJson(c, site)),
+  });
 });
 
 export const POST = withDevice("charts:write", async ({ request }, caller) => {
-    const limited = await throttle(`charts:publish:${caller.userId}`, 30, 60 * 60);
-    if (limited) return limited;
-    const read = await readJson(request, MAX_BODY_BYTES);
-    if (!read.ok) return read.response;
-    const parsed = parsePublish(read.body);
-    if (!parsed.ok) return error(parsed.status, parsed.message, { errors: parsed.errors });
-    const r = await publishChart(caller, parsed.value);
-    if (!r.ok) return error(r.status, r.message, { errors: r.errors });
-    return json(
-        {
-            ...publishedJson(r.chart, siteOrigin(request)),
-            changed: r.changed,
-            previous_version: r.previousVersion,
-        },
-        { status: r.created ? 201 : 200 },
-    );
+  const limited = await throttle(`charts:publish:${caller.userId}`, 30, 60 * 60);
+  if (limited) return limited;
+  const read = await readJson(request, MAX_BODY_BYTES);
+  if (!read.ok) return read.response;
+  const parsed = parsePublish(read.body);
+  if (!parsed.ok) return error(parsed.status, parsed.message, { errors: parsed.errors });
+  const r = await publishChart(caller, parsed.value);
+  if (!r.ok) return error(r.status, r.message, { errors: r.errors });
+  return json(
+    {
+      ...publishedJson(r.chart, siteOrigin(request)),
+      changed: r.changed,
+      previous_version: r.previousVersion,
+    },
+    { status: r.created ? 201 : 200 },
+  );
 });
 
 export const { OPTIONS, HEAD, PUT, PATCH, DELETE } = allowOnly(["GET", "POST"]);

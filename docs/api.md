@@ -152,7 +152,10 @@ STUDIO → PUBLISH in the game puts one version of a player's chart for a song o
 
 - **Chart only.** `notes.mid` or `notes.chart` and the `song.ini`, sent in the request; the listing's license is "Chart only, no audio". There's no field for audio, and a body carrying `audio`, `song`, `guitar`, `files` or `package` is refused. A chart on its own is welcome for any song: players play along with their own copy in their music app.
 - **One listing per player and song**, by the game's track key. Publishing again updates that listing: its files are replaced (stored per revision), `revision` goes up, and Explore's Song gets the new `version`. An approved listing stays on Explore through updates; a rejected one goes back to review with the new chart; publishing the version that's already there changes nothing.
-- **People's charts only.** `how` is how the version was made: `take` (RECORD), `edit` (the chart editor) or `hand-made`. AUTO CHART versions (`how: "auto"`, or a `song.ini` with `riffover_origin = generated`) are refused with `422` and the message "AUTO CHART versions stay private: Explore lists charts people made. RECORD OVER IT or EDIT IT, then publish that version."
+- **The player's own charts only.** `how` is how the version was made: `take` (RECORD) or `edit` (the chart editor). Everything else is refused with `422` and a message saying why:
+  - AUTO CHART versions (`how: "auto"`, or a `song.ini` with `riffover_origin = generated`): "AUTO CHART versions stay private: Explore lists charts people made. RECORD OVER IT or EDIT IT, then publish that version."
+  - `hand-made` versions, which in the game are charts that came with a download: someone else's to share.
+  - edits of a chart got from Explore (the `song.ini` still has `riffover_listing`): someone else shared it.
 - **The published `song.ini`** is the game's own with `name`, `artist` and `charter` set from the listing (the charter is the player's display name) and `riffover_source_app` and `riffover_listing` left out.
 
 **`POST /me/charts`** (bearer, `charts:write`), up to 4 MB:
@@ -165,7 +168,7 @@ STUDIO → PUBLISH in the game puts one version of a player's chart for a song o
   "duration_sec": 197.6,
   "version": 5,                             // the publisher's version number (STUDIO → VERSIONS)
   "version_sha256": "…",                    // that version's fingerprint, as the game's ChartVersions computes it
-  "how": "take",                            // "take", "edit" or "hand-made"
+  "how": "take",                            // "take" or "edit"
   "rights_confirmed": true,                 // the player made this chart; no audio
   "chart": { "format": "mid", "data": "<base64>" },  // "mid" or "chart", up to 2 MB
   "ini": { "data": "<base64>" }             // optional song.ini, up to 256 KB
