@@ -149,6 +149,14 @@ export function Credits({ item }: { item: ExploreItem }) {
         </Row>
         {item.album && <Row label="Album">{item.album}</Row>}
         <Row label="Chart">{chartLine(item)}</Row>
+        {item.published && (
+          <Row label="Version">
+            Version {item.published.version}, updated {new Date(item.published.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
+            <span className="mt-1 block text-sm text-white/55">
+              Published from Riffover&apos;s STUDIO. When {item.charter ?? "its charter"} publishes a newer version it replaces this one, and players who have it see UPDATE AVAILABLE in the game.
+            </span>
+          </Row>
+        )}
         {item.format && (
           <Row label="Format">
             {formatLabel[item.format]}

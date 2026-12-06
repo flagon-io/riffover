@@ -21,7 +21,7 @@ import { env } from "./env";
  */
 
 /** What a game session's tokens may do. Refreshing a session's tokens brings it up to date, so a scope added here reaches signed-in games within the hour. */
-export const DEVICE_SCOPE = "scores:write profile:read friends:read library:write";
+export const DEVICE_SCOPE = "scores:write profile:read friends:read library:write charts:write";
 const CODE_TTL_SEC = 10 * 60;
 const POLL_INTERVAL_SEC = 5;
 const ACCESS_TTL_SEC = 60 * 60;

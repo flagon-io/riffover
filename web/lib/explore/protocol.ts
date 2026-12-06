@@ -30,6 +30,12 @@ export type ProtocolSong = {
   license: { id: string; name: string; url: string; credit: string };
   cover?: string;
   updatedAt?: string;
+  /**
+   * Optional: the chart's version, a whole number that goes up whenever its publisher puts out a newer one (charts
+   * published from Riffover's STUDIO send the publisher's version number). A game that has an older one says an
+   * update is available; it compares the chart file's sha256 either way.
+   */
+  version?: number;
   files: ProtocolFile[];
   /** Players' 👍/👎 on the chart, from players who finished a run of it. Optional: Riffover's own source sends it, other sources may not. */
   rating?: { up: number; down: number };
@@ -100,7 +106,9 @@ export function communityProtocolSong(l: Listing, summary: ChartSummary | null):
     parts: partsOf(summary, null),
     license: { id: spdxId(l.license.id), name: l.license.name, url: l.license.url ?? "", credit: l.credit },
     ...(l.files.some((f) => f.role === "cover" && f.sha256) ? { cover: communityFilePath(l.id, "cover") } : {}),
-    ...(l.reviewedAt ? { updatedAt: l.reviewedAt.toISOString() } : {}),
+    // Published from the game: updated in place by its publisher, so the last change is what's current.
+    ...(l.trackKey ? { updatedAt: l.updatedAt.toISOString() } : l.reviewedAt ? { updatedAt: l.reviewedAt.toISOString() } : {}),
+    ...(l.chartVersion ? { version: l.chartVersion } : {}),
     files,
   };
 }
@@ -194,7 +202,12 @@ export type SongsQuery = {
   sort: Sort;
   offset: number;
   limit: number;
+  /** Only these songs (the source's own ids), for a game checking whether what it installed has been updated. Empty: no filter. */
+  ids: string[];
 };
+
+export const MAX_IDS = 100;
+const SONG_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string[]> };
 
@@ -249,6 +262,11 @@ export function parseSongsQuery(p: URLSearchParams): Parsed<SongsQuery> {
     if (o === null) errors.cursor = ["cursor isn't one this source gave out."];
     else offset = o;
   }
+  const rawIds = (p.get("ids") ?? "").trim();
+  const ids = rawIds ? [...new Set(rawIds.split(",").map((s) => s.trim()).filter(Boolean))] : [];
+  if (ids.length > MAX_IDS) errors.ids = [`ids takes at most ${MAX_IDS} ids.`];
+  else if (ids.some((id) => !SONG_ID.test(id))) errors.ids = ["ids must be song ids ([A-Za-z0-9_-], at most 64 characters), separated by commas."];
+  if (ids.length && rawLimit === null) limit = Math.min(MAX_LIMIT, Math.max(DEFAULT_LIMIT, ids.length));
   if (Object.keys(errors).length) return { ok: false, errors };
   const q = text(p, "q");
   return {
@@ -265,6 +283,7 @@ export function parseSongsQuery(p: URLSearchParams): Parsed<SongsQuery> {
       sort: SORTS.includes(sort as Sort) ? (sort as Sort) : "relevance",
       offset,
       limit,
+      ids,
     },
   };
 }

@@ -164,6 +164,19 @@ export const submission = pgTable(
     /** How the chart was made: "authored" (by hand) or "generated" (by Riffover's LEARN). */
     chartOrigin: text("chart_origin", { enum: ["authored", "generated"] }).notNull().default("authored"),
     durationSec: real("duration_sec"),
+    /*
+     * Charts published from the game's STUDIO (lib/server/published-charts.ts): one listing per player and song,
+     * which each new PUBLISH updates in place. All null for uploads from the website.
+     */
+    /** The game's track key ("artist|title|seconds") of the song the chart is for. */
+    trackKey: text("track_key"),
+    /** The publisher's own version number of the chart (STUDIO → VERSIONS), and that version's fingerprint as the game computes it. */
+    chartVersion: integer("chart_version"),
+    chartSha256: text("chart_sha256"),
+    /** How that version was made: "take" (RECORD), "edit" (the chart editor) or "hand-made". */
+    chartHow: text("chart_how"),
+    /** Goes up by one each time the chart is replaced; each revision's files are stored under their own keys. */
+    revision: integer("revision").notNull().default(1),
     rejectReason: text("reject_reason"),
     reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
@@ -171,7 +184,7 @@ export const submission = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("submission_status_idx").on(t.status), index("submission_user_id_idx").on(t.userId)],
+  (t) => [index("submission_status_idx").on(t.status), index("submission_user_id_idx").on(t.userId), uniqueIndex("submission_user_track_idx").on(t.userId, t.trackKey)],
 );
 
 /** One file of a submission. `sha256` is filled in by the server once it has checked the stored bytes. */

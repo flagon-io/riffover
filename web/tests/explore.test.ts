@@ -48,6 +48,11 @@ function listing(id: string, extra: Partial<Listing> = {}): Listing {
     rejectReason: null,
     audioRightsConfirmed: true,
     chartOrigin: "authored",
+    trackKey: null,
+    chartVersion: null,
+    chartHow: null,
+    revision: 1,
+    updatedAt: new Date("2026-12-02T00:00:00Z"),
     files: [
       { role: "chart", filename: "notes.mid", size: 9000, sha256: sha, contentType: "audio/midi", format: "mid" },
       { role: "song", filename: "song.ogg", size: 4_000_000, sha256: sha, contentType: "audio/ogg", format: "ogg" },

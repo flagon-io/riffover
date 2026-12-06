@@ -57,6 +57,13 @@
       "when": 1796515530544,
       "tag": "0007_songlists",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796516508165,
+      "tag": "0008_published_charts",
+      "breakpoints": true
     }
   ]
 }

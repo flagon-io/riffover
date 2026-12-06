@@ -205,6 +205,13 @@ export type Listing = {
   audioRightsConfirmed: boolean;
   /** "generated": the chart came from Riffover's LEARN; "authored": made by hand. */
   chartOrigin: "authored" | "generated";
+  /** Published from the game's STUDIO: the song's track key, the publisher's version number and how it was made ("take", "edit", "hand-made"). Null for website uploads. */
+  trackKey: string | null;
+  chartVersion: number | null;
+  chartHow: string | null;
+  /** 1, then one more each time the publisher updated the chart. */
+  revision: number;
+  updatedAt: Date;
   /** format: the stored file's extension, which is the source protocol's format (mid, chart, ini, sng, zip, ogg…). */
   files: { role: FileRole; filename: string; size: number; sha256: string | null; contentType: string; format: string }[];
 };
@@ -247,6 +254,11 @@ async function loadListings(where: SQL | undefined, order: "newest" | "oldest", 
       rejectReason: s.rejectReason,
       audioRightsConfirmed: s.audioRightsConfirmed,
       chartOrigin: s.chartOrigin,
+      trackKey: s.trackKey,
+      chartVersion: s.chartVersion,
+      chartHow: s.chartHow,
+      revision: s.revision,
+      updatedAt: s.updatedAt,
       files: files
         .filter((f) => f.submissionId === s.id)
         .sort((a, b) => order_.indexOf(a.role) - order_.indexOf(b.role))

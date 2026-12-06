@@ -14,6 +14,7 @@ const resources = (request: Request): Record<string, string> => ({
   current_user_url: apiUrl(request, "/me"),
   songlists_url: apiUrl(request, "/me/songlists"),
   songlists_sync_url: apiUrl(request, "/me/songlists/sync"),
+  charts_url: apiUrl(request, "/me/charts"),
   replays_url: apiUrl(request, "/replays"),
   player_url: apiUrl(request, "/players/{username}"),
   leaderboards_url: apiUrl(request, "/leaderboards{?song}"),

@@ -150,6 +150,7 @@ function filters(q: SongsQuery): SQL[] {
   if (q.minSec !== null) where.push(gte(exploreSong.durationSec, q.minSec));
   if (q.maxSec !== null) where.push(lte(exploreSong.durationSec, q.maxSec));
   if (q.delivers) where.push(eq(exploreSong.hasAudio, q.delivers === "package"));
+  if (q.ids.length) where.push(inArray(exploreSong.refId, q.ids));
   if (q.artist) {
     const a = normalizeArtist(q.artist);
     where.push(sql`(${exploreSong.matchArtist} = ${a} or similarity(${exploreSong.matchArtist}, ${a}) >= 0.5)`);
@@ -300,6 +301,6 @@ export async function browse(): Promise<BrowseRow[]> {
 
 /** For the website's Explore search box: the keys ("official:<id>", "community:<id>") of what matches, best first. */
 export async function searchKeys(q: string, limit = 200): Promise<string[]> {
-  const { hits } = await searchSongs({ q, artist: "", title: "", part: null, difficulty: null, minSec: null, maxSec: null, delivers: null, sort: "relevance", offset: 0, limit });
+  const { hits } = await searchSongs({ q, artist: "", title: "", part: null, difficulty: null, minSec: null, maxSec: null, delivers: null, sort: "relevance", offset: 0, limit, ids: [] });
   return hits.map((h) => h.key);
 }

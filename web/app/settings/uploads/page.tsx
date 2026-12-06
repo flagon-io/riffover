@@ -18,7 +18,7 @@ const shareLink = (
 export default function UploadsSettingsPage() {
   return (
     <>
-      <SettingsHeader group="Riffover" title="Uploads" intro="Songs and charts you've shared on Explore. Each one waits for review before anyone else can see it." />
+      <SettingsHeader group="Riffover" title="Uploads" intro="Songs and charts you've shared on Explore, including charts you published from the game's STUDIO. Each one waits for review before anyone else can see it; publishing a newer version of a chart from the game updates its listing here." />
       <Suspense fallback={<UploadsSkeleton />}>
         <Uploads />
       </Suspense>
@@ -42,6 +42,12 @@ async function Uploads() {
                   {u.title}
                 </Link>
                 <p className="text-sm text-white/60">{u.artist}</p>
+                {u.trackKey && u.chartVersion && (
+                  <p className="mt-1 text-xs text-white/50">
+                    Published from STUDIO · version {u.chartVersion}
+                    {u.revision > 1 ? ` · updated ${u.updatedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}` : ""}
+                  </p>
+                )}
                 {u.status === "rejected" && u.rejectReason && <p className="mt-2 text-sm text-white/75">Reviewer&apos;s note: {u.rejectReason}</p>}
               </div>
               <StatusBadge status={u.status} />

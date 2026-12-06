@@ -64,6 +64,11 @@ export type ExploreItem = {
   /** What the download holds (chart, stems, extras), from the files themselves; null when a package hasn't been read. */
   contents: SongContents | null;
   sharedBy: string | null;
+  /**
+   * Published from the game's STUDIO: the publisher's version number, how that version was made ("take", "edit",
+   * "hand-made") and when it last changed. Publishing again updates the listing in place. Null for everything else.
+   */
+  published: { version: number; how: string | null; updatedAt: string } | null;
   /** What a download holds; url is a public link to the file (catalog) or this site's file route (uploads). */
   files: { role: string; label: string; size: number; sha256: string | null; url: string | null }[];
   totalSize: number;
@@ -173,6 +178,7 @@ export function fromCatalog(song: CatalogSong, base: string, summary: ChartSumma
     format: contentsOf(catalogFiles(song), summary)?.format ?? null,
     contents: contentsOf(catalogFiles(song), summary),
     sharedBy: null,
+    published: null,
     files,
     totalSize: files.reduce((n, f) => n + f.size, 0),
     hasAudio: true,
@@ -219,6 +225,7 @@ export function fromCommunity(l: Listing, summary: ChartSummary | null = null): 
     format: contents?.format ?? ((pkg?.format as SongFormat | undefined) || null),
     contents,
     sharedBy: l.uploader,
+    published: l.trackKey && l.chartVersion ? { version: l.chartVersion, how: l.chartHow, updatedAt: l.updatedAt.toISOString() } : null,
     files,
     totalSize: files.reduce((n, f) => n + f.size, 0),
     hasAudio,

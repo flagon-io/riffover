@@ -57,6 +57,7 @@ A parameter the source can't accept (an unknown `part`, a negative `limit`, a cu
 | `delivers`   | `chart` or `package`: only results of that kind. |
 | `sort`       | `relevance` (default), `new`, `popular`, `title`, `artist`. A source may ignore sorts it doesn't support. |
 | `cursor`, `limit` | Paging. `limit` defaults to 25, max 100. |
+| `ids`        | Optional: comma-separated song ids (at most 100): only those songs, in any order; ones the source no longer lists are left out. Riffover uses it to check whether charts a player installed have been updated. A source that ignores it is fine: the game only compares results whose ids it asked for. |
 
 Response:
 
@@ -113,6 +114,7 @@ Row ids are the source's own, but these are recommended so rows mean the same th
   },
   "cover": "https://…/cover.jpg",       // optional, for the listing
   "updatedAt": "2026-12-05T00:00:00Z",
+  "version": 3,                         // optional: goes up each time the chart is updated
   "rating": { "up": 197, "down": 13 },  // optional: players' 👍/👎 on the chart
   "files": [                            // what Riffover downloads when the player confirms
     { "role": "chart", "format": "mid", "url": "https://…/notes.mid",
