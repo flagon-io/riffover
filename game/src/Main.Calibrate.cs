@@ -80,6 +80,7 @@ public partial class Main
         _calPlayer?.Stop();
         _controls.ClearQueue();
         EnterSettings();
+        _settingsSection = "sync";
         _menuSel[Phase.Settings] = "calibrate";
     }
 

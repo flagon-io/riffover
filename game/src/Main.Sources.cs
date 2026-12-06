@@ -44,6 +44,7 @@ public partial class Main
     {
         _phase = Phase.Settings;
         _settingsPage = SettingsPage.Main;
+        _settingsSection = null;
     }
 
     /// <summary>The sources page was opened from EXPLORE (F4), so BACK returns there.</summary>

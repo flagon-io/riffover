@@ -94,7 +94,7 @@ public partial class Main
             SettingsPage.Sources => SourcesMenu(),
             SettingsPage.Account => AccountMenu(),
             SettingsPage.Graphics => GraphicsMenu(),
-            _ => WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu()))),
+            _ => Sectioned(WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu())))),
         },
         Phase.Setlist when _listsOpen => ListsMenu(),
         Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
@@ -156,6 +156,7 @@ public partial class Main
                     }
 
                     EnterSettings();
+                    _settingsSection = "songs";
                     _menuSel[Phase.Settings] = "songs";
                 }),
         };
@@ -1213,6 +1214,9 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
+                break;
+            case Phase.Settings when _settingsSection != null:
+                CloseSettingsSection();
                 break;
             case Phase.Studio when _rec is { Reviewing: true }:
                 TakeBack();

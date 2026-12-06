@@ -50,7 +50,7 @@ public partial class Main
                 : "EXPLORE SOURCES",
             SettingsPage.Account => "ACCOUNT",
             SettingsPage.Graphics => "GRAPHICS",
-            _ => "",
+            _ => SettingsSections.FirstOrDefault(x => x.Id == _settingsSection).Label ?? "",
         };
         m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "EXPLORE SOURCES" : "";
         m.StudioPage = _phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "CREATE" : "";
