@@ -290,5 +290,12 @@ public partial class Main
         return list;
     }
 
-    private string SortLabel => _sort switch { SortMode.Title => "A–Z", SortMode.Artist => "ARTIST", _ => "RECENT" };
+    private string SortLabel => _sort switch
+    {
+        SortMode.Title => "A–Z",
+        SortMode.Artist => "ARTIST",
+        SortMode.Album => "ALBUM",
+        SortMode.Pack => "PACK",
+        _ => "RECENT",
+    };
 }

@@ -366,6 +366,10 @@ public sealed class Controls
     /// <summary>The device whose strum bar is held (for menu repeat on part select, with two players).</summary>
     public int StrumDevice { get; private set; } = InputDevices.Keyboard;
     private double _strumRepeatAt = double.NaN;
+    private double _strumHeldSince = double.NaN;
+
+    /// <summary>How long the strum bar has been held, in <see cref="StrumRepeat"/>'s clock (0 when it isn't).</summary>
+    public double StrumHeldFor(double now) => _strumHeld == 0 || double.IsNaN(_strumHeldSince) ? 0 : now - _strumHeldSince;
 
     /// <summary>
     /// The strum direction to step again now (-1 up, +1 down), or 0: after the bar's been held
@@ -381,6 +385,7 @@ public sealed class Controls
         if (double.IsNaN(_strumRepeatAt))
         {
             _strumRepeatAt = now + StrumRepeatDelay;
+            _strumHeldSince = now;
             return 0;
         }
 

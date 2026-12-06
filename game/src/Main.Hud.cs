@@ -198,7 +198,7 @@ public partial class Main
             Phase.Studio => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
             Phase.Setlist when SetlistEmpty => guitar ? "Strum, Yellow or Blue choose · Green select · Red back" : "◀ ▶ choose · Enter select · Esc back",
             Phase.Setlist when _listsOpen => guitar ? "Strum ▲▼ choose · Green select · Red or Orange close" : "↑↓ choose · Enter select · type to name a list · Esc close",
-            Phase.Setlist => guitar ? "Strum ▲▼ choose · Yellow/Blue list · Green play · Orange lists · Red back · Start auto chart · Select forget" : "↑↓ choose · ◀ ▶ list · Enter play · F3 lists · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
+            Phase.Setlist => guitar ? "Strum ▲▼ choose · Yellow/Blue list · Green play · Orange lists · Start sort · hold strum to jump · Red back · Select forget" : "↑↓ choose · ◀ ▶ list · Enter play · F3 lists · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
             Phase.Part => P1.Step == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
@@ -319,7 +319,7 @@ public partial class Main
 
         var auto = _setIndex < _filtered.Count && AutoCharted(_filtered[_setIndex]);
         var list = guitar
-            ? new List<Prompt> { new("strum", "Choose"), new("yellow/blue", "List"), new("green", "Play"), new("orange", "Lists") }
+            ? new List<Prompt> { new("strum", "Choose"), new("yellow/blue", "List"), new("green", "Play"), new("orange", "Lists"), new("start", "Sort") }
             : new List<Prompt> { new("↑↓", "Choose"), new("◀▶", "List"), new("Enter", "Play"), new("F3", "Lists"), new("Tab", "Sort") };
         if (auto)
         {

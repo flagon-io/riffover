@@ -32,6 +32,40 @@ public partial class Main
         Recent,
         Title,
         Artist,
+        Album,
+        Pack,
+    }
+
+    /// <summary>The songs folder a song sits in under its pack (Guitar Hero World Tour/Song → "Guitar Hero World Tour"), or "".</summary>
+    private static string PackOf(SongEntry s) =>
+        s.Provenance?.ImportedFrom is { } from ? System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(System.IO.Path.TrimEndingDirectorySeparator(from))) ?? "" : "";
+
+    private static string AlbumOf(SongEntry s) => s.Provenance?.Source.Album ?? "";
+
+    /// <summary>What the setlist is sorted on, for jumping a group at a time (Recent has none).</summary>
+    private string SortKey(SongEntry s) => _sort switch
+    {
+        SortMode.Title => s.Title,
+        SortMode.Artist => s.Artist,
+        SortMode.Album => AlbumOf(s),
+        SortMode.Pack => PackOf(s),
+        _ => "",
+    };
+
+    /// <summary>
+    /// The group a song is in when jumping: the first letter (digits and symbols together as #), or the whole pack name
+    /// when sorted by pack (a pack is a group of its own).
+    /// </summary>
+    private string SortGroup(SongEntry s)
+    {
+        var key = SortKey(s).TrimStart();
+        if (_sort == SortMode.Pack)
+        {
+            return key;
+        }
+
+        var lead = key.TrimStart('(', '[', '"', '\'', '.').FirstOrDefault();
+        return char.IsLetter(lead) ? char.ToUpperInvariant(lead).ToString() : "#";
     }
 
     private List<SongEntry> _filtered = new();
@@ -1427,6 +1461,10 @@ public partial class Main
         {
             SortMode.Title => songs.OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
             SortMode.Artist => songs.OrderBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
+            SortMode.Album => songs.OrderBy(s => AlbumOf(s).Length == 0).ThenBy(AlbumOf, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
+            SortMode.Pack => songs.OrderBy(s => PackOf(s).Length == 0).ThenBy(PackOf, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
             _ => songs.OrderByDescending(s => s.LearnedAt),
         };
         _filtered = songs.ToList();
@@ -1434,6 +1472,62 @@ public partial class Main
         var keep = selectedKey == null ? -1 : _filtered.FindIndex(s => s.TrackKey == selectedKey);
         _setIndex = keep >= 0 ? keep : Math.Clamp(_setIndex, 0, Math.Max(0, _filtered.Count - 1));
         KeepSelectionVisible();
+    }
+
+    /// <summary>
+    /// Moves the setlist selection to the first song of the next (or this, then the previous) group of the sort: the next
+    /// letter on A–Z, ARTIST and ALBUM, the next pack on PACK, a page on RECENT.
+    /// </summary>
+    private void JumpSetlistGroup(int dir)
+    {
+        if (_filtered.Count == 0)
+        {
+            return;
+        }
+
+        var at = Math.Clamp(_setIndex, 0, _filtered.Count - 1);
+        int to;
+        if (_sort == SortMode.Recent)
+        {
+            to = Math.Clamp(at + dir * SetlistVisible, 0, _filtered.Count - 1);
+        }
+        else if (dir > 0)
+        {
+            var group = SortGroup(_filtered[at]);
+            to = at;
+            while (to < _filtered.Count - 1 && SortGroup(_filtered[to]) == group)
+            {
+                to++;
+            }
+        }
+        else
+        {
+            // Up: the start of this group, or of the one before when already at its start.
+            to = at;
+            if (to > 0 && SortGroup(_filtered[to - 1]) == SortGroup(_filtered[to]))
+            {
+                while (to > 0 && SortGroup(_filtered[to - 1]) == SortGroup(_filtered[at]))
+                {
+                    to--;
+                }
+            }
+            else if (to > 0)
+            {
+                to--;
+                var group = SortGroup(_filtered[to]);
+                while (to > 0 && SortGroup(_filtered[to - 1]) == group)
+                {
+                    to--;
+                }
+            }
+        }
+
+        if (to != _setIndex)
+        {
+            _setIndex = to;
+            KeepSelectionVisible();
+            _crowd.MenuMove();
+        }
     }
 
     private void KeepSelectionVisible()
@@ -1462,7 +1556,8 @@ public partial class Main
 
     private void CycleSort(int dir = 1)
     {
-        _sort = (SortMode)(((int)_sort + Math.Sign(dir) + 3) % 3);
+        var modes = Enum.GetValues<SortMode>().Length;
+        _sort = (SortMode)(((int)_sort + Math.Sign(dir) + modes) % modes);
         RefilterSetlist();
         _crowd.MenuMove();
     }
