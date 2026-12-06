@@ -414,6 +414,11 @@ public partial class Main
             new("keyboard", new MenuItem("KEYBOARD PLAY", s.KeyboardTapMode ? "TAP FRETS" : "FRETS + STRUM",
                     s.KeyboardTapMode ? "Keyboard: press A S D F G as notes arrive. Guitars always strum." : "Keyboard: hold A S D F G and strum with Enter, Space or the arrow keys, like a guitar.", Adjustable: true),
                 () => ToggleTap(), _ => ToggleTap()),
+            new("twoplayers", new MenuItem("TWO PLAYERS", s.TwoPlayers ? "ON" : "OFF",
+                    s.TwoPlayers
+                        ? "A second player can join on part select: Green or Start on another guitar, or Enter on the keyboard when player 1 is on a guitar. Each plays their own part."
+                        : "Every guitar and the keyboard play as one player. Nobody is asked to join.", Adjustable: true),
+                () => ToggleTwoPlayers(), _ => ToggleTwoPlayers()),
             GraphicsEntry(),
             new("crowd", new MenuItem("CROWD", CrowdLevels[CrowdLevel()].Label, "How loud the audience is. During songs it always sits well under the music.", Adjustable: true),
                 Adjust: d =>
@@ -451,6 +456,18 @@ public partial class Main
         void ToggleTap()
         {
             s.KeyboardTapMode = !s.KeyboardTapMode;
+            Save();
+        }
+
+        void ToggleTwoPlayers()
+        {
+            s.TwoPlayers = !s.TwoPlayers;
+            _local.Allowed = s.TwoPlayers;
+            if (!s.TwoPlayers)
+            {
+                ResetSecondPlayer();
+            }
+
             Save();
         }
 
@@ -544,7 +561,7 @@ public partial class Main
             }));
         }
 
-        list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", $"{MyPart.Instrument} {Chart.DisplayName(MyPart.Difficulty)}".ToUpperInvariant()), RestartSong));
+        list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", TwoPlaying ? "TWO PLAYERS" : $"{MyPart.Instrument} {Chart.DisplayName(MyPart.Difficulty)}".ToUpperInvariant()), RestartSong));
         if (_library.FirstOrDefault(s => s.TrackKey == _songKey) is { } played)
         {
             list.Add(new MenuEntry("part", new MenuItem("CHANGE PART", "", "Same song, another instrument or difficulty."),
@@ -727,9 +744,9 @@ public partial class Main
     {
         while (_controls.TryDequeue(out var input))
         {
-            if (!input.FromGuitar)
+            if (!input.FromGuitar || HandlePlayersPad(input))
             {
-                continue;
+                continue; // keys go through HandleMenuKey; player 2's guitar on part select through Main.TwoPlayer.cs
             }
 
             switch (input.Kind)
@@ -760,7 +777,7 @@ public partial class Main
 
         if (_controls.StrumRepeat(Now) is var held and not 0)
         {
-            Nav(held);
+            StrumRepeatNav(held);
         }
     }
 

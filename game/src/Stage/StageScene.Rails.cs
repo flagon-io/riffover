@@ -195,8 +195,8 @@ public partial class StageScene
             return false;
         }
 
-        var l = CapPosition(-1);
-        var r = CapPosition(1);
+        var l = _hw.GlobalTransform * CapPosition(-1);
+        var r = _hw.GlobalTransform * CapPosition(1);
         if (_camera.IsPositionBehind(l) || _camera.IsPositionBehind(r))
         {
             return false;

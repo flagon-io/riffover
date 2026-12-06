@@ -56,11 +56,17 @@ public partial class Main
         _partInstrument = Math.Max(0, _partChoices.FindIndex(i => i.Instrument == MyPart.Instrument));
         _partDifficulty = PartRowOf(MyPart.Difficulty);
         _phase = Phase.Part;
+        EnterPartSelectTwo();
         GD.Print($"[flow] part select for {song.TrackKey} (last {MyPart})");
     }
 
     private void PartNav(int delta)
     {
+        if (_partStep == 2)
+        {
+            return; // ready, waiting for player 2
+        }
+
         if (_partStep == 0)
         {
             var next = Math.Clamp(_partInstrument + Math.Sign(delta), 0, _partChoices.Count - 1);
@@ -106,9 +112,22 @@ public partial class Main
             return;
         }
 
+        if (_partStep == 2)
+        {
+            return; // ready, waiting for player 2
+        }
+
         _crowd.MenuConfirm();
         var difficulties = PartDifficulties();
         SetPart(new Part(info.Instrument, difficulties[Math.Clamp(_partDifficulty, 0, difficulties.Count - 1)]));
+        if (_local.TwoPlayers && _rec == null && _edit == null)
+        {
+            // Two players: ready, and the song starts once player 2 has picked too.
+            _partStep = 2;
+            TryStartBoth();
+            return;
+        }
+
         var song = _partSong;
         _partSong = null;
         StartSong(song);
@@ -117,9 +136,9 @@ public partial class Main
     private void PartBack()
     {
         _crowd.MenuBack();
-        if (_partStep == 1)
+        if (_partStep >= 1)
         {
-            _partStep = 0;
+            _partStep--;
             return;
         }
 
@@ -130,6 +149,11 @@ public partial class Main
     /// <summary>Mouse on part select: hovering a choice selects it, clicking picks it.</summary>
     private void PartPointer(UiEvent e)
     {
+        if (_partStep == 2)
+        {
+            return; // ready, waiting for player 2
+        }
+
         var row = e.Index >= 100;
         if (row != (_partStep == 1))
         {

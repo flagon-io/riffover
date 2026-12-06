@@ -246,6 +246,28 @@ public sealed class HudModel
     public IReadOnlyList<PartRow> PartRows = Array.Empty<PartRow>();
     public int PartDifficulty;
 
+    // Two players on part select (Hud.TwoPlayer.cs).
+    /// <summary>"PLAYER 2: PRESS GREEN TO JOIN" while one player and another device could join; else "".</summary>
+    public string JoinHint = "";
+    public bool P2Joined;
+
+    /// <summary>Player 1 has picked and waits for player 2.</summary>
+    public bool P1Ready;
+
+    /// <summary>Player 2's step: 0 instrument, 1 difficulty, 2 ready; their focused instrument (in <see cref="PartCards"/>) and difficulty row.</summary>
+    public int P2Step, P2Index, P2Difficulty;
+    public IReadOnlyList<PartRow> P2Rows = Array.Empty<PartRow>();
+
+    /// <summary>What player 2 plays on: "KEYBOARD" or "GUITAR".</summary>
+    public string P2Device = "";
+
+    // Two players on stage: player 2's HUD, beside their highway on the right.
+    public bool TwoPlayers;
+    public string P1Label = "", P2Label = "";
+    public bool P1Out;
+    public SeatHud P2 = new();
+    public ResultsInfo? Results2;
+
     // Explore: free songs, and the preview of player-shared charts.
     public IReadOnlyList<string> ExploreTabs = Array.Empty<string>();
     public int ExploreTab;
@@ -336,6 +358,23 @@ public sealed class HudModel
     /// <summary>Plain help text, shown while playing (where there's no prompt bar).</summary>
     public string Help = "";
     public string Debug = "";
+}
+
+/// <summary>Player 2's live numbers and where their highway is on screen (player 1's are HudModel's own).</summary>
+public sealed class SeatHud
+{
+    public int Score, Streak, Multiplier = 1, AccuracyPct;
+    public bool SurgeActive;
+
+    /// <summary>Dropped out: their crowd meter emptied with fail on, and the other player plays on.</summary>
+    public bool Out;
+    public bool HighwayKnown;
+    public Vector2 StrikeLeft, StrikeRight, HighwayFar;
+    public bool RailsKnown;
+    public Vector2 RailCapLeft, RailCapRight;
+    public string JudgeText = "", JudgeSub = "", BannerText = "";
+    public Color JudgeColor = Colors.White;
+    public int JudgeSerial, BannerSerial;
 }
 
 /// <summary>Custom-drawn control: meters, stars, spinners.</summary>
@@ -1690,6 +1729,7 @@ public partial class Hud : CanvasLayer
         _intro.Visible = s == Screen.Intro;
         _play.Visible = s is Screen.Playing or Screen.Paused;
         _scoreHud.Visible = s is Screen.Playing or Screen.Paused or Screen.Intro;
+        _scoreHud2.Visible = _scoreHud.Visible && model.TwoPlayers;
         _pause.Visible = s == Screen.Paused;
         _results.Visible = s == Screen.Results;
         _bind.Visible = s == Screen.Binding;

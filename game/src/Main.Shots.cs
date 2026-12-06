@@ -170,6 +170,7 @@ public partial class Main
         // No app id: screenshots show the generic "your music app" wording.
         _songSnap = new MediaSnapshot("", song?.Title ?? "Demo Song", song?.Artist ?? "Demo Artist", "",
             PlaybackState.Playing, 64, song?.DurationSec ?? 200, DateTimeOffset.UtcNow, true);
+        ShotTwoPlayerBefore(); // 2p-…: the same shot with a second player in (Main.TwoPlayerShots.cs)
 
         switch (_shot)
         {
@@ -540,6 +541,7 @@ public partial class Main
     }
 
     /// <summary>A plain rock beat on the chart's beat grid, for screenshots of charts learned before drums.</summary>
+    /// <remarks>Also used for player 2's drums in the 2p- shots.</remarks>
     private static System.Collections.Generic.List<Note> FakeDrums(Chart chart)
     {
         var notes = new System.Collections.Generic.List<Note>();
@@ -686,6 +688,11 @@ public partial class Main
         if (_shotSurge is { } earned && _shotEarn && _shotFrames == 82)
         {
             _judge.DebugSetSurge(earned, _shotSurgeOn); // a phrase completes: the rail flashes what it earned
+        }
+
+        if (_shotFrames == 70)
+        {
+            ShotTwoPlayerMoment();
         }
 
         if (_shot is "playing" or "surge" or "drums" && _shotFrames == 70)

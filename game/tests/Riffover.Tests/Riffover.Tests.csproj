@@ -46,6 +46,8 @@
     <Compile Include="../../src/Charts/ChartEdit.cs" Link="Linked/ChartEdit.cs" />
     <Compile Include="../../src/Game/Scores.cs" Link="Linked/Scores.cs" />
     <Compile Include="../../src/Game/Parts.cs" Link="Linked/Parts.cs" />
+    <!-- Local two-player: devices to players, joining, and each player's seat (judge, crowd meter). -->
+    <Compile Include="../../src/Game/LocalPlayers.cs" Link="Linked/LocalPlayers.cs" />
     <!-- Verified scores: the canonical judge chart (fingerprint), replays and the replay runner. Shared fixtures in tools/fixtures/judge-replays.json. -->
     <Compile Include="../../src/Online/JudgeChart.cs" Link="Linked/Online/JudgeChart.cs" />
     <Compile Include="../../src/Online/Replay.cs" Link="Linked/Online/Replay.cs" />

@@ -253,6 +253,7 @@ public partial class Hud
     private void ApplyIntro()
     {
         ApplyScoreHud();
+        ApplyPlayTwo();
         var m = _m;
         _introEyebrow.Text = m.Resuming ? "BACK IN" : "NOW PLAYING";
         _introTitle.Text = m.Title;
@@ -298,7 +299,7 @@ public partial class Hud
         _progress.OffsetBottom = 4;
         _play.AddChild(_progress);
 
-        var song = Col(0);
+        var song = _songCol = Col(0);
         _playTitle = Brand.Text("", Brand.Display, 30);
         Brand.Shadow(_playTitle, 8);
         _playArtist = Brand.Text("", Brand.SansBold, 15, Brand.Dim);
@@ -312,8 +313,12 @@ public partial class Hud
 
         // Score and streak: the website's stage HUD (web/components/stage/Stage.tsx). The multiplier,
         // the crowd and Surge are beside the notes instead: on the highway's rails (Hud.Rails.cs).
-        var hud = Col(8);
+        var hud = _scoreCol = Col(8);
         hud.Alignment = BoxContainer.AlignmentMode.End;
+        _scoreTag = Brand.Text("", Brand.MonoTracked, 12, Brand.AmberHot);
+        Brand.Shadow(_scoreTag, 6);
+        _scoreTag.Visible = false; // "PLAYER 1 · GUITAR EXPERT", with two players
+        hud.AddChild(_scoreTag);
         var scoreBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
         scoreBox.AddThemeStyleboxOverride("panel", Brand.HudBox());
         var scoreRow = Row(14);
@@ -355,6 +360,7 @@ public partial class Hud
         _banner = Brand.Text("", Brand.Display, 44, Brand.AmberHot, HorizontalAlignment.Center);
         Brand.Shadow(_banner, 12);
         Place(_play, _banner, Control.LayoutPreset.TopLeft, Vector2.Zero);
+        BuildPlayTwo(root);
     }
 
     private void ApplyPlay()
@@ -381,6 +387,8 @@ public partial class Hud
             _bannerAt = _clock;
             _banner.Text = m.BannerText;
         }
+
+        ApplyPlayTwo();
     }
 
     private void ProcessPlay()
@@ -403,11 +411,12 @@ public partial class Hud
 
         var bt = (float)(_clock - _bannerAt);
         var ba = Math.Clamp(Math.Min(bt / 0.12f, 1f - (bt - 1.4f) / 0.4f), 0f, 1f);
-        var bs = 0.85f + 0.15f * Math.Clamp(bt / 0.15f, 0f, 1f);
+        var bs = (0.85f + 0.15f * Math.Clamp(bt / 0.15f, 0f, 1f)) * (_m.TwoPlayers ? 0.72f : 1f);
         _banner.PivotOffset = _banner.Size / 2;
         _banner.Scale = new Vector2(bs, bs);
         _banner.Modulate = new Color(1, 1, 1, ba);
         _banner.Position = bannerCenter - _banner.Size / 2;
+        ProcessPlayTwo();
     }
 
     /// <summary>
@@ -427,6 +436,11 @@ public partial class Hud
 
         var bannerY = Math.Max(_m.HighwayFar.Y - 18 - _banner.Size.Y / 2, 64 + _banner.Size.Y / 2);
         var banner = new Vector2(_m.HighwayFar.X, bannerY);
+        if (_m.TwoPlayers)
+        {
+            // The far ends meet in the middle: each player's banners go over their own side instead.
+            return (TwoPlayerJudgeSpot(_judge, _m.StrikeLeft, _m.HighwayFar, left: true, bannerY), new Vector2(Math.Min(area.X * 0.25f, _m.HighwayFar.X), bannerY + 40));
+        }
 
         var judgeY = _m.StrikeRight.Y - 80;
         var judgeX = _m.StrikeRight.X + 40;
@@ -514,6 +528,7 @@ public partial class Hud
         col.AddChild(Gap(4));
         _resCredit = Lines(Brand.Text("", Brand.Sans, 12, Brand.Faint), 640, 2);
         col.AddChild(_resCredit);
+        BuildResultsTwo(col, _stars, best.Row);
         Place(_results, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 52));
 
         var right = Col(8);
@@ -575,6 +590,7 @@ public partial class Hud
         _resCredit.Text = _m.Credit;
         _resCredit.Visible = _m.Credit.Length > 0;
         _resMenu.Apply(_m.Menu, _m.MenuIndex);
+        ApplyResultsTwo(r);
     }
 
     // --- Binding -------------------------------------------------------------------

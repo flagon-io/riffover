@@ -155,10 +155,6 @@ public partial class Main : Node
     private readonly List<PlayerSlot> _players = new();
     private IGuitarExtras _extras = null!;
 
-    // Whammy and tilt from guitars Godot reads itself (Xbox 360-style: right stick X and Y).
-    private float _padWhammy, _padTilt;
-    private bool _tiltUp;
-
     private static double Now => Time.GetTicksUsec() / 1_000_000.0;
     private double OffsetSec => _settings.AudioOffsetMs / 1000.0;
     private double SongTimeAt(double local) => _clock.PositionAt(local) - OffsetSec;
@@ -280,6 +276,7 @@ public partial class Main : Node
             }
         };
 
+        InitTwoPlayer();
         InitAccount();
         InitSonglists();
         EnterMenu("", "");
@@ -383,6 +380,13 @@ public partial class Main : Node
 
         if (IsMenuPhase)
         {
+            // Two players: joining on part select, and whose keyboard or guitar it is (Main.TwoPlayer.cs).
+            if ((e is InputEventKey { Pressed: true } playersKey && HandlePlayersKey(playersKey)) || HandlePlayersPadEvent(e))
+            {
+                MarkHandled();
+                return;
+            }
+
             if (e is InputEventKey { Pressed: true } menuKey && HandleMenuKey(menuKey))
             {
                 MarkHandled();
@@ -448,11 +452,26 @@ public partial class Main : Node
             return;
         }
 
-        // Surge: Select on a guitar or pad, or Shift on the keyboard. (Tilt is read per frame.)
-        if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back }
-            || e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Shift })
+        // Start pauses too, on any player's guitar or pad (unless the binding wizard made it a fret).
+        if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start } startPad && _phase is Phase.Intro or Phase.Playing
+            && !FretOrStrumButton(JoyButton.Start) && PlayerOfDevice(startPad.Device) >= 0)
         {
-            TryActivateSurge();
+            OnEscapeInSong();
+            MarkHandled();
+            return;
+        }
+
+        // Surge: Select on a guitar or pad, or Shift on the keyboard, for the player it belongs to. (Tilt is read per frame.)
+        if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back } surgePad)
+        {
+            TryActivateSurgeFor(PlayerOfDevice(surgePad.Device));
+            MarkHandled();
+            return;
+        }
+
+        if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Shift })
+        {
+            TryActivateSurgeFor(PlayerOfDevice(InputDevices.Keyboard));
             MarkHandled();
             return;
         }
@@ -463,21 +482,27 @@ public partial class Main : Node
         }
     }
 
-    /// <summary>Xbox 360-style guitars put the whammy on the right stick's X and tilt on its Y.</summary>
+    /// <summary>Xbox 360-style guitars put the whammy on the right stick's X and tilt on its Y (kept per player).</summary>
     private void TrackPadExtras(InputEvent e)
     {
-        if (e is not InputEventJoypadMotion m || m.Device >= 64)
+        if (e is not InputEventJoypadMotion m || m.Device >= InputDevices.FirstXboxOne)
+        {
+            return;
+        }
+
+        var player = PlayerOfDevice(m.Device);
+        if (player is not (0 or 1))
         {
             return;
         }
 
         if (m.Axis == JoyAxis.RightX)
         {
-            _padWhammy = Math.Clamp((m.AxisValue + 1) / 2, 0, 1); // rests at -1
+            _padWhammyBy[player] = Math.Clamp((m.AxisValue + 1) / 2, 0, 1); // rests at -1
         }
         else if (m.Axis == JoyAxis.RightY)
         {
-            _padTilt = Math.Clamp(-m.AxisValue, 0, 1);
+            _padTiltBy[player] = Math.Clamp(-m.AxisValue, 0, 1);
         }
     }
 
@@ -495,25 +520,30 @@ public partial class Main : Node
         }
     }
 
-    /// <summary>Per frame while playing: whammy to the judge, and tilting up starts Surge.</summary>
+    /// <summary>Per frame while playing: whammy to each player's judge, and tilting up starts their Surge.</summary>
     private void PollGuitarExtras()
     {
-        var whammy = Math.Max(_extras.Whammy, _padWhammy) > 0.5f;
-        if (whammy != _judge.Whammy)
+        for (var p = 0; p < (TwoPlaying ? 2 : 1); p++)
         {
-            _replayRec?.Whammy(SongTimeAt(Now), whammy);
-        }
+            var judge = p == 0 ? _judge : _judge2;
+            var extras = ExtrasPlayer == p;
+            var whammy = Math.Max(extras ? _extras.Whammy : 0, _padWhammyBy[p]) > 0.5f;
+            if (p == 0 && whammy != judge.Whammy)
+            {
+                _replayRec?.Whammy(SongTimeAt(Now), whammy);
+            }
 
-        _judge.Whammy = whammy;
-        var tilt = Math.Max(_extras.Tilt, _padTilt);
-        if (!_tiltUp && tilt > 0.6f)
-        {
-            _tiltUp = true;
-            TryActivateSurge();
-        }
-        else if (_tiltUp && tilt < 0.4f)
-        {
-            _tiltUp = false;
+            judge.Whammy = whammy;
+            var tilt = Math.Max(extras ? _extras.Tilt : 0, _padTiltBy[p]);
+            if (!_tiltUpBy[p] && tilt > 0.6f)
+            {
+                _tiltUpBy[p] = true;
+                TryActivateSurgeFor(p);
+            }
+            else if (_tiltUpBy[p] && tilt < 0.4f)
+            {
+                _tiltUpBy[p] = false;
+            }
         }
     }
 
@@ -644,6 +674,8 @@ public partial class Main : Node
         {
             StartReplay(chart, playableFrom);
         }
+
+        LoadSecondPlayer(chart, playableFrom);
     }
 
     private void SetPart(Part part)
@@ -738,50 +770,60 @@ public partial class Main : Node
     private void DrainPlayInputs()
     {
         // Replay the queue with the frets as they were at each input (a strum and a fret change
-        // in the same frame are judged in the order they happened).
-        var (keys, pads) = _controls.HeldBeforeQueue();
+        // in the same frame are judged in the order they happened). Frets are held per device and
+        // each input goes to its player's seat: with one player, every device is player 1's.
+        var held = _controls.HeldBeforeQueue();
+        var router = Router;
+        _seat1.Part = MyPart;
+        _seat2.Part = P2Part;
         while (_controls.TryDequeue(out var input))
         {
             var t = SongTimeAt(input.LocalTime);
-            if (input.Kind is PlayInputKind.FretDown or PlayInputKind.FretUp && input.Lane is >= 0 and < Controls.LaneCount)
+            var player = router.Route(input, held, out var frets);
+            if (player == 1)
             {
-                (input.FromGuitar ? pads : keys)[input.Lane] = input.Kind == PlayInputKind.FretDown;
+                if (!_seat2.Out)
+                {
+                    _seat2.Apply(input, t, frets, _settings.KeyboardTapMode);
+                }
+
+                continue;
             }
 
-            var held = new bool[Controls.LaneCount];
-            for (var i = 0; i < held.Length; i++)
+            if (player != 0)
             {
-                held[i] = keys[i] || pads[i];
+                continue; // a third device while two play
             }
 
             if (_rec?.Live is { } live)
             {
-                RecordInput(live, input, t, held); // RECORD: every input is a note, nothing is judged
+                RecordInput(live, input, t, frets); // RECORD: every input is a note, nothing is judged
+                continue;
+            }
+
+            if (_seat1.Out)
+            {
                 continue;
             }
 
             // The replay gets exactly the calls the judge gets, in the same order (Online/Replay.cs).
             _replayRec?.Device(input.FromGuitar);
-            switch (input.Kind)
+            switch (_seat1.Apply(input, t, frets, _settings.KeyboardTapMode))
             {
-                case PlayInputKind.Strum when !_controls.TapMode:
-                    _judge.Strum(t, held);
-                    _replayRec?.Strum(t, held);
+                case SeatCall.Strum:
+                    _replayRec?.Strum(t, frets);
                     break;
-                case PlayInputKind.Strum when !OnDrums:
-                    _judge.TapOpen(t); // keyboard tap mode: the strum key plays open notes
-                    _replayRec?.TapOpen(t, held);
+                case SeatCall.TapOpen:
+                    _replayRec?.TapOpen(t, frets);
                     break;
-                case PlayInputKind.FretDown when _controls.TapMode:
-                    _judge.Tap(t, input.Lane);
-                    _replayRec?.Tap(t, input.Lane, held);
+                case SeatCall.Tap:
+                    _replayRec?.Tap(t, input.Lane, frets);
                     break;
-                case PlayInputKind.FretDown or PlayInputKind.FretUp when !_controls.TapMode:
-                    _judge.FretsChanged(t, held);
-                    _replayRec?.Frets(t, held);
+                case SeatCall.Frets:
+                    _replayRec?.Frets(t, frets);
                     break;
-                case PlayInputKind.FretDown or PlayInputKind.FretUp:
-                    _replayRec?.Held(t, held); // no judge call, but the frets held at the next tap matter
+                case SeatCall.Held:
+                    _replayRec?.Held(t, frets);
                     break;
             }
         }
@@ -790,7 +832,7 @@ public partial class Main : Node
     private void OnJudged(Judgement j)
     {
         var ms = (int)Math.Round(j.OffsetSec * 1000);
-        DuckOnJudgement(j.Kind);
+        DuckOnJudgement(j.Kind, MyPart);
         if (_phase == Phase.Playing)
         {
             switch (j.Kind)
@@ -807,7 +849,11 @@ public partial class Main : Node
             }
 
             // Ending the song mid-judge would pull the chart out from under the judge: TickPlaying does it.
-            _failPending |= _health.Empty && !NoFail && _edit == null;
+            // With two players, the one who emptied drops out and the song goes on (Main.TwoPlayer.cs).
+            if (_health.Empty && !NoFail && _edit == null)
+            {
+                SeatEmptied(0);
+            }
         }
 
         switch (j.Kind)
@@ -1225,6 +1271,7 @@ public partial class Main : Node
         _clock.Reset();
         _judge.SetLeniency(_settings.Leniency);
         _judge.Load(Array.Empty<Note>(), 0);
+        _judge2.Load(Array.Empty<Note>(), 0);
 
         // Always play from the top: restart the track if it's underway, then pause for the count-in.
         _cueSeekSent = false;
@@ -1418,13 +1465,17 @@ public partial class Main : Node
         if (snap.State == PlaybackState.Playing)
         {
             _notPlayingSincePlay = -1;
-            _judge.Update(songTime, delta, _controls.HeldSnapshot());
+            if (!_seat1.Out)
+            {
+                _judge.Update(songTime, delta, HeldNow(0));
+            }
         }
         else if (_notPlayingSincePlay < 0)
         {
             _notPlayingSincePlay = now;
         }
 
+        TickSecondPlayer(songTime, delta, snap.State == PlaybackState.Playing);
         if (_failPending)
         {
             _failPending = false;
@@ -1432,10 +1483,10 @@ public partial class Main : Node
             return;
         }
 
-        var lastNoteEnd = _judge.Notes.Count == 0 ? 0 : _judge.Notes.Max(n => n.End);
+        var lastNoteEnd = _judge.Notes.Concat(_judge2.Notes).Select(n => n.End).DefaultIfEmpty(0).Max();
         var songOver = snap.State == PlaybackState.Stopped
             || (snap.DurationSec > 0 && songTime >= snap.DurationSec - 0.3)
-            || (_judge.Notes.Count > 0 && songTime > lastNoteEnd + 4 && songTime > snap.DurationSec - 5);
+            || (_judge.Notes.Count + _judge2.Notes.Count > 0 && songTime > lastNoteEnd + 4 && songTime > snap.DurationSec - 5);
         if (songOver)
         {
             ShowResults(abandoned: false);
@@ -1516,6 +1567,14 @@ public partial class Main : Node
         {
             EndTest();
             return;
+        }
+
+        ShowSecondResults(abandoned);
+        if (TwoPlaying && _seat1.Out)
+        {
+            // Player 1 dropped out earlier and player 2 played on: player 1's run ended there.
+            abandoned = true;
+            failedAt = _seat1OutAt;
         }
 
         _phase = Phase.Results;

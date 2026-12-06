@@ -144,7 +144,8 @@ Menus work with the mouse, the keyboard or a guitar.
 | Free songs: download or play / switch chart / delete | `Enter` / `F5` / `Delete` twice | Green / Start / Select |
 | Bind a guitar | `B` (main menu), or Settings → Bind guitar | Follow the prompts |
 | Audio offset | `[` / `]` (hold `Shift` for ±25ms) | |
-| Pause | `Esc` | |
+| Pause | `Esc` | Start |
+| Two players: join / leave (part select) | `Enter` / `Esc` (when player 1 is on a guitar) | Green or Start / red, on the second guitar |
 | Fullscreen / debug line | `F11` / `F3` | |
 
 By default the keyboard uses **tap mode**: pressing the right fret as the note crosses the line counts as a hit (switch in Settings). Guitars always need a strum, with Guitar Hero rules: hold the note's fret and nothing higher (holding lower frets is fine).
@@ -152,6 +153,8 @@ By default the keyboard uses **tap mode**: pressing the right fret as the note c
 The menus show a controller pill: what's connected (`NO CONTROLLER · KEYBOARD READY` when nothing is), lit up while it's sending input, so you can tell a guitar that's connected from one that's working. Plugging in or pulling out a controller shows a toast.
 
 Guitar defaults match Xbox 360 guitars (XInput). Xbox One and Series guitars (tested: PDP Riffmaster, Xbox & PC edition, through its dongle) are read through Windows.Gaming.Input with no setup, and their tilt and whammy through GameInput. Windows only sends those to the focused window, so click into the game first. For anything else, bind each fret plus strum. Axis-based strum bars and frets work too.
+
+**Two players:** a second guitar (or the keyboard, when player 1 is on a guitar) joins on part select with Green, Start or `Enter`. Each player picks a part and plays it on their own highway, side by side, with their own score, streak, Surge and crowd meter; each controller then plays only its own player. Player 2 leaves with red or `Esc` on their controller, or by going back to the main menu, and their scores stay on this PC. Settings → TWO PLAYERS turns joining off. With one player, every controller plays as player 1.
 
 **Drums** are a tap part: every pad press is a hit, no strum, no sustains. Drum kit controllers aren't supported yet.
 

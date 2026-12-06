@@ -24,11 +24,13 @@ public partial class Main
     /// </summary>
     private void DriveStage(double now)
     {
+        TickPlayers();
         var live = _phase is Phase.Intro or Phase.Playing or Phase.Paused or Phase.Editor;
         _stage.Demo = !live;
         _stage.PlayView = live;
         _stage.Drums = OnDrums;
-        _controls.DrumMode = live && OnDrums; // keys become kick and pads
+        _controls.DrumMode = live && KeyboardOnDrums; // keys become kick and pads (for whichever player has the keyboard)
+        _stage.TwoUp = live && TwoPlaying;
         if (!live)
         {
             return;
@@ -49,7 +51,7 @@ public partial class Main
             }
 
             var sustaining = n.Hit && n.SustainActive;
-            _gemViews.Add(new GemView(n.T, n.Lane, n.Note.Len, n.Missed, sustaining, n.Hopo,
+            _gemViews.Add(new GemView(n.T, n.Lane, n.Note.Len, n.Missed || _seat1.Out, sustaining, n.Hopo,
                 Surge: n.SurgePhrase >= 0 && !n.SurgeLost, Wobble: sustaining && _judge.Whammy, Open: n.Open && !OnDrums, Tap: n.Tap,
                 Cymbal: OnDrums && n.Note.Cymbal, Accent: OnDrums && n.Note.Accent, Ghost: OnDrums && n.Note.Ghost,
                 Activation: n.Activation && _judge.SurgeReady && !n.Resolved));
@@ -96,10 +98,11 @@ public partial class Main
         var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
         var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;
         // The crowd and band follow the player: the crowd meter most, then the streak, multiplier and Surge.
-        _stage.CrowdPerf = Math.Clamp(0.55f * (float)_health.Value + 0.25f * Math.Min(1f, _judge.Streak / 50f)
-            + 0.1f * (_judge.BaseMultiplier - 1) / 3f + (_judge.SurgeActive ? 0.15f : 0f), 0f, 1f);
-        _stage.SetSong(t, beatLen, origin, _gemViews, _controls.HeldSnapshot(), _judge.SurgeMeter, _judge.SurgeActive, _barLines);
+        // With two players, the crowd follows the better of them.
+        _stage.CrowdPerf = TwoPlaying ? Math.Max(CrowdPerfOf(_judge, _health), CrowdPerfOf(_judge2, _health2)) : CrowdPerfOf(_judge, _health);
+        _stage.SetSong(t, beatLen, origin, _gemViews, HeldNow(0), _judge.SurgeMeter, _judge.SurgeActive, _barLines);
         _stage.SetCrowd(_health.Value, NoFail);
+        DriveSecondHighway(t, live);
     }
 
     private void UpdateHud(MediaSnapshot snap)
@@ -191,6 +194,7 @@ public partial class Main
         else if (_phase == Phase.Part)
         {
             BuildPart(m);
+            BuildPartTwo(m);
         }
         else if (_phase == Phase.Explore)
         {
@@ -246,6 +250,7 @@ public partial class Main
         m.BannerText = _bannerText;
         m.BannerSerial = _bannerSerial;
         m.Results = _results;
+        BuildPlayTwo(m);
 
         m.BindPrompt = _controls.BindingPrompt;
         m.BindLane = _controls.BindingLane;
@@ -293,6 +298,10 @@ public partial class Main
             _ => "",
         };
         m.Prompts = PromptsFor(guitar);
+        if (m.TwoPlayers && _phase is Phase.Playing or Phase.Intro)
+        {
+            m.Help = "Two players · Start or Esc pauses · Select, tilt or Shift for Surge";
+        }
 
         var mode = guitar ? "guitar (strum)" : _settings.KeyboardTapMode ? "keyboard (tap)" : "keyboard (strum)";
         var bridge = _bridge.IsAvailable ? _bridge.Name : $"{_bridge.Name}: {_bridge.LastError}";

@@ -136,9 +136,9 @@ public partial class Main
     }
 
     /// <summary>The stem of the part being played drops out on a miss and comes back on a hit.</summary>
-    private void DuckOnJudgement(JudgementKind kind)
+    private void DuckOnJudgement(JudgementKind kind, Part part)
     {
-        if (!PlayingLocal || DuckStem() is not { } stem)
+        if (!PlayingLocal || DuckStem(part) is not { } stem)
         {
             return;
         }
@@ -157,14 +157,14 @@ public partial class Main
     /// Which stem a miss drops: a downloaded song's guitar stem while playing guitar; an imported
     /// song's stem for the part being played (its chart says which); otherwise none.
     /// </summary>
-    private string? DuckStem()
+    private string? DuckStem(Part part)
     {
         if (_localSong != null)
         {
-            return MyPart.Instrument == Instrument.Guitar ? "guitar" : null;
+            return part.Instrument == Instrument.Guitar ? "guitar" : null;
         }
 
-        return _localImported != null ? _chart?.Stems?.GetValueOrDefault(Chart.Key(MyPart.Instrument)) : null;
+        return _localImported != null ? _chart?.Stems?.GetValueOrDefault(Chart.Key(part.Instrument)) : null;
     }
 
     // --- Imported songs' own audio -----------------------------------------------

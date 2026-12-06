@@ -135,25 +135,38 @@ public partial class StageScene : Node3D
 
     public override void _Ready()
     {
-        _demo.Hit += lane => Hit(lane);
-        _demo.HitOpen += HitOpen;
+        _into = this;
+        _hw = new Node3D { Name = "Highway" };
+        AddChild(_hw);
+        if (!HighwayOnly)
+        {
+            _demo.Hit += lane => Hit(lane);
+            _demo.HitOpen += HitOpen;
 
-        BuildEnvironment();
-        BuildCamera();
-        BuildVenue();
-        BuildLedWall();
-        BuildTruss();
-        BuildSpotlights();
+            BuildEnvironment();
+            BuildCamera();
+            BuildVenue();
+            BuildLedWall();
+            BuildTruss();
+            BuildSpotlights();
+        }
+
+        // Everything on the highway goes in _hw, so it can move aside for a second player's.
+        _into = _hw;
         BuildRunway();
         BuildFrets();
         BuildGems();
         BuildFlames();
         BuildDrums();
         BuildRails();
-        _sparks = new SparkPool(this);
-        BuildCrowd();
-        BuildBand();
-        BuildDust();
+        _sparks = new SparkPool(_hw);
+        _into = this;
+        if (!HighwayOnly)
+        {
+            BuildCrowd();
+            BuildBand();
+            BuildDust();
+        }
     }
 
     // --- Driving -------------------------------------------------------------
@@ -266,10 +279,23 @@ public partial class StageScene : Node3D
         _energy *= MathF.Exp(-dt * 2.5f);
         var beatPhase = (float)(((_time - _beatOrigin) / _beatLen % 1.0 + 1.0) % 1.0);
 
-        UpdateCamera();
-        UpdateLed(beatPhase);
-        UpdateBulbs();
-        UpdateSpots(beatPhase);
+        if (HighwayOnly)
+        {
+            _camera ??= GetViewport().GetCamera3D();
+            if (_camera == null)
+            {
+                return;
+            }
+        }
+        else
+        {
+            UpdateCamera();
+            UpdateLed(beatPhase);
+            UpdateBulbs();
+            UpdateSpots(beatPhase);
+            UpdateTwoUp();
+        }
+
         _surgeGlow = Mathf.MoveToward(_surgeGlow, !Demo && _surgeOn ? 1f : 0f, dt * 3f);
         UpdateRunway();
         UpdateRails(dt);
@@ -280,6 +306,11 @@ public partial class StageScene : Node3D
         UpdateFlames();
         _sparks.Amount = _effects switch { EffectsLevel.Off => 0, EffectsLevel.Reduced => 0.4f, _ => 1 };
         _sparks.Update(dt);
+        if (HighwayOnly)
+        {
+            return;
+        }
+
         UpdateCrowd(dt, beatPhase);
         UpdateBand(dt, beatPhase);
         _dust.Position = new Vector3(0, MathF.Sin((float)_clock * 0.1f) * 0.4f, 0);
@@ -362,9 +393,9 @@ public partial class StageScene : Node3D
             return false;
         }
 
-        var l = new Vector3(-BoardW / 2, DeckY, StrikeZ);
-        var r = new Vector3(BoardW / 2, DeckY, StrikeZ);
-        var f = new Vector3(0, DeckY, FarZ + 4);
+        var l = _hw.GlobalTransform * new Vector3(-BoardW / 2, DeckY, StrikeZ);
+        var r = _hw.GlobalTransform * new Vector3(BoardW / 2, DeckY, StrikeZ);
+        var f = _hw.GlobalTransform * new Vector3(0, DeckY, FarZ + 4);
         if (_camera.IsPositionBehind(l) || _camera.IsPositionBehind(r) || _camera.IsPositionBehind(f))
         {
             return false;
@@ -406,7 +437,18 @@ public partial class StageScene : Node3D
         var heroLook = new Vector3(0, portrait ? -3.4f : -1.5f, -14);
         var playPos = portrait ? new Vector3(0, 4.2f, 12f) : new Vector3(0, 3.4f, 9.5f);
         var playLook = new Vector3(0, portrait ? -0.6f : 0.2f, -6);
-        _camera.Fov = Mathf.Lerp(portrait ? 68 : 48, portrait ? 64 : 40, v);
+        var playFov = portrait ? 64f : 40f;
+        _twoUpView += ((TwoUpOn ? 1f : 0f) - _twoUpView) * 0.06f;
+        if (_twoUpView > 0.001f)
+        {
+            // Two highways side by side: back and up a little, wider, so both fit with room for their meters.
+            var w = _twoUpView * _twoUpView * (3 - 2 * _twoUpView);
+            playPos = playPos.Lerp(portrait ? new Vector3(0, 5.6f, 13.5f) : new Vector3(0, 3.9f, 9.6f), w);
+            playLook = playLook.Lerp(new Vector3(0, portrait ? -0.8f : 0.1f, -6), w);
+            playFov = Mathf.Lerp(playFov, portrait ? 74f : 46f, w);
+        }
+
+        _camera.Fov = Mathf.Lerp(portrait ? 68 : 48, playFov, v);
 
         var sway = new Vector3(MathF.Sin(t * 0.17f) * Mathf.Lerp(0.35f, 0.12f, v), MathF.Sin(t * 0.23f) * Mathf.Lerp(0.12f, 0.05f, v), 0);
         var target = heroPos.Lerp(playPos, v) + sway;
@@ -428,14 +470,14 @@ public partial class StageScene : Node3D
         AddMesh(new BoxMesh { Size = new Vector3(26, 0.06f, 0.02f) }, new Vector3(0, DeckY - 0.05f, StageFrontZ + 0.01f),
             Glow(new Color(2.4f, 1.2f, 2.2f)));
 
-        AddMesh(new BoxMesh { Size = new Vector3(BoardW + 0.1f, DeckY, NearZ - StageFrontZ) }, new Vector3(0, DeckY / 2, (NearZ + StageFrontZ) / 2),
+        _deck = AddMesh(new BoxMesh { Size = new Vector3(BoardW + 0.1f, DeckY, NearZ - StageFrontZ) }, new Vector3(0, DeckY / 2, (NearZ + StageFrontZ) / 2),
             new StandardMaterial3D { AlbedoColor = new Color("0d0b12"), Roughness = 0.35f, Metallic = 0.6f });
 
         foreach (var s in new[] { -1, 1 })
         {
-            AddMesh(new BoxMesh { Size = new Vector3(0.03f, 0.03f, NearZ - StageFrontZ) },
+            _deckTrims.Add(AddMesh(new BoxMesh { Size = new Vector3(0.03f, 0.03f, NearZ - StageFrontZ) },
                 new Vector3(s * (BoardW / 2 + 0.06f), 0.06f, (NearZ + StageFrontZ) / 2),
-                Glow(s < 0 ? new Color(2.2f, 0.4f, 1.2f) : new Color(0.4f, 1.4f, 2.4f)));
+                Glow(s < 0 ? new Color(2.2f, 0.4f, 1.2f) : new Color(0.4f, 1.4f, 2.4f))));
         }
     }
 
@@ -644,7 +686,9 @@ public partial class StageScene : Node3D
         _board.SetShaderParameter("fog_color", FogColor.SrgbToLinear());
         _board.SetShaderParameter("fog_density", FogDensity);
         var len = NearZ - FarZ;
-        AddMesh(new PlaneMesh { Size = new Vector2(BoardW, len) }, new Vector3(0, DeckY + 0.01f, (NearZ + FarZ) / 2), _board);
+        var at = new Vector3(0, DeckY + 0.01f, (NearZ + FarZ) / 2);
+        _board.SetShaderParameter("mesh_origin", at);
+        AddMesh(new PlaneMesh { Size = new Vector2(BoardW, len) }, at, _board);
     }
 
     private void UpdateRunway()
@@ -702,7 +746,7 @@ public partial class StageScene : Node3D
         for (var l = 0; l < 5; l++)
         {
             var group = new Node3D { Position = new Vector3(LaneX(l), 0, StrikeZ) };
-            AddChild(group);
+            _into.AddChild(group);
             group.AddChild(new MeshInstance3D
             {
                 Mesh = new CylinderMesh { TopRadius = 0.27f, BottomRadius = 0.29f, Height = 0.05f, RadialSegments = 40, Rings = 1 },
@@ -781,7 +825,7 @@ public partial class StageScene : Node3D
             InstanceCount = MaxZones,
             VisibleInstanceCount = 0,
         };
-        AddChild(new MultiMeshInstance3D { Multimesh = _zoneStrips, MaterialOverride = strip });
+        _into.AddChild(new MultiMeshInstance3D { Multimesh = _zoneStrips, MaterialOverride = strip });
     }
 
     private static readonly Color ZoneFill = new("bfe9ff");
@@ -838,7 +882,7 @@ public partial class StageScene : Node3D
             InstanceCount = count,
             VisibleInstanceCount = 0,
         };
-        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = material, Layers = 1 | PlayLayer });
+        _into.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = material, Layers = 1 | PlayLayer });
         return mm;
     }
 
@@ -877,7 +921,7 @@ public partial class StageScene : Node3D
             VisibleInstanceCount = 0,
         };
         var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/tail.gdshader") };
-        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
+        _into.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = mat });
         return mm;
     }
 
@@ -891,7 +935,7 @@ public partial class StageScene : Node3D
             InstanceCount = count,
             VisibleInstanceCount = 0,
         };
-        AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = GlowInstanced() });
+        _into.AddChild(new MultiMeshInstance3D { Multimesh = mm, MaterialOverride = GlowInstanced() });
         return mm;
     }
 
@@ -1152,6 +1196,10 @@ public partial class StageScene : Node3D
 
         _effects = g.HighwayEffects;
         _dust.Visible = g.HighwayEffects == EffectsLevel.Full;
+        if (_partner != null)
+        {
+            _partner._effects = g.HighwayEffects;
+        }
     }
 
     /// <summary>Triangles in one person (the figure mesh, every optional part included).</summary>
@@ -1468,7 +1516,7 @@ public partial class StageScene : Node3D
         private readonly float[] _size = new float[Size];
         private int _next;
 
-        public SparkPool(StageScene stage)
+        public SparkPool(Node3D parent)
         {
             _mm = new MultiMesh
             {
@@ -1483,7 +1531,7 @@ public partial class StageScene : Node3D
                 _mm.SetInstanceCustomData(i, new Color(0, 0, 0, 0));
             }
 
-            stage.AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = Points() });
+            parent.AddChild(new MultiMeshInstance3D { Multimesh = _mm, MaterialOverride = Points() });
         }
 
         /// <summary>1 = every spark, 0.5 = half, 0 = none (the highway effects setting).</summary>
@@ -1533,7 +1581,7 @@ public partial class StageScene : Node3D
     private MeshInstance3D AddMesh(Mesh mesh, Vector3 position, Material material)
     {
         var mi = new MeshInstance3D { Mesh = mesh, Position = position, MaterialOverride = material };
-        AddChild(mi);
+        _into.AddChild(mi);
         return mi;
     }
 

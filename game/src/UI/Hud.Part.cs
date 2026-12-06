@@ -23,6 +23,7 @@ public partial class Hud
     /// <summary>The current column width (set by <see cref="LayoutPart"/> for the number of instruments offered).</summary>
     private float PartColumnWidth = PartMaxColumnWidth;
     private int _partLayoutCount = -1;
+    private float _partLayoutWidth;
     private const float PartHeight = 440;
     private const float PartDiffTop = 122;
     private const float PartDiffRowHeight = 60;
@@ -180,14 +181,17 @@ public partial class Hud
     /// </summary>
     private void LayoutPart(int count)
     {
-        if (count == _partLayoutCount)
+        // With player 2 in, their panel takes the right of the screen and the columns share the rest.
+        var stageWidth = _m.P2Joined ? PartStageWidth - P2PanelWidth - PartColumnGap : PartStageWidth;
+        if (count == _partLayoutCount && stageWidth == _partLayoutWidth)
         {
             return;
         }
 
         _partLayoutCount = count;
+        _partLayoutWidth = stageWidth;
         var n = Math.Clamp(count, 1, PartMaxColumns);
-        PartColumnWidth = Math.Min(PartMaxColumnWidth, (PartStageWidth - PartColumnGap * (n - 1)) / n);
+        PartColumnWidth = Math.Min(PartMaxColumnWidth, (stageWidth - PartColumnGap * (n - 1)) / n);
         var compact = PartColumnWidth < 300;
         var pad = compact ? 16 : 28;
         // The focus band is 24 narrower than the column: narrow columns keep their text inside it on the right too.
@@ -242,6 +246,7 @@ public partial class Hud
     {
         var m = _m;
         LayoutPart(m.PartCards.Count);
+        ApplyPartTwo();
         var choosing = m.PartStep == 0;
         _partEyebrow.Text = $"{m.PartPlayer}  ·  CHOOSE YOUR PART".ToUpperInvariant();
         _partStepText.Text = choosing ? "·  INSTRUMENT" : "·  DIFFICULTY";
@@ -323,6 +328,11 @@ public partial class Hud
 
         _partDiffBand.Show(new Rect2(0, 26 + m.PartDifficulty * rowHeight + 3, PartColumnWidth - 24, rowHeight - 6));
         _partCta.Position = new Vector2(_partCta.Position.X, 26 + m.PartRows.Count * rowHeight + 14);
+        // Two players: player 1's pick waits for player 2's.
+        var ctaText = _partCta.GetChild<Label>(1);
+        ctaText.Text = m.P1Ready ? "READY" : "START";
+        ctaText.AddThemeColorOverride("font_color", m.P1Ready ? Brand.Green : Brand.Amber);
+        _partCta.GetChild<Control>(0).Visible = !m.P1Ready && PartColumnWidth >= 300;
     }
 
     /// <summary>Simple line-art instrument icons, drawn so they scale and tint with state.</summary>

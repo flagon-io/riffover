@@ -113,7 +113,7 @@ Menus work with the mouse, the keyboard or a guitar.
 | Strum | `Enter`, `Space`, `↑` or `↓` | Strum bar |
 | Drum pads, kick | `D` `F` `J` `K`, `Space` | |
 | Surge | `Shift` | Tilt the neck up, or Select |
-| Pause | `Esc` | |
+| Pause | `Esc` | Start |
 
 On the keyboard, Riffover starts in **tap mode**: holding the right fret as the note crosses the line counts as a hit, with no strum. You can turn it off in Settings.
 
@@ -122,6 +122,18 @@ A guitar always needs a strum. Hold the note's fret and strum; holding lower fre
 Drums are tapped: every pad press is a hit. Drum kit controllers aren't supported yet.
 
 The full list of keys is in the [README](https://github.com/flagon-io/riffover#controls).
+
+## Two players
+
+Two people can play together on one computer, each on their own part: guitar and drums, two guitars, and so on. With one player nothing changes: the keyboard and every guitar play as you.
+
+1. Pick a song as usual. On part select, the second player presses **Green** or **Start** on their guitar (or **Enter** on the keyboard, if player 1 is on a guitar). PLAYER 2 JOINED, and a PLAYER 2 panel opens on the right.
+2. Each player picks an instrument and a difficulty on their own controller. The song starts when both are ready.
+3. From then on each controller plays only its own player. Either the keyboard or a guitar can be player 1: player 1 is whatever they used to get to part select.
+
+On stage you get two highways side by side, each with its own score, streak, multiplier, Surge and crowd meter. With fail on, a player whose crowd meter empties drops out and the other plays on. Either player's Start or `Esc` pauses. Results show both players. Player 1's score counts for your account; player 2's is kept on this computer only.
+
+Player 2 stays in for restarts and PLAY AGAIN. To leave, press **Red** (or `Esc` on the keyboard) on their controller on part select; going back to the main menu also makes it one player again. To keep a second controller from ever joining, turn off **Settings → TWO PLAYERS**.
 
 ## Scoring, Surge and the crowd
 

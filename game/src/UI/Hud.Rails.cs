@@ -25,6 +25,7 @@ public partial class Hud
     /// <summary>Follows the highway: the tile's right edge stays clear of the crowd rail's cap.</summary>
     private void ProcessRails()
     {
+        ProcessRailsTwo();
         _railMult.Visible = _m.RailsKnown && !_m.Recording && !_m.Editing; // RECORD and the editor score nothing
         if (!_railMult.Visible)
         {
@@ -43,16 +44,18 @@ public partial class Hud
         _railMult.QueueRedraw();
     }
 
-    private void DrawRailMult(Drawn d)
+    private void DrawRailMult(Drawn d) => DrawRailMult(d, _m.Multiplier, _m.Streak, _m.SurgeActive, _railMultAt);
+
+    /// <summary>The tile for one player's multiplier (player 2's has its own, Hud.TwoPlayer.cs).</summary>
+    private void DrawRailMult(Drawn d, int multiplier, int streak, bool surge, double steppedAt)
     {
         var m = _m;
-        var surge = m.SurgeActive;
-        var baseMult = Math.Clamp(surge ? m.Multiplier / 2 : m.Multiplier, 1, 4);
+        var baseMult = Math.Clamp(surge ? multiplier / 2 : multiplier, 1, 4);
         var full = baseMult >= 4;
         var ink = surge ? SurgeBlue : Brand.Amber;
 
         // A small pop when the multiplier steps up.
-        var pt = (float)Math.Clamp((_clock - _railMultAt) / 0.25, 0, 1);
+        var pt = (float)Math.Clamp((_clock - steppedAt) / 0.25, 0, 1);
         var pop = 1 + 0.1f * (1 - pt) * (1 - pt);
         d.DrawSetTransform(new Vector2(MultW, MultH) / 2 * (1 - pop), 0, new Vector2(pop, pop));
 
@@ -65,12 +68,12 @@ public partial class Hud
         }
 
         var font = Brand.Display;
-        var text = $"{Math.Clamp(m.Multiplier, 1, 8)}×";
+        var text = $"{Math.Clamp(multiplier, 1, 8)}×";
         var ts = font.GetStringSize(text, HorizontalAlignment.Left, -1, 30);
         d.DrawString(font, new Vector2((MultW - ts.X) / 2, 37), text, HorizontalAlignment.Left, -1, 30, ink);
 
         // The streak's progress to the next step: ten notches, all lit at the top step.
-        var lit = full ? 10 : m.Streak % 10;
+        var lit = full ? 10 : streak % 10;
         const float pad = 10, gap = 2;
         var w = (MultW - pad * 2 - gap * 9) / 10;
         for (var i = 0; i < 10; i++)

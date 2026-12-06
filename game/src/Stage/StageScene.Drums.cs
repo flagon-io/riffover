@@ -54,7 +54,7 @@ public partial class StageScene
             Layers = 1 | PlayLayer,
             Visible = false,
         };
-        AddChild(_kickBar);
+        _into.AddChild(_kickBar);
     }
 
     /// <summary>Move frets and flames, and recolor them, for the layout in use.</summary>

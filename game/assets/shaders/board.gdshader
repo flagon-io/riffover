@@ -17,11 +17,16 @@ uniform float energy;
 uniform float surge;        // 0..1 while Surge is on: the board goes electric
 uniform vec3 fog_color;
 uniform float fog_density;
+// Where the board's mesh sits in its highway: lanes and beat lines are laid out in the highway's
+// own space, so a highway can move and shrink (two players side by side) and still line up.
+uniform vec3 mesh_origin;
 
 varying vec3 world;
+varying vec3 lane_pos;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lane_pos = VERTEX + mesh_origin;
 }
 
 float line(float d, float w) {
@@ -29,8 +34,8 @@ float line(float d, float w) {
 }
 
 void fragment() {
-	float x = world.x;
-	float z = world.z;
+	float x = lane_pos.x;
+	float z = lane_pos.z;
 	float half5 = lane_w * lanes * 0.5;
 	float ax = abs(x);
 

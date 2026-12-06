@@ -4,25 +4,14 @@ using Godot;
 
 namespace Riffover.Game;
 
-public enum PlayInputKind
-{
-    FretDown,
-    FretUp,
-    Strum,
-}
-
-/// <summary>
-/// A gameplay input with the monotonic time it arrived (seconds). For strums, Lane is the
-/// direction: -1 up, +1 down, 0 unknown (Enter/Space).
-/// </summary>
-public readonly record struct PlayInput(PlayInputKind Kind, int Lane, double LocalTime, bool FromGuitar);
-
 /// <summary>
 /// Turns raw keyboard/joypad events into fret and strum inputs, timestamped on arrival so
 /// judging isn't quantized to the frame rate. Also runs the guitar binding wizard.
 ///
 /// Keyboard: A S D F G = frets, Enter / Space / Up / Down = strum.
 /// Drums (<see cref="DrumMode"/>): Space = kick (lane 0), D F J K = the four pads (lanes 1-4).
+/// Each input carries its device (<see cref="InputDevices"/>), and frets are held per device, so two
+/// players on two devices never share a fret (see <see cref="LocalPlayers"/>).
 /// </summary>
 public sealed class Controls
 {
@@ -38,8 +27,8 @@ public sealed class Controls
 
     private readonly Settings _settings;
     private readonly bool[] _keyHeld = new bool[LaneCount];
-    private readonly bool[] _padHeld = new bool[LaneCount];
-    private readonly Dictionary<int, bool> _axisActive = new();
+    private readonly Dictionary<int, bool[]> _padHeld = new(); // by device
+    private readonly Dictionary<(int Device, int Key), bool> _axisActive = new();
     private readonly Queue<PlayInput> _queue = new();
 
     // Binding wizard state: steps 0-4 are frets, 5-6 are strum down/up.
@@ -74,8 +63,28 @@ public sealed class Controls
 
     public static readonly string[] LaneNames = { "GREEN", "RED", "YELLOW", "BLUE", "ORANGE" };
 
-    public bool IsHeld(int lane) => _keyHeld[lane] || _padHeld[lane];
+    /// <summary>The device of the most recent gameplay input.</summary>
+    public int LastDevice { get; private set; } = InputDevices.Keyboard;
 
+    public bool IsHeld(int lane)
+    {
+        if (_keyHeld[lane])
+        {
+            return true;
+        }
+
+        foreach (var pad in _padHeld.Values)
+        {
+            if (pad[lane])
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>The frets held on every device.</summary>
     public bool[] HeldSnapshot()
     {
         var held = new bool[LaneCount];
@@ -87,27 +96,62 @@ public sealed class Controls
         return held;
     }
 
+    /// <summary>The frets held on the devices <paramref name="include"/> picks (one player's).</summary>
+    public bool[] HeldSnapshot(Func<int, bool> include)
+    {
+        var held = new bool[LaneCount];
+        foreach (var (device, frets) in HeldByDevice())
+        {
+            if (!include(device))
+            {
+                continue;
+            }
+
+            for (var i = 0; i < LaneCount; i++)
+            {
+                held[i] |= frets[i];
+            }
+        }
+
+        return held;
+    }
+
+    private Dictionary<int, bool[]> HeldByDevice()
+    {
+        var all = new Dictionary<int, bool[]> { [InputDevices.Keyboard] = (bool[])_keyHeld.Clone() };
+        foreach (var (device, frets) in _padHeld)
+        {
+            all[device] = (bool[])frets.Clone();
+        }
+
+        return all;
+    }
+
     public bool TryDequeue(out PlayInput input) => _queue.TryDequeue(out input);
 
     /// <summary>
     /// The frets held just before the oldest queued input, so the judge can replay the queue in
     /// order and see the frets as they were at each strum, not as they are when it catches up.
     /// </summary>
-    public (bool[] Keys, bool[] Pads) HeldBeforeQueue()
+    public Dictionary<int, bool[]> HeldBeforeQueue()
     {
-        var keys = (bool[])_keyHeld.Clone();
-        var pads = (bool[])_padHeld.Clone();
+        var held = HeldByDevice();
         var queued = _queue.ToArray();
         for (var q = queued.Length - 1; q >= 0; q--)
         {
             var e = queued[q];
             if (e.Kind is PlayInputKind.FretDown or PlayInputKind.FretUp && e.Lane is >= 0 and < LaneCount)
             {
-                (e.FromGuitar ? pads : keys)[e.Lane] = e.Kind == PlayInputKind.FretUp;
+                if (!held.TryGetValue(e.Device, out var frets))
+                {
+                    held[e.Device] = frets = new bool[LaneCount];
+                }
+
+                frets[e.Lane] = e.Kind == PlayInputKind.FretUp;
             }
         }
 
-        return (keys, pads);
+        return held;
     }
 
     public void ClearQueue() => _queue.Clear();
@@ -135,7 +179,7 @@ public sealed class Controls
             case InputEventKey key when !key.Echo:
                 return HandleKey(key, localNow);
             case InputEventJoypadButton button:
-                return HandlePad(JoyBinding.Button((int)button.ButtonIndex), button.Pressed, localNow);
+                return HandlePad(JoyBinding.Button((int)button.ButtonIndex), button.Pressed, localNow, button.Device);
             case InputEventJoypadMotion motion:
                 return HandleAxis(motion, localNow);
             default:
@@ -155,24 +199,31 @@ public sealed class Controls
 
             _keyHeld[lane] = key.Pressed;
             LastInputWasGuitar = false;
-            _queue.Enqueue(new PlayInput(key.Pressed ? PlayInputKind.FretDown : PlayInputKind.FretUp, lane, t, false));
+            LastDevice = InputDevices.Keyboard;
+            _queue.Enqueue(new PlayInput(key.Pressed ? PlayInputKind.FretDown : PlayInputKind.FretUp, lane, t, false, InputDevices.Keyboard));
             return true;
         }
 
         if (!DrumMode && key.Pressed && Array.IndexOf(StrumKeys, key.PhysicalKeycode) >= 0)
         {
             LastInputWasGuitar = false;
+            LastDevice = InputDevices.Keyboard;
             var dir = key.PhysicalKeycode switch { Key.Up => -1, Key.Down => 1, _ => 0 };
-            _queue.Enqueue(new PlayInput(PlayInputKind.Strum, dir, t, false));
+            _queue.Enqueue(new PlayInput(PlayInputKind.Strum, dir, t, false, InputDevices.Keyboard));
             return true;
         }
 
         return false;
     }
 
-    private bool HandlePad(JoyBinding input, bool pressed, double t)
+    private bool HandlePad(JoyBinding input, bool pressed, double t, int device)
     {
         var bindings = _settings.Guitar;
+        if (!_padHeld.TryGetValue(device, out var padHeld))
+        {
+            _padHeld[device] = padHeld = new bool[LaneCount];
+        }
+
         for (var lane = 0; lane < LaneCount && lane < bindings.Frets.Count; lane++)
         {
             if (!Matches(bindings.Frets[lane], input))
@@ -180,11 +231,12 @@ public sealed class Controls
                 continue;
             }
 
-            if (_padHeld[lane] != pressed)
+            if (padHeld[lane] != pressed)
             {
-                _padHeld[lane] = pressed;
+                padHeld[lane] = pressed;
                 LastInputWasGuitar = true;
-                _queue.Enqueue(new PlayInput(pressed ? PlayInputKind.FretDown : PlayInputKind.FretUp, lane, t, true));
+                LastDevice = device;
+                _queue.Enqueue(new PlayInput(pressed ? PlayInputKind.FretDown : PlayInputKind.FretUp, lane, t, true, device));
             }
 
             return true;
@@ -199,8 +251,10 @@ public sealed class Controls
                 if (pressed)
                 {
                     LastInputWasGuitar = true;
-                    _queue.Enqueue(new PlayInput(PlayInputKind.Strum, dir, t, true));
+                    LastDevice = device;
+                    _queue.Enqueue(new PlayInput(PlayInputKind.Strum, dir, t, true, device));
                     _strumHeld = dir;
+                    StrumDevice = device;
                     _strumRepeatAt = double.NaN; // set on the next StrumRepeat call, in its clock
                 }
                 else if (_strumHeld == dir)
@@ -219,6 +273,9 @@ public sealed class Controls
     public const double StrumRepeatDelay = 0.38, StrumRepeatEvery = 0.075;
 
     private int _strumHeld;
+
+    /// <summary>The device whose strum bar is held (for menu repeat on part select, with two players).</summary>
+    public int StrumDevice { get; private set; } = InputDevices.Keyboard;
     private double _strumRepeatAt = double.NaN;
 
     /// <summary>
@@ -256,7 +313,7 @@ public sealed class Controls
         // Treat each axis direction as a virtual button so axis-based strum bars and frets work.
         foreach (var sign in new[] { 1, -1 })
         {
-            var key = axis * 2 + (sign > 0 ? 0 : 1);
+            var key = (motion.Device, axis * 2 + (sign > 0 ? 0 : 1));
             var active = motion.AxisValue * sign > AxisThreshold;
             _axisActive.TryGetValue(key, out var wasActive);
             if (active == wasActive)
@@ -265,7 +322,7 @@ public sealed class Controls
             }
 
             _axisActive[key] = active;
-            consumed |= HandlePad(JoyBinding.Axis(axis, sign), active, t);
+            consumed |= HandlePad(JoyBinding.Axis(axis, sign), active, t, motion.Device);
         }
 
         return consumed;
