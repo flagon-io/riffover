@@ -5,6 +5,7 @@ using Riffover.Bridge;
 using Riffover.Catalog;
 using Riffover.Charts;
 using Riffover.Explore;
+using Riffover.Game;
 using Riffover.UI;
 
 namespace Riffover;
@@ -62,7 +63,6 @@ public partial class Main
     private int _exploreIndex;
     private int _exploreTop;
     private string _exploreQuery = "";
-    private string _exploreDeleteArmed = "";
 
     /// <summary>
     /// Which of the selected item's buttons has focus, or -1 while choosing in the list. EXPLORE is for finding and
@@ -94,7 +94,6 @@ public partial class Main
         _exploreTop = 0;
         _exploreFocus = -1;
         _exploreQuery = "";
-        _exploreDeleteArmed = "";
         _exploreMatch = null;
         _catalog.Refresh();
         _hub.RefreshBrowse();
@@ -164,7 +163,6 @@ public partial class Main
         _exploreIndex = 0;
         _exploreTop = 0;
         _exploreFocus = -1;
-        _exploreDeleteArmed = "";
         _crowd.MenuMove();
     }
 
@@ -276,7 +274,6 @@ public partial class Main
         _exploreIndex = 0;
         _exploreTop = 0;
         _exploreFocus = -1;
-        _exploreDeleteArmed = "";
     }
 
     /// <summary>Per frame in EXPLORE: suggestions a moment after typing (two letters on), the search a moment later.</summary>
@@ -321,7 +318,6 @@ public partial class Main
         if (next != _exploreIndex)
         {
             _exploreIndex = next;
-            _exploreDeleteArmed = "";
             _exploreFocus = -1;
             _crowd.MenuMove();
         }
@@ -371,7 +367,6 @@ public partial class Main
     private void ExploreUnfocus()
     {
         _exploreFocus = -1;
-        _exploreDeleteArmed = "";
         _crowd.MenuBack();
     }
 
@@ -391,7 +386,6 @@ public partial class Main
             if (actions[i].Enabled)
             {
                 _exploreFocus = i;
-                _exploreDeleteArmed = "";
                 _crowd.MenuMove();
                 return;
             }
@@ -480,7 +474,6 @@ public partial class Main
                 break;
             case ExploreActionChart when item.Offers.Count > 1:
                 _offerChoice[item.Key] = (_offerChoice.GetValueOrDefault(item.Key) + 1) % item.Offers.Count;
-                _exploreDeleteArmed = "";
                 _crowd.MenuMove();
                 break;
             case ExploreActionDelete when busy:
@@ -492,18 +485,17 @@ public partial class Main
 
                 break;
             case ExploreActionDelete when installed:
-                if (_exploreDeleteArmed != o.Key)
+                var offerQuestion = LibraryEntryForOffer(o) is { } offerEntry
+                    ? DeletePlanFor(offerEntry).Question(o.SourceName)
+                    : new ConfirmQuestion($"DELETE {ConfirmQuestion.Quote(o.Result.Title)}?",
+                        $"It goes from this PC. Your scores stay; get it again any time from {o.SourceName}.", "DELETE", SongDelete.CantUndo, o.SourceName);
+                AskFirst(offerQuestion, () =>
                 {
-                    _exploreDeleteArmed = o.Key;
+                    _exploreFocus = -1; // deleted: back to the list, not onto GET
+                    UninstallOffer(o);
                     _crowd.MenuBack();
-                    return;
-                }
-
-                _exploreDeleteArmed = "";
-                _exploreFocus = -1; // deleted: back to the list, not onto GET
-                UninstallOffer(o);
-                _crowd.MenuBack();
-                Toast($"Deleted “{Short(o.Result.Title)}”", "Your scores stay, for if you get it again.");
+                    Toast($"Deleted “{Short(o.Result.Title)}”", "Your scores stay, for if you get it again.");
+                });
                 break;
         }
     }
@@ -598,24 +590,23 @@ public partial class Main
                 _catalog.Cancel(song.Id);
                 break;
             case ExploreActionDelete when installed:
-                if (_exploreDeleteArmed != song.Id)
+                var freeQuestion = LibraryEntryFor(song) is { } freeEntry
+                    ? DeletePlanFor(freeEntry).Question("Free song")
+                    : new ConfirmQuestion($"DELETE {ConfirmQuestion.Quote(song.Title)}?",
+                        "Its music and chart go from this PC. Your scores stay; download it again any time from EXPLORE.", "DELETE", SongDelete.CantUndo, "Free song");
+                AskFirst(freeQuestion, () =>
                 {
-                    _exploreDeleteArmed = song.Id;
+                    _exploreFocus = -1; // deleted: back to the list, not onto GET
+                    if (LibraryEntryFor(song) is { } chart)
+                    {
+                        ChartLibrary.Delete(chart.Path);
+                    }
+
+                    _catalog.Uninstall(song.Id);
                     _crowd.MenuBack();
-                    return;
-                }
-
-                _exploreDeleteArmed = "";
-                _exploreFocus = -1; // deleted: back to the list, not onto GET
-                if (LibraryEntryFor(song) is { } chart)
-                {
-                    ChartLibrary.Delete(chart.Path);
-                }
-
-                _catalog.Uninstall(song.Id);
-                _crowd.MenuBack();
-                Toast($"Deleted “{Short(song.Title)}”", "Your scores stay, for if you download it again.");
-                RefreshLibrary();
+                    Toast($"Deleted “{Short(song.Title)}”", "Your scores stay, for if you download it again.");
+                    RefreshLibrary();
+                });
                 break;
         }
     }
@@ -889,7 +880,6 @@ public partial class Main
         var keep = r.FreeToKeep
             ? new Catalog.CatalogLicense { Id = r.Song.License.Id }.KeepBadge.ToUpperInvariant()
             : $"License as {o.SourceName} states it: {LicenseLabel(r)}.{(status?.Manifest?.Terms is { Length: > 0 } terms ? $" Terms: {terms}" : "")}";
-        var armed = _exploreDeleteArmed == o.Key;
         var primary = busy != null
             ? (CatalogIdFor(o) != null ? "CANCEL" : "INSTALLING…", CatalogIdFor(o) != null)
             : newer != null && record != null ? (UpdateLabel(record, newer), true)
@@ -907,7 +897,7 @@ public partial class Main
             {
                 primary,
                 (item.Offers.Count > 1 ? "SWITCH SOURCE" : "ONE SOURCE", item.Offers.Count > 1),
-                (armed ? "PRESS AGAIN TO DELETE" : "DELETE", installed),
+                ("DELETE", installed),
             },
             Footer = newer != null
                 ? $"{o.SourceName} has a newer version of this chart from its publisher. UPDATE gets it in place of yours (every file checked); your scores stay."
@@ -970,12 +960,11 @@ public partial class Main
         var status = busy ? $"{FreeState(s)[0]}{FreeState(s)[1..].ToLowerInvariant()}… Press Delete to cancel."
             : installed ? "Ready to play right here, no music app needed. Your guitar drops out when you miss."
             : "Download it and play it right here, no music app needed.";
-        var armed = _exploreDeleteArmed == s.Id;
         var actions = new (string, bool)[]
         {
             (busy ? "CANCEL" : installed ? "PLAY" : $"DOWNLOAD · {SongInstall.FormatSize(s.TotalSize)}", true),
             (IsCatalogChart(entry, s) || entry == null ? "GENERATE CHART" : s.ChartIsGenerated ? "SONG'S OWN CHART" : "HAND-MADE CHART", installed),
-            (armed ? "PRESS AGAIN TO DELETE" : "DELETE", installed),
+            ("DELETE", installed),
         };
         return LinkConfirmDetail(s, new ExploreDetail(s.Title, s.Artist, s.Credit, facts.ToArray(), parts, status)
         {

@@ -138,7 +138,7 @@ public partial class Main
             {
                 1 => ("ADD A FOLDER…", $"{where}. Enter picks another folder to import from; Riffover scans every one."),
                 _ when removing != null => ($"REMOVE {_songsStep - 1} OF {folders.Count}",
-                    $"{Short(removing, 70)}. Enter stops importing from it: its charts leave your setlist. Nothing in the folder is touched, and your scores stay."),
+                    $"{Short(removing, 70)}. Enter stops importing from it (it asks first): its charts leave your setlist. Nothing in the folder is touched, and your scores stay."),
                 _ => (_importTask != null ? "SCANNING…" : _importLast is { } r ? $"{r.Found} FOUND" + (r.Skipped > 0 ? $" · {r.Skipped} SKIPPED" : "") : "RESCAN",
                     $"{where}. Enter rescans for new or changed charts (only charts are read, never the audio). ◀ ▶ to add a folder or remove one."),
             };
@@ -151,7 +151,11 @@ public partial class Main
                     }
                     else if (removing != null)
                     {
-                        RemoveSongFolder(removing);
+                        var name = System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(removing));
+                        AskFirst(new Game.ConfirmQuestion($"STOP IMPORTING FROM {Game.ConfirmQuestion.Quote(name)}?",
+                                $"Its charts leave your setlist. Nothing in {Short(removing, 60)} is touched, and your scores stay.",
+                                "REMOVE", "Add the folder again any time to bring its charts back.", "Songs folder"),
+                            () => RemoveSongFolder(removing));
                     }
                     else
                     {

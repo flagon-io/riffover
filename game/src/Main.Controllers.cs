@@ -99,6 +99,12 @@ public partial class Main
     /// </summary>
     private bool HandleMenuPad(InputEvent e)
     {
+        // Select deletes the song selected on STUDIO's YOUR CHARTS (or the song whose versions are open), after asking.
+        if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back } && _phase == Phase.Studio && StudioDeleteSelected())
+        {
+            return true;
+        }
+
         if (e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.DpadLeft or JoyButton.DpadRight } pad)
         {
             return false;

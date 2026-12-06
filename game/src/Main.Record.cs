@@ -55,9 +55,6 @@ public partial class Main
         /// <summary>0 off, 1 gentle, 2 tight.</summary>
         public int LineUp { get; set; }
 
-        /// <summary>BACK with unsaved takes: the page asks first.</summary>
-        public bool LeaveArmed { get; set; }
-
         /// <summary>Where BACK returns: a song's versions page, or CREATE.</summary>
         public string? ReturnToVersions { get; init; }
 
@@ -138,7 +135,6 @@ public partial class Main
     {
         var rec = _rec!;
         rec.Reviewing = false;
-        rec.LeaveArmed = false;
         rec.Live = null;
         P1.Part = MyPart with { Difficulty = Difficulty.Expert }; // not remembered: the player's own pick comes back after
         if (SongByKey(rec.Key) is { } song)
@@ -331,14 +327,6 @@ public partial class Main
         var rec = _rec!;
         var list = new List<MenuEntry>();
         var unsaved = rec.Takes.Count(t => t.SavedAs == null);
-        if (rec.LeaveArmed)
-        {
-            list.Add(new MenuEntry("stay", new MenuItem("KEEP RECORDING", Hint: "Back to your takes."), () => rec.LeaveArmed = false));
-            list.Add(new MenuEntry("leave", new MenuItem(unsaved == 1 ? "DISCARD THE TAKE" : $"DISCARD {unsaved} TAKES",
-                Hint: $"Leave RECORD. {(unsaved == 1 ? "The take you didn't save is" : $"The {unsaved} takes you didn't save are")} thrown away; saved ones stay in VERSIONS."), LeaveRecording));
-            return list;
-        }
-
         if (rec.Take is { } take)
         {
             list.Add(take.SavedAs is { } version
@@ -399,20 +387,17 @@ public partial class Main
     private void TakeBack()
     {
         var rec = _rec!;
+        var unsaved = rec.Takes.Count(t => t.SavedAs == null);
+        if (unsaved > 0)
+        {
+            AskFirst(new ConfirmQuestion(unsaved == 1 ? "DISCARD THE TAKE?" : $"DISCARD {unsaved} TAKES?",
+                    $"You leave RECORD, and {(unsaved == 1 ? "the take you didn't save is" : $"the {unsaved} takes you didn't save are")} thrown away. Saved ones stay in VERSIONS.",
+                    "DISCARD", "SAVE AS A VERSION first to keep one.", "Record"),
+                LeaveRecording);
+            return;
+        }
+
         _crowd.MenuBack();
-        if (rec.LeaveArmed)
-        {
-            rec.LeaveArmed = false;
-            return;
-        }
-
-        if (rec.Takes.Any(t => t.SavedAs == null))
-        {
-            rec.LeaveArmed = true;
-            _menuSel[Phase.Studio] = "stay";
-            return;
-        }
-
         LeaveRecording();
     }
 

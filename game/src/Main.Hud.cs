@@ -232,6 +232,7 @@ public partial class Main
             _ => "",
         };
         m.Prompts = PromptsFor(guitar);
+        ApplyAskToHud(m, guitar); // the confirmation dialog, and its prompts while it's open
         if (m.Seats.Count > 1 && _phase is Phase.Playing or Phase.Intro)
         {
             m.Help = $"{Counted[m.Seats.Count - 1]} players · Start or Esc pauses · Select, tilt or Shift for Surge";
@@ -265,9 +266,7 @@ public partial class Main
             Phase.Menu => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen") },
-            Phase.Studio => guitar
-                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
-                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
+            Phase.Studio => StudioPrompts(guitar),
             Phase.Setlist when SetlistEmpty => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("◀▶", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
@@ -394,7 +393,6 @@ public partial class Main
         m.SetlistMissing = MissingFromTab();
         m.ListsOpen = _listsOpen;
         m.ListsSong = _listsOpen && _setIndex < _filtered.Count ? _filtered[_setIndex].Title : "";
-        m.ForgetArmed = _forgetArmed.Length > 0 && _setIndex < _filtered.Count && _filtered[_setIndex].TrackKey == _forgetArmed;
 
         if (_setIndex < _filtered.Count)
         {

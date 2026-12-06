@@ -210,7 +210,9 @@ public sealed class HudModel
     /// <summary>PLAY has no songs: the page shows its ways in (Menu) instead of a list.</summary>
     public bool SetlistEmpty;
     public SongDetail? Detail;
-    public bool ForgetArmed;
+
+    /// <summary>The confirmation dialog over the screen (Hud.Confirm.cs), or null.</summary>
+    public ConfirmView? Confirm;
     public string SetlistQuery = "";
     public string SetlistSort = "";
 
@@ -573,6 +575,7 @@ public partial class Hud : CanvasLayer
         BuildResults(root);
         BuildBind(root);
         BuildCalibrate(root);
+        BuildConfirm(root); // over every screen, under the prompt bar and the toast
         BuildBar(root);
         BuildToast(root);
 
@@ -1485,25 +1488,16 @@ public partial class Hud : CanvasLayer
             meter.QueueRedraw();
         }
 
-        if (m.ForgetArmed)
-        {
-            _dAction.Text = "PRESS AGAIN TO FORGET";
-            _dAction.AddThemeColorOverride("font_color", new Color("ff4d5e"));
-            _dHint.Text = "Removes the song's chart from your setlist. You can always learn it again.";
-        }
-        else
-        {
-            var app = m.CueApp.Length > 0 ? m.CueApp : "your music app";
-            _dAction.Text = "PLAY IT";
-            _dAction.AddThemeColorOverride("font_color", Brand.Amber);
-            _dHint.Text = det.Downloaded
-                ? "A downloaded song: it plays right here, no music app needed. Riffover counts you in."
-                : det.OwnAudio
-                ? "It came with its own audio, so it plays right here from your songs folder, and your part drops out when you miss. (Settings → Song audio to use your music app.)"
-                : det.NowPlaying
-                ? $"Riffover pauses {app}, rewinds to the top and counts you in."
-                : $"Then start this song in {app}. As soon as it plays, the show starts.";
-        }
+        var app = m.CueApp.Length > 0 ? m.CueApp : "your music app";
+        _dAction.Text = "PLAY IT";
+        _dAction.AddThemeColorOverride("font_color", Brand.Amber);
+        _dHint.Text = det.Downloaded
+            ? "A downloaded song: it plays right here, no music app needed. Riffover counts you in."
+            : det.OwnAudio
+            ? "It came with its own audio, so it plays right here from your songs folder, and your part drops out when you miss. (Settings → Song audio to use your music app.)"
+            : det.NowPlaying
+            ? $"Riffover pauses {app}, rewinds to the top and counts you in."
+            : $"Then start this song in {app}. As soon as it plays, the show starts.";
     }
 
     // --- Settings ------------------------------------------------------------------
@@ -1841,6 +1835,7 @@ public partial class Hud : CanvasLayer
                 break;
         }
 
+        ApplyConfirm();
         ApplyToast();
         ApplyBar();
         _help.Visible = !_bar.Visible;

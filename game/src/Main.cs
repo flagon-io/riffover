@@ -302,6 +302,12 @@ public partial class Main : Node
             return;
         }
 
+        if (HandleAskInput(e, now))
+        {
+            MarkHandled(); // a confirmation dialog is open: nothing reaches the screen underneath (Main.Confirm.cs)
+            return;
+        }
+
         if (e is InputEventKey { Pressed: true } key && HandleGlobalKey(key))
         {
             MarkHandled();

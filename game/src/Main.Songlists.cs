@@ -30,7 +30,6 @@ public partial class Main
     /// <summary>A name typed in the LISTS panel, for NEW LIST or RENAME.</summary>
     private string _listName = "";
 
-    private string _listDeleteArmed = "";
 
     /// <summary>The setlist shows at most this many tabs at once, from <see cref="_setTabFirst"/>.</summary>
     private const int MaxSetlistTabs = 6;
@@ -167,7 +166,6 @@ public partial class Main
         _setTab = id;
         _setIndex = 0;
         _setTop = 0;
-        _forgetArmed = "";
         RefilterSetlist();
         _setIndex = 0;
         KeepSelectionVisible();
@@ -197,7 +195,6 @@ public partial class Main
 
         _listsOpen = true;
         _listName = "";
-        _listDeleteArmed = "";
         _menuSel[Phase.Setlist] = Songlists.FavoritesId;
         _crowd.MenuConfirm();
     }
@@ -206,7 +203,6 @@ public partial class Main
     {
         _listsOpen = false;
         _listName = "";
-        _listDeleteArmed = "";
         RefilterSetlist(); // the song may have left the list on screen
         _crowd.MenuBack();
     }
@@ -274,23 +270,18 @@ public partial class Main
                         _listName = "";
                     }
                 }));
-            var armed = _listDeleteArmed == current.Id;
-            list.Add(new MenuEntry("delete", new MenuItem("DELETE THIS LIST", armed ? "PRESS AGAIN" : "",
-                    armed ? $"Deletes {Short(current.Name, 40)} everywhere you're signed in. The songs stay on your setlist." : "The songs stay on your setlist."),
-                () =>
-                {
-                    if (!armed)
+            list.Add(new MenuEntry("delete", new MenuItem("DELETE THIS LIST", "",
+                    $"Deletes {Short(current.Name, 40)} everywhere you're signed in. The songs stay on your setlist. Riffover asks first."),
+                () => AskFirst(new ConfirmQuestion($"DELETE THE LIST {ConfirmQuestion.Quote(current.Name)}?",
+                        $"It goes everywhere you're signed in ({current.Count} song{(current.Count == 1 ? "" : "s")} on it). The songs stay on your setlist, with your scores.",
+                        "DELETE", SongDelete.CantUndo, "Lists"),
+                    () =>
                     {
-                        _listDeleteArmed = current.Id;
-                        return;
-                    }
-
-                    _songlists.DeleteList(current.Id);
-                    Toast($"Deleted {Short(current.Name, 40)}", "");
-                    _listDeleteArmed = "";
-                    _setTab = "";
-                    CloseListsPanel();
-                }));
+                        _songlists.DeleteList(current.Id);
+                        Toast($"Deleted {Short(current.Name, 40)}", "The songs stay on your setlist.");
+                        _setTab = "";
+                        CloseListsPanel();
+                    })));
         }
 
         list.Add(new MenuEntry("sort", new MenuItem("SORT SONGS", SortLabel, "◀ ▶ to change how the setlist is sorted.", Adjustable: true),

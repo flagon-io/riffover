@@ -27,7 +27,6 @@ public partial class Main
         }
 
         var song = _filtered[_setIndex];
-        _forgetArmed = "";
         if (song.Imported)
         {
             _crowd.MenuBack();

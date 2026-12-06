@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using Riffover.Explore;
+using Riffover.Game;
 using Riffover.UI;
 
 namespace Riffover;
@@ -29,8 +30,6 @@ public partial class Main
     private SettingsPage _settingsPage = SettingsPage.Main;
     private bool _sourceTyping;
     private string _sourceInput = "";
-    private bool _sourceRemoveArmed;
-    private string _sourceRemoveId = "";
 
     /// <summary>The source whose own page is open (its URL), or null for the list.</summary>
     private string? _sourceOpen;
@@ -65,7 +64,6 @@ public partial class Main
         _settingsPage = SettingsPage.Sources;
         _menuSel.Remove(Phase.Settings);
         _sourceTyping = false;
-        _sourceRemoveArmed = false;
         _sourceOpen = null;
         _hub.RefreshBrowse();
     }
@@ -137,11 +135,10 @@ public partial class Main
     private void OpenSource(string url)
     {
         _sourceOpen = url;
-        _sourceRemoveArmed = false;
         _menuSel.Remove(Phase.Settings);
     }
 
-    /// <summary>One source's page: turn it on or off, remove it (press twice; never Riffover's own), back to the list.</summary>
+    /// <summary>One source's page: turn it on or off, remove it (it asks first; never Riffover's own), back to the list.</summary>
     private List<MenuEntry> SourcePage(SourceConfig s)
     {
         var status = _hub.StatusOf(s.Official && _officialOverride != null ? _officialOverride : s.Url);
@@ -155,10 +152,12 @@ public partial class Main
         };
         if (!s.Official)
         {
-            var armed = _sourceRemoveArmed && _sourceRemoveId == url;
-            list.Add(new MenuEntry("remove", new MenuItem("REMOVE", armed ? "PRESS AGAIN TO REMOVE" : "",
-                "Takes it off your list. Songs and charts you got from it stay in your setlist; add it again any time by its address."),
-                () => RemoveSource(url)));
+            list.Add(new MenuEntry("remove", new MenuItem("REMOVE", "",
+                "Takes it off your list. Songs and charts you got from it stay in your setlist; add it again any time by its address. Riffover asks first."),
+                () => AskFirst(new ConfirmQuestion($"REMOVE {ConfirmQuestion.Quote(status?.Name ?? s.Name)}?",
+                        "It comes off your sources, and EXPLORE stops asking it. Songs and charts you got from it stay in your setlist, with your scores.",
+                        "REMOVE", "Add it again any time by its address.", "Explore sources"),
+                    () => RemoveSource(url))));
         }
 
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => SourcesBack()));
@@ -183,7 +182,6 @@ public partial class Main
             return;
         }
 
-        _sourceRemoveArmed = false;
         s.Enabled = !s.Enabled;
         SourcesChanged();
         Toast(s.Enabled ? $"{s.Name} is on" : $"{s.Name} is off", s.Official && !s.Enabled
@@ -199,14 +197,6 @@ public partial class Main
             return;
         }
 
-        if (!_sourceRemoveArmed || _sourceRemoveId != url)
-        {
-            _sourceRemoveArmed = true;
-            _sourceRemoveId = url;
-            return;
-        }
-
-        _sourceRemoveArmed = false;
         SourceList.Remove(_settings.Sources, url);
         SourcesChanged();
         _sourceOpen = null;
@@ -321,7 +311,6 @@ public partial class Main
         if (_sourceOpen is { } open)
         {
             _sourceOpen = null;
-            _sourceRemoveArmed = false;
             var key = _settings.Sources.FirstOrDefault(x => x.Url == open)?.Key;
             if (key != null)
             {

@@ -12,7 +12,7 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|explore|explore-installed|explore-onpc|explore-onpc-armed|explore|explore-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|explore|explore-installed|explore-onpc|confirm-onpc|confirm-delete-song|confirm-delete-version|confirm-forget|confirm-delete-list|explore|explore-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|part-soon|settings|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
 /// The Explore shots (explore, explore-search, menu-getchart, settings-sources) wait for the sources to
 /// answer (up to 15 s); point Riffover's source at a local copy of the website with --official-source=….
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
@@ -281,19 +281,18 @@ public partial class Main
                 _phase = Phase.Studio;
                 OpenChartsList();
                 break;
-            case "studio-versions" or "studio-version" or "studio-version-delete":
+            case "studio-versions" or "studio-version":
                 _phase = Phase.Studio;
                 OpenChartsList();
                 OpenVersions(_songKey);
-                if (_shot is "studio-version" or "studio-version-delete" && SongByKey(_songKey) is { } shotSong && VersionInUse(shotSong) is { } shotVersion)
+                if (_shot is "studio-version" && SongByKey(_songKey) is { } shotSong && VersionInUse(shotSong) is { } shotVersion)
                 {
                     OpenVersion(shotVersion);
-                    if (_shot == "studio-version-delete")
-                    {
-                        _versionDeleteArmed = shotVersion; // asking: KEEP IT / DELETE
-                    }
                 }
 
+                break;
+            case "confirm-delete-song" or "confirm-delete-song-action" or "confirm-delete-version" or "confirm-forget" or "confirm-delete-list" or "confirm-onpc":
+                ShotConfirm(); // the confirmation dialog, over a made-up song (Main.ConfirmShots.cs)
                 break;
             case "studio-publish" or "studio-publish-update" or "studio-publish-signed-out" or "studio-versions-published":
                 // PUBLISH for a song you charted (the first with a version people made): signed out, not published yet,
@@ -340,14 +339,10 @@ public partial class Main
                 OpenLearnPage();
                 _shotMatchPending = true;
                 break;
-            case "explore-onpc" or "explore-onpc-armed" or "explore-onpc-focus":
-                // ON THIS PC: everything Riffover keeps, biggest first; -armed after one Delete press.
+            case "explore-onpc" or "explore-onpc-focus":
+                // ON THIS PC: everything Riffover keeps, biggest first (confirm-onpc: asking to delete one).
                 EnterExplore();
                 ExploreSetTab(TabYours);
-                if (_shot == "explore-onpc-armed" && OnThisPcSongs is { Count: > 0 } kept)
-                {
-                    _exploreDeleteArmed = kept[0].TrackKey;
-                }
 
                 if (_shot == "explore-onpc-focus")
                 {
@@ -813,11 +808,12 @@ public partial class Main
             return;
         }
 
+        ShotConfirmKeep();
         m.HasTrack = true;
         m.Title = _songSnap.Title;
         m.Artist = _songSnap.Artist;
         m.PlayerPlaying = true;
-        if (_shot is "title" or "menu" or "studio" or "studio-learn" or "studio-made" or "studio-charts" or "studio-versions" or "studio-version" or "studio-version-delete")
+        if (_shot is "title" or "menu" or "studio" or "studio-learn" or "studio-made" or "studio-charts" or "studio-versions" or "studio-version" or "confirm-delete-song" or "confirm-delete-song-action" or "confirm-delete-version")
         {
             m.Learned = _learnedKeys.Contains(_songKey);
         }

@@ -117,6 +117,7 @@ export const releases: Release[] = [
           "Songs, charts, scores and settings live in %APPDATA%\\Riffover, as plain files.",
           "The crowd meter: miss too much and the song fails. NO FAIL in Settings plays every song through.",
           "Community drum charts with pro cymbals, accents, ghost notes, fills, rolls and Expert+ (double kick).",
+          "DELETE SONG in STUDIO removes a song with every version in one go. Anything that can't be undone asks first in a dialog that says what goes and what stays, with CANCEL selected.",
         ],
       },
       {

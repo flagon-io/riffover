@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Godot;
 using Riffover.Charts;
 using Riffover.Online;
+using Riffover.Game;
 using Riffover.UI;
 
 namespace Riffover;
@@ -34,9 +35,6 @@ public partial class Main
 
     /// <summary>Where the PUBLISH page was opened from: the versions page and version open then (both null from the "what next" page).</summary>
     private (string? Key, int? Version) _publishReturn;
-
-    /// <summary>TAKE IT DOWN was pressed once: the next press takes the listing off Explore.</summary>
-    private bool _unpublishArmed;
 
     private Task<PublishResult>? _publishTask;
     private (string Key, int Version, string Title) _publishing;
@@ -183,7 +181,6 @@ public partial class Main
         _versionsKey = key;
         _publishOpen = true;
         _publishPick = version;
-        _unpublishArmed = false;
         _menuSel.Remove(Phase.Studio);
         _publishListAt = double.NegativeInfinity; // read what's published again, now
     }
@@ -194,12 +191,6 @@ public partial class Main
         if (!_publishOpen)
         {
             return false;
-        }
-
-        if (_unpublishArmed)
-        {
-            _unpublishArmed = false;
-            return true;
         }
 
         _publishOpen = false;
@@ -297,9 +288,9 @@ public partial class Main
             var chart = published;
             list.Add(_unpublishTask != null
                 ? new MenuEntry("takedown", new MenuItem("TAKING IT DOWN…", Enabled: false))
-                : new MenuEntry("takedown", new MenuItem(_unpublishArmed ? "PRESS AGAIN TO TAKE IT DOWN" : "TAKE IT DOWN",
-                    Hint: "Removes the listing from Explore for good. Your versions stay on this PC, and players who got it keep their copy. You can publish again any time (it starts a new listing and a new review)."),
-                    () => TakeDown(song, chart)));
+                : new MenuEntry("takedown", new MenuItem("TAKE IT DOWN",
+                    Hint: "Removes the listing from Explore for good. Your versions stay on this PC, and players who got it keep their copy. You can publish again any time (it starts a new listing and a new review). Riffover asks first."),
+                    () => AskTakeDown(song, chart)));
         }
 
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
@@ -356,16 +347,14 @@ public partial class Main
         }
     }
 
+    private void AskTakeDown(SongEntry song, PublishedChart chart) =>
+        AskFirst(new ConfirmQuestion($"TAKE {ConfirmQuestion.Quote(song.Title)} OFF EXPLORE?",
+                "The listing goes from Explore for good. Your versions stay on this PC, and players who got it keep their copy.",
+                "TAKE IT DOWN", "Publishing again later starts a new listing and a new review.", "Publish"),
+            () => TakeDown(song, chart));
+
     private void TakeDown(SongEntry song, PublishedChart chart)
     {
-        if (!_unpublishArmed)
-        {
-            _unpublishArmed = true;
-            _crowd.MenuBack();
-            return;
-        }
-
-        _unpublishArmed = false;
         _crowd.MenuBack();
         _unpublishing = (chart.Id, song.Title);
         var id = chart.Id;

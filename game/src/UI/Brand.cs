@@ -29,6 +29,9 @@ public static class Brand
 
     /// <summary>A seat's stars and fills: player 1's are the deeper amber.</summary>
     public static Color SeatFill(int seat) => seat == 0 ? Amber : SeatInk(seat);
+
+    /// <summary>Destructive actions: the confirmation dialog's edge and its DELETE button.</summary>
+    public static readonly Color Danger = new("ff4d5e");
     public static readonly Color Dim = new(1, 1, 1, 0.62f);
     public static readonly Color Faint = new(1, 1, 1, 0.4f);
 

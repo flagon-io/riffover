@@ -40,9 +40,6 @@ public partial class Main
         public bool GridChanged { get; set; }
         public int? SavedAs { get; set; }
 
-        /// <summary>LEAVE with unsaved changes: the menu asks first.</summary>
-        public bool LeaveArmed { get; set; }
-
         public bool Dirty => Edit.Dirty || GridChanged;
     }
 
@@ -421,14 +418,12 @@ public partial class Main
             StopEditorPlayback();
         }
 
-        edit.LeaveArmed = false;
         _phase = Phase.Paused;
         _menuSel.Remove(Phase.Paused);
     }
 
     private void ResumeEditor()
     {
-        _edit!.LeaveArmed = false;
         _phase = Phase.Editor;
         _controls.ClearQueue();
     }
@@ -438,13 +433,6 @@ public partial class Main
         var edit = _edit!;
         var e = edit.Edit;
         var list = new List<MenuEntry>();
-        if (edit.LeaveArmed)
-        {
-            list.Add(new MenuEntry("stay", new MenuItem("KEEP EDITING", Hint: "Back to the chart."), ResumeEditor));
-            list.Add(new MenuEntry("leave", new MenuItem("DISCARD CHANGES", Hint: "Leave the editor. What you changed since you last saved is thrown away; the song's versions stay as they are."), LeaveEditor));
-            return list;
-        }
-
         list.Add(new MenuEntry("resume", new MenuItem("KEEP EDITING", Hint: "Back to the chart, where you were."), ResumeEditor));
         list.Add(new MenuEntry("save", edit.Dirty
             ? new MenuItem("SAVE AS A VERSION", "UNSAVED",
@@ -474,8 +462,10 @@ public partial class Main
             {
                 if (edit.Dirty)
                 {
-                    edit.LeaveArmed = true;
-                    _menuSel[Phase.Paused] = "stay";
+                    AskFirst(new ConfirmQuestion("DISCARD YOUR CHANGES?",
+                            "You leave the editor, and what you changed since you last saved is thrown away. The song's versions stay as they are.",
+                            "DISCARD", "SAVE AS A VERSION first to keep them.", "Editor"),
+                        LeaveEditor);
                 }
                 else
                 {

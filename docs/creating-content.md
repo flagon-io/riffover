@@ -151,7 +151,7 @@ What can be published:
 - **Not AUTO CHART versions.** Anyone can auto chart a song in their own game, and Explore lists charts people made. They stay private.
 - **Not charts that came with a download**, or edits of them: someone else made that chart, so it's theirs to share.
 
-The first publish of a song is reviewed like any upload, and shows on your [uploads page](https://www.riffover.com/settings/uploads). Publishing again **updates the same listing**: one listing per song for you, with the version number going up. An approved listing stays on Explore through updates; a rejected one goes back to review with the new chart. TAKE IT DOWN removes the listing.
+The first publish of a song is reviewed like any upload, and shows on your [uploads page](https://www.riffover.com/settings/uploads). Publishing again **updates the same listing**: one listing per song for you, with the version number going up. An approved listing stays on Explore through updates; a rejected one goes back to review with the new chart. TAKE IT DOWN removes the listing (it asks first). Deleting the song or a version in STUDIO doesn't take the listing down; the confirmation says so when one of its versions is published.
 
 How the game shows it:
 

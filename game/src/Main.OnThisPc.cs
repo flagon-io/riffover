@@ -5,6 +5,7 @@ using System.Linq;
 using Riffover.Catalog;
 using Riffover.Charts;
 using Riffover.Explore;
+using Riffover.Game;
 using Riffover.UI;
 
 namespace Riffover;
@@ -12,9 +13,10 @@ namespace Riffover;
 /// <summary>
 /// EXPLORE → ON THIS PC: everything Riffover keeps on this PC, biggest first, so clearing space is one list: free songs
 /// you downloaded, songs and charts from your sources, and songs you charted (with every version of their chart). Each
-/// shows what it takes on disk; PLAY, VERSIONS and DELETE (press twice) work with a mouse, a keyboard (Enter, Del) and a
-/// guitar or controller (Green, Select). Songs in your own songs folders are never deleted from here (they're yours;
-/// they aren't listed). Deleting from the setlist goes through the same <see cref="RemoveLocal"/>.
+/// shows what it takes on disk; PLAY, VERSIONS and DELETE (it asks first, in the confirmation dialog) work with a mouse,
+/// a keyboard (Enter, Del) and a guitar or controller (Green, Select). Songs in your own songs folders are never deleted
+/// from here (they're yours; they aren't listed). The setlist's Forget and STUDIO's DELETE SONG go through the same
+/// <see cref="RemoveLocal"/>, and every one of them says what goes and stays from the same <see cref="SongDelete"/> plan.
 /// </summary>
 public partial class Main
 {
@@ -51,7 +53,7 @@ public partial class Main
     }
 
     /// <summary>A song Riffover keeps (and may delete): in its own charts folder or a source's packages, never the player's songs folders.</summary>
-    private static bool KeptByRiffover(SongEntry s) => ChartLibrary.IsOwn(s.Path) || IsUnder(s.Path, ExploreDir);
+    private bool KeptByRiffover(SongEntry s) => ChartLibrary.IsOwn(s.Path) || IsUnder(s.Path, ExploreDir) || ShotFake(s);
 
     private (LocalKind Kind, string From, CatalogSong? Free, InstallRecord? Record) LocalOf(SongEntry s)
     {
@@ -124,7 +126,6 @@ public partial class Main
             facts.Insert(2, ("UPDATE", $"A newer chart from {from}{(ExploreInstaller.VersionStep(rec, newer.Result) is { Length: > 0 } step ? $" ({step})" : "")}"));
         }
 
-        var armed = _exploreDeleteArmed == s.TrackKey;
         var total = all.Sum(LocalSize);
         var what = kind switch
         {
@@ -140,7 +141,7 @@ public partial class Main
             {
                 ("PLAY", true),
                 newer != null && rec != null ? (UpdateLabel(rec, newer), OfferBusy(newer) == null) : (versions.Count > 1 ? $"VERSIONS · {versions.Count}" : "1 VERSION", versions.Count > 1),
-                (armed ? "PRESS AGAIN TO DELETE" : $"DELETE · {ChartVersions.FormatBytes(size)}", true),
+                ($"DELETE · {ChartVersions.FormatBytes(size)}", true),
             },
             Footer = $"Riffover keeps {ChartVersions.FormatBytes(total)} on this PC in {all.Count} {(all.Count == 1 ? "song" : "songs")}. Songs in your own songs folders aren't listed and are never deleted from here.",
         };
@@ -171,57 +172,83 @@ public partial class Main
                 OpenVersions(s.TrackKey);
                 break;
             case ExploreActionDelete:
-                if (_exploreDeleteArmed != s.TrackKey)
+                AskFirst(DeletePlanFor(s).Question("On this PC"), () =>
                 {
-                    _exploreDeleteArmed = s.TrackKey;
-                    _crowd.MenuBack();
-                    return;
-                }
-
-                _exploreDeleteArmed = "";
-                _exploreFocus = -1;
-                RemoveLocal(s);
-                _exploreIndex = Math.Clamp(_exploreIndex, 0, Math.Max(0, songs.Count - 2));
+                    _exploreFocus = -1;
+                    RemoveLocal(s);
+                    _exploreIndex = Math.Clamp(_exploreIndex, 0, Math.Max(0, OnThisPcSongs.Count - 1));
+                });
                 break;
         }
     }
 
     /// <summary>
-    /// Deletes a song Riffover keeps: a free song (chart and music), something from a source (its package or chart), or a
-    /// song you charted (its folder, every version included). Scores stay. Never touches the player's songs folders.
+    /// What deleting a song removes and keeps, and the confirmation's words (<see cref="SongDelete"/>): where it came from,
+    /// its versions, what it takes on disk, and whether a version of it is published on Explore.
+    /// </summary>
+    private SongDeletePlan DeletePlanFor(SongEntry s, string verb = "DELETE")
+    {
+        if (!KeptByRiffover(s))
+        {
+            return SongDelete.Plan(new SongDeleteFacts(s.Title, SongOrigin.SongsFolder, 0, 0), verb);
+        }
+
+        var (kind, from, _, rec) = LocalOf(s);
+        var versions = CanVersion(s) ? VersionsOf(s.Path).List.Count : 0;
+        var (published, number, _) = CanVersion(s) ? PublishInfo(s) : (null, null, null);
+        var live = published is { Rejected: false } ? number : null;
+        var origin = kind switch
+        {
+            LocalKind.FreeSong => SongOrigin.FreeSong,
+            LocalKind.FromSource => SongOrigin.FromSource,
+            _ => SongOrigin.Charted,
+        };
+        return SongDelete.Plan(new SongDeleteFacts(s.Title, origin, versions, LocalSize(s), from,
+            Package: rec != null && IsUnder(rec.Path, PackagesDir), PublishedVersion: live, PublishPending: published?.Pending == true), verb);
+    }
+
+    /// <summary>
+    /// Deletes a song Riffover keeps, in one go: a free song (chart and music), something from a source (its package or
+    /// chart), or a song you charted (its folder, every version included), as its <see cref="SongDelete"/> plan says.
+    /// Scores and lists stay; a published chart stays on Explore. Never touches the player's songs folders.
     /// </summary>
     private void RemoveLocal(SongEntry s)
     {
-        if (!KeptByRiffover(s))
+        var plan = DeletePlanFor(s);
+        if (!plan.Allowed)
         {
             return;
         }
 
         var size = LocalSize(s);
         var (kind, from, free, rec) = LocalOf(s);
-        switch (kind)
+        if (plan.Removes.HasFlag(SongParts.Package) && rec != null)
         {
-            case LocalKind.FreeSong:
+            TryDeleteDir(rec.Path);
+            StartImportScan(manual: false);
+        }
+        else if (plan.Removes.HasFlag(SongParts.ChartFolder))
+        {
+            // The song's folder (versions/ is inside it); a source's chart, when it's in Riffover's charts folder.
+            if (rec == null)
+            {
                 ChartLibrary.Delete(s.Path);
-                _catalog.Uninstall(free!.Id);
-                break;
-            case LocalKind.FromSource:
-                if (IsUnder(rec!.Path, PackagesDir))
-                {
-                    TryDeleteDir(rec.Path);
-                    StartImportScan(manual: false);
-                }
-                else if (ChartLibrary.IsOwn(rec.Path))
-                {
-                    ChartLibrary.Delete(rec.Path);
-                }
+            }
+            else if (ChartLibrary.IsOwn(rec.Path))
+            {
+                ChartLibrary.Delete(rec.Path);
+            }
+        }
 
-                _installs.Remove(rec.InstallId);
-                _matchCache.Clear();
-                break;
-            default:
-                ChartLibrary.Delete(s.Path);
-                break;
+        if (plan.Removes.HasFlag(SongParts.Music) && free != null)
+        {
+            _catalog.Uninstall(free.Id);
+        }
+
+        if (plan.Removes.HasFlag(SongParts.InstallRecord) && rec != null)
+        {
+            _installs.Remove(rec.InstallId);
+            _matchCache.Clear();
         }
 
         _crowd.MenuBack();
@@ -245,7 +272,7 @@ public partial class Main
             key = SelectedEntry?.Item is { } item && Chosen(item) is var o && OfferInstalled(o) ? o.Key : null;
         }
 
-        return key == null ? null : _exploreDeleteArmed == key ? "Press again to delete" : "Delete";
+        return key == null ? null : "Delete";
     }
 
     private static Prompt P(string key, string label) => new(key, label);

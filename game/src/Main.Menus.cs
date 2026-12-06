@@ -38,7 +38,6 @@ public partial class Main
     private int _setTop;
     private string _query = "";
     private SortMode _sort = SortMode.Recent;
-    private string _forgetArmed = "";
     private const int SetlistVisible = 7;
 
     // Cue (waiting for the music app to play the picked song)
@@ -543,8 +542,30 @@ public partial class Main
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here and keep recording."), BeginResume),
         new("stop", new MenuItem("STOP TAKE", $"{_rec!.Live?.Count ?? 0} NOTES", "End the take here and keep it: save it, or try again."), () => FinishTake()),
-        new("restart", new MenuItem("START OVER", "", "Throw this take away and record from the top."), () => { FinishTake(keep: false); BeginTake(); }),
+        new("restart", new MenuItem("START OVER", "", "Throw this take away and record from the top."), RestartTake),
     };
+
+    /// <summary>START OVER while paused in a take: asks first when the take has notes in it.</summary>
+    private void RestartTake()
+    {
+        void Restart()
+        {
+            FinishTake(keep: false);
+            BeginTake();
+        }
+
+        var notes = _rec?.Live?.Count ?? 0;
+        if (notes == 0)
+        {
+            Restart();
+            return;
+        }
+
+        AskFirst(new ConfirmQuestion("THROW THIS TAKE AWAY?",
+                $"The {notes} note{(notes == 1 ? "" : "s")} you played in it go, and you record again from the top. Takes you've finished stay.",
+                "START OVER", "STOP TAKE keeps it instead.", "Record"),
+            Restart);
+    }
 
     private List<MenuEntry> ResultsMenu()
     {
@@ -683,6 +704,8 @@ public partial class Main
             case Key.Delete when !echo && SongsShown:
                 Forget();
                 return true;
+            case Key.Delete when !echo && _phase == Phase.Studio && StudioDeleteSelected():
+                return true;
             case Key.F5 when !echo && SongsShown:
                 RelearnSelected();
                 return true;
@@ -744,6 +767,12 @@ public partial class Main
     {
         while (_controls.TryDequeue(out var input))
         {
+            if (Asking != null)
+            {
+                AskPad(input); // a confirmation dialog is open: the menu underneath gets nothing
+                continue;
+            }
+
             if (!input.FromGuitar || HandlePlayersPad(input))
             {
                 continue; // keys go through HandleMenuKey; player 2's guitar on part select through Main.TwoPlayer.cs
@@ -775,7 +804,7 @@ public partial class Main
             }
         }
 
-        if (_controls.StrumRepeat(Now) is var held and not 0)
+        if (_controls.StrumRepeat(Now) is var held and not 0 && Asking == null)
         {
             StrumRepeatNav(held);
         }
@@ -785,6 +814,21 @@ public partial class Main
     {
         if (!IsMenuPhase)
         {
+            return;
+        }
+
+        if (Asking != null)
+        {
+            // The dialog's own buttons report through Hud.ConfirmPointer; the prompt bar's Enter and Esc press it too.
+            if (e.Kind == UiKind.Play)
+            {
+                AskChoose();
+            }
+            else if (e.Kind == UiKind.Back)
+            {
+                CloseAsk(false);
+            }
+
             return;
         }
 
@@ -823,7 +867,6 @@ public partial class Main
                 break;
             case UiKind.SongHover when e.Index < _filtered.Count && e.Index != _setIndex:
                 _setIndex = e.Index;
-                _forgetArmed = "";
                 _crowd.MenuMove();
                 break;
             case UiKind.SongActivate when e.Index < _filtered.Count:
@@ -899,7 +942,6 @@ public partial class Main
             if (next != _setIndex)
             {
                 _setIndex = next;
-                _forgetArmed = "";
                 KeepSelectionVisible();
                 _crowd.MenuMove();
             }
@@ -1116,15 +1158,7 @@ public partial class Main
                 break;
             case Phase.Paused when _edit != null:
                 _crowd.MenuBack();
-                if (_edit.LeaveArmed)
-                {
-                    _edit.LeaveArmed = false;
-                }
-                else
-                {
-                    ResumeEditor();
-                }
-
+                ResumeEditor();
                 break;
             case Phase.Paused:
                 _crowd.MenuConfirm();
@@ -1277,7 +1311,6 @@ public partial class Main
     {
         DeactivateLocal();
         _phase = Phase.Setlist;
-        _forgetArmed = "";
         _listsOpen = false;
         RefilterSetlist();
 
@@ -1367,20 +1400,20 @@ public partial class Main
         }
 
         var song = _filtered[_setIndex];
-        if (!KeptByRiffover(song) && ForgetImported(song))
+        var plan = DeletePlanFor(song, "FORGET");
+        if (!plan.Allowed)
         {
-            return; // in the player's own songs folder: never deleted from here
-        }
+            // In the player's own songs folder: never deleted from here, so it says what to do instead.
+            if (!ForgetImported(song))
+            {
+                _crowd.MenuBack();
+                Toast(plan.Title, plan.Body);
+            }
 
-        if (_forgetArmed != song.TrackKey)
-        {
-            _forgetArmed = song.TrackKey;
-            _crowd.MenuBack();
             return;
         }
 
-        _forgetArmed = "";
-        RemoveLocal(song);
+        AskFirst(plan.Question("Forget a song"), () => RemoveLocal(song));
     }
 
     /// <summary>
@@ -1395,7 +1428,6 @@ public partial class Main
         }
 
         var song = _filtered[_setIndex];
-        _forgetArmed = "";
         if (!AutoCharted(song))
         {
             _crowd.MenuBack();
