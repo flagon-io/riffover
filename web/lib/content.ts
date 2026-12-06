@@ -114,8 +114,8 @@ export const featureChapters: FeatureChapter[] = [
       { title: "Easier charts from your take", line: "Play it on Expert, and Hard, Medium and Easy are made from it." },
       { title: "Edits the chart, never the music", line: "The song plays from its own audio or your music app. Only the notes change." },
       {
-        title: "Pre-alpha, getting better",
-        line: "Learned charts nail the rhythm and follow the melody, but a busy mix can hide the guitar part. They improve every build.",
+        title: "Charts that keep getting better",
+        line: "The charter improves with every update. AUTO CHART a song again and compare it with the version you had.",
       },
     ],
   },
@@ -190,8 +190,6 @@ export const steps = [
   },
 ];
 
-export const stepsNote =
-  "Pre-alpha: charts Riffover learns are generated, not hand-made. They nail the rhythm and follow the melody, but in a busy mix they don't always pick out the guitar part. They get better every build: AUTO CHART a song again whenever you like, and the chart you had is kept as a version, so you can switch back.";
 
 /**
  * How it works, past the first song: the chapters under the three modes, in the order a player meets them. Each has
@@ -292,7 +290,7 @@ export const requirements = [
     sub: "LOW holds 60 fps at 1080p on Intel UHD-class integrated graphics. AUTO picks a preset for your PC.",
     short: "LOW holds 1080p60 on Intel UHD-class integrated graphics",
   },
-  { label: "A keyboard or a guitar controller", sub: "Xbox 360 and Xbox One/Series guitars work out of the box. Drum kits are coming.", short: "Xbox 360 and One/Series guitars work out of the box" },
+  { label: "A keyboard or a guitar controller", sub: "Xbox 360 and Xbox One/Series guitars work out of the box. USB-MIDI drum kits are read too, untested so far.", short: "Xbox 360 and One/Series guitars work out of the box" },
 ];
 
 export type Faq = { q: string; a: string };
@@ -346,7 +344,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Can I play drums?",
-    a: "Yes. Every song you learn gets a drum part too: kick, snare, hi-hat, toms and cymbals, at four difficulties. Play it on the keyboard with D F J K for the pads and Space for the kick. Community drum charts play too, with their pro cymbals, accents and ghost notes drawn on the highway, fills, rolls and Expert+ (double kick). Drum kit controllers aren't supported yet; they're next. Songs you learned before drums arrived need a re-learn to get a drum part.",
+    a: "Yes. Every song you learn gets a drum part too: kick, snare, hi-hat, toms and cymbals, at four difficulties. Play it on the keyboard with D F J K for the pads and Space for the kick. Community drum charts play too, with their pro cymbals, accents and ghost notes drawn on the highway, fills, rolls and Expert+ (double kick). USB-MIDI electronic kits and drum controllers for Xbox 360 are read too, though none has been tested with Riffover yet. Songs you learned before drums arrived need a re-learn to get a drum part.",
   },
   {
     q: "The notes feel early or late. What do I do?",

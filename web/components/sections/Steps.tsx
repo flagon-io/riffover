@@ -1,6 +1,6 @@
 import Stage from "@/components/stage/Stage";
 import { type HeadingLevel, SectionHeading, subheading } from "@/components/ui";
-import { steps, stepsIntro, stepsNote } from "@/lib/content";
+import { steps, stepsIntro } from "@/lib/content";
 import { laneColors } from "@/lib/site";
 
 export default function Steps({ as = "h2" }: { as?: HeadingLevel }) {
@@ -37,7 +37,6 @@ export default function Steps({ as = "h2" }: { as?: HeadingLevel }) {
           </li>
         ))}
       </ol>
-      <p className="reveal mx-auto mt-10 max-w-3xl text-center text-sm leading-relaxed text-neutral-600">{stepsNote}</p>
     </section>
   );
 }
