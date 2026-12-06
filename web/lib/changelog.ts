@@ -95,6 +95,7 @@ export const releases: Release[] = [
         area: "Builds",
         items: [
           "Pre-alpha dev builds for Windows, straight from the work in progress: an installer (per user, no admin) and a portable zip.",
+          "Pre-alpha dev builds for macOS (Apple silicon and Intel) and Linux too. Free songs, community charts with their music, RECORD, EDIT, publishing, multiplayer, drum kits and accounts all work there; STUDIO's music-app tools (AUTO CHART, playing along with your music app) say COMING SOON ON MACOS or ON LINUX.",
           "The installed game updates itself: UPDATE shows up on the main menu when a newer build is out.",
           "The title screen says which development build you're on, and which controller it sees.",
         ],
@@ -139,6 +140,7 @@ export const releases: Release[] = [
         area: "Coming",
         items: [
           "Vocals.",
+          "Following your music app and AUTO CHART on macOS and Linux.",
         ],
       },
     ],

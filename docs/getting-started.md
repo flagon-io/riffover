@@ -22,15 +22,39 @@ You can also bring charts the community has made (song folders and `.sng` files)
 
 The main menu has three modes: **PLAY** for songs Riffover knows (your setlist), **EXPLORE** for songs and charts other people made, and **STUDIO** for charting songs it doesn't know yet.
 
-Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or later) and 11; other systems are the plan.
+Riffover is a pre-alpha development build for Windows 10 (2004 or later) and 11, macOS 11 or later (Apple silicon and Intel) and Linux (x86_64). On macOS and Linux, everything that follows your music app is still coming: see [What's coming to macOS and Linux](#whats-coming-to-macos-and-linux).
 
 ## Install
 
 1. Download it from [riffover.com/download](https://www.riffover.com/download). It's free, and it's the whole game. If you'd like to support development, the download page takes an optional tip; it unlocks nothing in the game.
-2. Pick the installer (**RiffoverSetup.exe**) or the portable zip:
-   - The installer needs no admin rights and updates itself. When a newer build is out, the main menu shows **UPDATE**.
-   - The portable zip runs from wherever you unzip it. It tells you about new builds but doesn't install them.
-3. The builds aren't code-signed yet, so Windows SmartScreen will warn you. Choose **More info**, then **Run anyway**.
+2. Pick the download for your system. The builds aren't signed by a developer yet, so each system asks you to confirm the first time.
+
+### Windows
+
+- **RiffoverSetup.exe** needs no admin rights and updates itself. When a newer build is out, the main menu shows **UPDATE**.
+- **Riffover-windows-portable.zip** runs from wherever you unzip it. It tells you about new builds but doesn't install them.
+
+Windows SmartScreen will warn you about an unrecognized app. Choose **More info**, then **Run anyway**.
+
+### macOS
+
+1. Download **Riffover-macos.zip** and open it: you get **Riffover.app**. Drag it to Applications if you like.
+2. The first time, right-click (or Control-click) Riffover and choose **Open**, then **Open** again. macOS remembers, so after that it opens like any app. (On newer macOS, if there's no Open button: try to open it once, then go to System Settings → Privacy & Security and choose **Open Anyway**.)
+3. The game tells you about new builds; download the new zip to update.
+
+### Linux
+
+1. Download **Riffover-linux-x86_64.tar.gz** and extract it: `tar -xzf Riffover-linux-x86_64.tar.gz`.
+2. Run `Riffover/Riffover.x86_64`. If your file manager lost the executable bit, `chmod +x Riffover/Riffover.x86_64` first. Keep the `.pck` file and the `data_Riffover_linuxbsd_x86_64` folder next to it.
+3. It needs Vulkan graphics drivers (most current distros have them). The game tells you about new builds; download the new tarball to update.
+
+### What's coming to macOS and Linux
+
+Riffover follows your music app through the system's media controls, and learns songs by listening to that app. That part is Windows-only for now; it's coming to macOS and Linux. Until then, on those systems:
+
+- **Works:** PLAY and EXPLORE with songs that have their own audio (free songs from EXPLORE, community charts that come with their music), RECORD and EDIT on those songs, versions, YOUR CHARTS, PUBLISH, local multiplayer, guitars, drum kits (USB-MIDI too), and your account.
+- **Coming soon** (shown as **COMING SOON ON MACOS** or **ON LINUX**): STUDIO's **CREATE** (AUTO CHART and RECORD over what your music app plays), playing a song along with your music app, and Settings → MUSIC APP, START DELAY and SONG AUDIO. Xbox One and Series guitars read through their wireless dongle are Windows-only too.
+- `riffover://` links from the website open the game on Linux; on macOS they don't yet.
 
 ## Your first song
 
@@ -172,7 +196,7 @@ Bluetooth headphones add a lot of delay. Wired headphones or speakers are easier
 
 ## Where your stuff lives
 
-Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riffover`. They're kept through updates and uninstalls.
+Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riffover` on Windows, `~/Library/Application Support/Riffover` on macOS and `~/.local/share/Riffover` on Linux. They're kept through updates and uninstalls.
 
 ## Accounts are optional
 

@@ -230,7 +230,34 @@ sequenceDiagram
 
 ## Platform seams
 
-`IMediaBridge` and `IAudioRecorder` are the only OS-specific pieces. Everything else is plain Godot and C#. Non-Windows builds compile with null implementations, so the game boots anywhere and just can't see a music app.
+`IMediaBridge` and `IAudioRecorder` are the main OS-specific pieces, with the Xbox One guitar readers (`IXboxOneGuitars`, `IGuitarExtras`), the token store and the link registration. Everything else is plain Godot and C#. Non-Windows builds compile without the Windows parts (no `WINDOWS` symbol) and use null implementations.
+
+### Capabilities (`game/src/Platform/Capabilities.cs`)
+
+One static class says what this OS can do, so nothing else checks the OS itself:
+
+| Capability | What it means | Windows | macOS | Linux |
+| --- | --- | --- | --- | --- |
+| `MusicApp` | Follow and control the music app: now playing, position, play/pause/seek | yes (SMTC) | coming | coming |
+| `SystemAudio` | Hear the music app, for AUTO CHART | yes (WASAPI loopback) | coming | coming |
+| `XboxOneGuitars` | Read Xbox One and Series guitars Godot doesn't see | yes (Windows.Gaming.Input) | no | no |
+| `GuitarExtras` | Their tilt and whammy | yes (GameInput) | no | no |
+
+`Capabilities.For(os)` is the table; a feature is on when the OS supports it **and** the build has the code (`Capabilities.Built`, all on only in the Windows build). `MediaBridgeFactory`, `AudioRecorderFactory`, `XboxOneGuitarsFactory` and `GuitarExtrasFactory` pick the real implementation or the null one from it. Turning a feature on for an OS is its implementation behind the same interface plus one line in `For`.
+
+Where `MusicApp` is off, the menus (`Main.Platform.cs`) show everything that needs it as a disabled row with a **COMING SOON ON MACOS** / **ON LINUX** badge (`Capabilities.Soon`) and one line (`Capabilities.MusicAppSoon`): STUDIO's CREATE (AUTO CHART, RECORD over what's playing, GET CHART for it), AUTO CHART AGAIN (except a free song, which charts again from its own audio), RECORD and EDIT on songs without their own audio, Settings → MUSIC APP, START DELAY and SONG AUDIO. Songs with their own audio always play it there (`ImportedStemsFor` ignores SONG AUDIO), a song without any can't be picked (part select and `BeginCue` say why instead of waiting on a cue screen), and STUDIO adds RECORD A CHART. A pinned music app in Settings is kept but ignored. PLAY, EXPLORE, RECORD, EDIT, versions, PUBLISH, local multiplayer, drum kits and accounts work the same everywhere.
+
+Debug runs (never an exported build) take `--pretend-os=macos` or `--pretend-os=linux`: the game behaves like it does there, Windows parts left out, so its menus can be shot on Windows (`-- --shot=studio --pretend-os=macos`).
+
+### Other OS seams
+
+- **Sign-in tokens** (`Online/TokenStore.cs`): DPAPI on Windows (`account.bin`); on macOS and Linux a file only the user can read (`account.json`, created 0600 and tightened again on load). The keychain would be better and fits behind `ITokenStore`, but from .NET it means native interop, or the `security` CLI, which takes the secret as an argument visible to other processes.
+- **One running copy** (`Platform/SingleInstance.cs`): .NET's named pipes are Unix domain sockets on macOS and Linux, with `CurrentUserOnly` checking the peer, so the same code hands links over there; the tests run on Linux in CI.
+- **`riffover://` links** (`Platform/UrlProtocol.cs`): registry keys on Windows; on Linux a hidden desktop entry (`~/.local/share/applications/riffover-links.desktop`, `MimeType=x-scheme-handler/riffover`) made the default with `xdg-mime`, written at startup by exported builds. macOS needs `CFBundleURLTypes` in the app's Info.plist and the game to take the link from the open-URL Apple event, which Godot doesn't pass as an argument: not done yet.
+- **Files:** community song folders are matched ignoring case (`ChartImporter.FindFile`, `SongStems`), so `Song.ini` or `GUITAR.ogg` work on case-sensitive file systems. Media session app ids are Windows paths and split on `\` everywhere.
+- **Updates:** only the Windows installer updates in place; elsewhere UPDATE opens the download page.
+
+### What's still to build
 
 - **macOS:** the system now-playing info for position and control, and ScreenCaptureKit to capture the now-playing app's audio. Since macOS 15.4 reading other apps' now-playing info needs an entitlement, so this needs research.
 - **Linux:** MPRIS over D-Bus for position and control (already player-agnostic), and a PipeWire monitor of the player's stream for capture.

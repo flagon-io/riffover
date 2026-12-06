@@ -2,7 +2,7 @@
 
 Play along to any song on your PC.
 
-Riffover is a rhythm game that plays along with whatever music is playing on your PC (Windows today; every system is the aim). Whatever app you play it in is the song picker and the sound: start any track like you normally would, open **STUDIO** and choose **CREATE**, then **AUTO CHART**, and Riffover listens to it once and charts it for guitar and drums at four difficulties. Choose **PLAY**, pick the song and your part (instrument, then difficulty), and it pauses your app, counts you in, and resumes on the beat with the note highway rolling.
+Riffover is a rhythm game that plays along with whatever music is playing on your computer (Windows, macOS and Linux; following your music app is Windows-only for now). Whatever app you play it in is the song picker and the sound: start any track like you normally would, open **STUDIO** and choose **CREATE**, then **AUTO CHART**, and Riffover listens to it once and charts it for guitar and drums at four difficulties. Choose **PLAY**, pick the song and your part (instrument, then difficulty), and it pauses your app, counts you in, and resumes on the beat with the note highway rolling.
 
 Already have community charts (song folders with `song.ini` and `notes.chart` or `notes.mid`, or `.sng` files)? Point **Settings → Songs folder** at them and they join your setlist; play the same song in your music app to play along. Only the charts are read, never the audio. See [importing charts](docs/importing-charts.md).
 
@@ -12,7 +12,7 @@ On stage, a low-poly crowd and a band (guitar, vocals, bass, drums) play along a
 
 No music-service APIs and no music-service logins. On Windows, Riffover reads the "now playing" state that apps publish to the system media controls (SMTC), the same thing the media flyout shows, and listens to that app's audio locally for analysis. The audio is deleted as soon as the chart is built.
 
-> **Status:** development builds only, earlier than early access. Windows only for now. Works with apps that report to Windows' media controls with a song position; desktop players work best, browser players are hit or miss. See [First-run checklist](#first-run-checklist).
+> **Status:** development builds only, earlier than early access, for Windows, macOS and Linux. On macOS and Linux, following your music app (AUTO CHART, playing along with it) is coming soon; songs with their own audio, RECORD, EDIT and the rest work (see [docs/getting-started.md](docs/getting-started.md#whats-coming-to-macos-and-linux)). On Windows, Riffover works with apps that report to Windows' media controls with a song position; desktop players work best, browser players are hit or miss. See [First-run checklist](#first-run-checklist).
 
 Riffover is an independent game by Flagon, Inc. It isn't affiliated with or endorsed by any music service or app.
 
@@ -25,14 +25,16 @@ Riffover is an independent game by Flagon, Inc. It isn't affiliated with or endo
 
 ## Download
 
-Pre-alpha dev builds for Windows are cut by hand from `main` when there's something worth trying: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev). The download is free and it's the whole MIT-licensed game; the download page takes an optional tip to support development, which unlocks nothing in the game.
+Pre-alpha dev builds for Windows, macOS and Linux are cut by hand from `main` when there's something worth trying: [riffover.com/download](https://www.riffover.com/download), or straight from the [dev release](https://github.com/flagon-io/riffover/releases/tag/dev). The download is free and it's the whole MIT-licensed game; the download page takes an optional tip to support development, which unlocks nothing in the game.
 
 - **RiffoverSetup.exe** installs for your user (no admin) to `%LOCALAPPDATA%\Programs\Riffover` and updates itself: when a newer build is out, the main menu shows **UPDATE**.
 - **Riffover-windows-portable.zip**: unzip and run. It tells you when there's a newer build but doesn't install it.
+- **Riffover-macos.zip**: the app for macOS 11 or newer (Apple silicon and Intel). Right-click it and choose Open the first time.
+- **Riffover-linux-x86_64.tar.gz**: extract and run `Riffover/Riffover.x86_64`.
 
 Riffover's stage runs on ordinary laptop graphics: on the LOW preset it holds 60 fps at 1080p on Intel UHD-class integrated graphics, and GRAPHICS starts on AUTO, which picks a preset for your PC. Timing never depends on the frame rate. The measured numbers and every setting are in [Graphics and requirements](docs/graphics.md).
 
-They're unsigned and untested by hand, so expect SmartScreen to warn you (More info, then Run anyway) and expect bugs. Learned songs, scores and settings live in `%APPDATA%\Riffover` and survive updates and uninstalls. The update check is one request to GitHub for the release's `latest.json`, at launch and every four hours; nothing is sent.
+They're not signed by a developer and untested by hand, so expect SmartScreen to warn you (More info, then Run anyway), macOS to ask before opening it, and bugs. Learned songs, scores and settings live in your user folder (`%APPDATA%\Riffover`, `~/Library/Application Support/Riffover`, `~/.local/share/Riffover`) and survive updates and uninstalls. The update check is one request to GitHub for the release's `latest.json`, at launch and every four hours; nothing is sent.
 
 ## Repo layout
 
@@ -61,7 +63,7 @@ docs/            Guides and reference (also published at riffover.com/docs)
 
 | Tool | Version | Notes |
 | --- | --- | --- |
-| Windows | 10 (2004+) or 11 | The media bridge and audio capture are Windows-only for now |
+| Windows, macOS or Linux | Windows 10 (2004+) or 11; macOS 11+; Linux x86_64 | The media bridge and audio capture are Windows-only for now (`game/src/Platform/Capabilities.cs`); the game builds and runs everywhere |
 | Music playing on your PC | | Any app that shows up in Windows' media controls with a song position |
 | [Godot .NET](https://godotengine.org/download) | **4.7.x** | Must be the **.NET** build. See [Godot version](#godot-version) |
 | [.NET SDK](https://dotnet.microsoft.com/download/dotnet/11.0) | 11.0 | `winget install Microsoft.DotNet.SDK.11` |
@@ -196,7 +198,7 @@ flowchart LR
 - **Imported charts:** `ImportScanner` finds community song folders and `.sng` files under the songs folders in Settings and reads their `notes.chart` / `notes.mid` where they are, never copying or changing them: `user://imported/` keeps only an index of what the setlist shows (only what changed since the last scan is read again). With **SONG AUDIO** set to the song's own audio, its stems play from the folder too; otherwise you play along to your music app. They show on the setlist next to learned songs, which are saved as song folders too (`song.ini` + `notes.mid`).
 - **Songs, not apps:** charts and scores are keyed by normalized artist + title + length, so a song learned from one app plays from another.
 
-Data lives in `%APPDATA%\Riffover\` on Windows (Godot's `user://`, set by `config/use_custom_user_dir`; macOS will use `~/Library/Application Support/Riffover/` and Linux `~/.local/share/Riffover/`) (`charts\` for your song folders, `imported\` for the index of your songs folders, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
+Data lives in `%APPDATA%\Riffover\` on Windows, `~/Library/Application Support/Riffover/` on macOS and `~/.local/share/Riffover/` on Linux (Godot's `user://`, set by `config/use_custom_user_dir`) (`charts\` for your song folders, `imported\` for the index of your songs folders, `songs\` for downloaded songs, `catalog\`, `settings.json`, `scores.json`). Learn audio stays in memory while a song is being charted and is thrown away once the chart is built.
 
 Details, including updates and controller detection: [docs/architecture.md](docs/architecture.md) and [docs/chart-format.md](docs/chart-format.md). The site's REST API, including the Explore source at `api.riffover.com/explore`, is described in [docs/api.md](docs/api.md).
 
@@ -241,16 +243,15 @@ npm run build
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
 
-- **game:** `dotnet build` and the xUnit tests on Windows. Godot's SDK restores from NuGet, so the C# compiles without the editor. The tests chart synthesized songs and check the charter's tempo, beats and onset envelope against golden results in `game/tests/Riffover.Tests/Learn/Golden/`. CI also builds `tools/eval`.
+- **game:** `dotnet build` and the xUnit tests on Windows, and again on Linux (no `WINDOWS` symbol, a case-sensitive file system), both with `-warnaserror`. Godot's SDK restores from NuGet, so the C# compiles without the editor. The tests chart synthesized songs and check the charter's tempo, beats and onset envelope against golden results in `game/tests/Riffover.Tests/Learn/Golden/`. CI also builds `tools/eval`.
 - **web:** `npm ci`, ESLint, then `next build`.
 
 `.github/workflows/dev-build.yml` cuts a dev build, only when started by hand (Actions → Dev build → Run workflow, or `gh workflow run dev-build.yml -f notes="what changed"`):
 
-1. Downloads Godot .NET and the Windows export templates (cached) and runs the tests.
-2. Writes `game/build_info.json` (version, `dev` channel, the run number as the build number, commit) so the game knows which build it is.
-3. Exports with the `Windows Desktop` preset in `game/export_presets.cfg`.
-4. Packages a portable zip and an Inno Setup installer (`tools/installer/riffover.iss`).
-5. Updates the `dev` pre-release in place: new title and notes, then the installer and zip, then `latest.json` (build number, each file's URL, size and SHA-256) last, so it never points at a file that's still uploading. The game's updater and the site both read that manifest; the links stay the same from build to build. The `dev` release and tag were created once by hand; the workflow fails if they're missing.
+1. Stamps one version, build number (the run number), commit and time for every platform.
+2. On `windows-latest`, `macos-latest` and `ubuntu-latest`: downloads Godot .NET and that OS's export templates (cached), writes `game/build_info.json` so the game knows which build it is, and exports with the `Windows Desktop`, `macOS` or `Linux` preset in `game/export_presets.cfg`. Windows also runs the tests and packages a portable zip and an Inno Setup installer (`tools/installer/riffover.iss`); macOS signs the universal app ad hoc (no Apple account, not notarized) and zips it; Linux tars the x86_64 build with its executable bit.
+3. A publish job writes `latest.json`: build number, Windows' `installer` and `portable` (where the game's updater reads them), and `downloads`, one entry per file with its `platform` (`windows`, `macos`, `linux`), `kind` (`installer`, `portable`, `app`), name, URL, size and SHA-256. The site reads it through `web/lib/builds.ts`.
+4. Updates the `dev` pre-release in place: new title and notes, then every file, then `latest.json` last, so it never points at a file that's still uploading. The links stay the same from build to build. The `dev` release and tag were created once by hand; the workflow fails if they're missing. With `-f publish=false` it skips this step: a dry run that keeps the files as workflow artifacts.
 
 ## Roadmap
 
@@ -268,7 +269,10 @@ npm run build
 - [x] Online: optional accounts, game sign-in with a code, verified scores from re-judged replays, leaderboards, profiles and friends
 - [ ] Multiplayer (the game is built around per-player slots for this)
 - [ ] Results screen with per-section accuracy
-- [ ] macOS bridge (the system now-playing info, plus ScreenCaptureKit to capture the now-playing app's audio), Linux (MPRIS for any player, plus a PipeWire monitor)
+- [x] macOS and Linux builds: everything but following the music app (STUDIO's CREATE shows as coming soon there)
+- [ ] macOS bridge (the system now-playing info, plus ScreenCaptureKit to capture the now-playing app's audio), Linux (MPRIS for any player, plus a PipeWire monitor); each turns on in `game/src/Platform/Capabilities.cs`
+- [ ] `riffover://` links on macOS (CFBundleURLTypes in the app's Info.plist, and taking the link from the open-URL event)
+- [ ] Signed and notarized macOS builds
 - [x] Packaged dev builds: an installer that updates itself from the main menu, plus a portable zip (no Python needed)
 - [ ] Signed builds and a stable release channel
 - [x] Real crowd samples in `game/assets/audio/` (murmur, cheers, roar, applause; freely licensed, credited in `game/assets/audio/CREDITS.txt`)
