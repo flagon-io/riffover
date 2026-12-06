@@ -2,7 +2,7 @@
 title: REST API
 description: "The Riffover REST API at api.riffover.com: conventions, versioning, errors and resources."
 section: Developers
-order: 2
+order: 3
 ---
 
 # Riffover API

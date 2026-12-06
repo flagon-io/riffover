@@ -14,7 +14,7 @@ Questions and chat: see [SUPPORT.md](SUPPORT.md).
 
 ## Getting set up
 
-The [README](README.md#getting-it-running) covers the tools and how to build and run the game, and [Website](README.md#website) covers the site in `web/`. [docs/architecture.md](docs/architecture.md) explains how the pieces fit.
+[Development](docs/development.md) covers the tools, how to build and run the game, and the site in `web/`. [docs/architecture.md](docs/architecture.md) explains how the pieces fit.
 
 ## Before you open a pull request
 

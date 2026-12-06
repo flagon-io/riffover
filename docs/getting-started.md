@@ -160,7 +160,25 @@ A drum kit starts part select on drums, but you can pick any part: the pads play
 
 If a kit doesn't work, or a pad plays the wrong lane even after BIND DRUMS, [open an issue](https://github.com/flagon-io/riffover/issues) with the kit's name (as Settings → DRUM KITS shows it) and what happened.
 
-The full list of keys is in the [README](https://github.com/flagon-io/riffover#controls).
+
+### Every key
+
+| What | Keyboard | Guitar |
+| --- | --- | --- |
+| Menus: move, select, back | `↑` `↓`, `Enter`, `Esc` | Strum, green, red |
+| Part select: instrument | `◀` `▶` | Strum, or yellow and blue |
+| Setlist: search, sort, chart again, forget | Type, `Tab`, `F5`, `Delete` twice | —, orange, Start, Select |
+| EXPLORE: search, row, filter, source, scroll | Type, `◀` `▶`, `Tab`, `F5`, mouse wheel | —, yellow and blue, orange, Start, strum |
+| Whammy (Surge sustains) | | Whammy bar |
+| Audio offset | `[` `]` (hold `Shift` for ±25 ms) | |
+| Paused: DIFFICULTY down, up | `◀` `▶` | Yellow, blue |
+| Local players: join, leave (part select) | `Enter`, `Esc` (when player 1 is on a guitar) | Green or Start, red |
+| Bind a guitar | `B` on the main menu, or Settings → BIND GUITAR | Follow the prompts |
+| Fullscreen, debug line | `F11`, `F3` | |
+
+In the chart editor (STUDIO → EDIT A CHART, or EDIT IT on a song), the strike line is the cursor: `↑` `↓` (or the strum bar) step along the beat grid at the snap, the frets (`A` `S` `D` `F` `G`) toggle gems, `Shift`+`↑`/`↓` sets a sustain, `H` makes a hammer-on, `O` an open note, `Space` plays from the cursor, `T` tests from there, and `Ctrl`+`Z` undoes.
+
+Xbox One and Series guitars only send tilt and whammy to the focused window, so click into the game first. The menus show which controller is connected and light it up while it's sending input, so you can tell a guitar that's plugged in from one that's working.
 
 ## Local multiplayer
 

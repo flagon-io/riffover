@@ -2,7 +2,7 @@
 title: Go-live checklist
 description: "The dashboard steps (Stripe, Vercel, email) still to do before the website's features work in production, and the switches to flip when pre-alpha ends."
 section: Developers
-order: 3
+order: 4
 ---
 
 # Go-live checklist

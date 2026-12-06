@@ -19,6 +19,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 
 ## Developers
 
+- [Development](development.md): build and run Riffover from source, the repository's layout, the website, tests, CI and dev builds.
 - [Architecture](architecture.md): how the game is put together.
 - [REST API](api.md): the API at api.riffover.com.
 - [Accounts and Explore uploads](explore-uploads.md): how the website's accounts, uploads (community song folders, .sng and zipped song folders), review, listings and Open in Riffover links work, and how to run them. Not published on the site.
