@@ -862,6 +862,7 @@ const drumKits: Record<string, DrumSpec> = {
   "alesis-nitro-max": { kick: "tower", snare: 30, head: "#3b3c46", scale: 0.8 },
   "alesis-turbo-mesh": { kick: "pad", snare: 25, head: "#30313a", scale: 0.8 },
   "alesis-debut": { kick: "pad", snare: 23, head: "#4a4b56", scale: 0.7 },
+  "roland-td-02kv": { kick: "pad", snare: 26, head: "#2b2c33", scale: 0.78 },
 };
 
 /** A drum pad: a short shell under an elliptical mesh head, lit from above. */

@@ -160,6 +160,16 @@ export const products: Product[] = [
     badge: "For kids",
     variants: [{ label: "Kit", href: amazon("B08MFQKTB8"), body: "#26262e" }],
   },
+  {
+    id: "roland-td-02kv",
+    category: "drums-mics",
+    maker: "Roland",
+    name: "Roland TD-02KV",
+    edition: "V-Drums kit, USB-MIDI",
+    blurb: "Roland's entry V-Drums kit: a mesh snare on a compact rack, the TD-02 module with its built-in coaching exercises, and USB-MIDI to a computer.",
+    instrument: "drums",
+    variants: [{ label: "Kit", href: amazon("B0BQFK6ZFB"), body: "#17171c" }],
+  },
 
   // Microphones: USB, so no audio interface needed.
   {
