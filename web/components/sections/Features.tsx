@@ -10,6 +10,7 @@ import {
   fretColors,
 } from "@/components/sections/GameScreen";
 import Stage from "@/components/stage/Stage";
+import SurgeVisual from "@/components/sections/SurgeVisual";
 import { Eyebrow, GemRow } from "@/components/ui";
 import { type FeatureChapter, type FeatureVisual, featureChapters, featuresIntro } from "@/lib/content";
 import { lanes } from "@/lib/site";
@@ -234,73 +235,6 @@ function StageFrame() {
   return (
     <div aria-hidden="true" className="relative aspect-[4/3] overflow-hidden cut-xl border border-white/10 select-none">
       <Stage variant="game" />
-    </div>
-  );
-}
-
-/** Surge from behind the strike line: a glowing phrase coming down a tilted highway, the meter charging. */
-const surgeNotes: { lane: number; y: number; len?: number; glow?: boolean }[] = [
-  { lane: 0, y: 8 },
-  { lane: 3, y: 18 },
-  { lane: 1, y: 30, glow: true },
-  { lane: 2, y: 42, glow: true },
-  { lane: 3, y: 54, glow: true, len: 14 },
-  { lane: 1, y: 72, glow: true },
-  { lane: 2, y: 72, glow: true },
-];
-
-function SurgeVisual() {
-  return (
-    <div
-      aria-hidden="true"
-      className="relative aspect-[4/3] overflow-hidden cut-xl border border-white/10 bg-[radial-gradient(80%_70%_at_50%_100%,#0f2a52,#0b0812)] select-none"
-    >
-      <div className="absolute inset-x-0 -bottom-[2%] top-[4%] [perspective:640px]">
-        <div className="relative mx-auto h-full w-[74%] origin-bottom [transform:rotateX(42deg)] border-x-2 border-lane-blue/70 bg-[linear-gradient(to_bottom,transparent,rgb(77_171_247/0.2))] shadow-[0_0_60px_-10px_var(--color-lane-blue)]">
-          {[1, 2, 3, 4].map((i) => (
-            <span key={i} className="absolute inset-y-0 w-px bg-white/10" style={{ left: `${i * 20}%` }} />
-          ))}
-          {[12, 36, 60].map((y) => (
-            <span key={y} className="absolute inset-x-0 h-px bg-white/15" style={{ top: `${y}%` }} />
-          ))}
-          {surgeNotes.map((n) => (
-            <span key={`${n.lane}-${n.y}`}>
-              {n.len && (
-                <span
-                  className="absolute w-2 -translate-x-1/2 rounded-full bg-lane-blue shadow-[0_0_14px_4px_rgb(77_171_247/0.7)]"
-                  style={{ left: `${n.lane * 20 + 10}%`, top: `${n.y - n.len}%`, height: `${n.len}%` }}
-                />
-              )}
-              <span
-                className={`absolute size-10 -translate-x-1/2 sm:size-12 -translate-y-1/2 rounded-full border-4 ${n.glow ? "border-lane-blue shadow-[0_0_22px_6px_rgb(77_171_247/0.75)]" : "border-white/30"}`}
-                style={{ left: `${n.lane * 20 + 10}%`, top: `${n.y}%`, background: fretColors[n.lane] }}
-              />
-            </span>
-          ))}
-          <span className="absolute inset-x-0 h-1 bg-white/80 shadow-[0_0_16px_2px_rgb(255_255_255/0.6)]" style={{ top: "86%" }} />
-          {fretColors.map((c, i) => (
-            <span
-              key={c}
-              className="absolute size-11 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-ink/70 sm:size-13"
-              style={{ left: `${i * 20 + 10}%`, top: "86%", borderColor: c }}
-            />
-          ))}
-        </div>
-      </div>
-      <div className="absolute inset-x-5 top-5 flex items-start justify-between gap-4 sm:inset-x-7 sm:top-6">
-        <div className="w-1/2 max-w-48">
-          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-lane-blue">Surge</p>
-          <div className="mt-2 flex gap-1">
-            {Array.from({ length: 8 }, (_, i) => (
-              <span key={i} className={`h-2 flex-1 cut-xs ${i < 6 ? "bg-lane-blue shadow-[0_0_8px_rgb(77_171_247/0.8)]" : "bg-white/12"}`} />
-            ))}
-          </div>
-          <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-white/60">Tilt up · Select · Shift</p>
-        </div>
-        <p className="font-display text-4xl leading-none text-white sm:text-5xl">
-          8<span className="text-lane-blue">×</span>
-        </p>
-      </div>
     </div>
   );
 }
