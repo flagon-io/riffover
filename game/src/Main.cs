@@ -1363,7 +1363,16 @@ public partial class Main : Node
             return;
         }
 
+        _clock.Precise = PlayingLocal;
         _clock.Observe(snap, now, DateTimeOffset.UtcNow);
+        if (PlayingLocal && snap.State == PlaybackState.Playing)
+        {
+            // How far the highway's clock is from what's coming out of the speakers, for the end-of-song log.
+            var off = Math.Abs(_clock.PositionAt(now) - snap.EstimatePosition(DateTimeOffset.UtcNow));
+            _syncSum += off;
+            _syncMax = Math.Max(_syncMax, off);
+            _syncN++;
+        }
         PollGuitarExtras();
         DrainPlayInputs();
 
@@ -1427,8 +1436,18 @@ public partial class Main : Node
     }
 
     /// <summary>The judge's summary for the song just played (or left), for checking fret rules and timing.</summary>
+    private double _syncSum, _syncMax;
+    private int _syncN;
+
     private void LogJudge()
     {
+        if (_syncN > 0)
+        {
+            GD.Print($"[clock] highway vs audio over {_syncN} frames: mean {_syncSum / _syncN * 1000:0.0} ms, max {_syncMax * 1000:0.0} ms");
+            _syncSum = _syncMax = 0;
+            _syncN = 0;
+        }
+
         GD.Print($"[judge] {MyPart}: hits {_judge.Hits} (perfect {_judge.Perfects}), missed {_judge.Misses}, overstrums {_judge.Overstrums} "
             + $"(wrong frets {_judge.WrongFretStrums}, nothing near {_judge.StrayStrums}), mean offset "
             + (_judge.MeanOffsetSec is { } m ? $"{m * 1000:+0;-0;0} ms" : "n/a") + $", audio offset {_settings.AudioOffsetMs:0} ms");

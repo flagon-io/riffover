@@ -28,6 +28,21 @@ public sealed class SongClock
     /// <summary>Drift smaller than this is reading jitter: ignored.</summary>
     public const double DeadbandSec = 0.03;
 
+    /// <summary>
+    /// Precise readings (the game's own player, read from the audio mix every frame): the clock locks onto them. The
+    /// 30 ms deadband above is for a music app's jittery readings; on our own audio it left the clock up to 30 ms off
+    /// what you hear for a whole song (the count-in starts the audio on the next mix, a few ms to a frame off the
+    /// highway), so gems crossed the line just off the beat even when the judge called hits on time. Here every frame
+    /// corrects a slice of the error, smoothing the reading jitter while settling within half a second.
+    /// </summary>
+    public const double PreciseDeadbandSec = 0.0005;
+
+    /// <summary>Share of the error corrected per precise reading (per frame).</summary>
+    public const double PreciseSlewFactor = 0.08;
+
+    /// <summary>The readings come from the game's own audio player (see <see cref="PreciseDeadbandSec"/>).</summary>
+    public bool Precise { get; set; }
+
     private int _bigDriftReadings;
 
     private double _anchorPos;
@@ -106,9 +121,10 @@ public sealed class SongClock
         }
 
         _bigDriftReadings = 0;
-        if (Math.Abs(drift) > DeadbandSec)
+        var deadband = Precise ? PreciseDeadbandSec : DeadbandSec;
+        if (Math.Abs(drift) > deadband)
         {
-            _anchorPos += (drift - Math.Sign(drift) * DeadbandSec) * SlewFactor;
+            _anchorPos += (drift - Math.Sign(drift) * deadband) * (Precise ? PreciseSlewFactor : SlewFactor);
         }
     }
 }
