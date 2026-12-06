@@ -97,7 +97,7 @@ public partial class Main
 
     /// <summary>
     /// The empty setlist's ways in, drawn as three cards (Label: the card's title, Badge: where it goes, Value: its
-    /// button): chart what's playing in STUDIO, free songs in EXPLORE, or charts already on this PC. Each opens the
+    /// button): free songs in EXPLORE, chart what's playing in STUDIO, or charts already on this PC. Each opens the
     /// place it names, so the first song is one press away. ◀ ▶ and ▲ ▼ both move between them.
     /// </summary>
     private List<MenuEntry> EmptySetlistMenu(MediaSnapshot snap)
@@ -107,6 +107,11 @@ public partial class Main
         var folders = _settings.SongFolders.Count;
         return new List<MenuEntry>
         {
+            new("free", new MenuItem("PLAY FREE SONGS", "BROWSE EXPLORE",
+                (free > 0 ? $"{free} openly licensed songs, " : "Openly licensed songs, ") +
+                "each with a hand-made chart. They play right here, no music app needed: download one and it's on your setlist.",
+                Badge: "EXPLORE"),
+                EnterExplore),
             new("chart", new MenuItem("CHART ANY SONG", "OPEN CREATE",
                 playing
                     ? $"“{Short(snap.Title)}” is playing in {AppLabel(snap)}. AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it."
@@ -117,11 +122,6 @@ public partial class Main
                     EnterStudioMenu();
                     OpenLearnPage();
                 }),
-            new("free", new MenuItem("PLAY FREE SONGS", "BROWSE EXPLORE",
-                (free > 0 ? $"{free} openly licensed songs, " : "Openly licensed songs, ") +
-                "each with a hand-made chart. They play right here, no music app needed: download one and it's on your setlist.",
-                Badge: "EXPLORE"),
-                EnterExplore),
             new("folder", new MenuItem("BRING YOUR CHARTS", folders == 0 ? "CHOOSE A FOLDER" : "OPEN SETTINGS",
                 folders == 0
                     ? "Community charts on this PC (song.ini with notes.chart or notes.mid, or .sng)? Pick their folder and they join your setlist."
@@ -151,19 +151,19 @@ public partial class Main
                 $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
-        // PLAY, STUDIO, EXPLORE: songs Riffover knows, songs it doesn't know yet, and charts other people made.
+        // PLAY, EXPLORE, STUDIO: songs Riffover knows, charts other people made, and songs it doesn't know yet.
         // The main menu never shows what the music app is playing: that's STUDIO's business, entered on purpose.
         var count = _library.Count;
         list.Add(new MenuEntry("setlist", new MenuItem("PLAY", Badge: count == 0 ? "NO SONGS YET" : $"{count} SONG{(count == 1 ? "" : "S")}",
             Hint: count == 0
-                ? "No songs yet. Chart one in STUDIO, or grab free songs from EXPLORE."
+                ? "No songs yet. Grab free songs from EXPLORE, or chart one in STUDIO."
                 : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
-        list.Add(new MenuEntry("studio", new MenuItem("STUDIO", "",
-            "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."), EnterStudioMenu));
-
         list.Add(new MenuEntry("explore", new MenuItem("EXPLORE", "",
             "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."),
             EnterExplore));
+        list.Add(new MenuEntry("studio", new MenuItem("STUDIO", "",
+            "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."), EnterStudioMenu));
+
         if (UpdateEntry() is { } update)
         {
             // The main menu keeps its rows to labels: the build number or progress rides in the badge.

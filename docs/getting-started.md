@@ -20,7 +20,7 @@ There are two ways to get songs:
 
 You can also bring charts the community has made (song folders and `.sng` files). See [Importing community charts](importing-charts.md).
 
-The main menu has three modes: **PLAY** for songs Riffover knows (your setlist), **STUDIO** for charting songs it doesn't know yet, and **EXPLORE** for songs and charts other people made.
+The main menu has three modes: **PLAY** for songs Riffover knows (your setlist), **EXPLORE** for songs and charts other people made, and **STUDIO** for charting songs it doesn't know yet.
 
 Riffover is a pre-alpha development build. Today it runs on Windows 10 (2004 or later) and 11; other systems are the plan.
 

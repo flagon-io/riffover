@@ -416,8 +416,8 @@ public partial class Hud : CanvasLayer
 
     private const float EmptyCardGap = 22, EmptyCardHeight = 300;
 
-    /// <summary>The empty setlist's cards: STUDIO's red, EXPLORE's blue, and yellow for what's already on this PC.</summary>
-    private static readonly Color[] EmptyCardColors = { new("ff4d5e"), new("3d9dff"), new("ffd23f") };
+    /// <summary>The empty setlist's cards: EXPLORE's blue, STUDIO's red, and yellow for what's already on this PC.</summary>
+    private static readonly Color[] EmptyCardColors = { new("3d9dff"), new("ff4d5e"), new("ffd23f") };
 
     private sealed class EmptyCard
     {
