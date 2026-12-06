@@ -143,11 +143,13 @@ public static class PlayerApps
         yield return package;
     }
 
+    /// <summary>The last part of a path. App ids are Windows paths, so \ splits them on every OS (Path.GetFileName only does on Windows).</summary>
     private static string SafeFileName(string id)
     {
         try
         {
-            return Path.GetFileName(id);
+            var slash = id.LastIndexOfAny(new[] { '\\', '/' });
+            return Path.GetFileName(slash >= 0 ? id[(slash + 1)..] : id);
         }
         catch (ArgumentException)
         {

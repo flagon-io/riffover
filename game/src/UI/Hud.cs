@@ -1389,7 +1389,9 @@ public partial class Hud : CanvasLayer
                     ? "No favorites yet.\n\nOn ALL, pick a song and press F3 (Orange on a guitar), then FAVORITES."
                     : $"Nothing in {tabName} yet.\n\nOn ALL, pick a song and press F3 (Orange on a guitar) to add it.") + missing
                 : noSongs
-                ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, then CREATE, and choose AUTO CHART. Riffover listens once and charts it.\n\nOr grab free songs from EXPLORE, or point Settings → Songs folder at charts you already have."
+                ? Riffover.Platform.Capabilities.MusicApp
+                    ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, then CREATE, and choose AUTO CHART. Riffover listens once and charts it.\n\nOr grab free songs from EXPLORE, or point Settings → Songs folder at charts you already have."
+                    : "No songs yet.\n\nGrab free songs from EXPLORE: they play right here. Or point Settings → Songs folder at charts you already have that came with their music."
                 : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
             _setBand.Show(null);
             return;

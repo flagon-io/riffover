@@ -48,7 +48,9 @@ public partial class Main
                         $"Downloads pre-alpha build #{m.Build}, installs it and restarts Riffover. Your songs, scores and settings stay."),
                         () => _updater.Install(() => GetTree().Quit()))
                     : new MenuEntry("update", new MenuItem("UPDATE", $"BUILD #{m.Build}",
-                        "A newer pre-alpha build is out. This copy wasn't set up with the installer, so it can't update itself: get the new one at riffover.com/download."),
+                        OS.HasFeature("windows")
+                            ? "A newer pre-alpha build is out. This copy wasn't set up with the installer, so it can't update itself: get the new one at riffover.com/download."
+                            : "A newer pre-alpha build is out: get it at riffover.com/download. Your songs, scores and settings stay."),
                         () => OS.ShellOpen(Updater.DownloadPage));
             case UpdateState.Downloading:
                 return new MenuEntry("update", new MenuItem("UPDATE", $"{_updater.Progress * 100:0}%", "Downloading the new build…", Enabled: false));

@@ -23,9 +23,12 @@ public sealed record AccountTokens
 }
 
 /// <summary>
-/// Where the tokens live between runs: the operating system's protected storage, never a plain file.
-/// Windows: DPAPI (current user). macOS (Keychain) and Linux (libsecret) are planned behind the same
-/// interface; until then those builds keep the sign-in for the session only.
+/// Where the tokens live between runs.
+/// Windows: encrypted with DPAPI for the current user (<see cref="DpapiTokenStore"/>).
+/// macOS and Linux: a file only the user can read (<see cref="OwnerOnlyFileTokenStore"/>), like the SSH keys and CLI
+/// tokens beside it. The OS keychain would be better (Keychain, libsecret) and fits behind this interface, but from .NET
+/// it means native interop or shelling out (macOS's `security` takes the secret as an argument, visible to other
+/// processes), so it waits until it can be done properly.
 /// </summary>
 public interface ITokenStore
 {
@@ -40,7 +43,10 @@ public interface ITokenStore
 public static class TokenStores
 {
     /// <summary>The best store for this OS. <paramref name="path"/> is where the protected blob goes (user://account.bin).</summary>
-    public static ITokenStore Create(string path) => OperatingSystem.IsWindows() ? new DpapiTokenStore(path) : new MemoryTokenStore();
+    public static ITokenStore Create(string path) =>
+        OperatingSystem.IsWindows() ? new DpapiTokenStore(path)
+        : OperatingSystem.IsMacOS() || OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD() ? new OwnerOnlyFileTokenStore(Path.ChangeExtension(path, ".json"))
+        : new MemoryTokenStore();
 
     internal static byte[] Serialize(AccountTokens t) => JsonSerializer.SerializeToUtf8Bytes(t);
 
@@ -70,6 +76,84 @@ public sealed class MemoryTokenStore : ITokenStore
     public void Save(AccountTokens tokens) => _tokens = tokens;
 
     public void Clear() => _tokens = null;
+}
+
+/// <summary>
+/// macOS and Linux: the tokens in a file with owner-only permissions (0600), created that way so it's never readable by
+/// anyone else, even for a moment. Another user on the machine can't read it; anything running as this user can, as with
+/// every other app's saved sign-in in the home folder. The trade-off against the keychain is written up on
+/// <see cref="ITokenStore"/>. Signing out deletes it. Its contents are never logged.
+/// </summary>
+public sealed class OwnerOnlyFileTokenStore : ITokenStore
+{
+    private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+    private readonly string _path;
+
+    public OwnerOnlyFileTokenStore(string path)
+    {
+        _path = path;
+    }
+
+    public bool Persistent => true;
+
+    public string FilePath => _path;
+
+    public AccountTokens? Load()
+    {
+        try
+        {
+            if (!File.Exists(_path))
+            {
+                return null;
+            }
+
+            Tighten(_path); // a copy restored from a backup may have come back readable by others
+            return TokenStores.Deserialize(File.ReadAllBytes(_path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public void Save(AccountTokens tokens)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+        var part = _path + ".part";
+        File.Delete(part); // a new file gets the mode below; an old one would keep its own
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = OwnerOnly;
+        }
+
+        using (var stream = new FileStream(part, options))
+        {
+            stream.Write(TokenStores.Serialize(tokens));
+        }
+
+        Tighten(part);
+        File.Move(part, _path, overwrite: true);
+    }
+
+    public void Clear()
+    {
+        try
+        {
+            File.Delete(_path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void Tighten(string path)
+    {
+        if (!OperatingSystem.IsWindows() && File.GetUnixFileMode(path) != OwnerOnly)
+        {
+            File.SetUnixFileMode(path, OwnerOnly);
+        }
+    }
 }
 
 /// <summary>

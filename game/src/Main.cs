@@ -170,6 +170,7 @@ public partial class Main : Node
 
     public override void _Ready()
     {
+        InitPlatform(); // before anything asks what this OS can do
         if (ForwardDeepLink())
         {
             return; // another copy took the riffover:// link; this one is quitting

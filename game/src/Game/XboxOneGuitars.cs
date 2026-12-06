@@ -59,10 +59,12 @@ public static class XboxOneGuitarsFactory
     public static IXboxOneGuitars Create()
     {
 #if WINDOWS
-        return new WgiXboxOneGuitars();
-#else
-        return new NullXboxOneGuitars();
+        if (Riffover.Platform.Capabilities.XboxOneGuitars)
+        {
+            return new WgiXboxOneGuitars();
+        }
 #endif
+        return new NullXboxOneGuitars();
     }
 }
 

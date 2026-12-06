@@ -7,7 +7,8 @@ namespace Riffover.Bridge;
 /// <summary>
 /// Reads and controls whichever music app is playing, through the OS media controls (the same
 /// ones your keyboard's media keys and the volume flyout use). No app-specific APIs or logins.
-/// Windows: SMTC (GlobalSystemMediaTransportControls). macOS/Linux: not yet implemented.
+/// Windows: SMTC (GlobalSystemMediaTransportControls). macOS/Linux: not yet implemented (Platform/Capabilities.cs
+/// says what each OS can do; there the game uses <see cref="NullMediaBridge"/> and plays only songs with their own audio).
 /// </summary>
 public interface IMediaBridge : IDisposable
 {
@@ -60,10 +61,12 @@ public static class MediaBridgeFactory
     public static IMediaBridge Create()
     {
 #if WINDOWS
-        return new WindowsMediaBridge();
-#else
-        return new NullMediaBridge();
+        if (Riffover.Platform.Capabilities.MusicApp)
+        {
+            return new WindowsMediaBridge();
+        }
 #endif
+        return new NullMediaBridge();
     }
 }
 
@@ -72,7 +75,7 @@ public sealed class NullMediaBridge : IMediaBridge
 {
     public string Name => "none (unsupported OS)";
     public bool IsAvailable => false;
-    public string? LastError => "Media bridge is Windows-only for now.";
+    public string? LastError => $"Following your music app is coming to {Riffover.Platform.Capabilities.OsName}.";
     public MediaSnapshot Current => MediaSnapshot.None;
     public IReadOnlyList<string> SessionAppIds => Array.Empty<string>();
     public string? PinnedAppId { get; set; }

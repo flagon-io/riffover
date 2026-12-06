@@ -32,10 +32,12 @@ public static class GuitarExtrasFactory
     public static IGuitarExtras Create(Func<ushort, ushort, bool> isGuitar)
     {
 #if WINDOWS
-        return new GameInputGuitarExtras(isGuitar);
-#else
-        return new NullGuitarExtras();
+        if (Riffover.Platform.Capabilities.GuitarExtras)
+        {
+            return new GameInputGuitarExtras(isGuitar);
+        }
 #endif
+        return new NullGuitarExtras();
     }
 }
 

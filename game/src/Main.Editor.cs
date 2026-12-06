@@ -53,11 +53,17 @@ public partial class Main
             return new MenuEntry(id, new MenuItem(label, Hint: "Adding it to your setlist…", Enabled: false));
         }
 
-        if (SongHasOwnAudio(song) || (snap.HasTrack && snap.TimelineOk && snap.CanSeek && KeyOf(snap) == song.TrackKey))
+        if (SongHasOwnAudio(song) || (HasMusicApp && snap.HasTrack && snap.TimelineOk && snap.CanSeek && KeyOf(snap) == song.TrackKey))
         {
             return new MenuEntry(id, new MenuItem(label,
                 Hint: $"Open the version PLAY uses in the chart editor, on the highway: step through “{Short(song.Title)}” at the snap, toggle gems with your frets, play it from any spot and TEST FROM HERE. Saving makes a new version; the one you have stays."),
                 () => OpenEditor(song, snap));
+        }
+
+        if (!HasMusicApp)
+        {
+            return SoonEntry(id, label,
+                $"“{Short(song.Title)}” has no audio of its own, so the editor would play it through your music app: that's coming to {Riffover.Platform.Capabilities.OsName}. Songs with their own audio open straight away.");
         }
 
         if (snap.HasTrack && KeyOf(snap) == song.TrackKey && !snap.CanSeek)

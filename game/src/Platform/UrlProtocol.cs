@@ -1,4 +1,7 @@
 using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
 using Microsoft.Win32;
 
 namespace Riffover.Platform;
@@ -11,6 +14,14 @@ namespace Riffover.Platform;
 /// The installer writes the same keys (tools/installer/riffover.iss). The game checks them at startup
 /// too, so a portable copy or a moved install still opens links; it only writes when they're missing
 /// or point at another exe. Per-user keys need no admin rights.
+///
+/// Linux: the same idea with a desktop entry, ~/.local/share/applications/riffover-links.desktop (hidden from app menus)
+/// that handles x-scheme-handler/riffover by starting this binary with the link, made the default with xdg-mime. The
+/// game writes it at startup when it's missing or points elsewhere, since the Linux download has no installer.
+///
+/// macOS: not registered yet. It needs CFBundleURLTypes in the app's Info.plist and the game to take the link from the
+/// "open URL" Apple event, which Godot doesn't hand to the game as an argument; until then links on the website don't
+/// open the game there (docs/getting-started.md says so).
 /// </summary>
 public static class UrlProtocol
 {
@@ -29,9 +40,14 @@ public static class UrlProtocol
     /// </summary>
     public static string EnsureRegistered(string exePath)
     {
+        if (OperatingSystem.IsLinux() || OperatingSystem.IsFreeBSD())
+        {
+            return EnsureDesktopEntry(exePath);
+        }
+
         if (!OperatingSystem.IsWindows())
         {
-            return "not on Windows";
+            return "not registered on this OS yet";
         }
 
         try
@@ -66,6 +82,123 @@ public static class UrlProtocol
         catch (Exception ex)
         {
             return $"couldn't register: {ex.Message}";
+        }
+    }
+
+    // --- Linux ----------------------------------------------------------------------------------------------
+
+    public const string DesktopFileName = "riffover-links.desktop";
+    public const string SchemeMime = "x-scheme-handler/" + DeepLink.Scheme;
+
+    /// <summary>
+    /// The desktop entry that opens riffover:// links with <paramref name="exePath"/>. The path is quoted and escaped as
+    /// the Desktop Entry spec asks (string escapes, then the Exec quoting rules), so spaces, quotes or $ in it are safe.
+    /// </summary>
+    public static string DesktopEntryFor(string exePath) =>
+        "[Desktop Entry]\n"
+        + "Type=Application\n"
+        + "Name=Riffover\n"
+        + "Comment=Opens riffover:// links in Riffover\n"
+        + $"Exec={QuoteExec(exePath)} %u\n"
+        + "Terminal=false\n"
+        + "NoDisplay=true\n"
+        + $"MimeType={SchemeMime};\n";
+
+    /// <summary>
+    /// One Exec argument: in double quotes, with " ` $ and \ escaped by a backslash and % doubled (the Exec rules), and
+    /// then every backslash doubled again (the rules for any string value). So one \ in the path is four in the file.
+    /// </summary>
+    public static string QuoteExec(string arg)
+    {
+        var sb = new StringBuilder("\"");
+        foreach (var c in arg)
+        {
+            switch (c)
+            {
+                case '"' or '`' or '$':
+                    sb.Append(@"\\").Append(c);
+                    break;
+                case '\\':
+                    sb.Append(@"\\\\");
+                    break;
+                case '%':
+                    sb.Append("%%");
+                    break;
+                case '\n' or '\r':
+                    break; // never in a real path; never let it break the file's lines
+                default:
+                    sb.Append(c);
+                    break;
+            }
+        }
+
+        return sb.Append('"').ToString();
+    }
+
+    /// <summary>~/.local/share/applications (or $XDG_DATA_HOME/applications).</summary>
+    public static string DesktopDir()
+    {
+        var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        if (string.IsNullOrEmpty(data) || !Path.IsPathRooted(data))
+        {
+            data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
+        }
+
+        return Path.Combine(data, "applications");
+    }
+
+    private static string EnsureDesktopEntry(string exePath)
+    {
+        try
+        {
+            var dir = DesktopDir();
+            var file = Path.Combine(dir, DesktopFileName);
+            var entry = DesktopEntryFor(exePath);
+            if (File.Exists(file) && File.ReadAllText(file) == entry)
+            {
+                return "already registered";
+            }
+
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(file, entry);
+            var made = Run("xdg-mime", "default", DesktopFileName, SchemeMime);
+            Run("update-desktop-database", dir); // optional: some desktops read MimeType from its cache
+            return made ? "registered" : "desktop entry written (xdg-mime not found, so it may not be the default yet)";
+        }
+        catch (Exception ex)
+        {
+            return $"couldn't register: {ex.Message}";
+        }
+    }
+
+    /// <summary>Runs a desktop tool if it's installed, for at most a few seconds. False when it isn't there or fails.</summary>
+    private static bool Run(string tool, params string[] args)
+    {
+        try
+        {
+            var info = new ProcessStartInfo(tool) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            foreach (var a in args)
+            {
+                info.ArgumentList.Add(a);
+            }
+
+            using var p = Process.Start(info);
+            if (p == null)
+            {
+                return false;
+            }
+
+            if (!p.WaitForExit(3000))
+            {
+                p.Kill();
+                return false;
+            }
+
+            return p.ExitCode == 0;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 }

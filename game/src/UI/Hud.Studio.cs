@@ -51,6 +51,9 @@ public partial class Hud
 
     private const string StudioEyebrow = "CHARTS FOR SONGS RIFFOVER DOESN'T KNOW";
 
+    /// <summary>STUDIO's eyebrow where the music app can't be followed yet: what it does there.</summary>
+    private const string StudioEyebrowOwnAudio = "RECORD, EDIT AND PUBLISH YOUR OWN CHARTS";
+
     private void ApplyStudio()
     {
         var m = _m;
@@ -58,7 +61,7 @@ public partial class Hud
         var page = m.StudioPage;
         _studioTitle.Text = page.Length > 0 ? page : "STUDIO";
         _studioEyebrow.Text = m.StudioEyebrow.Length > 0 ? m.StudioEyebrow : m.StudioCard != null ? "STUDIO  ·  YOUR CHARTS" : m.StudioMade ? "STUDIO  ·  CREATE  ·  READY"
-            : m.StudioLearn ? "STUDIO" : StudioEyebrow;
+            : m.StudioLearn ? "STUDIO" : Riffover.Platform.Capabilities.MusicApp ? StudioEyebrow : StudioEyebrowOwnAudio;
         var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
         if (m.StudioCard is { } card)
         {
@@ -68,6 +71,15 @@ public partial class Hud
             _npArtist.Text = card.Sub;
             SetStatus(_npDot, _npStatus, card.Status, card.Good ? Brand.Green.Lightened(0.3f) : Brand.AmberHot);
             _npHint.Text = selected?.Hint.Length > 0 ? selected.Hint : card.Hint;
+        }
+        else if (selected != null && Riffover.Platform.Capabilities.IsSoonBadge(selected.Badge))
+        {
+            // Needs the music app, which this OS can't follow yet (macOS, Linux): the card says so.
+            _npEyebrow.Text = selected.Badge;
+            _npTitle.Text = selected.Label;
+            _npArtist.Text = "Needs your music app";
+            SetStatus(_npDot, _npStatus, "IN THE WORKS", Brand.Hot);
+            _npHint.Text = selected.Hint;
         }
         else if (selected?.Badge == MenuItem.ComingSoon)
         {
@@ -95,6 +107,17 @@ public partial class Hud
             {
                 _npHint.Text = selected.Hint;
             }
+        }
+        else if (!Riffover.Platform.Capabilities.MusicApp)
+        {
+            // STUDIO's own menu where CREATE is coming soon: what works here, and the selected row's hint.
+            var os = Riffover.Platform.Capabilities.OsName;
+            _npEyebrow.Text = "STUDIO";
+            _npTitle.Text = "YOUR CHARTS";
+            _npArtist.Text = "Record and edit songs with their own audio";
+            SetStatus(_npDot, _npStatus, $"WORKS ON {os.ToUpperInvariant()}", Brand.Green.Lightened(0.3f));
+            _npHint.Text = selected?.Hint.Length > 0 ? selected.Hint
+                : $"RECORD over a song with its own audio, EDIT its chart, keep versions and PUBLISH them. Charting songs from your music app is coming to {os}.";
         }
         else
         {

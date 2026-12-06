@@ -5,6 +5,7 @@ using Godot;
 using Riffover.Bridge;
 using Riffover.Charts;
 using Riffover.Game;
+using Riffover.Platform;
 using Riffover.UI;
 
 namespace Riffover;
@@ -92,7 +93,12 @@ public partial class Main
                 "each with a hand-made chart. They play right here, no music app needed: download one and it's on your setlist.",
                 Badge: "EXPLORE"),
                 EnterExplore),
-            new("chart", new MenuItem("CHART ANY SONG", "OPEN CREATE",
+            !HasMusicApp
+                ? new("chart", new MenuItem("RECORD A CHART", "OPEN STUDIO",
+                    $"Get a free song from EXPLORE, then RECORD or EDIT its chart in STUDIO → YOUR CHARTS. Charting songs from your music app is coming to {Capabilities.OsName}.",
+                    Badge: "STUDIO"),
+                    EnterStudioMenu)
+                : new("chart", new MenuItem("CHART ANY SONG", "OPEN CREATE",
                 playing
                     ? $"“{Short(snap.Title)}” is playing in {AppLabel(snap)}. AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it."
                     : "Play any song in your music app. AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it.",
@@ -139,10 +145,15 @@ public partial class Main
                 ? "No songs yet. Grab free songs from EXPLORE, or chart one in STUDIO."
                 : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
         list.Add(new MenuEntry("explore", new MenuItem("EXPLORE", "",
-            "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."),
+            HasMusicApp
+                ? "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."
+                : $"Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; playing charts along with your music app is coming to {Capabilities.OsName}."),
             EnterExplore));
         list.Add(new MenuEntry("studio", new MenuItem("STUDIO", "",
-            "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."), EnterStudioMenu));
+            HasMusicApp
+                ? "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."
+                : $"Make your own charts: RECORD over a song with its own audio, EDIT it, keep versions and publish them. Charting songs from your music app is coming to {Capabilities.OsName}."),
+            EnterStudioMenu));
 
         if (UpdateEntry() is { } update)
         {
@@ -158,7 +169,7 @@ public partial class Main
                 SignInFromMenu));
         }
 
-        list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", "Timing, audio offset, music app, guitar, sound."), EnterSettings));
+        list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", HasMusicApp ? "Timing, audio offset, music app, guitar, sound." : "Timing, audio offset, guitar, drums, sound."), EnterSettings));
         list.Add(new MenuEntry("quit", new MenuItem("QUIT", "", "See you at the next show."), () => GetTree().Quit()));
         return list;
     }
@@ -209,10 +220,24 @@ public partial class Main
         // CREATE opens its page: what's playing, and AUTO CHART when you're ready. Nothing is listened to from here.
         var list = new List<MenuEntry>
         {
-            new("new", new MenuItem("CREATE", Hint: LearnOverview), OpenLearnPage),
+            HasMusicApp
+                ? new("new", new MenuItem("CREATE", Hint: LearnOverview), OpenLearnPage)
+                : SoonEntry("new", "CREATE", $"CREATE charts what your music app plays. {Capabilities.MusicAppSoon}"),
             new("charts", new MenuItem("YOUR CHARTS", Hint: "Every song you've charted, with every version of its chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."),
                 OpenChartsList),
         };
+
+        if (!HasMusicApp)
+        {
+            // CREATE records over what the music app plays; here RECORD starts from a song with its own audio.
+            list.Add(new MenuEntry("record", new MenuItem("RECORD A CHART",
+                Hint: "Riff over a song with its own audio (a free song from EXPLORE, say) and Riffover writes down everything you play: your own chart. Pick the song in YOUR CHARTS, then RECORD OVER IT."),
+                () =>
+                {
+                    OpenChartsList();
+                    Toast("Pick a song to record over", "Then choose RECORD OVER IT on its page.");
+                }));
+        }
 
         list.Add(new MenuEntry("edit", new MenuItem("EDIT A CHART",
             Hint: "Fix any chart you've made on the highway: step through the song, toggle gems with your frets, play it from any spot and TEST FROM HERE. Pick the song in YOUR CHARTS, then EDIT."),
@@ -245,7 +270,14 @@ public partial class Main
     private List<MenuEntry> MadeMenu(string key, string title, MediaSnapshot snap)
     {
         var list = new List<MenuEntry>();
-        if (_library.FirstOrDefault(s => s.TrackKey == key) is { } song)
+        if (_library.FirstOrDefault(s => s.TrackKey == key) is { } own && !HasMusicApp)
+        {
+            list.Add(CanPlayHere(own)
+                ? new MenuEntry("play", new MenuItem("PLAY IT", Hint: $"Pick your part and difficulty, and play “{Short(title)}” right here, from its own audio."),
+                    () => EnterPartSelect(own, Phase.Studio))
+                : SoonEntry("play", "PLAY IT", $"“{Short(title)}” plays along with your music app, which is coming to {Capabilities.OsName}."));
+        }
+        else if (_library.FirstOrDefault(s => s.TrackKey == key) is { } song)
         {
             list.Add(new MenuEntry("play", new MenuItem("PLAY IT", Hint: $"Pick your part and difficulty, and play “{Short(title)}” along with your music app."),
                 () => EnterPartSelect(song, Phase.Studio)));
@@ -255,7 +287,11 @@ public partial class Main
             list.Add(new MenuEntry("play", new MenuItem("PLAY IT", Hint: "Adding it to your setlist…", Enabled: false)));
         }
 
-        if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == key)
+        if (!HasMusicApp)
+        {
+            list.Add(OwnAudioAutoChartEntry(SongByKey(key)));
+        }
+        else if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == key)
         {
             list.Add(RelearnEntry(snap) with { Id = "again" });
         }
@@ -278,6 +314,15 @@ public partial class Main
     private List<MenuEntry> LearnMenu(MediaSnapshot snap)
     {
         var list = new List<MenuEntry>();
+        if (!HasMusicApp)
+        {
+            // Nothing on this page works without the music app; it's only reached by a stray path.
+            list.Add(SoonEntry("autochart", "AUTO CHART"));
+            list.Add(RecordEntry(snap, null));
+            list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
+            return list;
+        }
+
         if (PinnedMissing)
         {
             list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP",
@@ -372,10 +417,14 @@ public partial class Main
                     s.VideoOffsetMs += d * 5;
                     Save();
                 }),
-            new("player", new MenuItem("MUSIC APP", PlayerLabel(),
+            !HasMusicApp
+                ? SoonEntry("player", "MUSIC APP", $"Following your music app is coming to {Capabilities.OsName}. Songs with their own audio play right here.")
+                : new("player", new MenuItem("MUSIC APP", PlayerLabel(),
                     "AUTO follows whatever Windows' media controls show. Pick an app to follow only that one (apps appear here once they've played something).", Adjustable: true),
                 () => CyclePlayer(1), CyclePlayer),
-            new("latency", new MenuItem(LatencyApp().Length > 0 ? $"START DELAY · {LatencyAppName().ToUpperInvariant()}" : "START DELAY",
+            !HasMusicApp
+                ? SoonEntry("latency", "START DELAY", $"How long your music app takes to start after the count-in. Following your music app is coming to {Capabilities.OsName}.")
+                : new("latency", new MenuItem(LatencyApp().Length > 0 ? $"START DELAY · {LatencyAppName().ToUpperInvariant()}" : "START DELAY",
                     $"{s.PlayLatencyFor(LatencyApp()):0} MS",
                     "How long your music app takes to start playing after the count-in. Raise it if the song comes in late after \"4\". Each app keeps its own value.", Adjustable: true),
                 Adjust: d =>
@@ -384,7 +433,11 @@ public partial class Main
                     s.SetPlayLatency(app, Math.Clamp(s.PlayLatencyFor(app) + d * 10, 0, 1000));
                     Save();
                 }),
-            new("songaudio", new MenuItem("SONG AUDIO", s.PreferSongAudio ? "SONG'S OWN" : "MUSIC APP",
+            !HasMusicApp
+                ? SoonEntry("songaudio", "SONG AUDIO",
+                    $"Songs that come with their audio always play it right here, and your part drops out when you miss. Playing along with your music app instead is coming to {Capabilities.OsName}.",
+                    "SONG'S OWN")
+                : new("songaudio", new MenuItem("SONG AUDIO", s.PreferSongAudio ? "SONG'S OWN" : "MUSIC APP",
                     s.PreferSongAudio
                         ? "Imported songs that come with their audio play it right here, and your part drops out when you miss. Your music app is used for everything else."
                         : "Always play along with your music app, even for imported songs that come with their own audio.", Adjustable: true),
@@ -1257,7 +1310,8 @@ public partial class Main
 
     /// <summary>The pinned app has no media session (not open, or hasn't played anything yet).</summary>
     private bool PinnedMissing =>
-        _settings.PinnedPlayerAppId is { } pinned
+        HasMusicApp // where the game can't follow a music app yet, a pinned one (from Settings) is just kept for later
+        && _settings.PinnedPlayerAppId is { } pinned
         && !_bridge.SessionAppIds.Any(id => string.Equals(id, pinned, StringComparison.OrdinalIgnoreCase));
 
     private string PinnedName => PlayerApps.DisplayName(_settings.PinnedPlayerAppId);
@@ -1464,6 +1518,12 @@ public partial class Main
             return;
         }
 
+        if (!HasMusicApp)
+        {
+            Toast($"Auto charting “{Short(song.Title)}” needs your music app", Capabilities.MusicAppSoon);
+            return;
+        }
+
         var snap = _bridge.Current;
         if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == song.TrackKey && Settled)
         {
@@ -1520,6 +1580,12 @@ public partial class Main
     /// </summary>
     private void BeginCue(SongEntry song, bool relearn = false)
     {
+        if (!HasMusicApp)
+        {
+            ToastNeedsMusicApp(song); // nothing to wait for: the game can't see a music app here
+            return;
+        }
+
         _cueSong = song;
         _cueRelearn = relearn;
         _phase = Phase.Cue;

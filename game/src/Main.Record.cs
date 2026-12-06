@@ -75,15 +75,27 @@ public partial class Main
         if (song != null)
         {
             var own = SongHasOwnAudio(song);
-            if (own || (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == song.TrackKey))
+            if (own || (HasMusicApp && snap.HasTrack && snap.TimelineOk && KeyOf(snap) == song.TrackKey))
             {
                 return new MenuEntry(id, new MenuItem(label,
                     Hint: $"Riff over “{Short(song.Title)}” and Riffover writes down everything you play: your own chart. Its chart scrolls by as a guide (turn it off between takes), every take is kept until you leave, and the one you save becomes a new version."),
                     () => StartRecording(song, snap, guide: true));
             }
 
+            if (!HasMusicApp)
+            {
+                return SoonEntry(id, label,
+                    $"“{Short(song.Title)}” has no audio of its own, so RECORD would play it through your music app: that's coming to {Riffover.Platform.Capabilities.OsName}. Songs with their own audio record right away.");
+            }
+
             return new MenuEntry(id, new MenuItem(label, "PLAY IT FIRST",
                 $"RECORD plays along with your music app: play “{Short(song.Title)}” there and this starts right here.", Enabled: false));
+        }
+
+        if (!HasMusicApp)
+        {
+            return SoonEntry(id, label,
+                $"RECORD over what your music app plays is coming to {Riffover.Platform.Capabilities.OsName}. To record over a song with its own audio, open it in YOUR CHARTS and choose RECORD OVER IT.");
         }
 
         if (!snap.HasTrack)

@@ -97,7 +97,8 @@ public partial class Main
         // Exported builds only: from the editor, the "exe" is Godot itself.
         if (OS.HasFeature("template"))
         {
-            var exe = OS.GetExecutablePath().Replace('/', '\\');
+            var exe = OS.GetExecutablePath();
+            exe = OperatingSystem.IsWindows() ? exe.Replace('/', '\\') : exe; // Linux and macOS paths keep their slashes
             GD.Print($"[link] riffover:// {UrlProtocol.EnsureRegistered(exe)} ({exe})");
         }
     }

@@ -55,10 +55,12 @@ public static class AudioRecorderFactory
     public static IAudioRecorder Create()
     {
 #if WINDOWS
-        return new WasapiLoopbackRecorder();
-#else
-        return new NullAudioRecorder();
+        if (Riffover.Platform.Capabilities.SystemAudio)
+        {
+            return new WasapiLoopbackRecorder();
+        }
 #endif
+        return new NullAudioRecorder();
     }
 }
 
@@ -66,7 +68,7 @@ public sealed class NullAudioRecorder : IAudioRecorder
 {
     public bool IsAvailable => false;
     public bool IsRecording => false;
-    public string? LastError => "Loopback capture is Windows-only for now.";
+    public string? LastError => $"Hearing your music app is coming to {Riffover.Platform.Capabilities.OsName}.";
     public string Source => "none";
     public string Listening => "";
     public double RecordedSeconds => 0;

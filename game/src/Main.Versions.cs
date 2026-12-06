@@ -301,6 +301,11 @@ public partial class Main
     /// </summary>
     private MenuEntry AutoChartAgainEntry(SongEntry song, MediaSnapshot snap)
     {
+        if (!HasMusicApp)
+        {
+            return OwnAudioAutoChartEntry(song);
+        }
+
         if (snap.HasTrack && KeyOf(snap) == song.TrackKey)
         {
             return snap.TimelineOk
@@ -311,6 +316,22 @@ public partial class Main
         return new MenuEntry("again", new MenuItem("AUTO CHART AGAIN", "PLAY IT FIRST",
             $"Riffover charts what your music app plays: play “{Short(song.Title)}” there and this starts a new version right here. The one you have is kept, with its scores.",
             Enabled: false));
+    }
+
+    /// <summary>
+    /// AUTO CHART AGAIN where the game can't hear the music app yet: a free song charts again from its own audio (as F5 does
+    /// in the setlist); anything else is coming soon.
+    /// </summary>
+    private MenuEntry OwnAudioAutoChartEntry(SongEntry? song)
+    {
+        if (song != null && CatalogSongFor(song.TrackKey) is { } downloaded)
+        {
+            return new MenuEntry("again", new MenuItem("AUTO CHART AGAIN",
+                Hint: $"Chart “{Short(song.Title)}” once more from its own audio, with Riffover's charter. The new chart is another version; the one you have is kept, with its scores."),
+                () => GenerateLocalChart(downloaded));
+        }
+
+        return SoonEntry("again", "AUTO CHART AGAIN");
     }
 
     /// <summary>One version: use it, delete it.</summary>

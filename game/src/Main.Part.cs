@@ -48,6 +48,12 @@ public partial class Main
     /// <summary>Ask every seat for their part in a song, then start it. Player 1 backing out returns to <paramref name="from"/>.</summary>
     private void EnterPartSelect(SongEntry song, Phase from)
     {
+        if (!CanPlayHere(song))
+        {
+            ToastNeedsMusicApp(song);
+            return;
+        }
+
         _partSong = song;
         _partReturn = from;
         _partChoices = Instruments.OfferedFor(song);

@@ -175,7 +175,8 @@ public partial class Main
     /// </summary>
     private List<StemSource>? ImportedStemsFor(SongEntry song)
     {
-        if (!_settings.PreferSongAudio || !song.Imported || song.Provenance?.ImportedFrom is not { } source)
+        // Where the music app can't be followed yet, a song's own audio is the only way to hear it.
+        if (!(_settings.PreferSongAudio || !HasMusicApp) || !song.Imported || song.Provenance?.ImportedFrom is not { } source)
         {
             return null;
         }
