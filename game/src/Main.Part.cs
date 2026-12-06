@@ -223,7 +223,7 @@ public partial class Main
         m.PartRows = PartDifficulties().Select(d =>
         {
             var b = song == null ? null : _scores.Get(song.TrackKey, instrument, d);
-            return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%", (int)d);
+            return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "" : $"{b.Score:N0} · {b.AccuracyPct}%", (int)d); // no line at all until there's a best
         }).ToList();
     }
 }

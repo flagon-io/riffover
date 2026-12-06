@@ -317,7 +317,7 @@ public partial class Hud
             notes.Text = r.Notes > 0 ? $"{r.Notes} NOTES" : "";
             notes.AddThemeColorOverride("font_color", on ? new Color(ink, 0.65f) : Brand.Faint);
             best.Text = r.Best;
-            best.AddThemeColorOverride("font_color", on ? ink : r.Best.Length > 0 && r.Best != "—" ? Colors.White : Brand.Faint);
+            best.AddThemeColorOverride("font_color", on ? ink : r.Best.Length > 0 ? Colors.White : Brand.Faint);
             meter.QueueRedraw();
         }
 

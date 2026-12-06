@@ -436,6 +436,8 @@ public partial class Hud : CanvasLayer
     private readonly List<(Label Notes, Label Best, Drawn Meter)> _dRows = new();
     private float _setOffset;
     private int _setLastTop = -1;
+    private double _setMovedAt = double.NegativeInfinity;
+    private float _setDim;
 
     // Settings
     private Control _settings = null!;
@@ -1203,10 +1205,21 @@ public partial class Hud : CanvasLayer
         }
 
         // Scrolling eases: when the window moves, the rows start where they were and glide in.
+        // Held down (a step every 75 ms), a full-row glide per step never settles and the list zips: fast steps only
+        // nudge the rows a little and dim them, and they brighten back once the list stops.
         if (_setLastTop >= 0 && m.SetlistTop != _setLastTop)
         {
-            _setOffset += (m.SetlistTop - _setLastTop) * SetRowHeight;
-            _setOffset = Math.Clamp(_setOffset, -SetRowHeight * 2, SetRowHeight * 2);
+            var fast = _clock - _setMovedAt < 0.2;
+            var step = Math.Sign(m.SetlistTop - _setLastTop);
+            _setOffset = fast
+                ? Math.Clamp(_setOffset + step * 14f, -20f, 20f)
+                : Math.Clamp(_setOffset + (m.SetlistTop - _setLastTop) * SetRowHeight, -SetRowHeight * 2, SetRowHeight * 2);
+            if (fast)
+            {
+                _setDim = 1;
+            }
+
+            _setMovedAt = _clock;
         }
 
         _setLastTop = m.SetlistTop;
@@ -1216,7 +1229,13 @@ public partial class Hud : CanvasLayer
             _setOffset = 0;
         }
 
+        if (_clock - _setMovedAt > 0.12)
+        {
+            _setDim *= MathF.Exp(-(float)delta * 14f);
+        }
+
         _setRowsHost.Position = new Vector2(0, _setOffset);
+        _setRowsHost.Modulate = new Color(1, 1, 1, 1 - 0.4f * _setDim);
         var ink = new Color(0.04f, 0.03f, 0.06f);
         for (var i = 0; i < _rowPool.Count; i++)
         {
