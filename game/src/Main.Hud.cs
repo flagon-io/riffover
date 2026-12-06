@@ -476,7 +476,9 @@ public partial class Main
                 s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null, downloaded == null && ImportedStemsFor(s) != null)
             {
                 Stats = new[] { ($"{s.Bpm:0}", "BPM"), (length, "LENGTH"), third },
-                Note = downloaded != null ? "" : s.OldChart && AutoCharted(s) ? "OLD CHART: AUTO CHART IT AGAIN" : "",
+                Note = UpdateAvailableFor(s) is { } step
+                    ? $"UPDATE AVAILABLE{(step.Length > 0 ? $" · {step}" : "")}: EXPLORE → ON THIS PC"
+                    : downloaded != null ? "" : s.OldChart && AutoCharted(s) ? "OLD CHART: AUTO CHART IT AGAIN" : "",
             };
         }
         else

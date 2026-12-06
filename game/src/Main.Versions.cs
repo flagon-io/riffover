@@ -230,7 +230,11 @@ public partial class Main
                 () => OpenVersion(number)));
         }
 
-        list.Add(AutoChartAgainEntry(song, snap));
+        if (AutoCharted(song))
+        {
+            list.Add(AutoChartAgainEntry(song, snap)); // a hand-made chart isn't pushed toward a machine-made one
+        }
+
         list.Add(RecordEntry(snap, song, "record", "RECORD OVER IT"));
         list.Add(EditEntry(song, snap, "edit", "EDIT"));
         list.Add(PublishEntry(key));
