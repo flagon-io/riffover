@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import DownloadPicker from "@/components/sections/DownloadPicker";
-import { downloadIcons, downloadSystems } from "@/components/sections/Get";
+import Link from "next/link";
+import { DownloadNow } from "@/components/sections/Download";
 import { pageMetadata } from "@/lib/meta";
 import { paidCheckout } from "@/lib/server/payments";
 import { formatDollars } from "@/lib/support";
@@ -30,9 +30,14 @@ export default function Thanks({ searchParams }: { searchParams: Search }) {
       </div>
       <div className="mt-12">
         <Suspense>
-          <Downloads />
+          <DownloadNow paid />
         </Suspense>
       </div>
+      <p className="mt-6 text-center text-sm text-white/60">
+        <Link href="/download#install" className="underline underline-offset-4 hover:text-white">
+          How to install
+        </Link>
+      </p>
     </section>
   );
 }
@@ -52,9 +57,4 @@ function Heading({ dollars }: { dollars: number | null }) {
       </h1>
     </>
   );
-}
-
-async function Downloads() {
-  const systems = await downloadSystems();
-  return <DownloadPicker systems={systems} icons={downloadIcons} headingLevel="h2" />;
 }

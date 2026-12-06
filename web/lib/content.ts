@@ -306,7 +306,7 @@ export const costAnswerFree =
 export const faqs: Faq[] = [
   {
     q: costQuestion,
-    a: "Whatever you want to pay. The download page suggests $10, and you can slide it all the way to $0: Riffover is open source, so it's the same game at any price, and paying supports its development. Paying unlocks nothing extra, and the code and every build on GitHub stay free.",
+    a: "Whatever you want, including nothing. The download is free, and under it the download page lets you pay what you want ($10 suggested) if you'd like to support development: Riffover is open source, so it's the same game at any price. Paying unlocks nothing extra, and the code and every build on GitHub stay free.",
   },
   {
     q: "Is it finished?",

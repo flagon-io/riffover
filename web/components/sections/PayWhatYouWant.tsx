@@ -5,43 +5,41 @@ import { formatDollars, support } from "@/lib/support";
 
 /** Why the checkout route sent you back (?pay=…), in words. */
 const NOTICES: Record<string, string> = {
-  unavailable: "Paying isn't switched on yet. The download is free in the meantime.",
-  error: "Checkout couldn't start just now. Try again in a minute, or download free.",
-  busy: "That's a lot of tries. Give it a few minutes, or download free.",
-  amount: `Pick a whole-dollar amount from $${support.minPaid} to $${support.max}, or $0 to download free.`,
+  unavailable: "Paying isn't switched on yet. The download above is free either way.",
+  error: "Checkout couldn't start just now. Try again in a minute. The download above is free either way.",
+  busy: "That's a lot of tries. Give it a few minutes. The download above is free either way.",
+  amount: `Pick a whole-dollar amount from $${support.minPaid} to $${support.max}.`,
 };
 
 const noop = () => () => {};
 const readNotice = () => NOTICES[new URLSearchParams(window.location.search).get("pay") ?? ""] ?? null;
 
 /**
- * The price picker: a slider from $0 up, one-tap amounts and a number field for anything else. The
- * suggestion is where it starts; $0 is a real choice, not a hidden one.
+ * The amount picker for supporting Riffover: a slider, one-tap amounts and a number field for anything
+ * else, starting on the suggestion. Free is the download button itself, so this only picks paid amounts.
  */
 export default function PayWhatYouWant({ amount, onChange }: { amount: number; onChange: (dollars: number) => void }) {
   const id = useId();
   const notice = useSyncExternalStore(noop, readNotice, () => null);
-  const clamp = (n: number) => (Number.isFinite(n) ? Math.min(support.max, Math.max(0, Math.round(n))) : 0);
+  const clamp = (n: number) => (Number.isFinite(n) ? Math.min(support.max, Math.max(support.minPaid, Math.round(n))) : support.minPaid);
+  const picks = support.picks.filter((p) => p >= support.minPaid);
 
   return (
-    <fieldset className="mx-auto mt-7 max-w-md text-left">
-      <legend className="eyebrow block w-full text-center text-[11px] text-white/60">Pay what you want</legend>
-      <p className="mt-2 text-center text-sm leading-relaxed text-white/60">
-        Riffover is open source, so it&apos;s the same game at any price. Paying supports its development, and $0 is fine too.
-      </p>
+    <fieldset className="text-left">
+      <legend className="eyebrow block w-full text-[11px] text-white/60">Pick an amount</legend>
 
-      <div className="mt-5 flex items-center gap-4">
+      <div className="mt-4 flex items-center gap-4">
         <label htmlFor={`${id}-slider`} className="sr-only">
           Price in US dollars
         </label>
         <input
           id={`${id}-slider`}
           type="range"
-          min={0}
+          min={support.minPaid}
           max={support.sliderMax}
           step={1}
           value={Math.min(amount, support.sliderMax)}
-          aria-valuetext={amount === 0 ? "Free" : `${formatDollars(amount)}`}
+          aria-valuetext={formatDollars(amount)}
           onChange={(e) => onChange(clamp(e.target.valueAsNumber))}
           className="h-2 w-full cursor-pointer accent-amber"
         />
@@ -56,7 +54,7 @@ export default function PayWhatYouWant({ amount, onChange }: { amount: number; o
             id={`${id}-custom`}
             type="number"
             inputMode="numeric"
-            min={0}
+            min={support.minPaid}
             max={support.max}
             step={1}
             value={amount}
@@ -66,8 +64,8 @@ export default function PayWhatYouWant({ amount, onChange }: { amount: number; o
         </span>
       </div>
 
-      <div className="mt-3 flex justify-center gap-2" role="group" aria-label="Quick amounts">
-        {support.picks.map((p) => (
+      <div className="mt-3 flex gap-2" role="group" aria-label="Quick amounts">
+        {picks.map((p) => (
           <button
             key={p}
             type="button"
@@ -75,17 +73,17 @@ export default function PayWhatYouWant({ amount, onChange }: { amount: number; o
             onClick={() => onChange(p)}
             className={`btn btn-sm min-w-16 ${amount === p ? "btn-primary" : "btn-secondary"}`}
           >
-            {p === 0 ? "Free" : formatDollars(p)}
+            {formatDollars(p)}
             {p === support.suggested && <span className="sr-only"> (suggested)</span>}
           </button>
         ))}
       </div>
-      <p className="mt-2 text-center text-xs text-white/60">
+      <p className="mt-2 text-xs text-white/60">
         {formatDollars(support.suggested)} suggested. Prices in US dollars.
       </p>
 
       {notice && (
-        <p role="status" className="cut-sm mt-4 border border-amber/40 bg-amber/10 px-3 py-2 text-center text-sm text-white">
+        <p role="status" className="cut-sm mt-4 border border-amber/40 bg-amber/10 px-3 py-2 text-sm text-white">
           {notice}
         </p>
       )}

@@ -30,6 +30,10 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // Pricing lives on the download page (pay what you want, under the free download). Both spellings go
+      // straight there, ahead of the trailing-slash rule below (the first rule that matches wins).
+      { source: "/pricing", missing: apiHost, destination: "/download", permanent: true },
+      { source: "/pricing/", missing: apiHost, destination: "/download", permanent: true },
       { source: "/:path+/", missing: apiHost, destination: "/:path+", permanent: true },
       // The marketplace is Explore now; old links (and older game builds' entry lookups) follow.
       { source: "/marketplace", missing: apiHost, destination: "/explore", permanent: true },

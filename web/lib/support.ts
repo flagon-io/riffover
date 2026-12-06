@@ -1,6 +1,7 @@
 /**
- * Pay what you want: the download page suggests a price and lets you slide it to $0. Riffover is open
- * source (MIT), so it's the same game at any price; paying supports development and unlocks nothing.
+ * Pay what you want: the download itself is free, and the download page offers paying any amount under it,
+ * starting on a suggestion. Riffover is open source (MIT), so it's the same game at any price; paying supports
+ * development and unlocks nothing.
  * Shared by the download page (client) and the checkout route (server).
  */
 export const support = {
