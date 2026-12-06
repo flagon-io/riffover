@@ -125,13 +125,13 @@ public partial class Main
             // Hand-made charts often have lower difficulties written by hand: keep them unless asked.
             KeepLower = song.Provenance is { Origin: ChartOrigin.Authored } && song.Provenance.Generator == null,
         };
-        Player1.Part = new Part(instrument, Difficulty.Expert);
+        P1.Part = new Part(instrument, Difficulty.Expert);
         _chart = chart;
         _songKey = song.TrackKey;
         _songSnap = snap with { Title = song.Title, Artist = song.Artist };
         _playingVersion = null;
-        _judge.Load(Array.Empty<Note>(), 0);
-        _zones.Clear();
+        P1.Judge.Load(Array.Empty<Note>(), 0);
+        P1.Zones.Clear();
         _barLines = chart.Beats.ToList();
         _results = null;
         _edit.Edit.MoveTo(Math.Max(0, chart.NotesFor(instrument, Difficulty.Expert).FirstOrDefault()?.T ?? 0));
@@ -406,7 +406,7 @@ public partial class Main
             }
 
             var atCursor = !edit.Playing && Math.Abs(n.T - edit.Edit.Cursor) <= 0.012;
-            _gemViews.Add(new GemView(n.T, n.Lane, n.Len, Missed: false, Sustaining: false, Hopo: n.Hopo, Surge: atCursor,
+            P1.Gems.Add(new GemView(n.T, n.Lane, n.Len, Missed: false, Sustaining: false, Hopo: n.Hopo, Surge: atCursor,
                 Open: n.Open && !drums, Tap: n.Tap, Cymbal: drums && n.Cymbal, Accent: drums && n.Accent, Ghost: drums && n.Ghost));
         }
     }
@@ -568,7 +568,7 @@ public partial class Main
             return;
         }
 
-        Player1.Part = edit.PartBefore;
+        P1.Part = edit.PartBefore;
         _edit = null;
         _chart = null;
         _barLines = null;
@@ -609,10 +609,10 @@ public partial class Main
         var from = Math.Max(0, edit.Chart.TimeAt(edit.Chart.BeatAt(edit.Edit.Cursor) - 4));
         edit.Testing = true;
         _chart = test;
-        Player1.Part = new Part(edit.Instrument, Difficulty.Expert);
+        P1.Part = new Part(edit.Instrument, Difficulty.Expert);
         _barLines = null;
         LoadJudge(from);
-        _health.Reset(Difficulty.Expert);
+        P1.Health.Reset(Difficulty.Expert);
         _failPending = false;
         _clock.Set(from + OffsetSec, Now, running: false);
         GD.Print($"[editor] test from {from:0.00}s");
@@ -624,11 +624,11 @@ public partial class Main
     {
         var edit = _edit!;
         _ = _bridge.PauseAsync();
-        var hits = _judge.Hits;
-        var playable = _judge.Notes.Count(n => n.Hit || n.Missed);
+        var hits = P1.Judge.Hits;
+        var playable = P1.Judge.Notes.Count(n => n.Hit || n.Missed);
         _crowd.StopMurmur(0.2f);
-        _judge.Load(Array.Empty<Note>(), 0);
-        _zones.Clear();
+        P1.Judge.Load(Array.Empty<Note>(), 0);
+        P1.Zones.Clear();
         _chart = edit.Chart;
         _barLines = edit.Chart.Beats.ToList();
         edit.Testing = false;

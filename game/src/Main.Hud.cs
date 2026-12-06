@@ -12,10 +12,6 @@ namespace Riffover;
 /// <summary>Feeds the 3D stage and builds the HUD model each frame.</summary>
 public partial class Main
 {
-    private readonly List<GemView> _gemViews = new();
-    private readonly List<StageZone> _zones = new(); // the part's marked stretches, from LoadJudge
-    private readonly List<StageZone> _zoneViews = new();
-    private bool _inSolo, _inEnding;
     private readonly HudModel _model = new();
 
     /// <summary>
@@ -29,80 +25,14 @@ public partial class Main
         _stage.Demo = !live;
         _stage.PlayView = live;
         _stage.Drums = OnDrums;
-        _controls.DrumMode = live && KeyboardOnDrums; // keys become kick and pads (for whichever player has the keyboard)
-        _stage.TwoUp = live && TwoPlaying;
+        _controls.DrumMode = live && KeyboardOnDrums; // keys become kick and pads (for whichever seat has the keyboard)
         if (!live)
         {
+            _stage.Highways = 1;
             return;
         }
 
-        var t = RenderTimeAt(now);
-        _gemViews.Clear();
-        foreach (var n in _judge.Notes)
-        {
-            if (n.Skipped || n.End < t - 1.0 || n.T > t + 4.0)
-            {
-                continue;
-            }
-
-            if (n.Hit && !n.SustainActive)
-            {
-                continue; // hit gems vanish; sustains keep their tail burning
-            }
-
-            var sustaining = n.Hit && n.SustainActive;
-            _gemViews.Add(new GemView(n.T, n.Lane, n.Note.Len, n.Missed || _seat1.Out, sustaining, n.Hopo,
-                Surge: n.SurgePhrase >= 0 && !n.SurgeLost, Wobble: sustaining && _judge.Whammy, Open: n.Open && !OnDrums, Tap: n.Tap,
-                Cymbal: OnDrums && n.Note.Cymbal, Accent: OnDrums && n.Note.Accent, Ghost: OnDrums && n.Note.Ghost,
-                Activation: n.Activation && _judge.SurgeReady && !n.Resolved));
-        }
-
-        if (_rec != null)
-        {
-            RecordStageViews(t);
-        }
-
-        if (_edit is { Testing: false })
-        {
-            EditorStageViews(t);
-        }
-
-        // Marked stretches ahead: lanes, solos, the ending, and fills while Surge is ready.
-        _zoneViews.Clear();
-        foreach (var z in _zones)
-        {
-            if (z.T + z.Len >= t - 1.0 && z.T <= t + 4.0 && (z.Kind != ZoneKind.Fill || _judge.SurgeReady))
-            {
-                _zoneViews.Add(z);
-            }
-        }
-
-        _stage.SetZones(_zoneViews);
-
-        // Call out a solo and the big rock ending as they start.
-        var inSolo = _judge.ActiveSolo != null;
-        if (inSolo && !_inSolo && _phase == Phase.Playing)
-        {
-            Banner("SOLO!");
-        }
-
-        _inSolo = inSolo;
-        var inEnding = _judge.InEnding(t);
-        if (inEnding && !_inEnding && _phase == Phase.Playing)
-        {
-            Banner("BIG ROCK ENDING! PLAY ANYTHING");
-        }
-
-        _inEnding = inEnding;
-
-        var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
-        var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;
-        // The crowd and band follow the player: the crowd meter most, then the streak, multiplier and Surge.
-        // With two players, the crowd follows the better of them.
-        _stage.CrowdPerf = TwoPlaying ? Math.Max(CrowdPerfOf(_judge, _health), CrowdPerfOf(_judge2, _health2)) : CrowdPerfOf(_judge, _health);
-        _stage.SetSong(t, beatLen, origin, _gemViews, HeldNow(0), _judge.SurgeMeter, _judge.SurgeActive, _barLines);
-        _stage.SetCrowd(_health.Value, NoFail);
-        DriveSecondHighway(t, live);
+        DriveHighways(RenderTimeAt(now));
     }
 
     private void UpdateHud(MediaSnapshot snap)
@@ -194,7 +124,6 @@ public partial class Main
         else if (_phase == Phase.Part)
         {
             BuildPart(m);
-            BuildPartTwo(m);
         }
         else if (_phase == Phase.Explore)
         {
@@ -204,7 +133,8 @@ public partial class Main
         var signingIn = _phase == Phase.Settings && _settingsPage == SettingsPage.Account && !_account.SignedIn && _signInShown != null;
         m.AccountQr = signingIn ? _signInQr : null;
         m.AccountPage = signingIn ? _signInShown!.VerificationUri.Replace("https://", "").Replace("http://", "") : "";
-        m.AccountStatus = _phase == Phase.Results ? AccountStatus : "";
+        // In a band the account seat's card carries it; an unranked run says NOT SAVED instead.
+        m.AccountStatus = _phase == Phase.Results && !_resultsMulti && _run.Ranked ? AccountStatus : "";
 
         m.CueStatus = _phase == Phase.Cue ? CueStatus(snap) : "";
         m.CueLoading = _phase == Phase.Cue && _localWait != null;
@@ -230,27 +160,31 @@ public partial class Main
         m.Recording = _rec is { Reviewing: false };
         m.RecordNotes = _rec?.Live?.Count ?? 0;
         m.RecordTake = (_rec?.Takes.Count ?? 0) + 1;
-        m.Score = _judge.Score;
-        m.Streak = _judge.Streak;
-        m.Multiplier = _judge.Multiplier;
-        m.SurgeMeter = _judge.SurgeMeter;
-        m.SurgeActive = _judge.SurgeActive;
-        m.AccuracyPct = (int)Math.Round(_judge.Accuracy * 100);
-        m.Health = _health.Value;
+        var p1 = P1.Judge;
+        m.Score = p1.Score;
+        m.Streak = p1.Streak;
+        m.Multiplier = p1.Multiplier;
+        m.SurgeMeter = p1.SurgeMeter;
+        m.SurgeActive = p1.SurgeActive;
+        m.AccuracyPct = (int)Math.Round(p1.Accuracy * 100);
+        m.Health = P1.Health.Value;
+        m.StreakMilestone = P1.StreakMilestone;
+        m.StreakSerial = P1.StreakSerial;
         m.NoFail = NoFail;
         m.SongTime = Math.Max(0, SongTimeAt(now));
         m.SongDuration = _songSnap.DurationSec;
         m.SongProgress = _songSnap.DurationSec > 0 ? m.SongTime / _songSnap.DurationSec : 0;
         m.HighwayKnown = _stage.HighwayOnScreen(out m.StrikeLeft, out m.StrikeRight, out m.HighwayFar);
         m.RailsKnown = _stage.RailCapsOnScreen(out m.RailCapLeft, out m.RailCapRight);
-        m.JudgeText = _judgeText;
-        m.JudgeSub = _judgeSub;
-        m.JudgeColor = _judgeColor;
-        m.JudgeSerial = _judgeSerial;
-        m.BannerText = _bannerText;
-        m.BannerSerial = _bannerSerial;
+        m.JudgeText = P1.JudgeText;
+        m.JudgeSub = P1.JudgeSub;
+        m.JudgeColor = P1.JudgeColor;
+        m.JudgeSerial = P1.JudgeSerial;
+        m.BannerText = P1.BannerText;
+        m.BannerSerial = P1.BannerSerial;
         m.Results = _results;
-        BuildPlayTwo(m);
+        BuildPlaySeats(m);
+        BuildResultSeats(m);
 
         m.BindPrompt = _controls.BindingPrompt;
         m.BindLane = _controls.BindingLane;
@@ -263,7 +197,7 @@ public partial class Main
             Phase.Setlist when SetlistEmpty => guitar ? "Strum, Yellow or Blue choose · Green select · Red back" : "◀ ▶ choose · Enter select · Esc back",
             Phase.Setlist when _listsOpen => guitar ? "Strum ▲▼ choose · Green select · Red or Orange close" : "↑↓ choose · Enter select · type to name a list · Esc close",
             Phase.Setlist => guitar ? "Strum ▲▼ choose · Yellow/Blue list · Green play · Orange lists · Red back · Start auto chart · Select forget" : "↑↓ choose · ◀ ▶ list · Enter play · F3 lists · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
-            Phase.Part => _partStep == 0
+            Phase.Part => P1.Step == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
             Phase.Explore when OnCatalogTab => guitar
@@ -298,9 +232,9 @@ public partial class Main
             _ => "",
         };
         m.Prompts = PromptsFor(guitar);
-        if (m.TwoPlayers && _phase is Phase.Playing or Phase.Intro)
+        if (m.Seats.Count > 1 && _phase is Phase.Playing or Phase.Intro)
         {
-            m.Help = "Two players · Start or Esc pauses · Select, tilt or Shift for Surge";
+            m.Help = $"{Counted[m.Seats.Count - 1]} players · Start or Esc pauses · Select, tilt or Shift for Surge";
         }
 
         var mode = guitar ? "guitar (strum)" : _settings.KeyboardTapMode ? "keyboard (tap)" : "keyboard (strum)";
@@ -312,7 +246,7 @@ public partial class Main
 
         m.Debug = !_showDebug ? "" :
             $"{bridge} · app: {(snap.AppId.Length > 0 ? snap.AppId : "none")}{(snap.TimelineOk ? "" : " (no timeline)")} · learn audio: {_recorder.Source}\n" +
-            $"input {mode}{(_guitars.Connected.Count > 0 ? $" ({string.Join(", ", _guitars.Connected)})" : "")} · offset {_settings.AudioOffsetMs:+0;-0;0}ms · start delay {_settings.PlayLatencyFor(PlayerApps.Key(snap.AppId)):0}ms · window ±{_judge.HitWindow * 1000:0}ms\n" +
+            $"input {mode}{(_guitars.Connected.Count > 0 ? $" ({string.Join(", ", _guitars.Connected)})" : "")} · offset {_settings.AudioOffsetMs:+0;-0;0}ms · start delay {_settings.PlayLatencyFor(PlayerApps.Key(snap.AppId)):0}ms · window ±{P1.Judge.HitWindow * 1000:0}ms\n" +
             $"pos {snap.PositionSec:0.00}/{snap.DurationSec:0.0}s · clock {SongTimeAt(now):0.00}s · drift {_clock.LastDriftSec * 1000:+0;-0;0}ms";
 
         ShotOverrides(m);
@@ -341,7 +275,7 @@ public partial class Main
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Close") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Close") },
             Phase.Setlist => SetlistPrompts(guitar),
-            Phase.Part when _partStep == 0 => guitar
+            Phase.Part when P1.Step == 0 => guitar
                 ? new[] { P("yellow/blue", "Instrument"), P("green", "Pick"), P("red", "Back") }
                 : new[] { P("◀▶", "Instrument"), P("Enter", "Pick"), P("Esc", "Back") },
             Phase.Part => guitar

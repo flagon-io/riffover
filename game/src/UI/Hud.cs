@@ -246,27 +246,21 @@ public sealed class HudModel
     public IReadOnlyList<PartRow> PartRows = Array.Empty<PartRow>();
     public int PartDifficulty;
 
-    // Two players on part select (Hud.TwoPlayer.cs).
-    /// <summary>"PLAYER 2: PRESS GREEN TO JOIN" while one player and another device could join; else "".</summary>
+    // A band on part select (Hud.Players.cs).
+    /// <summary>"PLAYER 2: PRESS GREEN TO JOIN" while a seat is open and a device without one could take it; else "".</summary>
     public string JoinHint = "";
-    public bool P2Joined;
 
-    /// <summary>Player 1 has picked and waits for player 2.</summary>
-    public bool P1Ready;
+    /// <summary>Every taken seat in a band, in seat order (empty alone). Player 1's panel shows with three or more.</summary>
+    public List<PartSeatHud> PartSeats = new();
 
-    /// <summary>Player 2's step: 0 instrument, 1 difficulty, 2 ready; their focused instrument (in <see cref="PartCards"/>) and difficulty row.</summary>
-    public int P2Step, P2Index, P2Difficulty;
-    public IReadOnlyList<PartRow> P2Rows = Array.Empty<PartRow>();
+    // A band on stage: every seat's HUD beside its highway (empty alone; player 1's numbers are also HudModel's own).
+    public List<SeatHud> Seats = new();
 
-    /// <summary>What player 2 plays on: "KEYBOARD" or "GUITAR".</summary>
-    public string P2Device = "";
+    /// <summary>A band's results: a card per seat, in seat order (empty alone).</summary>
+    public List<SeatResultHud> ResultSeats = new();
 
-    // Two players on stage: player 2's HUD, beside their highway on the right.
-    public bool TwoPlayers;
-    public string P1Label = "", P2Label = "";
-    public bool P1Out;
-    public SeatHud P2 = new();
-    public ResultsInfo? Results2;
+    /// <summary>Player 1's last streak milestone and how many there have been: the STREAK box pops on each.</summary>
+    public int StreakMilestone, StreakSerial;
 
     // Explore: free songs, and the preview of player-shared charts.
     public IReadOnlyList<string> ExploreTabs = Array.Empty<string>();
@@ -360,13 +354,15 @@ public sealed class HudModel
     public string Debug = "";
 }
 
-/// <summary>Player 2's live numbers and where their highway is on screen (player 1's are HudModel's own).</summary>
+/// <summary>One seat's live numbers in a band, and where its highway is on screen.</summary>
 public sealed class SeatHud
 {
+    public int Seat;
+    public string Label = "";
     public int Score, Streak, Multiplier = 1, AccuracyPct;
     public bool SurgeActive;
 
-    /// <summary>Dropped out: their crowd meter emptied with fail on, and the other player plays on.</summary>
+    /// <summary>Dropped out: their crowd meter emptied with fail on, and the others play on.</summary>
     public bool Out;
     public bool HighwayKnown;
     public Vector2 StrikeLeft, StrikeRight, HighwayFar;
@@ -375,7 +371,26 @@ public sealed class SeatHud
     public string JudgeText = "", JudgeSub = "", BannerText = "";
     public Color JudgeColor = Colors.White;
     public int JudgeSerial, BannerSerial;
+    public int StreakMilestone, StreakSerial;
 }
+
+/// <summary>One seat on part select: its step (0 instrument, 1 difficulty, 2 ready), focus, and what its device can play.</summary>
+public sealed class PartSeatHud
+{
+    public int Seat;
+
+    /// <summary>"KEYBOARD", "GUITAR", or a remote player's name.</summary>
+    public string Device = "";
+    public bool Remote;
+    public int Step, Index, Difficulty;
+    public IReadOnlyList<PartRow> Rows = Array.Empty<PartRow>();
+
+    /// <summary>Per part card: whether this seat's device plays it.</summary>
+    public IReadOnlyList<bool> CanPlay = Array.Empty<bool>();
+}
+
+/// <summary>A seat's card on a band's results: its label, results, and what happened to the score.</summary>
+public sealed record SeatResultHud(int Seat, string Label, ResultsInfo Results, string Saved);
 
 /// <summary>Custom-drawn control: meters, stars, spinners.</summary>
 public partial class Drawn : Control
@@ -529,6 +544,7 @@ public partial class Hud : CanvasLayer
     private Control _pause = null!;
     private MenuView _pauseList = null!;
     private Label _pauseTitle = null!, _pauseSong = null!;
+    private Control _pauseHead = null!;
 
     public override void _Ready()
     {
@@ -1655,6 +1671,7 @@ public partial class Hud : CanvasLayer
         col.AddChild(_pauseTitle);
         _pauseSong = Ellipsis(Brand.Text("", Brand.SansBold, 18, Brand.Dim), 440);
         col.AddChild(_pauseSong);
+        _pauseHead = col;
         Place(_pause, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 120));
         _pauseList = new MenuView(MenuView.Look.Big, 420, Margin);
         WireMenu(_pauseList);
@@ -1729,7 +1746,6 @@ public partial class Hud : CanvasLayer
         _intro.Visible = s == Screen.Intro;
         _play.Visible = s is Screen.Playing or Screen.Paused;
         _scoreHud.Visible = s is Screen.Playing or Screen.Paused or Screen.Intro;
-        _scoreHud2.Visible = _scoreHud.Visible && model.TwoPlayers;
         _pause.Visible = s == Screen.Paused;
         _results.Visible = s == Screen.Results;
         _bind.Visible = s == Screen.Binding;
@@ -1799,7 +1815,7 @@ public partial class Hud : CanvasLayer
                 ApplyIntro();
                 break;
             case Screen.Playing:
-                _playTitle.GetParent<Control>().Visible = true;
+                _playTitle.GetParent<Control>().Visible = model.Seats.Count < 3; // a band of three or four hides it (Hud.Players.cs)
                 ApplyPlay();
                 break;
             case Screen.Paused:
@@ -1808,6 +1824,10 @@ public partial class Hud : CanvasLayer
                 _pauseTitle.Text = model.PauseTitle;
                 _pauseSong.Text = model.Title.Length > 0 ? $"{model.Title}  ·  {model.Artist}" : "";
                 _pauseList.Apply(model.Menu, model.MenuIndex);
+                // A longer menu (the DIFFICULTY row) moves everything up, clear of the footer.
+                var lift = model.Menu.Count > 5 ? 56 : 0;
+                _pauseHead.Position = new Vector2(_pauseHead.Position.X, 120 - lift);
+                _pauseList.Position = new Vector2(_pauseList.Position.X, 330 - lift);
                 break;
             case Screen.Results:
                 ApplyResults();

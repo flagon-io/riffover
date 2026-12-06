@@ -18,9 +18,10 @@ public readonly record struct Part(Instrument Instrument, Difficulty Difficulty)
 /// Generated charts from before it can't have it, so the part is offered as a re-learn instead.
 /// Null: Riffover's charter doesn't write this part (it comes with imported charts).
 /// </param>
-/// <param name="Optional">Only offered on songs whose chart has it (part select shows 3 to 6 columns).</param>
+/// <param name="Optional">Only offered on songs whose chart has it (part select shows 4 to 6 columns).</param>
+/// <param name="Input">What it's played with: a seat can only pick it on a device that drives this (<see cref="InputDevices.Drives"/>).</param>
 public sealed record InstrumentInfo(Instrument Instrument, string Name, string Blurb, bool Playable = true, string? Soon = null, string? ChartedSince = "1.0.0",
-    bool Optional = false);
+    bool Optional = false, PartInput Input = PartInput.Frets);
 
 /// <summary>Whether a song's chart can be played on an instrument, and if not, why.</summary>
 public enum PartState
@@ -43,17 +44,18 @@ public static class Instruments
     public static readonly IReadOnlyList<InstrumentInfo> All = new[]
     {
         new InstrumentInfo(Instrument.Guitar, "Guitar", "Frets and strum, on a guitar controller or the keyboard."),
-        new InstrumentInfo(Instrument.Bass, "Bass", "The bass line on five lanes, played like guitar.", ChartedSince: null, Optional: true),
+        new InstrumentInfo(Instrument.Bass, "Bass", "The bass line on five lanes, played like guitar.", ChartedSince: null),
         new InstrumentInfo(Instrument.Rhythm, "Rhythm", "Rhythm guitar on five lanes, played like guitar.", ChartedSince: null, Optional: true),
         new InstrumentInfo(Instrument.Keys, "Keys", "The keyboard part on five lanes, played like guitar.", ChartedSince: null, Optional: true),
-        new InstrumentInfo(Instrument.Drums, "Drums", "Four pads and a kick. On the keyboard: D F J K and Space. Drum kits are coming.", ChartedSince: "1.1.0"),
+        new InstrumentInfo(Instrument.Drums, "Drums", "Four pads and a kick. On the keyboard: D F J K and Space. Drum kits are coming.", ChartedSince: "1.1.0",
+            Input: PartInput.Pads),
         new InstrumentInfo(Instrument.Vocals, "Vocals", "Sing along on a microphone, scored on pitch.", Playable: false,
-            Soon: "Microphones are coming."),
+            Soon: "Microphones are coming.", Input: PartInput.Voice),
     };
 
     public static InstrumentInfo Info(Instrument instrument) => All.First(i => i.Instrument == instrument);
 
-    /// <summary>The instruments part select offers for a song: every main one, plus bass, rhythm and keys when its chart has them.</summary>
+    /// <summary>The instruments part select offers for a song: every main one (bass included, marked when the chart has none), plus rhythm and keys when its chart has them.</summary>
     public static List<InstrumentInfo> OfferedFor(Charts.SongEntry? song) =>
         All.Where(i => !i.Optional || (song != null && song.Has(i.Instrument))).ToList();
 
@@ -102,24 +104,4 @@ public static class Instruments
         PartState.NotInChart => ("NOT IN THIS CHART", $"This chart has no {info.Name.ToLowerInvariant()} part."),
         _ => ("", ""),
     };
-}
-
-/// <summary>
-/// One seat in a session: who's playing which part. A session has one today, but everything
-/// per-player (part, judge, input, score) hangs off a slot, so local or online multiplayer can
-/// add more without reworking the song flow.
-/// </summary>
-public sealed class PlayerSlot
-{
-    public PlayerSlot(int index, Part part)
-    {
-        Index = index;
-        Part = part;
-    }
-
-    public int Index { get; }
-
-    public Part Part { get; set; }
-
-    public string Label => $"Player {Index + 1}";
 }

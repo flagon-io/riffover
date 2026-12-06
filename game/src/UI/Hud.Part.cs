@@ -81,7 +81,9 @@ public partial class Hud
 
         _partDiff = PartDifficultyView();
         stage.AddChild(_partDiff);
+        _partStage = stage;
         Place(_part, stage, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 6));
+        BuildPartSeats();
     }
 
     private Control PartColumn(int index)
@@ -182,7 +184,7 @@ public partial class Hud
     private void LayoutPart(int count)
     {
         // With player 2 in, their panel takes the right of the screen and the columns share the rest.
-        var stageWidth = _m.P2Joined ? PartStageWidth - P2PanelWidth - PartColumnGap : PartStageWidth;
+        var stageWidth = PartColumnsWidth;
         if (count == _partLayoutCount && stageWidth == _partLayoutWidth)
         {
             return;
@@ -246,9 +248,9 @@ public partial class Hud
     {
         var m = _m;
         LayoutPart(m.PartCards.Count);
-        ApplyPartTwo();
+        ApplyPartSeats();
         var choosing = m.PartStep == 0;
-        _partEyebrow.Text = $"{m.PartPlayer}  ·  CHOOSE YOUR PART".ToUpperInvariant();
+        _partEyebrow.Text = _partPanelsOnly ? "CHOOSE YOUR PARTS" : $"{m.PartPlayer}  ·  CHOOSE YOUR PART".ToUpperInvariant();
         _partStepText.Text = choosing ? "·  INSTRUMENT" : "·  DIFFICULTY";
         _partTitle.Text = m.Title;
         _partArtist.Text = m.Artist;
@@ -327,12 +329,14 @@ public partial class Hud
         }
 
         _partDiffBand.Show(new Rect2(0, 26 + m.PartDifficulty * rowHeight + 3, PartColumnWidth - 24, rowHeight - 6));
-        _partCta.Position = new Vector2(_partCta.Position.X, 26 + m.PartRows.Count * rowHeight + 14);
-        // Two players: player 1's pick waits for player 2's.
+        // Under the last row, but never past the bottom of the column (narrow columns with READY used to lose its foot).
+        var ctaY = Math.Min(26 + m.PartRows.Count * rowHeight + 14, _partDiff.Size.Y - _partCta.GetCombinedMinimumSize().Y - 2);
+        _partCta.Position = new Vector2(_partCta.Position.X, ctaY);
+        // A band: player 1's pick waits for everyone's.
         var ctaText = _partCta.GetChild<Label>(1);
-        ctaText.Text = m.P1Ready ? "READY" : "START";
-        ctaText.AddThemeColorOverride("font_color", m.P1Ready ? Brand.Green : Brand.Amber);
-        _partCta.GetChild<Control>(0).Visible = !m.P1Ready && PartColumnWidth >= 300;
+        ctaText.Text = P1Ready ? "READY" : "START";
+        ctaText.AddThemeColorOverride("font_color", P1Ready ? Brand.Green : Brand.Amber);
+        _partCta.GetChild<Control>(0).Visible = !P1Ready && PartColumnWidth >= 300;
     }
 
     /// <summary>Simple line-art instrument icons, drawn so they scale and tint with state.</summary>

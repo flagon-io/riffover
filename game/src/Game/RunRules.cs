@@ -1,0 +1,30 @@
+namespace Riffover.Game;
+
+/// <summary>
+/// What a run may keep. Only the account seat's score uploads, with its replay; every other seat on
+/// this PC is saved here only, and a remote seat's score belongs to its own PC. A run where anyone
+/// changed difficulty mid-song (pause → DIFFICULTY) is unranked: no upload, no replay (the server
+/// judges a replay at one difficulty), and no local best, since a mixed-difficulty score would
+/// mislead in a difficulty's bests.
+/// </summary>
+public sealed class RunRules
+{
+    public const string NotSavedLine = "DIFFICULTY CHANGED · NOT SAVED";
+    public const string SavedHereLine = "SAVED ON THIS PC";
+
+    public bool DifficultyChanged { get; private set; }
+
+    public bool Ranked => !DifficultyChanged;
+
+    /// <summary>A new run (start, restart, play again).</summary>
+    public void Begin() => DifficultyChanged = false;
+
+    /// <summary>Someone switched difficulty mid-song: the rest of the run is unranked.</summary>
+    public void ChangeDifficulty() => DifficultyChanged = true;
+
+    /// <summary>Whether this seat's run is recorded as a replay and uploaded: the account seat's, on a ranked run.</summary>
+    public bool Uploads(Lobby lobby, int seat) => Ranked && lobby.IsAccountSeat(seat) && lobby.Seats[seat].Owner.IsLocal;
+
+    /// <summary>Whether this seat's score may go in this PC's bests: a ranked run, played here, finished.</summary>
+    public bool SavesBest(Lobby lobby, int seat, bool finished) => Ranked && finished && lobby.Seats[seat].Owner.IsLocal;
+}

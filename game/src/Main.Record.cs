@@ -140,7 +140,7 @@ public partial class Main
         rec.Reviewing = false;
         rec.LeaveArmed = false;
         rec.Live = null;
-        Player1.Part = MyPart with { Difficulty = Difficulty.Expert }; // not remembered: the player's own pick comes back after
+        P1.Part = MyPart with { Difficulty = Difficulty.Expert }; // not remembered: the player's own pick comes back after
         if (SongByKey(rec.Key) is { } song)
         {
             StartSong(song); // its own audio, or the music app (cued there when it's on another song)
@@ -194,9 +194,9 @@ public partial class Main
     private void LoadRecording()
     {
         var rec = _rec!;
-        _judge.Load(Array.Empty<Note>(), 0);
-        _zones.Clear();
-        _inSolo = _inEnding = false;
+        P1.Judge.Load(Array.Empty<Note>(), 0);
+        P1.Zones.Clear();
+        P1.InSolo = P1.InEnding = false;
         _barLines = rec.Guide?.BarLines();
         rec.Live = new TakeRecorder(OnDrums);
     }
@@ -245,7 +245,7 @@ public partial class Main
             {
                 if (n.T + n.Len >= t && n.T <= t + 4.0)
                 {
-                    _gemViews.Add(new GemView(n.T, n.Lane, n.Len, Missed: true, Sustaining: false, Open: n.Open && !OnDrums, Cymbal: OnDrums && n.Cymbal));
+                    P1.Gems.Add(new GemView(n.T, n.Lane, n.Len, Missed: true, Sustaining: false, Open: n.Open && !OnDrums, Cymbal: OnDrums && n.Cymbal));
                 }
             }
         }
@@ -267,7 +267,7 @@ public partial class Main
             // Mirrored around now: the newest end at the strike line, the note's start further up.
             var head = t + (t - end);
             var sustaining = live.IsRinging(n);
-            _gemViews.Add(new GemView(head, n.Lane, Math.Max(0, end - n.T), Missed: false, Sustaining: sustaining, Hopo: n.Hopo, Open: n.Open && !OnDrums));
+            P1.Gems.Add(new GemView(head, n.Lane, Math.Max(0, end - n.T), Missed: false, Sustaining: sustaining, Hopo: n.Hopo, Open: n.Open && !OnDrums));
         }
     }
 
@@ -297,7 +297,7 @@ public partial class Main
 
         rec.Live = null;
         rec.Reviewing = true;
-        _judge.Load(Array.Empty<Note>(), 0);
+        P1.Judge.Load(Array.Empty<Note>(), 0);
         _clock.Reset();
         _chart = null;
         _controls.ClearQueue();
@@ -318,7 +318,7 @@ public partial class Main
             return;
         }
 
-        Player1.Part = rec.PartBefore;
+        P1.Part = rec.PartBefore;
         _rec = null;
         _bridge.LockedAppId = null;
         DeactivateLocal();
@@ -387,7 +387,7 @@ public partial class Main
             d =>
             {
                 var next = instrument == Instrument.Drums ? Instrument.Guitar : Instrument.Drums;
-                Player1.Part = MyPart with { Instrument = next };
+                P1.Part = MyPart with { Instrument = next };
                 rec.ShowGuide = rec.ShowGuide && rec.Guide?.Has(next) == true;
             }));
 

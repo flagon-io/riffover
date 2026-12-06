@@ -93,8 +93,6 @@ public partial class Main : Node
     private IMediaBridge _bridge = null!;
     private IAudioRecorder _recorder = null!;
     private readonly SongClock _clock = new();
-    private readonly Judge _judge = new();
-    private readonly Health _health = new();
     private bool _failPending;
 
     /// <summary>No fail: the setting, or the build's default (on for dev builds and the editor).</summary>
@@ -151,8 +149,6 @@ public partial class Main : Node
 
     private IXboxOneGuitars _guitars = null!;
 
-    /// <summary>Who's playing what. One seat today; built so more can join later.</summary>
-    private readonly List<PlayerSlot> _players = new();
     private IGuitarExtras _extras = null!;
 
     private static double Now => Time.GetTicksUsec() / 1_000_000.0;
@@ -184,12 +180,12 @@ public partial class Main : Node
         _settings = Settings.Load();
         Scores.Log = msg => GD.Print(msg);
         _scores = Scores.Load();
-        _players.Add(new PlayerSlot(0, _settings.LastPart));
         _controls = new Controls(_settings);
-        _judge.SetLeniency(_settings.Leniency);
 
         _stage = new StageScene { Name = "Stage" };
         AddChild(_stage);
+        InitPlayers();
+        P1.Judge.SetLeniency(_settings.Leniency);
         InitGraphics();
         _crowd = new Crowd { Name = "Crowd", VolumeDb = _settings.CrowdVolumeDb };
         AddChild(_crowd);
@@ -211,72 +207,6 @@ public partial class Main : Node
         _extras.Start();
         StartUpdater();
 
-        _judge.NoteHit += n =>
-        {
-            if (n.Open && !OnDrums)
-            {
-                _stage.HitOpen();
-            }
-            else
-            {
-                _stage.Hit(n.Lane);
-            }
-        };
-        _judge.SurgePhraseCompleted += () =>
-        {
-            _crowd.Cheer();
-            _stage.CrowdBurst(0.4f);
-            Banner(_judge.SurgeReady ? "SURGE READY!" : "SURGE +25%");
-        };
-        _judge.SurgeChanged += on =>
-        {
-            if (on)
-            {
-                _crowd.Roar();
-                _stage.CrowdBurst(1f);
-                Banner("SURGE!");
-            }
-        };
-        _judge.Judged += OnJudged;
-        _judge.StreakMilestone += n =>
-        {
-            _crowd.Cheer(n >= 100 ? 1f : n >= 50 ? 0.6f : 0.35f);
-            _stage.CrowdBurst(n >= 100 ? 1f : 0.6f);
-            Banner($"{n} NOTE STREAK!");
-        };
-        _judge.SoloEnded += (hit, total, bonus) =>
-        {
-            if (hit == total)
-            {
-                _crowd.Cheer(1f);
-                _stage.CrowdBurst(1f);
-            }
-            else if (hit * 2 >= total)
-            {
-                _crowd.Cheer(0.5f);
-                _stage.CrowdBurst(0.5f);
-            }
-
-            Banner(hit == total ? $"PERFECT SOLO! +{bonus:N0}" : $"SOLO {hit * 100 / Math.Max(1, total)}%  +{bonus:N0}");
-        };
-        _judge.EndingSettled += (paid, points) =>
-        {
-            if (paid && points > 0)
-            {
-                _crowd.Roar();
-                _stage.CrowdBurst(1f);
-                Banner($"BIG FINISH! +{points:N0}");
-            }
-        };
-        _judge.StreakBroken += lost =>
-        {
-            if (lost >= 15)
-            {
-                _crowd.Groan();
-            }
-        };
-
-        InitTwoPlayer();
         InitAccount();
         InitSonglists();
         EnterMenu("", "");
@@ -380,7 +310,7 @@ public partial class Main : Node
 
         if (IsMenuPhase)
         {
-            // Two players: joining on part select, and whose keyboard or guitar it is (Main.TwoPlayer.cs).
+            // Joining on part select, and whose keyboard or guitar it is (Main.Players.cs).
             if ((e is InputEventKey { Pressed: true } playersKey && HandlePlayersKey(playersKey)) || HandlePlayersPadEvent(e))
             {
                 MarkHandled();
@@ -454,7 +384,7 @@ public partial class Main : Node
 
         // Start pauses too, on any player's guitar or pad (unless the binding wizard made it a fret).
         if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start } startPad && _phase is Phase.Intro or Phase.Playing
-            && !FretOrStrumButton(JoyButton.Start) && PlayerOfDevice(startPad.Device) >= 0)
+            && !FretOrStrumButton(JoyButton.Start) && SeatOfDevice(startPad.Device) >= 0)
         {
             OnEscapeInSong();
             MarkHandled();
@@ -464,14 +394,14 @@ public partial class Main : Node
         // Surge: Select on a guitar or pad, or Shift on the keyboard, for the player it belongs to. (Tilt is read per frame.)
         if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back } surgePad)
         {
-            TryActivateSurgeFor(PlayerOfDevice(surgePad.Device));
+            TryActivateSurge(SeatOfDevice(surgePad.Device));
             MarkHandled();
             return;
         }
 
         if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Shift })
         {
-            TryActivateSurgeFor(PlayerOfDevice(InputDevices.Keyboard));
+            TryActivateSurge(SeatOfDevice(InputDevices.Keyboard));
             MarkHandled();
             return;
         }
@@ -479,71 +409,6 @@ public partial class Main : Node
         if (_controls.Handle(e, now))
         {
             MarkHandled();
-        }
-    }
-
-    /// <summary>Xbox 360-style guitars put the whammy on the right stick's X and tilt on its Y (kept per player).</summary>
-    private void TrackPadExtras(InputEvent e)
-    {
-        if (e is not InputEventJoypadMotion m || m.Device >= InputDevices.FirstXboxOne)
-        {
-            return;
-        }
-
-        var player = PlayerOfDevice(m.Device);
-        if (player is not (0 or 1))
-        {
-            return;
-        }
-
-        if (m.Axis == JoyAxis.RightX)
-        {
-            _padWhammyBy[player] = Math.Clamp((m.AxisValue + 1) / 2, 0, 1); // rests at -1
-        }
-        else if (m.Axis == JoyAxis.RightY)
-        {
-            _padTiltBy[player] = Math.Clamp(-m.AxisValue, 0, 1);
-        }
-    }
-
-    private void TryActivateSurge()
-    {
-        if (_phase != Phase.Playing)
-        {
-            return;
-        }
-
-        _replayRec?.Surge(SongTimeAt(Now));
-        if (_judge.ActivateSurge())
-        {
-            GD.Print($"[surge] on at {SongTimeAt(Now):0.00}s");
-        }
-    }
-
-    /// <summary>Per frame while playing: whammy to each player's judge, and tilting up starts their Surge.</summary>
-    private void PollGuitarExtras()
-    {
-        for (var p = 0; p < (TwoPlaying ? 2 : 1); p++)
-        {
-            var judge = p == 0 ? _judge : _judge2;
-            var extras = ExtrasPlayer == p;
-            var whammy = Math.Max(extras ? _extras.Whammy : 0, _padWhammyBy[p]) > 0.5f;
-            if (p == 0 && whammy != judge.Whammy)
-            {
-                _replayRec?.Whammy(SongTimeAt(Now), whammy);
-            }
-
-            judge.Whammy = whammy;
-            var tilt = Math.Max(extras ? _extras.Tilt : 0, _padTiltBy[p]);
-            if (!_tiltUpBy[p] && tilt > 0.6f)
-            {
-                _tiltUpBy[p] = true;
-                TryActivateSurgeFor(p);
-            }
-            else if (_tiltUpBy[p] && tilt < 0.4f)
-            {
-                _tiltUpBy[p] = false;
-            }
         }
     }
 
@@ -598,12 +463,10 @@ public partial class Main : Node
         Toast($"Audio offset {_settings.AudioOffsetMs:+0;-0;0} ms", "Notes early? Raise it. Late? Lower it.");
     }
 
-    /// <summary>Player 1's part (the only seat for now; see <see cref="PlayerSlot"/>).</summary>
-    private PlayerSlot Player1 => _players[0];
+    /// <summary>Player 1's part (the editor, RECORD and part select's big columns are theirs).</summary>
+    private Part MyPart => P1.Part;
 
-    private Part MyPart => Player1.Part;
-
-    private bool OnDrums => MyPart.Instrument == Instrument.Drums;
+    private bool OnDrums => P1.Seat.OnDrums;
 
     /// <summary>Bar lines of the chart being played (from its time signatures), for the stage.</summary>
     private List<double> _barLines = new();
@@ -617,55 +480,23 @@ public partial class Main : Node
             return;
         }
 
+        // Every seat on stage loads its part, player 1's like everyone else's; seats off stage are emptied.
         var chart = _chart!;
-
-        // Play a difficulty the part has: the nearest one (the easier on a tie; Expert+ falls back
-        // to Expert). The setting keeps the player's choice for songs that have it.
-        var have = chart.Difficulties(MyPart.Instrument);
-        if (have.Count > 0 && !have.Contains(MyPart.Difficulty))
+        var onStage = OnStage;
+        foreach (var p in _plays)
         {
-            var nearest = have.OrderBy(d => Math.Abs((int)d - (int)MyPart.Difficulty)).ThenBy(d => d).First();
-            Player1.Part = MyPart with { Difficulty = nearest };
+            if (onStage.Contains(p))
+            {
+                LoadSeat(p, chart, playableFrom);
+            }
+            else
+            {
+                p.Judge.Load(Array.Empty<Note>(), 0);
+            }
         }
 
-        var instrument = MyPart.Instrument;
-        var difficulty = MyPart.Difficulty;
-        _judge.SetLeniency(_settings.Leniency, difficulty, OnDrums);
-        _judge.Load(chart.NotesFor(instrument, difficulty), playableFrom, chart.BeatLengthAt, hopos: !OnDrums,
-            chart.HopoThreshold, chart.SurgeFor(instrument, difficulty) ?? SurgePlanner.Plan(chart, instrument));
-        _judge.UseLanes(chart.LanesFor(instrument, difficulty), trillsAsTaps: !OnDrums);
-        _judge.UseSolos(chart.SolosFor(instrument, difficulty));
-        if (OnDrums)
-        {
-            _judge.UseFills(chart.FillsFor(instrument, difficulty));
-        }
-
-        var ending = chart.BigRockEndingsFor(instrument)?.FirstOrDefault();
-        _judge.UseBigRockEnding(ending);
         _barLines = chart.BarLines();
-
-        // What the stage marks on the highway: a lane strip on each lane with notes in a lane
-        // marker (never the kick), the solos, the ending, and the fills (shown while Surge is ready).
-        _zones.Clear();
-        _inSolo = _inEnding = false;
-        foreach (var lane in chart.LanesFor(instrument, difficulty) ?? new List<LaneMarker>())
-        {
-            var lanes = _judge.Notes.Where(n => lane.Contains(n.T) && !(OnDrums && n.Lane == Stage.StageScene.DrumKickLane) && !(n.Open && !OnDrums))
-                .Select(n => n.Lane).Distinct();
-            _zones.AddRange(lanes.Select(l => new Stage.StageZone(lane.T, lane.Len, Stage.ZoneKind.Lane, l)));
-        }
-
-        _zones.AddRange((chart.SolosFor(instrument, difficulty) ?? new List<Phrase>()).Select(p => new Stage.StageZone(p.T, p.Len, Stage.ZoneKind.Solo)));
-        if (OnDrums)
-        {
-            _zones.AddRange((chart.FillsFor(instrument, difficulty) ?? new List<Phrase>()).Select(p => new Stage.StageZone(p.T, p.Len, Stage.ZoneKind.Fill)));
-        }
-
-        if (ending != null)
-        {
-            _zones.Add(new Stage.StageZone(ending.T, ending.Len, Stage.ZoneKind.Ending));
-        }
-
+        _run.Begin();
         if (_edit != null)
         {
             _replayRec = null; // TEST FROM HERE is never a scored run
@@ -674,13 +505,11 @@ public partial class Main : Node
         {
             StartReplay(chart, playableFrom);
         }
-
-        LoadSecondPlayer(chart, playableFrom);
     }
 
     private void SetPart(Part part)
     {
-        Player1.Part = part;
+        P1.Part = part;
         _settings.Remember(part);
     }
 
@@ -774,25 +603,13 @@ public partial class Main : Node
         // each input goes to its player's seat: with one player, every device is player 1's.
         var held = _controls.HeldBeforeQueue();
         var router = Router;
-        _seat1.Part = MyPart;
-        _seat2.Part = P2Part;
         while (_controls.TryDequeue(out var input))
         {
             var t = SongTimeAt(input.LocalTime);
-            var player = router.Route(input, held, out var frets);
-            if (player == 1)
+            var seat = router.Route(input, held, out var frets);
+            if (seat < 0)
             {
-                if (!_seat2.Out)
-                {
-                    _seat2.Apply(input, t, frets, _settings.KeyboardTapMode);
-                }
-
-                continue;
-            }
-
-            if (player != 0)
-            {
-                continue; // a third device while two play
+                continue; // a device without a seat while several play
             }
 
             if (_rec?.Live is { } live)
@@ -801,90 +618,33 @@ public partial class Main : Node
                 continue;
             }
 
-            if (_seat1.Out)
+            var p = _plays[seat];
+            if (p.Seat.Out || p.Remote)
             {
                 continue;
             }
 
-            // The replay gets exactly the calls the judge gets, in the same order (Online/Replay.cs).
-            _replayRec?.Device(input.FromGuitar);
-            switch (_seat1.Apply(input, t, frets, _settings.KeyboardTapMode))
+            // The account seat's replay gets exactly the calls its judge gets, in the same order (Online/Replay.cs).
+            var replay = seat == _lobby.AccountSeat ? _replayRec : null;
+            replay?.Device(input.FromGuitar);
+            switch (p.Seat.Apply(input, t, frets, _settings.KeyboardTapMode))
             {
                 case SeatCall.Strum:
-                    _replayRec?.Strum(t, frets);
+                    replay?.Strum(t, frets);
                     break;
                 case SeatCall.TapOpen:
-                    _replayRec?.TapOpen(t, frets);
+                    replay?.TapOpen(t, frets);
                     break;
                 case SeatCall.Tap:
-                    _replayRec?.Tap(t, input.Lane, frets);
+                    replay?.Tap(t, input.Lane, frets);
                     break;
                 case SeatCall.Frets:
-                    _replayRec?.Frets(t, frets);
+                    replay?.Frets(t, frets);
                     break;
                 case SeatCall.Held:
-                    _replayRec?.Held(t, frets);
+                    replay?.Held(t, frets);
                     break;
             }
-        }
-    }
-
-    private void OnJudged(Judgement j)
-    {
-        var ms = (int)Math.Round(j.OffsetSec * 1000);
-        DuckOnJudgement(j.Kind, MyPart);
-        if (_phase == Phase.Playing)
-        {
-            switch (j.Kind)
-            {
-                case JudgementKind.Perfect or JudgementKind.Good:
-                    _health.Hit(_judge.SurgeActive);
-                    break;
-                case JudgementKind.Miss:
-                    _health.Miss();
-                    break;
-                case JudgementKind.Overstrum:
-                    _health.Overstrum();
-                    break;
-            }
-
-            // Ending the song mid-judge would pull the chart out from under the judge: TickPlaying does it.
-            // With two players, the one who emptied drops out and the song goes on (Main.TwoPlayer.cs).
-            if (_health.Empty && !NoFail && _edit == null)
-            {
-                SeatEmptied(0);
-            }
-        }
-
-        switch (j.Kind)
-        {
-            case JudgementKind.Perfect:
-                ShowJudgement("PERFECT", j.Hopo ? "HAMMER-ON" : "", Brand.AmberHot);
-                break;
-            case JudgementKind.Good:
-                ShowJudgement("GOOD", $"{Math.Abs(ms)} MS {(ms > 0 ? "LATE" : "EARLY")}", Colors.White);
-                break;
-            case JudgementKind.Miss:
-                ShowJudgement("MISS", "", new Color("ff4d5e"));
-                if (_settings.MissSounds)
-                {
-                    _crowd.Miss();
-                }
-
-                break;
-            case JudgementKind.Overstrum:
-                ShowJudgement("OVERSTRUM", "", new Color("ff4d5e"));
-                if (_settings.MissSounds)
-                {
-                    _crowd.Miss();
-                }
-
-                break;
-        }
-
-        if (j.Kind is JudgementKind.Perfect or JudgementKind.Good && _judge.Streak is 10 or 20 or 30)
-        {
-            Banner($"{_judge.Multiplier}× MULTIPLIER");
         }
     }
 
@@ -904,7 +664,11 @@ public partial class Main : Node
         DeactivateLocal();
         _bridge.LockedAppId = null; // follow whatever's playing again
         _chart = null;
-        _judge.Load(Array.Empty<Note>(), 0);
+        foreach (var p in _plays)
+        {
+            p.Judge.Load(Array.Empty<Note>(), 0);
+        }
+
         _clock.Reset();
         _controls.ClearQueue();
         _crowd.SongEnded();
@@ -1269,9 +1033,11 @@ public partial class Main : Node
         _clicksPlayed = 0;
         _playSent = false;
         _clock.Reset();
-        _judge.SetLeniency(_settings.Leniency);
-        _judge.Load(Array.Empty<Note>(), 0);
-        _judge2.Load(Array.Empty<Note>(), 0);
+        P1.Judge.SetLeniency(_settings.Leniency);
+        foreach (var p in _plays)
+        {
+            p.Judge.Load(Array.Empty<Note>(), 0);
+        }
 
         // Always play from the top: restart the track if it's underway, then pause for the count-in.
         _cueSeekSent = false;
@@ -1295,6 +1061,7 @@ public partial class Main : Node
     private void BeginResume()
     {
         GD.Print($"[flow] resume {_songKey}");
+        ApplyPendingDifficulties();
         _resuming = true;
         _phase = Phase.Intro;
         _introStage = IntroStage.Pausing;
@@ -1428,7 +1195,11 @@ public partial class Main : Node
         if (!_resuming)
         {
             LoadJudge(position + 0.3);
-            _health.Reset(MyPart.Difficulty);
+            foreach (var p in OnStage)
+            {
+                p.Health.Reset(p.Part.Difficulty);
+            }
+
             _failPending = false;
         }
 
@@ -1465,9 +1236,12 @@ public partial class Main : Node
         if (snap.State == PlaybackState.Playing)
         {
             _notPlayingSincePlay = -1;
-            if (!_seat1.Out)
+            foreach (var p in LocalOnStage)
             {
-                _judge.Update(songTime, delta, HeldNow(0));
+                if (!p.Seat.Out)
+                {
+                    p.Judge.Update(songTime, delta, HeldNow(p));
+                }
             }
         }
         else if (_notPlayingSincePlay < 0)
@@ -1475,7 +1249,6 @@ public partial class Main : Node
             _notPlayingSincePlay = now;
         }
 
-        TickSecondPlayer(songTime, delta, snap.State == PlaybackState.Playing);
         if (_failPending)
         {
             _failPending = false;
@@ -1483,10 +1256,11 @@ public partial class Main : Node
             return;
         }
 
-        var lastNoteEnd = _judge.Notes.Concat(_judge2.Notes).Select(n => n.End).DefaultIfEmpty(0).Max();
+        var notes = OnStage.SelectMany(p => p.Judge.Notes).ToList();
+        var lastNoteEnd = notes.Select(n => n.End).DefaultIfEmpty(0).Max();
         var songOver = snap.State == PlaybackState.Stopped
             || (snap.DurationSec > 0 && songTime >= snap.DurationSec - 0.3)
-            || (_judge.Notes.Count + _judge2.Notes.Count > 0 && songTime > lastNoteEnd + 4 && songTime > snap.DurationSec - 5);
+            || (notes.Count > 0 && songTime > lastNoteEnd + 4 && songTime > snap.DurationSec - 5);
         if (songOver)
         {
             ShowResults(abandoned: false);
@@ -1519,6 +1293,11 @@ public partial class Main : Node
         _clock.Set(_clock.PositionAt(Math.Min(stoppedAt ?? now, now)), now, running: false);
         _controls.ClearQueue();
         _crowd.StopMurmur(0.2f);
+        foreach (var p in _plays)
+        {
+            p.PendingDifficulty = null;
+        }
+
         _phase = Phase.Paused;
         _menuSel.Remove(Phase.Paused);
     }
@@ -1536,13 +1315,13 @@ public partial class Main : Node
             _syncN = 0;
         }
 
-        GD.Print($"[judge] {MyPart}: hits {_judge.Hits} (perfect {_judge.Perfects}), missed {_judge.Misses}, overstrums {_judge.Overstrums} "
-            + $"(wrong frets {_judge.WrongFretStrums}, nothing near {_judge.StrayStrums}), mean offset "
-            + (_judge.MeanOffsetSec is { } m ? $"{m * 1000:+0;-0;0} ms" : "n/a") + $", audio offset {_settings.AudioOffsetMs:0} ms");
+        GD.Print($"[judge] {MyPart}: hits {P1.Judge.Hits} (perfect {P1.Judge.Perfects}), missed {P1.Judge.Misses}, overstrums {P1.Judge.Overstrums} "
+            + $"(wrong frets {P1.Judge.WrongFretStrums}, nothing near {P1.Judge.StrayStrums}), mean offset "
+            + (P1.Judge.MeanOffsetSec is { } m ? $"{m * 1000:+0;-0;0} ms" : "n/a") + $", audio offset {_settings.AudioOffsetMs:0} ms");
         // Which frets were down on strummed hits, as GRYBO bits (held → chord), most common first.
         static string Frets(int mask) => string.Concat(Enumerable.Range(0, 5).Select(i => (mask >> i & 1) == 1 ? "GRYBO"[i] : '-'));
-        GD.Print($"[judge] hits by strum {_judge.StrumHits}, strum grace {_judge.GraceHits}, hammer-on {_judge.HopoHits}; held → chord on strummed hits: "
-            + string.Join(", ", _judge.StrumHitMasks.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{Frets(kv.Key.Held)}→{Frets(kv.Key.Chord)} ×{kv.Value}"))
+        GD.Print($"[judge] hits by strum {P1.Judge.StrumHits}, strum grace {P1.Judge.GraceHits}, hammer-on {P1.Judge.HopoHits}; held → chord on strummed hits: "
+            + string.Join(", ", P1.Judge.StrumHitMasks.OrderByDescending(kv => kv.Value).Take(12).Select(kv => $"{Frets(kv.Key.Held)}→{Frets(kv.Key.Chord)} ×{kv.Value}"))
             + $"; guitar: {string.Join(", ", _guitars.Connected)}, tap mode {_controls.TapMode}");
     }
 
@@ -1554,6 +1333,10 @@ public partial class Main : Node
         _crowd.Groan();
         ShowResults(abandoned: true, failedAt: at);
     }
+
+    /// <summary>The seats whose cards the results show, and whether it's a band's results.</summary>
+    private List<SeatPlay> _resultSeats = new();
+    private bool _resultsMulti;
 
     private void ShowResults(bool abandoned, double failedAt = -1)
     {
@@ -1569,23 +1352,34 @@ public partial class Main : Node
             return;
         }
 
-        ShowSecondResults(abandoned);
-        if (TwoPlaying && _seat1.Out)
+        // Every seat that played gets a card; the account seat's run is the one with a replay, timing advice and a rating.
+        _resultSeats = OnStage;
+        _resultsMulti = Multi;
+        foreach (var p in _resultSeats.Where(p => p != AccountPlay))
         {
-            // Player 1 dropped out earlier and player 2 played on: player 1's run ended there.
+            ShowGuestResults(p, abandoned);
+        }
+
+        var bandAbandoned = abandoned;
+        var a = AccountPlay;
+        var judge = a.Judge;
+        var part = a.Part;
+        if (a.Seat.Out)
+        {
+            // They dropped out earlier and the others played on: their run ended there.
             abandoned = true;
-            failedAt = _seat1OutAt;
+            failedAt = a.Seat.OutAt;
         }
 
         _phase = Phase.Results;
         _ = _bridge.PauseAsync(); // stop at the end instead of letting autoplay start the next track
         _crowd.SongEnded();
-        var pct = (int)Math.Round(_judge.Accuracy * 100);
-        var previousBest = _scores.Get(_songKey, MyPart.Instrument, MyPart.Difficulty);
+        var pct = (int)Math.Round(judge.Accuracy * 100);
+        var previousBest = _scores.Get(_songKey, part.Instrument, part.Difficulty);
         var version = _playingVersion;
-        var previousOnVersion = version is { } pv ? _scores.GetVersion(_songKey, pv, MyPart.Instrument, MyPart.Difficulty) : null;
-        var record = !abandoned && _judge.Playable > 0
-            ? _scores.Record(_songKey, MyPart, _judge.Score, pct, _judge.MaxStreak, version)
+        var previousOnVersion = version is { } pv ? _scores.GetVersion(_songKey, pv, part.Instrument, part.Difficulty) : null;
+        var record = _run.SavesBest(_lobby, a.Index, finished: !abandoned && judge.Playable > 0)
+            ? _scores.Record(_songKey, part, judge.Score, pct, judge.MaxStreak, version)
             : default;
         var newBest = record.SongBest || record.VersionBest;
         var failed = failedAt >= 0;
@@ -1593,20 +1387,22 @@ public partial class Main : Node
         var banner = failed ? "Song failed" : abandoned ? "Show's over" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
         var bestLine = failed
             ? $"The crowd gave up at {FormatTime(failedAt)}. Turn on NO FAIL in Settings to play through."
+            : !_run.Ranked
+            ? RunRules.NotSavedLine
             : record.SongBest
-            ? previousBest == null ? $"First score on {Chart.DisplayName(MyPart.Difficulty)}!" : $"New best! (was {previousBest.Score:N0})"
+            ? previousBest == null ? $"First score on {Chart.DisplayName(part.Difficulty)}!" : $"New best! (was {previousBest.Score:N0})"
             : record.VersionBest && previousBest != null
             ? $"{(previousOnVersion == null ? "First score" : "New best")}{onVersion}! Your best on the song: {previousBest.Score:N0}{(previousBest.Version is { } bv ? $" on version {bv}" : "")}"
-            : previousBest != null ? $"Best on {Chart.DisplayName(MyPart.Difficulty)}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%{(previousBest.Version is { } bv2 && bv2 != version ? $" (version {bv2})" : "")}" : "";
+            : previousBest != null ? $"Best on {Chart.DisplayName(part.Difficulty)}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%{(previousBest.Version is { } bv2 && bv2 != version ? $" (version {bv2})" : "")}" : "";
         var replaySource = _replayRec?.Replay.Source;
         FinishReplay(failed ? "failed" : abandoned ? "quit" : "completed", failed ? failedAt : SongTimeAt(Now));
         OfferRating(!abandoned && !failed ? replaySource : null); // only a finished run can rate its chart
-        var stars = _judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
+        var stars = judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
 
         // Timing advice: the trimmed mean of how early/late the hits were.
         _timingFixMs = 0;
         var timing = "";
-        if (_judge.MeanOffsetSec is { } mean)
+        if (judge.MeanOffsetSec is { } mean)
         {
             var ms = (int)Math.Round(mean * 1000);
             timing = Math.Abs(ms) < 12 ? "TIMING: SPOT ON" : $"YOU HIT {Math.Abs(ms)} MS {(ms > 0 ? "LATE" : "EARLY")} ON AVERAGE";
@@ -1616,9 +1412,10 @@ public partial class Main : Node
             }
         }
 
-        _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, abandoned ? 0 : stars, _judge.Score, pct, _judge.Hits, _judge.Playable,
-            _judge.MaxStreak, _judge.Perfects, bestLine, newBest, abandoned, timing);
-        GD.Print($"[flow] results {_songKey}: {_judge.Score} pts, {pct}%, {_judge.Hits}/{_judge.Playable}, timing {timing}");
+        _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, abandoned ? 0 : stars, judge.Score, pct, judge.Hits, judge.Playable,
+            judge.MaxStreak, judge.Perfects, bestLine, newBest, abandoned, timing);
+        GD.Print($"[flow] results {_songKey}: {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}, timing {timing}{(_run.Ranked ? "" : ", unranked (difficulty changed)")}");
+        abandoned = bandAbandoned;
         LogJudge();
         _menuSel.Remove(Phase.Results);
         _libraryDirty = true;

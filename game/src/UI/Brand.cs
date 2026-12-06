@@ -18,6 +18,17 @@ public static class Brand
     public static readonly Color Hot = new("ff2e88");
     public static readonly Color Violet = new("8b5cf6");
     public static readonly Color Green = new("3ddc84");
+
+    /// <summary>
+    /// Each seat's color in a band: amber for player 1, hot pink for player 2, then violet and cyan
+    /// (Expert+'s violet and a blue from the gems), all bright enough for type on the dark stage.
+    /// </summary>
+    private static readonly Color[] SeatInks = { AmberHot, Hot, new("b36bff"), new("3fd0ff") };
+
+    public static Color SeatInk(int seat) => SeatInks[Math.Clamp(seat, 0, SeatInks.Length - 1)];
+
+    /// <summary>A seat's stars and fills: player 1's are the deeper amber.</summary>
+    public static Color SeatFill(int seat) => seat == 0 ? Amber : SeatInk(seat);
     public static readonly Color Dim = new(1, 1, 1, 0.62f);
     public static readonly Color Faint = new(1, 1, 1, 0.4f);
 

@@ -176,10 +176,10 @@ public sealed class Settings
     public GuitarBindings Guitar { get; set; } = new();
 
     /// <summary>
-    /// Settings → TWO PLAYERS: a second guitar (or the keyboard, when player 1 is on a guitar) can join on
-    /// part select. Off: every device plays as player 1 and nobody is asked to join.
+    /// Settings → LOCAL PLAYERS: up to three more guitars (or the keyboard, when player 1 isn't on it) can join
+    /// on part select. Off: every device plays as player 1 and nobody is asked to join.
     /// </summary>
-    public bool TwoPlayers { get; set; } = true;
+    public bool LocalPlayers { get; set; } = true;
 
     /// <summary>
     /// Explore's sources (Settings → EXPLORE SOURCES): Riffover's own, preinstalled (it can be turned off, and is

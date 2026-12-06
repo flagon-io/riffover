@@ -404,7 +404,7 @@ public partial class Main
                 Title = _songSnap.Title,
                 Artist = _songSnap.Artist,
                 Source = ReplaySource(chart),
-                Chart = JudgeChart.From(chart, MyPart.Instrument, MyPart.Difficulty),
+                Chart = JudgeChart.From(chart, AccountPlay.Part.Instrument, AccountPlay.Part.Difficulty),
                 Leniency = _settings.Leniency,
                 NoFail = NoFail,
                 OffsetMs = (int)Math.Round(_settings.AudioOffsetMs),
@@ -431,8 +431,15 @@ public partial class Main
             return;
         }
 
-        var pct = (int)Math.Round(_judge.Accuracy * 100);
-        var replay = rec.Finish(endedAt, outcome, _judge.Score, pct, _judge.MaxStreak);
+        if (!_run.Uploads(_lobby, _lobby.AccountSeat))
+        {
+            GD.Print("[replay] not saved: the difficulty changed mid-song, so this run is unranked");
+            return; // the server judges a replay at one difficulty; a mixed run is never queued
+        }
+
+        var judge = AccountPlay.Judge;
+        var pct = (int)Math.Round(judge.Accuracy * 100);
+        var replay = rec.Finish(endedAt, outcome, judge.Score, pct, judge.MaxStreak);
         try
         {
             _replayQueue.Save(replay);

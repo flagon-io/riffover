@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Riffover.Charts;
@@ -8,32 +9,30 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// Part select, between picking a song and playing it: an instrument, then a difficulty inside
-/// that instrument's column (the other columns stay, dimmed: they're other players' seats later). Each
-/// song can be played on any part; the last pick is offered first next time. It's per player
-/// (<see cref="PlayerSlot"/>), so more seats can each pick their own later.
+/// Part select, between picking a song and playing it: each seat picks an instrument, then a
+/// difficulty. Player 1 picks in the instrument columns (the other columns stay, dimmed); in a band
+/// every guest picks in their own panel on their own device, and with three or four players everyone
+/// does, player 1 included. A seat can only pick a part its device plays (<see cref="Lobby.CanPlay"/>).
+/// Each song can be played on any part; player 1's last pick is offered first next time.
 /// </summary>
 public partial class Main
 {
     private SongEntry? _partSong;
     private Phase _partReturn = Phase.Setlist;
-    private int _partStep; // 0 instrument, 1 difficulty
-    private int _partInstrument; // index into _partChoices
-    private System.Collections.Generic.List<InstrumentInfo> _partChoices = Instruments.OfferedFor(null);
-    private int _partDifficulty; // index into PartDifficulties()
+    private List<InstrumentInfo> _partChoices = Instruments.OfferedFor(null);
 
-    /// <summary>The difficulties the focused instrument has in the song, easiest first (all four standard ones when it isn't known).</summary>
-    private System.Collections.Generic.List<Difficulty> PartDifficulties()
+    /// <summary>The difficulties a seat's focused instrument has in the song, easiest first (all four standard ones when it isn't known).</summary>
+    private List<Difficulty> PartDifficulties(SeatPlay p)
     {
-        var instrument = _partChoices[Math.Clamp(_partInstrument, 0, _partChoices.Count - 1)].Instrument;
-        var have = _partSong?.Difficulties(instrument) ?? new System.Collections.Generic.List<Difficulty>();
-        return have.Count > 0 ? have : new System.Collections.Generic.List<Difficulty> { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert };
+        var instrument = _partChoices[Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)].Instrument;
+        var have = _partSong?.Difficulties(instrument) ?? new List<Difficulty>();
+        return have.Count > 0 ? have : new List<Difficulty> { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert };
     }
 
     /// <summary>The row for a difficulty: itself when the part has it, else the nearest it has (Expert+ falls back to Expert).</summary>
-    private int PartRowOf(Difficulty wanted)
+    private int PartRowOf(SeatPlay p, Difficulty wanted)
     {
-        var have = PartDifficulties();
+        var have = PartDifficulties(p);
         var best = 0;
         for (var i = 0; i < have.Count; i++)
         {
@@ -46,85 +45,124 @@ public partial class Main
         return best;
     }
 
-    /// <summary>Ask player 1 for their part in a song, then start it. Back returns to <paramref name="from"/>.</summary>
+    /// <summary>Ask every seat for their part in a song, then start it. Player 1 backing out returns to <paramref name="from"/>.</summary>
     private void EnterPartSelect(SongEntry song, Phase from)
     {
         _partSong = song;
         _partReturn = from;
-        _partStep = 0;
         _partChoices = Instruments.OfferedFor(song);
-        _partInstrument = Math.Max(0, _partChoices.FindIndex(i => i.Instrument == MyPart.Instrument));
-        _partDifficulty = PartRowOf(MyPart.Difficulty);
         _phase = Phase.Part;
-        EnterPartSelectTwo();
-        GD.Print($"[flow] part select for {song.TrackKey} (last {MyPart})");
-    }
-
-    private void PartNav(int delta)
-    {
-        if (_partStep == 2)
+        foreach (var p in _plays.Where(p => p.Lobby.Owner.IsLocal))
         {
-            return; // ready, waiting for player 2
+            EnterPartSelectFor(p);
         }
 
-        if (_partStep == 0)
+        GD.Print($"[flow] part select for {song.TrackKey} (last {MyPart}{(_lobby.Multiplayer ? $", {_lobby.Count} players" : "")})");
+    }
+
+    /// <summary>A seat starts picking, from their last part (or the first instrument their device plays).</summary>
+    private void EnterPartSelectFor(SeatPlay p)
+    {
+        p.Step = 0;
+        p.Lobby.Ready = false;
+        var last = _partChoices.FindIndex(i => i.Instrument == p.Part.Instrument);
+        // Start where the seat left off; a guest who hasn't picked yet starts on what their device suits
+        // (a drum kit on drums). Never a lock: every part stays open.
+        if (last < 0 || (p != P1 && !p.Picked && !SeatSuits(p, p.Part.Instrument)))
         {
-            var next = Math.Clamp(_partInstrument + Math.Sign(delta), 0, _partChoices.Count - 1);
-            if (next != _partInstrument)
+            var suited = _partChoices.FindIndex(i => SeatSuits(p, i.Instrument));
+            last = suited >= 0 ? suited : last;
+        }
+
+        p.Instrument = Math.Max(0, last);
+        p.Difficulty = PartRowOf(p, p.Part.Difficulty);
+    }
+
+    private void PartNav(SeatPlay p, int delta)
+    {
+        if (p.Step == 2)
+        {
+            return; // ready, waiting for the others
+        }
+
+        if (p.Step == 0)
+        {
+            var next = Math.Clamp(p.Instrument + Math.Sign(delta), 0, _partChoices.Count - 1);
+            if (next != p.Instrument)
             {
-                _partInstrument = next;
+                p.Instrument = next;
                 _crowd.MenuMove();
             }
         }
         else
         {
-            var next = Math.Clamp(_partDifficulty + Math.Sign(delta), 0, PartDifficulties().Count - 1);
-            if (next != _partDifficulty)
+            var next = Math.Clamp(p.Difficulty + Math.Sign(delta), 0, PartDifficulties(p).Count - 1);
+            if (next != p.Difficulty)
             {
-                _partDifficulty = next;
+                p.Difficulty = next;
                 _crowd.MenuMove();
             }
         }
     }
 
-    private void PartConfirm()
+    private void PartConfirm(SeatPlay p)
     {
         if (_partSong == null)
         {
             return;
         }
 
-        var info = _partChoices[_partInstrument];
-        if (_partStep == 0)
+        var info = _partChoices[Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)];
+        var who = _lobby.Multiplayer && _rec == null && _edit == null ? $"Player {p.Index + 1}: " : "";
+        if (p.Step == 0)
         {
             var state = Instruments.StateOf(_partSong, info.Instrument);
             if (state != PartState.Ready)
             {
                 _crowd.MenuBack();
                 var (title, why) = Instruments.Explain(state, info);
-                Toast($"{info.Name}: {title.ToLowerInvariant()}", why);
+                Toast(who.Length > 0 ? $"{who}{info.Name.ToLowerInvariant()} {title.ToLowerInvariant()}" : $"{info.Name}: {title.ToLowerInvariant()}", why);
+                return;
+            }
+
+            if (!SeatCanPlay(p, info.Instrument))
+            {
+                _crowd.MenuBack();
+                Toast($"{who}{info.Name} needs a microphone", "Pick another part.");
                 return;
             }
 
             _crowd.MenuConfirm();
-            _partStep = 1;
-            _partDifficulty = PartRowOf(info.Instrument == MyPart.Instrument ? MyPart.Difficulty : _settings.DifficultyOf(info.Instrument));
+            p.Step = 1;
+            var wanted = info.Instrument == p.Part.Instrument ? p.Part.Difficulty : p == P1 ? _settings.DifficultyOf(info.Instrument) : Difficulty.Medium;
+            p.Difficulty = PartRowOf(p, wanted);
             return;
         }
 
-        if (_partStep == 2)
+        if (p.Step == 2)
         {
-            return; // ready, waiting for player 2
+            return; // ready, waiting for the others
         }
 
         _crowd.MenuConfirm();
-        var difficulties = PartDifficulties();
-        SetPart(new Part(info.Instrument, difficulties[Math.Clamp(_partDifficulty, 0, difficulties.Count - 1)]));
-        if (_local.TwoPlayers && _rec == null && _edit == null)
+        var difficulties = PartDifficulties(p);
+        var part = new Part(info.Instrument, difficulties[Math.Clamp(p.Difficulty, 0, difficulties.Count - 1)]);
+        if (p == P1)
         {
-            // Two players: ready, and the song starts once player 2 has picked too.
-            _partStep = 2;
-            TryStartBoth();
+            SetPart(part); // remembered for next time
+        }
+        else
+        {
+            p.Part = part;
+            p.Picked = true;
+        }
+
+        if (_lobby.Multiplayer && _rec == null && _edit == null)
+        {
+            // A band: ready, and the song starts once everyone has picked.
+            p.Step = 2;
+            p.Lobby.Ready = true;
+            TryStartAll();
             return;
         }
 
@@ -133,58 +171,80 @@ public partial class Main
         StartSong(song);
     }
 
-    private void PartBack()
+    private void PartBack(SeatPlay p)
     {
-        _crowd.MenuBack();
-        if (_partStep >= 1)
+        if (p.Step >= 1)
         {
-            _partStep--;
+            _crowd.MenuBack();
+            p.Step--;
+            p.Lobby.Ready = false;
             return;
         }
 
+        if (p != P1)
+        {
+            LeaveSeat(p); // a guest backing out of instruments leaves
+            return;
+        }
+
+        _crowd.MenuBack();
         _partSong = null;
         _phase = _partReturn;
+    }
+
+    /// <summary>Everyone has picked (remote seats say so through their feed): on with the song.</summary>
+    private void TryStartAll()
+    {
+        if (_partSong == null || !_lobby.Occupied.All(s => s.Owner.IsRemote ? StateOf(_plays[s.Index]).Ready : _plays[s.Index].Step == 2))
+        {
+            return;
+        }
+
+        GD.Print($"[players] everyone ready: {string.Join(", ", _lobby.Occupied.Select(s => $"player {s.Index + 1} {s.Part}"))}");
+        var song = _partSong;
+        _partSong = null;
+        StartSong(song);
     }
 
     /// <summary>Mouse on part select: hovering a choice selects it, clicking picks it.</summary>
     private void PartPointer(UiEvent e)
     {
-        if (_partStep == 2)
+        if (P1.Step == 2 || _hudPartPanels)
         {
-            return; // ready, waiting for player 2
+            return; // ready, waiting for the others (or everyone picks in panels: no columns to point at)
         }
 
         var row = e.Index >= 100;
-        if (row != (_partStep == 1))
+        if (row != (P1.Step == 1))
         {
             // Choosing a difficulty, clicking an instrument column switches to that instrument.
             if (e.Kind == UiKind.PartActivate && !row)
             {
-                PartBack();
-                _partInstrument = Math.Clamp(e.Index, 0, _partChoices.Count - 1);
+                PartBack(P1);
+                P1.Instrument = Math.Clamp(e.Index, 0, _partChoices.Count - 1);
             }
 
             return;
         }
 
         var i = row ? e.Index - 100 : e.Index;
-        var current = row ? _partDifficulty : _partInstrument;
+        var current = row ? P1.Difficulty : P1.Instrument;
         if (i != current)
         {
-            PartNav(i - current);
+            PartNav(P1, i - current);
             if (row)
             {
-                _partDifficulty = i;
+                P1.Difficulty = i;
             }
             else
             {
-                _partInstrument = i;
+                P1.Instrument = i;
             }
         }
 
         if (e.Kind == UiKind.PartActivate)
         {
-            PartConfirm();
+            PartConfirm(P1);
         }
     }
 
@@ -222,13 +282,16 @@ public partial class Main
         }
     }
 
+    /// <summary>Three or four seats: everyone picks in a panel, player 1 included (the columns don't fit beside three panels).</summary>
+    private bool _hudPartPanels => _lobby.Multiplayer && _rec == null && _edit == null && _lobby.Count >= 3;
+
     private void BuildPart(HudModel m)
     {
         var song = _partSong;
-        m.PartPlayer = Player1.Label;
-        m.PartStep = _partStep;
-        m.PartIndex = _partInstrument;
-        m.PartDifficulty = _partDifficulty;
+        m.PartPlayer = P1.Lobby.Label;
+        m.PartStep = P1.Step;
+        m.PartIndex = P1.Instrument;
+        m.PartDifficulty = P1.Difficulty;
         m.Title = song?.Title ?? "";
         m.Artist = song?.Artist ?? "";
         m.PartCards = _partChoices.Select(info =>
@@ -242,12 +305,37 @@ public partial class Main
             return new PartCard(info.Name, info.Blurb, state == PartState.Ready, why, line, ribbon, state == PartState.ComingSoon, Chart.Key(info.Instrument));
         }).ToList();
 
-        var instrument = _partChoices[Math.Clamp(_partInstrument, 0, _partChoices.Count - 1)].Instrument;
+        var instrument = _partChoices[Math.Clamp(P1.Instrument, 0, _partChoices.Count - 1)].Instrument;
         var counts = song?.NotesFor(instrument) ?? new int[Chart.DifficultyCount];
-        m.PartRows = PartDifficulties().Select(d =>
+        m.PartRows = PartDifficulties(P1).Select(d =>
         {
             var b = song == null ? null : _scores.Get(song.TrackKey, instrument, d);
             return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "" : $"{b.Score:N0} · {b.AccuracyPct}%", (int)d); // no line at all until there's a best
         }).ToList();
+
+        // A band: a panel per seat (player 1's only shows with three or four), and the join hint.
+        m.JoinHint = JoinHint();
+        m.PartSeats.Clear();
+        if (!_lobby.Multiplayer || _rec != null || _edit != null)
+        {
+            return;
+        }
+
+        foreach (var p in _lobby.Occupied.Select(s => _plays[s.Index]))
+        {
+            var focused = _partChoices[Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)].Instrument;
+            var notes = song?.NotesFor(focused) ?? new int[Chart.DifficultyCount];
+            m.PartSeats.Add(new PartSeatHud
+            {
+                Seat = p.Index,
+                Device = p.Remote ? p.Lobby.Owner.Name.ToUpperInvariant() : p.Lobby.Owner.Device == InputDevices.Keyboard ? "KEYBOARD" : "GUITAR",
+                Remote = p.Remote,
+                Step = p.Remote ? (StateOf(p).Ready ? 2 : 0) : p.Step,
+                Index = p.Instrument,
+                Difficulty = p.Difficulty,
+                Rows = PartDifficulties(p).Select(d => new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < notes.Length ? notes[(int)d] : 0, "", (int)d)).ToList(),
+                CanPlay = _partChoices.Select(i => SeatCanPlay(p, i.Instrument)).ToList(),
+            });
+        }
     }
 }

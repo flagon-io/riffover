@@ -85,10 +85,12 @@ If EXPLORE can't reach anything at work or behind a VPN tool, your network may s
 
 Before each song you pick a part: an instrument, then a difficulty.
 
-- **Instruments:** guitar or drums.
+- **Instruments:** guitar, bass or drums (rhythm and keys too, when a song's chart has them; vocals are coming). Bass is always on the list: on a song with no bass chart it says so. Any part plays on any controller: a guitar's frets tap drums, and the keyboard does both.
 - **Difficulties:** Easy, Medium, Hard and Expert. Drums also have **Expert+**, which adds double kick.
 
 Riffover offers your last pick first. After a song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks a new one. Paused, **CHANGE PART** and **BACK TO SONGS** leave the stage and take you back to the same song.
+
+Paused, **DIFFICULTY** switches difficulty without starting over: `◀` `▶` on the keyboard, or Yellow and Blue on a guitar, then resume. The new notes pick up from where you paused, after the usual count-in, and your score, streak and Surge carry on. A run with a switch in it isn't saved or uploaded: results say DIFFICULTY CHANGED · NOT SAVED. With several players, each changes their own on their own controller. DIFFICULTY isn't offered in RECORD, the editor or TEST FROM HERE.
 
 ## Favorites and songlists
 
@@ -123,17 +125,17 @@ Drums are tapped: every pad press is a hit. Drum kit controllers aren't supporte
 
 The full list of keys is in the [README](https://github.com/flagon-io/riffover#controls).
 
-## Two players
+## Local multiplayer
 
-Two people can play together on one computer, each on their own part: guitar and drums, two guitars, and so on. With one player nothing changes: the keyboard and every guitar play as you.
+Up to four people can play together on one computer, each on their own part: guitar and drums, two guitars and a bass, and so on. With one player nothing changes: the keyboard and every guitar play as you.
 
-1. Pick a song as usual. On part select, the second player presses **Green** or **Start** on their guitar (or **Enter** on the keyboard, if player 1 is on a guitar). PLAYER 2 JOINED, and a PLAYER 2 panel opens on the right.
-2. Each player picks an instrument and a difficulty on their own controller. The song starts when both are ready.
+1. Pick a song as usual. On part select, each extra player presses **Green** or **Start** on their guitar (or **Enter** on the keyboard, if player 1 is on a guitar). PLAYER 2 JOINED, and their panel opens; the next one to join is player 3, then player 4.
+2. Each player picks an instrument and a difficulty on their own controller. Anyone can pick any part; a controller only decides where its player starts (a drum kit starts on drums). The song starts when everyone is ready.
 3. From then on each controller plays only its own player. Either the keyboard or a guitar can be player 1: player 1 is whatever they used to get to part select.
 
-On stage you get two highways side by side, each with its own score, streak, multiplier, Surge and crowd meter. With fail on, a player whose crowd meter empties drops out and the other plays on. Either player's Start or `Esc` pauses. Results show both players. Player 1's score counts for your account; player 2's is kept on this computer only.
+On stage everyone gets their own highway, side by side, with their own score, streak, multiplier, Surge and crowd meter. With fail on, a player whose crowd meter empties drops out and the rest play on; the song ends early only when everyone has dropped out. Anyone's Start or `Esc` pauses. Results show every player. Player 1's score counts for your account if you're signed in; everyone else's is kept on this computer only (SAVED ON THIS PC).
 
-Player 2 stays in for restarts and PLAY AGAIN. To leave, press **Red** (or `Esc` on the keyboard) on their controller on part select; going back to the main menu also makes it one player again. To keep a second controller from ever joining, turn off **Settings → TWO PLAYERS**.
+Extra players stay in for restarts, PLAY AGAIN, CHANGE PART and BACK TO SONGS. To leave, press **Red** (or `Esc` on the keyboard) on their controller on part select; going back to the main menu makes it one player again. To keep other controllers from ever joining, turn off **Settings → LOCAL PLAYERS**.
 
 ## Scoring, Surge and the crowd
 

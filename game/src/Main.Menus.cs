@@ -46,29 +46,8 @@ public partial class Main
     private bool _cueRelearn;
     private string _cueApp = "";
 
-    // Hit feedback
-    private string _judgeText = "", _judgeSub = "";
-    private Color _judgeColor = Colors.White;
-    private int _judgeSerial;
-    private string _bannerText = "";
-    private int _bannerSerial;
-
-    private void ShowJudgement(string text, string sub, Color color)
-    {
-        _judgeText = text;
-        _judgeSub = sub;
-        _judgeColor = color;
-        _judgeSerial++;
-    }
-
     /// <summary>A song or artist name cut to fit in a sentence: streams and bootlegs can have very long ones.</summary>
     private static string Short(string s, int max = 30) => s.Length <= max ? s : s[..(max - 1)].TrimEnd() + "…";
-
-    private void Banner(string text)
-    {
-        _bannerText = text;
-        _bannerSerial++;
-    }
 
     // --- Entries -------------------------------------------------------------
 
@@ -375,7 +354,7 @@ public partial class Main
                 Adjust: d =>
                 {
                     s.Leniency = (Leniency)Math.Clamp((int)s.Leniency + d, 0, 2);
-                    _judge.SetLeniency(s.Leniency);
+                    P1.Judge.SetLeniency(s.Leniency);
                     Save();
                 }),
             new("calibrate", new MenuItem("CALIBRATE", "", "Tap along to clicks, then to a gem with the sound off: Riffover sets both offsets below for your speakers, screen and controller."),
@@ -414,11 +393,11 @@ public partial class Main
             new("keyboard", new MenuItem("KEYBOARD PLAY", s.KeyboardTapMode ? "TAP FRETS" : "FRETS + STRUM",
                     s.KeyboardTapMode ? "Keyboard: press A S D F G as notes arrive. Guitars always strum." : "Keyboard: hold A S D F G and strum with Enter, Space or the arrow keys, like a guitar.", Adjustable: true),
                 () => ToggleTap(), _ => ToggleTap()),
-            new("twoplayers", new MenuItem("TWO PLAYERS", s.TwoPlayers ? "ON" : "OFF",
-                    s.TwoPlayers
-                        ? "A second player can join on part select: Green or Start on another guitar, or Enter on the keyboard when player 1 is on a guitar. Each plays their own part."
+            new("localplayers", new MenuItem("LOCAL PLAYERS", s.LocalPlayers ? "ON" : "OFF",
+                    s.LocalPlayers
+                        ? "Up to four players on this PC. On part select another guitar joins with Green or Start, or the keyboard with Enter when it's free. Each plays their own part."
                         : "Every guitar and the keyboard play as one player. Nobody is asked to join.", Adjustable: true),
-                () => ToggleTwoPlayers(), _ => ToggleTwoPlayers()),
+                () => ToggleLocalPlayers(), _ => ToggleLocalPlayers()),
             GraphicsEntry(),
             new("crowd", new MenuItem("CROWD", CrowdLevels[CrowdLevel()].Label, "How loud the audience is. During songs it always sits well under the music.", Adjustable: true),
                 Adjust: d =>
@@ -459,13 +438,13 @@ public partial class Main
             Save();
         }
 
-        void ToggleTwoPlayers()
+        void ToggleLocalPlayers()
         {
-            s.TwoPlayers = !s.TwoPlayers;
-            _local.Allowed = s.TwoPlayers;
-            if (!s.TwoPlayers)
+            s.LocalPlayers = !s.LocalPlayers;
+            _lobby.JoiningAllowed = s.LocalPlayers;
+            if (!s.LocalPlayers)
             {
-                ResetSecondPlayer();
+                ResetGuests();
             }
 
             Save();
@@ -496,7 +475,28 @@ public partial class Main
         return entries;
     }
 
-    private List<MenuEntry> PauseMenu() => _edit != null ? EditMenu() : _rec != null ? RecordPauseMenu() : new()
+    private List<MenuEntry> PauseMenu()
+    {
+        if (_edit != null)
+        {
+            return EditMenu();
+        }
+
+        if (_rec != null)
+        {
+            return RecordPauseMenu();
+        }
+
+        var list = SongPauseMenu();
+        if (DifficultyEntry() is { } difficulty)
+        {
+            list.Insert(1, difficulty); // under RESUME: switch and keep playing from here
+        }
+
+        return list;
+    }
+
+    private List<MenuEntry> SongPauseMenu() => new()
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
         new("restart", new MenuItem("RESTART", "", "From the top."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); RestartSong(); }),
@@ -561,7 +561,7 @@ public partial class Main
             }));
         }
 
-        list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", TwoPlaying ? "TWO PLAYERS" : $"{MyPart.Instrument} {Chart.DisplayName(MyPart.Difficulty)}".ToUpperInvariant()), RestartSong));
+        list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", Multi ? $"{Counted[OnStage.Count - 1]} players".ToUpperInvariant() : $"{MyPart.Instrument} {Chart.DisplayName(MyPart.Difficulty)}".ToUpperInvariant()), RestartSong));
         if (_library.FirstOrDefault(s => s.TrackKey == _songKey) is { } played)
         {
             list.Add(new MenuEntry("part", new MenuItem("CHANGE PART", "", "Same song, another instrument or difficulty."),
@@ -870,7 +870,7 @@ public partial class Main
     {
         if (_phase == Phase.Part)
         {
-            PartNav(delta);
+            PartNav(P1, delta);
             return;
         }
 
@@ -945,7 +945,7 @@ public partial class Main
                 PlaySelected();
                 return;
             case Phase.Part:
-                PartConfirm();
+                PartConfirm(P1);
                 return;
             case Phase.Explore:
                 ExploreConfirm();
@@ -1002,7 +1002,7 @@ public partial class Main
 
         if (_phase == Phase.Part)
         {
-            PartNav(dir);
+            PartNav(P1, dir);
             return;
         }
 
@@ -1091,7 +1091,7 @@ public partial class Main
                 _phase = Phase.Menu;
                 break;
             case Phase.Part:
-                PartBack();
+                PartBack(P1);
                 break;
             case Phase.Setlist or Phase.Settings or Phase.Explore:
                 _crowd.MenuBack();

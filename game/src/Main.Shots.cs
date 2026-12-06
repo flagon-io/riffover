@@ -170,7 +170,7 @@ public partial class Main
         // No app id: screenshots show the generic "your music app" wording.
         _songSnap = new MediaSnapshot("", song?.Title ?? "Demo Song", song?.Artist ?? "Demo Artist", "",
             PlaybackState.Playing, 64, song?.DurationSec ?? 200, DateTimeOffset.UtcNow, true);
-        ShotTwoPlayerBefore(); // 2p-…: the same shot with a second player in (Main.TwoPlayerShots.cs)
+        ShotTwoPlayerBefore(); // 2p-, 3p-, 4p-…: the same shot with a band in (Main.PlayersShots.cs)
 
         switch (_shot)
         {
@@ -362,23 +362,23 @@ public partial class Main
                 break;
             case "part" or "part-difficulty" or "part-soon" when song != null:
                 EnterPartSelect(song, Phase.Setlist);
-                _partStep = _shot == "part-difficulty" ? 1 : 0;
-                _partInstrument = _shot == "part-soon" ? 1 : 0;
+                P1.Step = _shot == "part-difficulty" ? 1 : 0;
+                P1.Instrument = _shot == "part-soon" ? 1 : 0;
                 break;
             case "part-expert-plus" when song != null:
                 // Drums with a 2x kick: five difficulties, Expert+ in its own color.
                 var withPlus = new System.Collections.Generic.Dictionary<Instrument, int[]>(song.Parts) { [Instrument.Drums] = new[] { 120, 240, 360, 480, 530 } };
                 EnterPartSelect(song with { Parts = withPlus }, Phase.Setlist);
-                _partInstrument = Math.Max(0, _partChoices.FindIndex(i => i.Instrument == Instrument.Drums));
-                _partStep = 1;
-                _partDifficulty = 4;
+                P1.Instrument = Math.Max(0, _partChoices.FindIndex(i => i.Instrument == Instrument.Drums));
+                P1.Step = 1;
+                P1.Difficulty = 4;
                 break;
             case "part-six" or "part-six-difficulty" when song != null:
                 // A song whose chart has every part: six columns (bass picked, for the difficulty shot).
                 var every = Enum.GetValues<Instrument>().Where(i => i != Instrument.Vocals).ToDictionary(i => i, _ => new[] { 120, 240, 360, 480 });
                 EnterPartSelect(song with { Parts = every }, Phase.Setlist);
-                _partInstrument = 1;
-                _partStep = _shot == "part-six-difficulty" ? 1 : 0;
+                P1.Instrument = 1;
+                P1.Step = _shot == "part-six-difficulty" ? 1 : 0;
                 break;
             case "settings":
                 _phase = Phase.Settings;
@@ -395,7 +395,7 @@ public partial class Main
                 if (song != null)
                 {
                     // The editor on the shot song, cursor mid-song, one gem just toggled.
-                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
                     OpenEditor(song, _songSnap);
                     if (_edit != null)
                     {
@@ -411,7 +411,7 @@ public partial class Main
                 if (song != null)
                 {
                     // Two takes of a song with a chart, the second one picked, lined up gently.
-                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
                     _rec = new RecordSession { Key = song.TrackKey, Title = song.Title, Artist = song.Artist, Guide = _chart, Source = _songSnap, PartBefore = MyPart, ShowGuide = true, Reviewing = true, LineUp = 1 };
                     _rec.Takes.Add(new RecordedTake { Number = 1, Notes = new(), Count = 112, Length = 64, Instrument = Instrument.Guitar });
                     _rec.Takes.Add(new RecordedTake { Number = 2, Notes = new(), Count = 388, Length = 211, Instrument = Instrument.Guitar });
@@ -423,16 +423,16 @@ public partial class Main
                 break;
             case "intro" or "playing" or "surge" or "paused" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
-                if (_chart != null && !_chart.Has(Player1.Part.Instrument))
+                if (_chart != null && !_chart.Has(P1.Part.Instrument))
                 {
                     // The saved part (bass, say) isn't in this chart: guitar, so the highway has notes.
-                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
                 }
 
                 if (_shot == "extras" && _chart != null)
                 {
                     // Open notes, taps and a 3/4 time signature, to check how they're drawn.
-                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
                     var notes = _chart.NotesFor(Instrument.Guitar, Difficulty.Expert);
                     for (var i = 0; i < notes.Count; i++)
                     {
@@ -451,7 +451,7 @@ public partial class Main
                 if (_shot == "drums-pro" && _chart != null)
                 {
                     // A pro kit: cymbals, accents, ghosts, a roll, and a fill with Surge ready.
-                    Player1.Part = new Part(Instrument.Drums, Difficulty.Expert);
+                    P1.Part = new Part(Instrument.Drums, Difficulty.Expert);
                     var drums = FakeDrums(_chart);
                     foreach (var n in drums)
                     {
@@ -468,7 +468,7 @@ public partial class Main
                 if (_shot == "lanes" && _chart != null)
                 {
                     // Guitar: a trill, a solo and the big rock ending.
-                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
                     _chart.Lanes = new() { ["guitar"] = new() { ["expert"] = new() { new LaneMarker { T = 40.5, Len = 1.5, Kind = LaneKind.Double } } } };
                     _chart.Solos = new() { ["guitar"] = new() { ["expert"] = new() { new Phrase { T = 39, Len = 3.5 } } } };
                     _chart.BigRockEndings = new() { ["guitar"] = new() { new Phrase { T = 42.6, Len = 1.6 } } };
@@ -476,7 +476,7 @@ public partial class Main
 
                 if (_shot == "drums" && _chart != null)
                 {
-                    Player1.Part = new Part(Instrument.Drums, Difficulty.Expert);
+                    P1.Part = new Part(Instrument.Drums, Difficulty.Expert);
                     if (!_chart.Has(Instrument.Drums))
                     {
                         _chart.Parts[Chart.Key(Instrument.Drums)] = new() { ["expert"] = FakeDrums(_chart) };
@@ -486,7 +486,7 @@ public partial class Main
                 if (_shot == "recording" && _chart != null && song != null)
                 {
                     // A take underway, guide on: the song's chart coming down, what's been played rising behind the strike line.
-                    Player1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                    P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
                     _rec = new RecordSession { Key = song.TrackKey, Title = song.Title, Artist = song.Artist, Guide = _chart, Source = _songSnap, PartBefore = MyPart, ShowGuide = true };
                 }
 
@@ -506,11 +506,11 @@ public partial class Main
 
                     if (_shot == "drums-pro")
                     {
-                        _judge.DebugSetSurge(0.6f, active: false); // fills show while Surge is ready
+                        P1.Judge.DebugSetSurge(0.6f, active: false); // fills show while Surge is ready
                     }
 
                     // The Surge shot looks at the first Surge phrase as it comes in.
-                    var phrase = _judge.Notes.FirstOrDefault(n => n.SurgePhrase >= 0);
+                    var phrase = P1.Judge.Notes.FirstOrDefault(n => n.SurgePhrase >= 0);
                     var at = _shot == "surge" && phrase != null ? phrase.T - 0.6 : 40;
                     _clock.Set(at, Now, running: _shot != "paused");
                 }
@@ -677,17 +677,17 @@ public partial class Main
         }
         if (_shot == "surge" && _shotFrames == 5)
         {
-            _judge.DebugSetSurge(0.4f, false);
+            P1.Judge.DebugSetSurge(0.4f, false);
         }
 
         if (_shotSurge is { } surge && _shotFrames == 5)
         {
-            _judge.DebugSetSurge(_shotEarn ? Math.Max(0, surge - 0.25f) : surge, _shotSurgeOn);
+            P1.Judge.DebugSetSurge(_shotEarn ? Math.Max(0, surge - 0.25f) : surge, _shotSurgeOn);
         }
 
         if (_shotSurge is { } earned && _shotEarn && _shotFrames == 82)
         {
-            _judge.DebugSetSurge(earned, _shotSurgeOn); // a phrase completes: the rail flashes what it earned
+            P1.Judge.DebugSetSurge(earned, _shotSurgeOn); // a phrase completes: the rail flashes what it earned
         }
 
         if (_shotFrames == 70)
@@ -703,8 +703,18 @@ public partial class Main
                 _stage.Hit(i * 2);
             }
 
-            ShowJudgement("PERFECT", "", Riffover.UI.Brand.AmberHot);
-            Banner("50 NOTE STREAK!");
+            ShowJudgement(P1, "PERFECT", "", Riffover.UI.Brand.AmberHot);
+            Banner(P1, "SURGE READY!");
+        }
+
+        if (_shot is "playing" or "drums" && _shotFrames == 84)
+        {
+            // A streak milestone a few frames before the shot: every STREAK box mid-pop.
+            foreach (var p in OnStage)
+            {
+                p.StreakMilestone = 50;
+                p.StreakSerial++;
+            }
         }
 
         if (_shotMeasure > 0 && _shotFrames >= 30)

@@ -46,8 +46,11 @@
     <Compile Include="../../src/Charts/ChartEdit.cs" Link="Linked/ChartEdit.cs" />
     <Compile Include="../../src/Game/Scores.cs" Link="Linked/Scores.cs" />
     <Compile Include="../../src/Game/Parts.cs" Link="Linked/Parts.cs" />
-    <!-- Local two-player: devices to players, joining, and each player's seat (judge, crowd meter). -->
-    <Compile Include="../../src/Game/LocalPlayers.cs" Link="Linked/LocalPlayers.cs" />
+    <!-- Multiplayer: the lobby (who owns each seat), devices to seats, input kinds, each seat (judge, crowd meter), the remote-seat feed, and what a run may save. -->
+    <Compile Include="../../src/Game/Lobby.cs" Link="Linked/Lobby.cs" />
+    <Compile Include="../../src/Game/Seat.cs" Link="Linked/Seat.cs" />
+    <Compile Include="../../src/Game/SeatFeed.cs" Link="Linked/SeatFeed.cs" />
+    <Compile Include="../../src/Game/RunRules.cs" Link="Linked/RunRules.cs" />
     <!-- Verified scores: the canonical judge chart (fingerprint), replays and the replay runner. Shared fixtures in tools/fixtures/judge-replays.json. -->
     <Compile Include="../../src/Online/JudgeChart.cs" Link="Linked/Online/JudgeChart.cs" />
     <Compile Include="../../src/Online/Replay.cs" Link="Linked/Online/Replay.cs" />

@@ -151,7 +151,7 @@ public partial class StageScene : Node3D
             BuildSpotlights();
         }
 
-        // Everything on the highway goes in _hw, so it can move aside for a second player's.
+        // Everything on the highway goes in _hw, so it can move aside for other seats' highways.
         _into = _hw;
         BuildRunway();
         BuildFrets();
@@ -293,7 +293,7 @@ public partial class StageScene : Node3D
             UpdateLed(beatPhase);
             UpdateBulbs();
             UpdateSpots(beatPhase);
-            UpdateTwoUp();
+            UpdateHighways();
         }
 
         _surgeGlow = Mathf.MoveToward(_surgeGlow, !Demo && _surgeOn ? 1f : 0f, dt * 3f);
@@ -435,18 +435,7 @@ public partial class StageScene : Node3D
         // Hero (web "hero" variant) and play (web "feature" variant, centered) framings.
         var heroPos = portrait ? new Vector3(0, 4.9f, 10.8f) : new Vector3(0, 4.6f, 10.5f);
         var heroLook = new Vector3(0, portrait ? -3.4f : -1.5f, -14);
-        var playPos = portrait ? new Vector3(0, 4.2f, 12f) : new Vector3(0, 3.4f, 9.5f);
-        var playLook = new Vector3(0, portrait ? -0.6f : 0.2f, -6);
-        var playFov = portrait ? 64f : 40f;
-        _twoUpView += ((TwoUpOn ? 1f : 0f) - _twoUpView) * 0.06f;
-        if (_twoUpView > 0.001f)
-        {
-            // Two highways side by side: back and up a little, wider, so both fit with room for their meters.
-            var w = _twoUpView * _twoUpView * (3 - 2 * _twoUpView);
-            playPos = playPos.Lerp(portrait ? new Vector3(0, 5.6f, 13.5f) : new Vector3(0, 3.9f, 9.6f), w);
-            playLook = playLook.Lerp(new Vector3(0, portrait ? -0.8f : 0.1f, -6), w);
-            playFov = Mathf.Lerp(playFov, portrait ? 74f : 46f, w);
-        }
+        var (playPos, playLook, playFov) = BandCamera(portrait); // one highway, or a band's (StageScene.Highways.cs)
 
         _camera.Fov = Mathf.Lerp(portrait ? 68 : 48, playFov, v);
 
@@ -1196,9 +1185,9 @@ public partial class StageScene : Node3D
 
         _effects = g.HighwayEffects;
         _dust.Visible = g.HighwayEffects == EffectsLevel.Full;
-        if (_partner != null)
+        foreach (var other in _others)
         {
-            _partner._effects = g.HighwayEffects;
+            other._effects = g.HighwayEffects;
         }
     }
 

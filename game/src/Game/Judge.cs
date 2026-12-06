@@ -423,6 +423,32 @@ public sealed class Judge
         Playable = _notes.FindAll(n => !n.Skipped).Count;
     }
 
+    /// <summary>What a run has earned so far, carried across a mid-song part change (<see cref="Tally"/>, <see cref="Resume"/>).</summary>
+    public sealed record JudgeTally(int Score, int Streak, int MaxStreak, int Hits, int Perfects, int Misses, int Overstrums, int WrongFretStrums,
+        int StrayStrums, int StrumHits, int GraceHits, int HopoHits, float SurgeMeter, bool SurgeActive, double[] Offsets, int Judged);
+
+    /// <summary>The run so far: score, streak, counts, Surge, timing, and how many notes have been judged.</summary>
+    public JudgeTally Tally() => new(Score, Streak, MaxStreak, Hits, Perfects, Misses, Overstrums, WrongFretStrums, StrayStrums, StrumHits, GraceHits,
+        HopoHits, SurgeMeter, SurgeActive, _offsets.ToArray(), _notes.Count(n => n.Hit || n.Missed));
+
+    /// <summary>
+    /// Carries a run on after loading another part mid-song (call after <see cref="Load"/> with
+    /// <c>playableFrom</c> at the switch, and the Use* calls): the score, streak, counts and Surge go on
+    /// from <paramref name="tally"/>, and the notes already judged still count toward the total.
+    /// </summary>
+    public void Resume(JudgeTally tally)
+    {
+        (Score, Streak, MaxStreak, Hits, Perfects, Misses, Overstrums) =
+            (tally.Score, tally.Streak, tally.MaxStreak, tally.Hits, tally.Perfects, tally.Misses, tally.Overstrums);
+        (WrongFretStrums, StrayStrums, StrumHits, GraceHits, HopoHits) =
+            (tally.WrongFretStrums, tally.StrayStrums, tally.StrumHits, tally.GraceHits, tally.HopoHits);
+        SurgeMeter = tally.SurgeMeter;
+        SurgeActive = tally.SurgeActive;
+        _offsets.Clear();
+        _offsets.AddRange(tally.Offsets);
+        Playable += tally.Judged;
+    }
+
     /// <summary>Advance time: expire a pending strum and missed notes, score held sustains.</summary>
     public void Update(double songTime, double dt, bool[] held)
     {

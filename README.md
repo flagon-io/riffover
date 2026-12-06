@@ -111,7 +111,7 @@ The main menu has three modes: **PLAY** (your setlist: songs Riffover knows, cha
 
 1. Start a song in your music app, open Riffover and choose **STUDIO**. It shows the song, with the app's name, under **Now playing**.
 2. Choose **LEARN**. Riffover rewinds the song to the top and listens to it once; let it play to the end without pausing. A few seconds later it's in your setlist, charted for guitar and drums on all four difficulties, and you're back on the main menu. A cancelled or failed learn returns to STUDIO with the reason.
-3. Choose **PLAY**: the setlist opens on the song that's playing now. Pick it, then your part: an instrument (guitar or drums; vocals are coming), then a difficulty. Your last pick is offered first. Riffover pauses the app, rewinds the song to the top, the count-in clicks, and the song resumes with notes on the highway.
+3. Choose **PLAY**: the setlist opens on the song that's playing now. Pick it, then your part: an instrument (guitar, bass or drums; vocals are coming), then a difficulty. Your last pick is offered first. Riffover pauses the app, rewinds the song to the top, the count-in clicks, and the song resumes with notes on the highway.
 4. After the song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks another. If your hits ran consistently early or late, **FIX MY TIMING** adjusts the audio offset to match. Songs charted by an older version of the charter are marked in the setlist: **AUTO CHART AGAIN** (or `F5`) charts them again, keeping your scores.
 
 **Explore:** **EXPLORE** opens on rows (New, Free songs, Hand-made, Generated, by instrument) from your sources: Riffover's own listings at `api.riffover.com/explore`, plus any [source](docs/search-protocol.md) you add in Settings → EXPLORE SOURCES (or press `F4` in EXPLORE) or with a `riffover://add-source?url=…` link. Typing searches every source at once, with suggestions after two letters; `Tab` (orange) filters to songs with music, charts only, Creative Commons, guitar or drums. Each result shows its source and license, and the same song from several sources appears once (`F5` picks the source). When a song playing in your music app isn't in your setlist and a source has a chart for that exact recording, STUDIO's CREATE page shows **GET CHART** next to AUTO CHART. Explore never connects to local or private addresses, so a source can't reach devices on your network; that also blocks a proxy on your local network (office networks, VPN tools). If Explore can't reach anything there, turn on **Settings → EXPLORE SOURCES → LOCAL PROXY** to let it use the system proxy; source links pointing at local addresses stay blocked. Catalog downloads, updates and accounts aren't affected.
@@ -145,7 +145,8 @@ Menus work with the mouse, the keyboard or a guitar.
 | Bind a guitar | `B` (main menu), or Settings → Bind guitar | Follow the prompts |
 | Audio offset | `[` / `]` (hold `Shift` for ±25ms) | |
 | Pause | `Esc` | Start |
-| Two players: join / leave (part select) | `Enter` / `Esc` (when player 1 is on a guitar) | Green or Start / red, on the second guitar |
+| Local players: join / leave (part select) | `Enter` / `Esc` (when player 1 is on a guitar) | Green or Start / red, on another guitar |
+| Paused: DIFFICULTY down / up | `◀` / `▶` | Yellow / Blue |
 | Fullscreen / debug line | `F11` / `F3` | |
 
 By default the keyboard uses **tap mode**: pressing the right fret as the note crosses the line counts as a hit (switch in Settings). Guitars always need a strum, with Guitar Hero rules: hold the note's fret and nothing higher (holding lower frets is fine).
@@ -154,7 +155,7 @@ The menus show a controller pill: what's connected (`NO CONTROLLER · KEYBOARD R
 
 Guitar defaults match Xbox 360 guitars (XInput). Xbox One and Series guitars (tested: PDP Riffmaster, Xbox & PC edition, through its dongle) are read through Windows.Gaming.Input with no setup, and their tilt and whammy through GameInput. Windows only sends those to the focused window, so click into the game first. For anything else, bind each fret plus strum. Axis-based strum bars and frets work too.
 
-**Two players:** a second guitar (or the keyboard, when player 1 is on a guitar) joins on part select with Green, Start or `Enter`. Each player picks a part and plays it on their own highway, side by side, with their own score, streak, Surge and crowd meter; each controller then plays only its own player. Player 2 leaves with red or `Esc` on their controller, or by going back to the main menu, and their scores stay on this PC. Settings → TWO PLAYERS turns joining off. With one player, every controller plays as player 1.
+**Local multiplayer:** up to four players on one PC. Another guitar (or the keyboard, when player 1 is on a guitar) joins on part select with Green, Start or `Enter`, as the next free player. Each player picks any part and plays it on their own highway, side by side, with their own score, streak, Surge and crowd meter; each controller then plays only its own player. A player leaves with red or `Esc` on their controller, or everyone but player 1 by going back to the main menu; only player 1's score goes to the account, the others' stay on this PC. Settings → LOCAL PLAYERS turns joining off. With one player, every controller plays as player 1. Paused, DIFFICULTY switches a player's difficulty mid-song; that run isn't saved or uploaded.
 
 **Drums** are a tap part: every pad press is a hit, no strum, no sustains. Drum kit controllers aren't supported yet.
 

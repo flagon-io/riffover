@@ -25,7 +25,7 @@ public partial class Hud
     /// <summary>Follows the highway: the tile's right edge stays clear of the crowd rail's cap.</summary>
     private void ProcessRails()
     {
-        ProcessRailsTwo();
+        ProcessRailsSeats();
         _railMult.Visible = _m.RailsKnown && !_m.Recording && !_m.Editing; // RECORD and the editor score nothing
         if (!_railMult.Visible)
         {
@@ -46,7 +46,7 @@ public partial class Hud
 
     private void DrawRailMult(Drawn d) => DrawRailMult(d, _m.Multiplier, _m.Streak, _m.SurgeActive, _railMultAt);
 
-    /// <summary>The tile for one player's multiplier (player 2's has its own, Hud.TwoPlayer.cs).</summary>
+    /// <summary>The tile for one seat's multiplier (the other seats' are in Hud.Players.cs).</summary>
     private void DrawRailMult(Drawn d, int multiplier, int streak, bool surge, double steppedAt)
     {
         var m = _m;
@@ -54,14 +54,15 @@ public partial class Hud
         var full = baseMult >= 4;
         var ink = surge ? SurgeBlue : Brand.Amber;
 
-        // A small pop when the multiplier steps up.
-        var pt = (float)Math.Clamp((_clock - steppedAt) / 0.25, 0, 1);
-        var pop = 1 + 0.1f * (1 - pt) * (1 - pt);
+        // A pop when the multiplier steps up (it has no banner of its own): it grows, and its outline flashes.
+        var pt = (float)Math.Clamp((_clock - steppedAt) / 0.3, 0, 1);
+        var flash = (1 - pt) * (1 - pt);
+        var pop = 1 + 0.16f * flash;
         d.DrawSetTransform(new Vector2(MultW, MultH) / 2 * (1 - pop), 0, new Vector2(pop, pop));
 
         var box = new Rect2(0, 0, MultW, MultH);
-        Cut.Fill(d, box, Cut.Md, new Color(Brand.Ink, 0.78f));
-        Cut.Outline(d, box, Cut.Md, full || surge ? new Color(ink, 0.7f) : new Color(1, 1, 1, 0.15f));
+        Cut.Fill(d, box, Cut.Md, new Color(Brand.Ink, 0.78f).Lerp(new Color(ink, 0.35f), flash * 0.6f));
+        Cut.Outline(d, box, Cut.Md, (full || surge ? new Color(ink, 0.7f) : new Color(1, 1, 1, 0.15f)).Lerp(ink, flash));
         if (full || surge)
         {
             Cut.Chip(d, box, Cut.Md, ink); // live: the top step, or Surge doubling it

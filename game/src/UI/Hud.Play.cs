@@ -253,7 +253,7 @@ public partial class Hud
     private void ApplyIntro()
     {
         ApplyScoreHud();
-        ApplyPlayTwo();
+        ApplyPlaySeats();
         var m = _m;
         _introEyebrow.Text = m.Resuming ? "BACK IN" : "NOW PLAYING";
         _introTitle.Text = m.Title;
@@ -331,7 +331,8 @@ public partial class Hud
         hud.AddChild(scoreBox);
 
         var streakBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
-        streakBox.AddThemeStyleboxOverride("panel", Brand.HudBox());
+        var streakStyle = Brand.HudBox();
+        streakBox.AddThemeStyleboxOverride("panel", streakStyle);
         var streakRow = Row(14);
         var streakLabel = _streakLabel = Brand.Text("STREAK", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
         streakLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -341,6 +342,7 @@ public partial class Hud
         streakRow.AddChild(_streak);
         streakBox.AddChild(streakRow);
         hud.AddChild(streakBox);
+        _p1Pop = MakeStreakPop(streakBox, streakStyle, _streak); // pops on a streak milestone (no banner for it)
         _accuracy = Brand.Text("", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f), HorizontalAlignment.Right);
         Brand.Shadow(_accuracy, 6);
         hud.AddChild(_accuracy);
@@ -348,9 +350,10 @@ public partial class Hud
         Place(_scoreHud, hud, Control.LayoutPreset.TopRight, new Vector2(-32, 26), growLeft: true);
         BuildRailHud();
 
-        // Hit feedback sits in the gutter beside the highway, just above the strike line, and streak
-        // banners above the far end of the highway: neither ever covers a note on its way down.
-        // ProcessPlay positions them every frame from where the stage says the highway is.
+        // Hit feedback sits in the gutter beside the highway, just above the strike line, and event
+        // banners (Surge, solos, the ending) above the far end of the highway: neither ever covers a
+        // note on its way down. ProcessPlay places them from where the stage says the highway is; a
+        // banner keeps the spot it appeared at, so it doesn't sway with the camera.
         _judge = Brand.Text("", Brand.Display, 30, Colors.White);
         Brand.Shadow(_judge, 8);
         Place(_play, _judge, Control.LayoutPreset.TopLeft, Vector2.Zero);
@@ -360,7 +363,7 @@ public partial class Hud
         _banner = Brand.Text("", Brand.Display, 44, Brand.AmberHot, HorizontalAlignment.Center);
         Brand.Shadow(_banner, 12);
         Place(_play, _banner, Control.LayoutPreset.TopLeft, Vector2.Zero);
-        BuildPlayTwo(root);
+        BuildPlaySeats(root);
     }
 
     private void ApplyPlay()
@@ -386,9 +389,10 @@ public partial class Hud
             _bannerSerial = m.BannerSerial;
             _bannerAt = _clock;
             _banner.Text = m.BannerText;
+            _bannerAnchor = null; // latched on the next frame
         }
 
-        ApplyPlayTwo();
+        ApplyPlaySeats();
     }
 
     private void ProcessPlay()
@@ -411,12 +415,19 @@ public partial class Hud
 
         var bt = (float)(_clock - _bannerAt);
         var ba = Math.Clamp(Math.Min(bt / 0.12f, 1f - (bt - 1.4f) / 0.4f), 0f, 1f);
-        var bs = (0.85f + 0.15f * Math.Clamp(bt / 0.15f, 0f, 1f)) * (_m.TwoPlayers ? 0.72f : 1f);
+        var bs = (0.85f + 0.15f * Math.Clamp(bt / 0.15f, 0f, 1f)) * BannerScale(_m.Seats.Count);
         _banner.PivotOffset = _banner.Size / 2;
         _banner.Scale = new Vector2(bs, bs);
         _banner.Modulate = new Color(1, 1, 1, ba);
-        _banner.Position = bannerCenter - _banner.Size / 2;
-        ProcessPlayTwo();
+        if (_m.HighwayKnown)
+        {
+            _bannerAnchor ??= bannerCenter;
+        }
+
+        _banner.Position = (_bannerAnchor ?? bannerCenter) - _banner.Size / 2;
+        // Toward the middle: left of player 1's box alone (top-right), right of it with two, under it in a band.
+        ProcessStreakPop(_p1Pop, _m.StreakMilestone, _m.StreakSerial, tagLeft: _m.Seats.Count < 2, under: _m.Seats.Count >= 3 ? _accuracy : null);
+        ProcessPlaySeats();
     }
 
     /// <summary>
@@ -436,10 +447,11 @@ public partial class Hud
 
         var bannerY = Math.Max(_m.HighwayFar.Y - 18 - _banner.Size.Y / 2, 64 + _banner.Size.Y / 2);
         var banner = new Vector2(_m.HighwayFar.X, bannerY);
-        if (_m.TwoPlayers)
+        if (_m.Seats.Count > 1 && _m.Seats[0] is { } p1)
         {
-            // The far ends meet in the middle: each player's banners go over their own side instead.
-            return (TwoPlayerJudgeSpot(_judge, _m.StrikeLeft, _m.HighwayFar, left: true, bannerY), new Vector2(Math.Min(area.X * 0.25f, _m.HighwayFar.X), bannerY + 40));
+            // The far ends meet in the middle: each seat's banners go over their own side instead.
+            var count = _m.Seats.Count;
+            return (SeatJudgeSpot(_judge, p1, 0, count, bannerY), SeatBannerCenter(p1, 0, count, bannerY));
         }
 
         var judgeY = _m.StrikeRight.Y - 80;
@@ -528,7 +540,7 @@ public partial class Hud
         col.AddChild(Gap(4));
         _resCredit = Lines(Brand.Text("", Brand.Sans, 12, Brand.Faint), 640, 2);
         col.AddChild(_resCredit);
-        BuildResultsTwo(col, _stars, best.Row);
+        BuildResultsSeats(col, _stars, best.Row);
         Place(_results, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 52));
 
         var right = Col(8);
@@ -590,7 +602,7 @@ public partial class Hud
         _resCredit.Text = _m.Credit;
         _resCredit.Visible = _m.Credit.Length > 0;
         _resMenu.Apply(_m.Menu, _m.MenuIndex);
-        ApplyResultsTwo(r);
+        ApplyResultsSeats(r);
     }
 
     // --- Binding -------------------------------------------------------------------

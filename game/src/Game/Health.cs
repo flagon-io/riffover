@@ -25,6 +25,12 @@ public sealed class Health
     public void Reset(Difficulty difficulty)
     {
         Value = Start;
+        UseDifficulty(difficulty);
+    }
+
+    /// <summary>How much a miss costs on this difficulty, keeping the meter where it is (a mid-song difficulty change).</summary>
+    public void UseDifficulty(Difficulty difficulty)
+    {
         _missLoss = difficulty switch
         {
             Difficulty.Easy => 0.018f,
