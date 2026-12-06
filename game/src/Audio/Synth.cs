@@ -212,6 +212,52 @@ public static class Synth
         return ToStream(buf);
     }
 
+    /// <summary>Surge going on: <see cref="SurgeZapSamples"/> as a stereo stream.</summary>
+    public static AudioStreamWav SurgeZap() => ToStream(SurgeZapSamples(), stereo: true);
+
+    /// <summary>
+    /// Surge going on, as interleaved stereo at 44.1 kHz, about half a second: a short bright zap (a tone diving from
+    /// 1.6 kHz to 380 Hz in 90 ms), a soft low whoom under it (220 Hz falling to 70), and a crackle of tiny band-passed
+    /// sparks that thins out as it fades, each channel its own, so it spreads across the stereo field. Soft-clipped and
+    /// kept well under full scale: it lands on top of the song, so it's short and never harsh.
+    /// </summary>
+    public static float[] SurgeZapSamples()
+    {
+        const float seconds = 0.55f;
+        var n = (int)(seconds * Rate);
+        var buf = new float[n * 2];
+        for (var ch = 0; ch < 2; ch++)
+        {
+            var rng = new Random(40 + ch);
+            var crackle = new BandNoise(rng, 1800f, 7000f);
+            float zapPhase = 0, whoomPhase = 0, spark = 0;
+            for (var i = 0; i < n; i++)
+            {
+                var t = i / (float)Rate;
+                var zapHz = 380f + 1220f * MathF.Exp(-t / 0.03f);
+                zapPhase += zapHz / Rate;
+                var zap = MathF.Tanh(MathF.Sin(MathF.Tau * zapPhase) * 2.2f) * MathF.Min(1f, t * 1500f) * MathF.Exp(-t / 0.05f) * 0.2f;
+
+                var whoomHz = 70f + 150f * MathF.Exp(-t / 0.12f);
+                whoomPhase += whoomHz / Rate;
+                var whoom = MathF.Sin(MathF.Tau * whoomPhase) * MathF.Min(1f, t * 200f) * MathF.Exp(-t / 0.16f) * 0.38f;
+
+                // Sparks: random onsets, densest at the start, each a few ms of bright noise.
+                var rate = 20f + 380f * MathF.Exp(-t / 0.12f);
+                if (rng.NextDouble() < rate / Rate)
+                {
+                    spark = 0.5f + 0.5f * (float)rng.NextDouble();
+                }
+
+                spark *= 0.9965f; // ~6 ms
+                var sparks = crackle.Next() * spark * 0.28f * MathF.Min(1f, (seconds - t) / 0.1f);
+                buf[i * 2 + ch] = MathF.Tanh((zap + whoom + sparks) * 1.2f) * 0.62f;
+            }
+        }
+
+        return buf;
+    }
+
     /// <summary>Soft UI blip for menu moves and confirms.</summary>
     public static AudioStreamWav Blip(float freq, float seconds = 0.06f)
     {

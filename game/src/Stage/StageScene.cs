@@ -160,6 +160,7 @@ public partial class StageScene : Node3D
         BuildDrums();
         BuildRails();
         _sparks = new SparkPool(_hw);
+        BuildSurge();
         _into = this;
         if (!HighwayOnly)
         {
@@ -299,6 +300,7 @@ public partial class StageScene : Node3D
         _surgeGlow = Mathf.MoveToward(_surgeGlow, !Demo && _surgeOn ? 1f : 0f, dt * 3f);
         UpdateRunway();
         UpdateRails(dt);
+        UpdateSurge(dt);
         UpdateFrets();
         UpdateKickBar();
         UpdateGems();

@@ -171,6 +171,7 @@ public partial class Main
         _songSnap = new MediaSnapshot("", song?.Title ?? "Demo Song", song?.Artist ?? "Demo Artist", "",
             PlaybackState.Playing, 64, song?.DurationSec ?? 200, DateTimeOffset.UtcNow, true);
         ShotTwoPlayerBefore(); // 2p-, 3p-, 4p-…: the same shot with a band in (Main.PlayersShots.cs)
+        ShotSurgeBefore(); // surge-…: Surge on, going on, or running out (Main.SurgeShots.cs)
 
         switch (_shot)
         {
@@ -693,6 +694,8 @@ public partial class Main
         {
             ShotTwoPlayerMoment();
         }
+
+        ShotSurgeFrame();
 
         if (_shot is "playing" or "surge" or "drums" && _shotFrames == 70)
         {
