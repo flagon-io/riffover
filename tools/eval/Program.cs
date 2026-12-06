@@ -22,10 +22,13 @@ if (root is null || !Directory.Exists(root))
 }
 
 bool fresh = args.Contains("--fresh");
+// Analysis settings changed from the command line: analyze fresh, and keep the result out of the
+// cache so the next plain run still measures the shipped settings.
+bool experiment = false;
 // Tuning knobs for experiments: --pct=0.98 --delta=0.07 (onset peak picking). Implies --fresh.
 foreach (var a in args)
 {
-    if (a.StartsWith("--pct=")) { Spectral.NormPercentile = double.Parse(a[6..], CultureInfo.InvariantCulture); fresh = true; }
+    if (a.StartsWith("--pct=")) { Spectral.NormPercentile = double.Parse(a[6..], CultureInfo.InvariantCulture); fresh = true; experiment = true; }
     // --spec=easy:1:30:0.9:0.26:3 (name:maxLevel:minStrengthPct:minGapBeats:minGapSec:lanes); repeatable.
     if (a.StartsWith("--spec="))
     {
@@ -41,12 +44,12 @@ foreach (var a in args)
         var kv = a[6..].Split('=');
         var prop = typeof(ChartRules).GetProperty(kv[0]) ?? typeof(ChartGenerator).GetProperty(kv[0])
             ?? throw new ArgumentException($"no ChartRules.{kv[0]} or ChartGenerator.{kv[0]}");
-        if (prop.DeclaringType == typeof(ChartGenerator)) fresh = true; // analysis-time setting
+        if (prop.DeclaringType == typeof(ChartGenerator)) { fresh = true; experiment = true; } // analysis-time setting
         var num = double.Parse(kv[1], CultureInfo.InvariantCulture);
         prop.SetValue(null, prop.PropertyType == typeof(int) ? (object)(int)num : prop.PropertyType == typeof(bool) ? (object)(num != 0) : num);
     }
 
-    if (a.StartsWith("--delta=")) { Spectral.PeakDelta = double.Parse(a[8..], CultureInfo.InvariantCulture); fresh = true; }
+    if (a.StartsWith("--delta=")) { Spectral.PeakDelta = double.Parse(a[8..], CultureInfo.InvariantCulture); fresh = true; experiment = true; }
 }
 bool detail = args.Contains("--detail");
 bool pitchDiag = args.Contains("--pitch");
@@ -157,7 +160,10 @@ LearnAnalysis LoadOrAnalyze(string dir, string name)
         a = ChartGenerator.Analyze(mono, partMono, rate);
     }
     Console.Error.WriteLine($"{(DateTime.UtcNow - started).TotalSeconds:0.0}s");
-    File.WriteAllText(cache, JsonSerializer.Serialize(CachedAnalysis.From(a), JsonOpts));
+    if (!experiment)
+    {
+        File.WriteAllText(cache, JsonSerializer.Serialize(CachedAnalysis.From(a), JsonOpts));
+    }
     return a;
 }
 
@@ -290,16 +296,25 @@ static void PitchDiagnostic(List<RefNote> refNotes, LearnAnalysis a)
     }
     var singles = refNotes.GroupBy(n => Math.Round(n.T * 100)).Select(g => g.OrderBy(n => n.Lane).First()).ToList();
     int agree = 0, total = 0, havePitch = 0;
+    // conf[ref direction + 1, pitch direction + 1] over every consecutive pair that has a pitch at both ends.
+    var conf = new int[3, 3];
     for (int i = 1; i < singles.Count; i++)
     {
         var p0 = PitchAt(singles[i - 1].T); var p1 = PitchAt(singles[i].T);
         if (p1 is not null) havePitch++;
         int dl = Math.Sign(singles[i].Lane - singles[i - 1].Lane);
-        if (dl == 0 || p0 is null || p1 is null || Math.Abs(p1.Value - p0.Value) < 0.5) continue;
+        if (p0 is null || p1 is null) continue;
+        int dp = Math.Abs(p1.Value - p0.Value) < 0.5 ? 0 : Math.Sign(p1.Value - p0.Value);
+        conf[dl + 1, dp + 1]++;
+        if (dl == 0 || dp == 0) continue;
         total++;
-        if (Math.Sign(p1.Value - p0.Value) == dl) agree++;
+        if (dp == dl) agree++;
     }
-    Console.WriteLine($"   pitch diag: {havePitch}/{singles.Count} ref notes have a pitched onset; direction agrees {agree}/{total} = {(total == 0 ? 0 : (double)agree / total):0.00}");
+    int all3 = 0, diag = 0;
+    for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) { all3 += conf[x, z]; if (x == z) diag += conf[x, z]; }
+    string Row(int x) => $"{conf[x, 0],4}{conf[x, 1],5}{conf[x, 2],5}";
+    Console.WriteLine($"   pitch diag: {havePitch}/{singles.Count} ref notes have a pitched onset; direction agrees {agree}/{total} = {(total == 0 ? 0 : (double)agree / total):0.00}; up/same/down agree {diag}/{all3} = {(all3 == 0 ? 0 : (double)diag / all3):0.00}");
+    Console.WriteLine($"     ref down: {Row(0)}   ref same: {Row(1)}   ref up: {Row(2)}   (pitch down/same/up)");
 }
 
 static void PrintDetail(List<RefNote> refNotes, List<ChartJsonNote> ours)
