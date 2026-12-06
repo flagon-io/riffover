@@ -42,6 +42,7 @@
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
     <Compile Include="../../src/Game/Calibration.cs" Link="Linked/Calibration.cs" />
     <Compile Include="../../src/Game/Health.cs" Link="Linked/Health.cs" />
+    <Compile Include="../../src/Game/Vocals/*.cs" Link="Linked/Vocals/%(Filename)%(Extension)" />
     <Compile Include="../../src/Game/AutoSurge.cs" Link="Linked/AutoSurge.cs" />
     <Compile Include="../../src/Stage/SurgeLook.cs" Link="Linked/SurgeLook.cs" />
     <!-- Versions of a song's chart, and scores per version (Scores.cs is Godot-free; its file handling is Scores.Store.cs). -->
