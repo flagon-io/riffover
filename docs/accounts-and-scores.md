@@ -126,7 +126,7 @@ Difficulties are open-ended string ids (`easy`, `medium`, `hard`, `expert`, `exp
 
 ## Favorites and songlists
 
-- **Local first.** Favorite a song or put it on a songlist of your own in PLAY (F3 on a song, or Yellow on a guitar). The game keeps them on your computer, so they work signed out and offline.
+- **Local first.** Favorite a song or put it on a songlist of your own in PLAY (F3 on a song, or Orange on a guitar). The game keeps them on your computer, so they work signed out and offline.
 - **Synced when signed in.** A signed-in game sends what changed and gets back what changed elsewhere, through one endpoint ([`POST /me/songlists/sync`](api.md#favorites-and-songlists)). Your other computers, and [Settings → Songlists](https://www.riffover.com/settings/songlists) on the website, see the same lists. On the website you can rename a list, delete one, or take a song off it; the game picks that up on its next sync.
 - **Last write wins.** Every list and every song on a list carries the time it last changed. When two copies disagree, the later change wins, whichever device made it. Deletes are kept as markers (tombstones) so they reach every device, and a later change can bring a list back.
 - **A song is its track key** (artist, title and length, the same key the game matches songs by), with the title and artist kept for showing. Nothing is looked up from them.

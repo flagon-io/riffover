@@ -251,7 +251,8 @@ public partial class Main
             Phase.Menu => guitar ? "Strum ▲▼ choose · Green select" : "↑↓ choose · Enter select · F11 fullscreen",
             Phase.Studio => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
             Phase.Setlist when SetlistEmpty => guitar ? "Strum, Yellow or Blue choose · Green select · Red back" : "◀ ▶ choose · Enter select · Esc back",
-            Phase.Setlist => guitar ? "Strum ▲▼ choose · Green play · Red back · Orange sort · Start auto chart · Select forget" : "↑↓ choose · Enter play · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
+            Phase.Setlist when _listsOpen => guitar ? "Strum ▲▼ choose · Green select · Red or Orange close" : "↑↓ choose · Enter select · type to name a list · Esc close",
+            Phase.Setlist => guitar ? "Strum ▲▼ choose · Yellow/Blue list · Green play · Orange lists · Red back · Start auto chart · Select forget" : "↑↓ choose · ◀ ▶ list · Enter play · F3 lists · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
             Phase.Part => _partStep == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
@@ -322,9 +323,10 @@ public partial class Main
             Phase.Setlist when SetlistEmpty => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("◀▶", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
-            Phase.Setlist => guitar
-                ? new[] { P("strum", "Choose"), P("green", "Play"), P("orange", "Sort"), P("start", "Auto chart"), P("select", "Forget"), P("red", "Back") }
-                : new[] { P("↑↓", "Choose"), P("Enter", "Play"), P("Tab", "Sort"), P("F5", "Auto chart"), P("F6", "Export chart"), P("Del", "Forget"), P("Esc", "Back") },
+            Phase.Setlist when _listsOpen => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Close") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Close") },
+            Phase.Setlist => SetlistPrompts(guitar),
             Phase.Part when _partStep == 0 => guitar
                 ? new[] { P("yellow/blue", "Instrument"), P("green", "Pick"), P("red", "Back") }
                 : new[] { P("◀▶", "Instrument"), P("Enter", "Pick"), P("Esc", "Back") },
@@ -350,6 +352,30 @@ public partial class Main
             Phase.Learning or Phase.Analyzing or Phase.Binding => new[] { P("Esc", "Cancel") },
             _ => Array.Empty<Prompt>(),
         };
+    }
+
+    /// <summary>The setlist's prompts. Auto chart only shows for a chart Riffover's charter made, never a hand-made one.</summary>
+    private Prompt[] SetlistPrompts(bool guitar)
+    {
+        if (_filtered.Count == 0)
+        {
+            return guitar
+                ? new[] { new Prompt("yellow/blue", "List"), new Prompt("red", "Back") }
+                : new[] { new Prompt("◀▶", "List"), new Prompt("Esc", "Back") };
+        }
+
+        var auto = _setIndex < _filtered.Count && AutoCharted(_filtered[_setIndex]);
+        var list = guitar
+            ? new List<Prompt> { new("strum", "Choose"), new("yellow/blue", "List"), new("green", "Play"), new("orange", "Lists") }
+            : new List<Prompt> { new("↑↓", "Choose"), new("◀▶", "List"), new("Enter", "Play"), new("F3", "Lists"), new("Tab", "Sort") };
+        if (auto)
+        {
+            list.Add(guitar ? new("start", "Auto chart") : new("F5", "Auto chart"));
+        }
+
+        list.Add(guitar ? new("select", "Forget") : new("Del", "Forget"));
+        list.Add(guitar ? new("red", "Back") : new("Esc", "Back"));
+        return list.ToArray();
     }
 
     /// <summary>"CHARTER 1.0.0 · GAME 0.1.0 · <APP>": who made a chart, for the setlist detail.</summary>
@@ -393,7 +419,7 @@ public partial class Main
             var top = _scores.Top(s.TrackKey);
             var best = top == null ? "NEW" : $"{top.Value.Best.AccuracyPct}% {Chart.DisplayName(top.Value.Difficulty).ToUpperInvariant()}";
             rows.Add(new SetlistRow(s.Title, s.Artist, $"{s.Bpm:0} BPM · {FormatTime(s.DurationSec)}", best,
-                snap.HasTrack && KeyOf(snap) == s.TrackKey));
+                snap.HasTrack && KeyOf(snap) == s.TrackKey, _songlists.IsFavorite(s.TrackKey)));
         }
 
         m.Setlist = rows;
@@ -402,7 +428,20 @@ public partial class Main
         m.SetlistTotal = _filtered.Count;
         m.SetlistEmpty = SetlistEmpty;
         m.SetlistQuery = _query;
-        m.SetlistSort = _sort switch { SortMode.Title => "A–Z", SortMode.Artist => "ARTIST", _ => "RECENT" };
+        m.SetlistSort = SortLabel;
+        // Tabs: a window of up to six around the current one, so many lists never run off the screen.
+        var tabs = SetlistTabs();
+        var cur = Math.Max(0, tabs.FindIndex(t => t.Id == _setTab));
+        _setTabFirst = Math.Clamp(cur - 2, 0, Math.Max(0, tabs.Count - MaxSetlistTabs));
+        m.SetlistTabs = tabs.Skip(_setTabFirst).Take(MaxSetlistTabs)
+            .Select((t, i) => (i == 0 && _setTabFirst > 0 ? "… " : "") + Short(t.Label, 18) + (i == MaxSetlistTabs - 1 && _setTabFirst + MaxSetlistTabs < tabs.Count ? " …" : ""))
+            .ToList();
+        m.SetlistTab = cur - _setTabFirst;
+        m.SetlistTabKind = cur == 0 ? 0 : tabs[cur].Id == Songlists.FavoritesId ? 1 : 2;
+        m.SetlistTabName = tabs[cur].Label;
+        m.SetlistMissing = MissingFromTab();
+        m.ListsOpen = _listsOpen;
+        m.ListsSong = _listsOpen && _setIndex < _filtered.Count ? _filtered[_setIndex].Title : "";
         m.ForgetArmed = _forgetArmed.Length > 0 && _setIndex < _filtered.Count && _filtered[_setIndex].TrackKey == _forgetArmed;
 
         if (_setIndex < _filtered.Count)
@@ -420,7 +459,7 @@ public partial class Main
             var added = s.Imported ? "IMPORTED" : "LEARNED";
             var meta = downloaded != null
                 ? $"{s.Bpm:0} BPM  ·  {length}  ·  FREE SONG  ·  {downloaded.License.Name}"
-                : $"{s.Bpm:0} BPM  ·  {length}  ·  {added} {s.LearnedAt.ToLocalTime():MMM d}{(s.OldChart ? "  ·  OLD CHART, AUTO CHART IT AGAIN" : "")}";
+                : $"{s.Bpm:0} BPM  ·  {length}  ·  {added} {s.LearnedAt.ToLocalTime():MMM d}{(s.OldChart && AutoCharted(s) ? "  ·  OLD CHART, AUTO CHART IT AGAIN" : "")}";
             var third = downloaded != null
                 ? (downloaded.License.Name.ToUpperInvariant(), "LICENSE")
                 : (s.LearnedAt.ToLocalTime().ToString("MMM d").ToUpperInvariant(), added);
@@ -428,7 +467,7 @@ public partial class Main
                 s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null, downloaded == null && ImportedStemsFor(s) != null)
             {
                 Stats = new[] { ($"{s.Bpm:0}", "BPM"), (length, "LENGTH"), third },
-                Note = downloaded != null ? "" : s.OldChart ? "OLD CHART: AUTO CHART IT AGAIN" : "",
+                Note = downloaded != null ? "" : s.OldChart && AutoCharted(s) ? "OLD CHART: AUTO CHART IT AGAIN" : "",
             };
         }
         else

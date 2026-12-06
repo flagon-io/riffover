@@ -47,7 +47,7 @@ function Empty() {
       <div className="border-l-2 border-amber/70 pl-4 text-sm leading-relaxed text-white/70">
         <p className="font-semibold text-white">Favorites and songlists are made in the game.</p>
         <p className="mt-1">
-          In PLAY, press <span className="eyebrow text-[11px] text-white">F3</span> on a song (or <span className="eyebrow text-[11px] text-lane-yellow">Yellow</span> on a guitar) to
+          In PLAY, press <span className="eyebrow text-[11px] text-white">F3</span> on a song (or <span className="eyebrow text-[11px] text-lane-orange">Orange</span> on a guitar) to
           favorite it or add it to a list. The game keeps them on your computer, and while it&apos;s signed in they sync here, where you can rename lists and tidy them up.
         </p>
       </div>

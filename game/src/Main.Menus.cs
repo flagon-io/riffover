@@ -83,6 +83,7 @@ public partial class Main
             SettingsPage.Graphics => GraphicsMenu(),
             _ => WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu()))),
         },
+        Phase.Setlist when _listsOpen => ListsMenu(),
         Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
         Phase.Paused => PauseMenu(),
         Phase.Results => ResultsMenu(),
@@ -549,9 +550,9 @@ public partial class Main
 
         list.AddRange(RatingEntries());
         var snap = _bridge.Current;
-        if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == _songKey)
+        if (snap.HasTrack && snap.TimelineOk && KeyOf(snap) == _songKey && AutoCharted(SongByKey(_songKey)))
         {
-            list.Add(RelearnEntry(snap));
+            list.Add(RelearnEntry(snap)); // only for charts the charter made: never for hand-made, recorded or edited ones
         }
 
         list.Add(new MenuEntry("setlist", new MenuItem("SETLIST"), () =>
@@ -641,7 +642,16 @@ public partial class Main
             case Key.Escape when !echo:
                 Back();
                 return true;
-            case Key.Backspace when _phase == Phase.Setlist && _query.Length > 0:
+            case Key.F3 when !echo && SongsShown:
+                OpenListsPanel();
+                return true;
+            case Key.F3 when !echo && _listsOpen:
+                CloseListsPanel();
+                return true;
+            case Key.Backspace when _listsOpen && _listName.Length > 0:
+                _listName = _listName[..^1];
+                return true;
+            case Key.Backspace when _phase == Phase.Setlist && !_listsOpen && _query.Length > 0:
                 SetQuery(_query[..^1]);
                 return true;
             case Key.Backspace when _phase == Phase.Explore && _exploreQuery.Length > 0:
@@ -650,16 +660,16 @@ public partial class Main
             case Key.Backspace when !echo:
                 Back();
                 return true;
-            case Key.Delete when !echo && _phase == Phase.Setlist && !SetlistEmpty:
+            case Key.Delete when !echo && SongsShown:
                 Forget();
                 return true;
-            case Key.F5 when !echo && _phase == Phase.Setlist && !SetlistEmpty:
+            case Key.F5 when !echo && SongsShown:
                 RelearnSelected();
                 return true;
-            case Key.F6 when !echo && _phase == Phase.Setlist && !SetlistEmpty:
+            case Key.F6 when !echo && SongsShown:
                 ExportSelected();
                 return true;
-            case Key.Tab when !echo && _phase == Phase.Setlist && !SetlistEmpty:
+            case Key.Tab when !echo && SongsShown:
                 CycleSort();
                 return true;
             case Key.Tab when !echo && _phase == Phase.Explore:
@@ -680,7 +690,14 @@ public partial class Main
         if (_phase is Phase.Setlist or Phase.Explore && !SetlistEmpty && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
         {
             var c = char.ConvertFromUtf32((int)key.Unicode);
-            if (_phase == Phase.Setlist)
+            if (_listsOpen)
+            {
+                if (c != " " || _listName.Length > 0)
+                {
+                    TypeListName(c); // typing in the LISTS panel names a list
+                }
+            }
+            else if (_phase == Phase.Setlist)
             {
                 SetQuery(_query + c);
             }
@@ -726,8 +743,11 @@ public partial class Main
                 case PlayInputKind.FretDown when input.Lane is 2 or 3:
                     Adjust(input.Lane == 2 ? -1 : 1);
                     break;
-                case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Setlist && !SetlistEmpty:
-                    CycleSort();
+                case PlayInputKind.FretDown when input.Lane == 4 && SongsShown:
+                    OpenListsPanel();
+                    break;
+                case PlayInputKind.FretDown when input.Lane == 4 && _listsOpen:
+                    CloseListsPanel();
                     break;
                 case PlayInputKind.FretDown when input.Lane == 4 && _phase == Phase.Explore:
                     CycleExploreFilter();
@@ -776,6 +796,11 @@ public partial class Main
                 _menuSel[_phase] = _entries[e.Index].Id;
                 Adjust(e.Dir);
                 break;
+            case UiKind.SongHover or UiKind.SongActivate when _listsOpen:
+                break; // the LISTS panel is on top
+            case UiKind.SetlistTab when SongsShown && e.Index + _setTabFirst < SetlistTabs().Count:
+                SetSetlistTab(SetlistTabs()[e.Index + _setTabFirst].Id);
+                break;
             case UiKind.SongHover when e.Index < _filtered.Count && e.Index != _setIndex:
                 _setIndex = e.Index;
                 _forgetArmed = "";
@@ -796,7 +821,7 @@ public partial class Main
             case UiKind.Scroll when _phase == Phase.Explore:
                 ExploreScroll(e.Dir);
                 break;
-            case UiKind.Scroll when _phase == Phase.Setlist:
+            case UiKind.Scroll when _phase == Phase.Setlist && !_listsOpen:
                 _setTop = Math.Clamp(_setTop + e.Dir, 0, Math.Max(0, _filtered.Count - SetlistVisible));
                 _setIndex = Math.Clamp(_setIndex, _setTop, Math.Min(_filtered.Count - 1, _setTop + SetlistVisible - 1));
                 break;
@@ -809,7 +834,7 @@ public partial class Main
             case UiKind.Play:
                 Confirm();
                 break;
-            case UiKind.Sort:
+            case UiKind.Sort when !_listsOpen:
                 CycleSort();
                 break;
             case UiKind.PartHover or UiKind.PartActivate when _phase == Phase.Part:
@@ -843,7 +868,7 @@ public partial class Main
             return;
         }
 
-        if (_phase == Phase.Setlist && !SetlistEmpty)
+        if (SongsShown)
         {
             if (_filtered.Count == 0)
             {
@@ -896,7 +921,7 @@ public partial class Main
     {
         switch (_phase)
         {
-            case Phase.Setlist when !SetlistEmpty:
+            case Phase.Setlist when SongsShown:
                 PlaySelected();
                 return;
             case Phase.Part:
@@ -949,6 +974,12 @@ public partial class Main
             return;
         }
 
+        if (SongsShown)
+        {
+            StepSetlistTab(dir);
+            return;
+        }
+
         if (_phase == Phase.Part)
         {
             PartNav(dir);
@@ -969,7 +1000,7 @@ public partial class Main
             return;
         }
 
-        if (_phase is Phase.Settings or Phase.Results)
+        if (_phase is Phase.Settings or Phase.Results || _listsOpen)
         {
             var i = SelectedIndex(_entries);
             if (i >= 0 && _entries[i].Adjust is { } adjust)
@@ -986,6 +1017,12 @@ public partial class Main
     {
         switch (_phase)
         {
+            case Phase.Setlist when _listsOpen && _listName.Length > 0:
+                _listName = "";
+                break;
+            case Phase.Setlist when _listsOpen:
+                CloseListsPanel();
+                break;
             case Phase.Setlist when _query.Length > 0:
                 SetQuery("");
                 break;
@@ -1218,6 +1255,7 @@ public partial class Main
         DeactivateLocal();
         _phase = Phase.Setlist;
         _forgetArmed = "";
+        _listsOpen = false;
         RefilterSetlist();
 
         // Start on the song that's playing now, if it's in the list.
@@ -1241,6 +1279,17 @@ public partial class Main
             var words = _query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             songs = songs.Where(s => words.All(w =>
                 s.Title.Contains(w, StringComparison.OrdinalIgnoreCase) || s.Artist.Contains(w, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (_setTab.Length > 0 && _songlists.Find(_setTab) == null)
+        {
+            _setTab = ""; // the list was deleted (here, or on another PC)
+        }
+
+        if (_setTab.Length > 0)
+        {
+            var keys = new HashSet<string>(_songlists.Songs(_setTab).Select(x => x.Key), StringComparer.Ordinal);
+            songs = songs.Where(s => keys.Contains(s.TrackKey));
         }
 
         songs = _sort switch
@@ -1280,9 +1329,9 @@ public partial class Main
         KeepSelectionVisible();
     }
 
-    private void CycleSort()
+    private void CycleSort(int dir = 1)
     {
-        _sort = (SortMode)(((int)_sort + 1) % 3);
+        _sort = (SortMode)(((int)_sort + Math.Sign(dir) + 3) % 3);
         RefilterSetlist();
         _crowd.MenuMove();
     }
@@ -1324,6 +1373,14 @@ public partial class Main
 
         var song = _filtered[_setIndex];
         _forgetArmed = "";
+        if (!AutoCharted(song))
+        {
+            _crowd.MenuBack();
+            var by = song.Provenance?.Author is { Length: > 0 } a ? $"Charted by {Short(a, 30)}" : "A hand-made chart";
+            Toast(by, "Made by hand, so there's nothing to re-chart. STUDIO can still AUTO CHART it as a separate version.");
+            return;
+        }
+
         _crowd.MenuConfirm();
         if (CatalogSongFor(song.TrackKey) is { } downloaded)
         {
@@ -1351,7 +1408,18 @@ public partial class Main
                 () => LearnCurrent(snap));
         }
 
-        var old = _library.FirstOrDefault(s => s.TrackKey == KeyOf(snap))?.OldChart == true;
+        var have = _library.FirstOrDefault(s => s.TrackKey == KeyOf(snap));
+        if (have != null && !AutoCharted(have))
+        {
+            var by = have.Provenance?.Author is { Length: > 0 } a ? $" by {Short(a, 30)}" : "";
+            var how = HowMade(have.Provenance).How;
+            var what = how == VersionHow.Take ? "your recorded take" : how == VersionHow.Edit ? "your edit" : $"a hand-made chart{by}";
+            return new MenuEntry("relearn", new MenuItem("AUTO CHART", "",
+                $"“{Short(snap.Title)}” already has {what}. AUTO CHART makes a separate, machine-made chart from its audio; {(have.Imported ? "the imported one stays as it is" : "yours is kept in VERSIONS")}."),
+                () => LearnCurrent(snap));
+        }
+
+        var old = have?.OldChart == true;
         return new MenuEntry("relearn", new MenuItem("AUTO CHART AGAIN", old ? "NEWER CHARTER" : "",
             (old ? "This chart came from an older version of the charter. " : "")
             + $"Listen to “{Short(snap.Title)}” again for a new version of its chart. The one you have is kept in VERSIONS with its scores, so you can switch back."), () => LearnCurrent(snap));

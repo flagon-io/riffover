@@ -472,5 +472,29 @@ public partial class Main
     }
 
     /// <summary>"“Feelings” composed and performed by Sectoid…": the credit line for the song on stage, if it's a downloaded one.</summary>
-    private string CreditFor(string trackKey) => CatalogSongFor(trackKey) is { } s ? s.Credit : "";
+    /// <summary>
+    /// The credit under the song on the intro and results: a free song's license credit, else who made the chart, so a
+    /// hand-made chart says so (and nothing suggests charting it again).
+    /// </summary>
+    private string CreditFor(string trackKey)
+    {
+        if (CatalogSongFor(trackKey) is { } free)
+        {
+            return free.Credit;
+        }
+
+        if (SongByKey(trackKey) is not { } song)
+        {
+            return "";
+        }
+
+        var (how, _) = HowMade(song.Provenance);
+        return how switch
+        {
+            _ when AutoCharted(song) => "Auto charted by Riffover",
+            VersionHow.Take => "Your recorded take",
+            VersionHow.Edit => "Your edited chart",
+            _ => song.Provenance?.Author is { Length: > 0 } a ? $"Chart by {a}" : "Hand-made chart",
+        };
+    }
 }

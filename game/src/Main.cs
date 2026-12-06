@@ -268,6 +268,7 @@ public partial class Main : Node
         };
 
         InitAccount();
+        InitSonglists();
         EnterMenu("", "");
         InitShot();
         InitDeepLinks();
@@ -370,7 +371,7 @@ public partial class Main : Node
             }
 
             // Select forgets and Start re-learns the highlighted setlist song (guitar or pad).
-            if (_phase == Phase.Setlist && e is InputEventJoypadButton { Pressed: true } pad
+            if (SongsShown && e is InputEventJoypadButton { Pressed: true } pad
                 && pad.ButtonIndex is JoyButton.Back or JoyButton.Start)
             {
                 if (pad.ButtonIndex == JoyButton.Back)
@@ -642,6 +643,7 @@ public partial class Main : Node
         TickImport();
         TickDeepLinks();
         TickAccount();
+        TickSonglists();
         TickGraphics(delta);
         var snap = _bridge.Current;
         TickExplore(snap);

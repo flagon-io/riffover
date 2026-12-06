@@ -169,7 +169,27 @@ public partial class Main
                 _phase = Phase.Analyzing;
                 break;
             case "setlist" or "setlist-long":
+                ShotSonglists();
                 EnterSetlist();
+                break;
+            case "setlist-favorites" or "setlist-list-empty":
+                ShotSonglists();
+                EnterSetlist();
+                SetSetlistTab(_shot == "setlist-favorites" ? Songlists.FavoritesId : _songlists.Lists.Last().Id);
+                break;
+            case "setlist-lists" or "setlist-lists-name":
+                ShotSonglists();
+                EnterSetlist();
+                SetSetlistTab(_songlists.Lists[1].Id);
+                OpenListsPanel();
+                if (_shot == "setlist-lists-name")
+                {
+                    foreach (var c in "Friday night")
+                    {
+                        TypeListName(c.ToString());
+                    }
+                }
+
                 break;
             case "setlist-empty":
                 _shotEmptySetlist = true;
@@ -742,5 +762,24 @@ public partial class Main
                 m.Detail = m.Detail with { Title = longTitle, Artist = longArtist };
             }
         }
+    }
+
+    /// <summary>Shots: a few favorites and two lists, made from whatever songs this PC has (never the player's file).</summary>
+    private void ShotSonglists()
+    {
+        var songs = _library.OrderByDescending(x => x.LearnedAt).ToList();
+        for (var i = 0; i < songs.Count; i += 3)
+        {
+            _songlists.ToggleFavorite(RefOf(songs[i]));
+        }
+
+        var road = _songlists.CreateList("Road trip");
+        foreach (var x in songs.Take(4))
+        {
+            _songlists.Add(road, RefOf(x));
+        }
+
+        _songlists.Add(road, new SongRef("someone|not here|200", "Not Here", "Someone"));
+        _songlists.CreateList("Warm-ups");
     }
 }

@@ -61,6 +61,9 @@ public enum UiKind
     /// <summary>An EXPLORE tab clicked (Index).</summary>
     ExploreTab,
 
+    /// <summary>A setlist tab clicked (Index: ALL, FAVORITES, then the player's lists).</summary>
+    SetlistTab,
+
     /// <summary>Pointer over an EXPLORE listing (Index into the full list).</summary>
     ExploreHover,
 
@@ -74,7 +77,7 @@ public enum UiKind
 /// <summary>A mouse interaction, reported to Main (keyboard and guitar are handled there directly).</summary>
 public readonly record struct UiEvent(UiKind Kind, int Index = 0, int Dir = 0);
 
-public sealed record SetlistRow(string Title, string Artist, string Detail, string Best, bool Current);
+public sealed record SetlistRow(string Title, string Artist, string Detail, string Best, bool Current, bool Favorite = false);
 
 /// <summary>The setlist's selected song: per-difficulty note counts and bests.</summary>
 /// <param name="Source">Where the chart came from: which charter version, in which game build, from which app.</param>
@@ -209,6 +212,21 @@ public sealed class HudModel
     public bool ForgetArmed;
     public string SetlistQuery = "";
     public string SetlistSort = "";
+
+    /// <summary>The setlist's tabs (ALL, FAVORITES, the player's lists) and which one is on.</summary>
+    public IReadOnlyList<string> SetlistTabs = Array.Empty<string>();
+    public int SetlistTab;
+
+    /// <summary>The tab on: 0 ALL, 1 FAVORITES, 2 one of the player's lists (named <see cref="SetlistTabName"/>).</summary>
+    public int SetlistTabKind;
+    public string SetlistTabName = "";
+
+    /// <summary>Songs on the tab's list that aren't on this PC.</summary>
+    public int SetlistMissing;
+
+    /// <summary>The LISTS panel is open over the setlist (its rows are <see cref="Menu"/>), for this song.</summary>
+    public bool ListsOpen;
+    public string ListsSong = "";
 
     /// <summary>First song shown in the setlist window (it scrolls to keep the selection visible).</summary>
     public int SetlistTop;
@@ -426,7 +444,13 @@ public partial class Hud : CanvasLayer
         public Label Eyebrow = null!, Title = null!, Body = null!, Action = null!;
         public PanelContainer Button = null!;
     }
-    private Control _setClip = null!, _setRowsHost = null!, _detail = null!;
+    private Control _setClip = null!, _setRowsHost = null!, _detail = null!, _listsBox = null!, _setTabRow = null!;
+    private HBoxContainer _setTabs = null!;
+    private readonly List<(Control Tab, Label Text, ColorRect Line)> _setTabPool = new();
+    private readonly List<Drawn> _rowHearts = new();
+    private Marquee _listsTitle = null!;
+    private Label _listsHint = null!;
+    private MenuView _listsMenu = null!;
     private FocusBand _setBand = null!;
     private readonly List<(Control Row, Marquee Title, Label Sub, Label Best, Label Tag)> _rowPool = new();
     private Drawn _setScroll = null!;
@@ -873,7 +897,10 @@ public partial class Hud : CanvasLayer
     // --- Setlist -------------------------------------------------------------------
 
     private const int SetlistVisible = 7;
-    private const float SetRowHeight = 70;
+    private const float SetRowHeight = 66;
+
+    /// <summary>Where the song rows start: under the tabs (ALL, FAVORITES, the player's lists).</summary>
+    private const float SetTop = 178;
     private const float SetListWidth = 690;
 
     private void BuildSetlist(Control root)
@@ -919,7 +946,7 @@ public partial class Hud : CanvasLayer
             _rowPool.Add(MakeSetRow(i));
         }
 
-        Place(_setlist, _setClip, Control.LayoutPreset.TopLeft, new Vector2(0, ContentTop));
+        Place(_setlist, _setClip, Control.LayoutPreset.TopLeft, new Vector2(0, SetTop));
 
         _setScroll = Paint(new Vector2(3, SetlistVisible * SetRowHeight - 16), d =>
         {
@@ -932,10 +959,19 @@ public partial class Hud : CanvasLayer
             var h = d.Size.Y * SetlistVisible / _m.SetlistTotal;
             d.DrawRect(new Rect2(0, d.Size.Y * _m.SetlistTop / _m.SetlistTotal, d.Size.X, h), Brand.Amber);
         });
-        Place(_setlist, _setScroll, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth + 34, ContentTop + 8));
+        Place(_setlist, _setScroll, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth + 34, SetTop + 8));
 
-        _setEmpty = Wrap(Brand.Text("", Brand.Sans, 20, Brand.Dim), 560);
-        Place(_setlist, _setEmpty, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 10));
+        _setEmpty = Wrap(Brand.Text("", Brand.Sans, 20, Brand.Dim), 640);
+        Place(_setlist, _setEmpty, Control.LayoutPreset.TopLeft, new Vector2(Margin, SetTop + 10));
+
+        // Tabs on the header line, like EXPLORE's: ALL, FAVORITES, then the player's lists.
+        var tabRow = Row(14);
+        tabRow.AddChild(Glyphs.Make("◀", 22));
+        _setTabs = Row(30);
+        tabRow.AddChild(_setTabs);
+        tabRow.AddChild(Glyphs.Make("▶", 22));
+        Place(_setlist, tabRow, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop - 6));
+        _setTabRow = tabRow;
 
         // No songs at all: a welcome, and three cards side by side for the ways to a first song. Not a menu: once
         // there's a song, the page is the list.
@@ -1072,6 +1108,23 @@ public partial class Hud : CanvasLayer
         _dHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 2);
         d.AddChild(_dHint);
         Place(_setlist, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop), growLeft: true);
+
+        // The LISTS panel (F3, or Orange on a guitar): in the detail column's place, for the selected song.
+        var (lbox, ld) = Fixed(ColumnWidth, 518, 2);
+        _listsBox = lbox;
+        ld.AddChild(Brand.Eyebrow("Lists"));
+        ld.AddChild(Gap(2));
+        _listsTitle = new Marquee(Brand.Text("", Brand.Display, 40), ColumnWidth) { Active = true };
+        Brand.Shadow(_listsTitle.Label, 8);
+        ld.AddChild(_listsTitle);
+        ld.AddChild(Gap(14));
+        _listsMenu = new MenuView(MenuView.Look.Compact, ColumnWidth);
+        WireMenu(_listsMenu);
+        ld.AddChild(_listsMenu);
+        ld.AddChild(Gap(10));
+        _listsHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 3);
+        ld.AddChild(_listsHint);
+        Place(_setlist, lbox, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop), growLeft: true);
     }
 
     private (Control Row, Marquee Title, Label Sub, Label Best, Label Tag) MakeSetRow(int slot)
@@ -1095,8 +1148,26 @@ public partial class Hud : CanvasLayer
         tag.Position = new Vector2(SetListWidth - 200, 10);
         tag.Size = new Vector2(170, 14);
         row.AddChild(tag);
+        // A favorite: a small heart left of the title, drawn (the display fonts have no heart).
+        var heart = Paint(new Vector2(16, 14), d => DrawHeart(d, d.Modulate));
+        heart.Position = new Vector2(Margin - 28, 20);
+        heart.Size = new Vector2(16, 14);
+        row.AddChild(heart);
+        _rowHearts.Add(heart);
         _setRowsHost.AddChild(row);
         return (row, title, sub, best, tag);
+    }
+
+    /// <summary>A heart filling the control: two lobes and a point. Its color is the control's own SelfModulate.</summary>
+    private static void DrawHeart(Drawn d, Color _)
+    {
+        var w = d.Size.X;
+        var h = d.Size.Y;
+        var c = d.SelfModulate;
+        var r = w / 4;
+        d.DrawCircle(new Vector2(r, r), r, c);
+        d.DrawCircle(new Vector2(w - r, r), r, c);
+        d.DrawColoredPolygon(new[] { new Vector2(0.2f, r * 1.25f), new Vector2(w - 0.2f, r * 1.25f), new Vector2(w / 2, h) }, c);
     }
 
     private float EmptyCardWidth => (1280 - Margin * 2 - EmptyCardGap * 2) / 3f;
@@ -1169,11 +1240,52 @@ public partial class Hud : CanvasLayer
         }
     }
 
+    private void ApplySetlistTabs(HudModel m)
+    {
+        while (_setTabPool.Count < m.SetlistTabs.Count)
+        {
+            var tab = Col(6);
+            var text = Brand.Text("", Brand.Tracked, 13);
+            tab.AddChild(text);
+            var line = new ColorRect { Color = Brand.Amber, CustomMinimumSize = new Vector2(0, 3), MouseFilter = Control.MouseFilterEnum.Ignore };
+            tab.AddChild(line);
+            var index = _setTabPool.Count;
+            Clickable(tab, () => Emit(UiKind.SetlistTab, index));
+            _setTabs.AddChild(tab);
+            _setTabPool.Add((tab, text, line));
+        }
+
+        for (var i = 0; i < _setTabPool.Count; i++)
+        {
+            var (tab, text, line) = _setTabPool[i];
+            tab.Visible = i < m.SetlistTabs.Count;
+            if (!tab.Visible)
+            {
+                continue;
+            }
+
+            var on = i == m.SetlistTab;
+            text.Text = m.SetlistTabs[i];
+            text.AddThemeColorOverride("font_color", on ? Colors.White : Brand.Faint);
+            line.Color = on ? Brand.Amber : new Color(0, 0, 0, 0);
+        }
+    }
+
     private void ApplySetlist(double delta)
     {
         var m = _m;
         _emptyBox.Visible = m.SetlistEmpty;
         _setTools.Visible = !m.SetlistEmpty;
+        _setTabRow.Visible = !m.SetlistEmpty;
+        _listsBox.Visible = !m.SetlistEmpty && m.ListsOpen;
+        if (m.ListsOpen)
+        {
+            _listsTitle.Text = m.ListsSong;
+            _listsMenu.Apply(m.Menu, m.MenuIndex);
+            _listsHint.Text = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex].Hint : "";
+        }
+
+        ApplySetlistTabs(m);
         if (m.SetlistEmpty)
         {
             _setCount.Text = "·  NO SONGS YET";
@@ -1183,9 +1295,11 @@ public partial class Hud : CanvasLayer
             return;
         }
 
-        var noSongs = m.SetlistTotal == 0 && m.SetlistQuery.Length == 0;
+        var onList = m.SetlistTabKind > 0;
+        var noSongs = m.SetlistTotal == 0 && m.SetlistQuery.Length == 0 && !onList;
         var empty = m.SetlistTotal == 0;
-        _setCount.Text = noSongs ? "" : $"·  {m.SetlistTotal} SONG{(m.SetlistTotal == 1 ? "" : "S")}{(m.SetlistQuery.Length > 0 ? " MATCH" : "")}";
+        _setCount.Text = noSongs ? "" : $"·  {m.SetlistTotal} SONG{(m.SetlistTotal == 1 ? "" : "S")}{(m.SetlistQuery.Length > 0 ? " MATCH" : "")}"
+            + (m.SetlistMissing > 0 ? $"  ·  {m.SetlistMissing} NOT ON THIS PC" : "");
         _searchText.Text = m.SetlistQuery.Length > 0
             ? $"⌕ {m.SetlistQuery}{((int)(_clock * 2) % 2 == 0 ? "_" : " ")}"
             : "⌕ Type to search";
@@ -1194,10 +1308,18 @@ public partial class Hud : CanvasLayer
         _setClip.Visible = !empty;
         _setScroll.Visible = !empty;
         _setEmpty.Visible = empty;
-        _detail.Visible = !empty && m.Detail != null;
+        _detail.Visible = !empty && m.Detail != null && !m.ListsOpen;
         if (empty)
         {
-            _setEmpty.Text = noSongs
+            var tabName = m.SetlistTabName;
+            var missing = m.SetlistMissing > 0
+                ? $"\n\n{m.SetlistMissing} song{(m.SetlistMissing == 1 ? " is" : "s are")} on this list but not on this PC: get {(m.SetlistMissing == 1 ? "it" : "them")} from EXPLORE or STUDIO and {(m.SetlistMissing == 1 ? "it shows" : "they show")} up here."
+                : "";
+            _setEmpty.Text = onList && m.SetlistQuery.Length == 0
+                ? (m.SetlistTabKind == 1
+                    ? "No favorites yet.\n\nOn ALL, pick a song and press F3 (Orange on a guitar), then FAVORITES."
+                    : $"Nothing in {tabName} yet.\n\nOn ALL, pick a song and press F3 (Orange on a guitar) to add it.") + missing
+                : noSongs
                 ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, then CREATE, and choose AUTO CHART. Riffover listens once and charts it.\n\nOr grab free songs from EXPLORE, or point Settings → Songs folder at charts you already have."
                 : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
             _setBand.Show(null);
@@ -1256,6 +1378,10 @@ public partial class Hud : CanvasLayer
             best.Text = r.Best;
             best.AddThemeColorOverride("font_color", on ? ink : r.Best == "NEW" ? Brand.Faint : Colors.White);
             tag.Text = r.Current ? "●  PLAYING NOW" : "";
+            var heart = _rowHearts[i];
+            heart.Visible = r.Favorite;
+            heart.SelfModulate = on ? ink : Brand.Hot;
+            heart.QueueRedraw();
             tag.AddThemeColorOverride("font_color", on ? new Color(0.05f, 0.35f, 0.15f) : Brand.Green.Lightened(0.3f));
         }
 

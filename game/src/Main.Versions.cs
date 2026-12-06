@@ -49,6 +49,15 @@ public partial class Main
     /// <summary>Songs that can have versions: the library's own song folders (learned or downloaded), not imports.</summary>
     private static bool CanVersion(SongEntry song) => !song.Imported && Directory.Exists(song.Path);
 
+    /// <summary>
+    /// The chart PLAY uses came from Riffover's own charter (including charts from before charts recorded how they were
+    /// made). Only those are offered AUTO CHART AGAIN: a hand-made, imported, recorded or edited chart is someone's work,
+    /// and charting it by machine would be a step down, so the game never nudges toward it.
+    /// </summary>
+    private static bool AutoCharted(SongEntry? song) => song != null && (song.Provenance == null
+        ? !song.Imported
+        : HowMade(song.Provenance).How == VersionHow.AutoChart);
+
     /// <summary>How a song's current chart was made, from its provenance.</summary>
     private static (string How, string Charter) HowMade(Provenance? p) => p switch
     {

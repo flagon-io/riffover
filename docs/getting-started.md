@@ -86,7 +86,20 @@ Before each song you pick a part: an instrument, then a difficulty.
 - **Instruments:** guitar or drums.
 - **Difficulties:** Easy, Medium, Hard and Expert. Drums also have **Expert+**, which adds double kick.
 
-Riffover offers your last pick first. After a song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks a new one.
+Riffover offers your last pick first. After a song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks a new one. Paused, **CHANGE PART** and **BACK TO SONGS** leave the stage and take you back to the same song.
+
+## Favorites and songlists
+
+The setlist has tabs along the top: **ALL**, **FAVORITES**, then lists you make. `◀` `▶` (Yellow and Blue on a guitar) switch between them.
+
+On a song, press `F3` (Orange on a guitar) to open its **LISTS** panel:
+
+- **FAVORITES** or any list: `Enter` adds the song, or takes it out. Favorites have a pink heart in the setlist.
+- **NEW LIST**: type a name and press `Enter`, or press `Enter` straight away for MY LIST. The song goes in the new list.
+- **RENAME THIS LIST** and **DELETE THIS LIST**, when you're on one of your lists. Deleting a list never touches the songs.
+- **SORT SONGS**: `◀` `▶` change the sort (on the keyboard, `Tab` does it from the setlist).
+
+Lists are kept on your computer, so they work signed out. Signed in, they sync with your account: your other computers and [Settings → Songlists](https://www.riffover.com/settings/songlists) on the website see the same ones. A song on a list that isn't on this computer is counted as NOT ON THIS PC until you get it.
 
 ## Controls
 
