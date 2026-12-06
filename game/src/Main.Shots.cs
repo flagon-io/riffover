@@ -421,7 +421,7 @@ public partial class Main
                 _phase = Phase.Studio;
                 _menuSel[Phase.Studio] = "save";
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording":
+            case "intro" or "playing" or "surge" or "paused" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_chart != null && !_chart.Has(P1.Part.Instrument))
                 {
@@ -512,7 +512,27 @@ public partial class Main
                     // The Surge shot looks at the first Surge phrase as it comes in.
                     var phrase = P1.Judge.Notes.FirstOrDefault(n => n.SurgePhrase >= 0);
                     var at = _shot == "surge" && phrase != null ? phrase.T - 0.6 : 40;
-                    _clock.Set(at, Now, running: _shot != "paused");
+                    if (_shot == "vocals")
+                    {
+                        // The vocal track mid-line: a virtual singer a little sharp, missing a note here and there.
+                        var part = _chart.LeadVocalPart ?? FakeVocals(_chart);
+                        // Partway into a sung note, so the pitch cursor shows.
+                        if (part.Notes.FirstOrDefault(n => n.T >= at && !n.Spoken && n.Len > 0.2) is { } sungNote)
+                        {
+                            at = sungNote.T + sungNote.Len * 0.6;
+                        }
+
+                        var judge = new Game.Vocals.VocalJudge();
+                        judge.Load(part, Difficulty.Expert);
+                        var singer = new Game.Vocals.VirtualSinger(part, 16000) { OffBy = 0.35, Skip = 0.08 };
+                        var tracker = new Game.Vocals.PitchTracker(16000);
+                        var from = Math.Max(0, at - 12);
+                        tracker.Push(singer.Render(from, at + 0.02), r => judge.Sing(r with { T = r.T + from }));
+                        judge.Advance(at);
+                        _shotVocals = (part, judge);
+                    }
+
+                    _clock.Set(at, Now, running: _shot is not ("paused" or "vocals"));
                 }
 
                 _phase = _shot switch { "intro" => Phase.Intro, "paused" => Phase.Paused, _ => Phase.Playing };
@@ -538,6 +558,45 @@ public partial class Main
                 Toast($"Charted “{_songSnap.Title}”!", "It's in your setlist on all four difficulties. PLAY IT now, or AUTO CHART AGAIN for another version.");
                 break;
         }
+    }
+
+    /// <summary>The part and judge the vocals shot draws (the vocal track with no microphone).</summary>
+    private (VocalPart Part, Game.Vocals.VocalJudge Judge)? _shotVocals;
+
+    /// <summary>
+    /// A sung part on the chart's beat grid, for the vocals shot on charts without one: lines of a beat a syllable from
+    /// 28 s, two beats' rest between, with a slide and a spoken word.
+    /// </summary>
+    private static VocalPart FakeVocals(Chart chart)
+    {
+        var part = new VocalPart();
+        string[][] lines =
+        {
+            new[] { "Turn", "the", "lights", "down", "+", "low" },
+            new[] { "We're", "run-", "ning", "out", "of", "night" },
+            new[] { "Hey!#", "sing", "it", "back", "to", "me" },
+            new[] { "Ev-", "'ry", "word", "+", "a-", "live" },
+        };
+        int[][] pitches = { new[] { 60, 62, 64, 67, 69, 67 }, new[] { 64, 64, 62, 60, 62, 64 }, new[] { 0, 67, 69, 71, 69, 67 }, new[] { 60, 64, 67, 72, 71, 69 } };
+        var beat = chart.Beats.FindIndex(b => b >= 28);
+        for (var round = 0; round < 6 && beat >= 0; round++)
+        {
+            for (var l = 0; l < lines.Length && beat + 8 < chart.Beats.Count; l++)
+            {
+                var start = chart.Beats[beat];
+                for (var k = 0; k < lines[l].Length; k++)
+                {
+                    var t = chart.Beats[beat + k];
+                    var len = (chart.Beats[beat + k + 1] - t) * 0.85;
+                    part.Notes.Add(new VocalNote { T = t, Len = len, Pitch = pitches[l][k], Lyric = lines[l][k] });
+                }
+
+                part.Phrases.Add(new Phrase { T = start, Len = chart.Beats[beat + lines[l].Length] - start });
+                beat += lines[l].Length + 2;
+            }
+        }
+
+        return part;
     }
 
     /// <summary>A plain rock beat on the chart's beat grid, for screenshots of charts learned before drums.</summary>

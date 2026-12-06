@@ -174,6 +174,7 @@ public partial class Main
         m.SongTime = Math.Max(0, SongTimeAt(now));
         m.SongDuration = _songSnap.DurationSec;
         m.SongProgress = _songSnap.DurationSec > 0 ? m.SongTime / _songSnap.DurationSec : 0;
+        m.Vocals = _shotVocals is { } sung ? Game.Vocals.VocalTrack.At(sung.Part, m.SongTime, sung.Judge) : null;
         m.HighwayKnown = _stage.HighwayOnScreen(out m.StrikeLeft, out m.StrikeRight, out m.HighwayFar);
         m.RailsKnown = _stage.RailCapsOnScreen(out m.RailCapLeft, out m.RailCapRight);
         m.JudgeText = P1.JudgeText;

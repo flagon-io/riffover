@@ -325,6 +325,9 @@ public sealed class HudModel
     public bool NoFail;
     public double SongProgress;
     public double SongTime;
+
+    /// <summary>The vocal track to draw over the stage, or null with no one singing (Hud.Vocals.cs).</summary>
+    public Game.Vocals.VocalTrackView? Vocals;
     public double SongDuration;
 
     // The highway on screen (see StageScene.HighwayOnScreen), so hit feedback stays off the notes.
@@ -576,6 +579,7 @@ public partial class Hud : CanvasLayer
         BuildAnalyze(root);
         BuildIntro(root);
         BuildPlay(root);
+        BuildVocals(root);
         BuildPause(root);
         BuildResults(root);
         BuildBind(root);
@@ -1756,6 +1760,7 @@ public partial class Hud : CanvasLayer
         _explore.Visible = s == Screen.Explore;
         _settings.Visible = s == Screen.Settings;
         _cue.Visible = s == Screen.Cue;
+        ApplyVocals();
         _learn.Visible = s is Screen.Learning or Screen.Cueing;
         _analyze.Visible = s == Screen.Analyzing;
         _intro.Visible = s == Screen.Intro;
