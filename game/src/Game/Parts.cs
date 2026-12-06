@@ -47,7 +47,7 @@ public static class Instruments
         new InstrumentInfo(Instrument.Bass, "Bass", "The bass line on five lanes, played like guitar.", ChartedSince: null),
         new InstrumentInfo(Instrument.Rhythm, "Rhythm", "Rhythm guitar on five lanes, played like guitar.", ChartedSince: null, Optional: true),
         new InstrumentInfo(Instrument.Keys, "Keys", "The keyboard part on five lanes, played like guitar.", ChartedSince: null, Optional: true),
-        new InstrumentInfo(Instrument.Drums, "Drums", "Four pads and a kick. On the keyboard: D F J K and Space. Drum kits are coming.", ChartedSince: "1.1.0",
+        new InstrumentInfo(Instrument.Drums, "Drums", "Four pads and a kick. On the keyboard: D F J K and Space, or on a drum kit.", ChartedSince: "1.1.0",
             Input: PartInput.Pads),
         new InstrumentInfo(Instrument.Vocals, "Vocals", "Sing along on a microphone, scored on pitch.", Playable: false,
             Soon: "Microphones are coming.", Input: PartInput.Voice),

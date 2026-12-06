@@ -203,6 +203,7 @@ public partial class Main : Node
         _recorder = AudioRecorderFactory.Create();
         _guitars = XboxOneGuitarsFactory.Create();
         _guitars.Start();
+        InitDrums();
         _extras = GuitarExtrasFactory.Create(_guitars.Has);
         _extras.Start();
         StartUpdater();
@@ -291,11 +292,12 @@ public partial class Main : Node
 
         if (_phase == Phase.Binding)
         {
+            var drums = _controls.IsBindingDrums;
             _controls.Handle(e, now);
             if (!_controls.IsBinding)
             {
                 EnterSettings();
-                Toast("Guitar bound", "Strum away.");
+                Toast(drums ? "Drums bound" : "Guitar bound", drums ? "Pick drums on part select, or any part: pads play five lanes too." : "Strum away.");
             }
 
             MarkHandled();
@@ -362,7 +364,7 @@ public partial class Main : Node
             }
 
             // Guitars drive menus too: queued here, read in DrainMenuInputs.
-            if (e is InputEventJoypadButton or InputEventJoypadMotion && _controls.Handle(e, now))
+            if (e is InputEventJoypadButton or InputEventJoypadMotion or InputEventMidi && _controls.Handle(e, now))
             {
                 MarkHandled();
             }
@@ -373,7 +375,7 @@ public partial class Main : Node
         if (_phase == Phase.Editor)
         {
             // The chart editor reads keys itself; the guitar's frets and strum still go through Controls.
-            if (HandleEditorInput(e, now) || (e is InputEventJoypadButton or InputEventJoypadMotion && _controls.Handle(e, now)))
+            if (HandleEditorInput(e, now) || (e is InputEventJoypadButton or InputEventJoypadMotion or InputEventMidi && _controls.Handle(e, now)))
             {
                 MarkHandled();
             }
@@ -680,6 +682,7 @@ public partial class Main : Node
         _crowd.SongEnded();
         _libraryDirty = true;
         _menuSel.Remove(Phase.Menu); // land on the primary choice
+        RescanMidiOnMenu();
     }
 
     /// <summary>Back to STUDIO (where learning starts) with a message: a learn that was cancelled or failed.</summary>

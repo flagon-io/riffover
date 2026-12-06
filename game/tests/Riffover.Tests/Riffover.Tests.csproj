@@ -51,6 +51,8 @@
     <Compile Include="../../src/Game/Seat.cs" Link="Linked/Seat.cs" />
     <Compile Include="../../src/Game/SeatFeed.cs" Link="Linked/SeatFeed.cs" />
     <Compile Include="../../src/Game/RunRules.cs" Link="Linked/RunRules.cs" />
+    <!-- Drum kits: the General MIDI note map, per-kit maps, the hit-each-pad flow and the pad debounce. -->
+    <Compile Include="../../src/Game/DrumPads.cs" Link="Linked/DrumPads.cs" />
     <!-- Verified scores: the canonical judge chart (fingerprint), replays and the replay runner. Shared fixtures in tools/fixtures/judge-replays.json. -->
     <Compile Include="../../src/Online/JudgeChart.cs" Link="Linked/Online/JudgeChart.cs" />
     <Compile Include="../../src/Online/Replay.cs" Link="Linked/Online/Replay.cs" />

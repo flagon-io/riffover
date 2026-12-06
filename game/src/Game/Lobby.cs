@@ -16,7 +16,8 @@ public enum PlayInputKind
 /// A gameplay input with the monotonic time it arrived (seconds) and the device it came from
 /// (<see cref="InputDevices"/>). For strums, Lane is the direction: -1 up, +1 down, 0 unknown (Enter/Space).
 /// </summary>
-public readonly record struct PlayInput(PlayInputKind Kind, int Lane, double LocalTime, bool FromGuitar, int Device = InputDevices.Keyboard);
+/// <param name="Pads">From a drum kit's pads: every hit taps, whatever the part (pads play five lanes too).</param>
+public readonly record struct PlayInput(PlayInputKind Kind, int Lane, double LocalTime, bool FromGuitar, int Device = InputDevices.Keyboard, bool Pads = false);
 
 /// <summary>What a part is played with (<see cref="InstrumentInfo.Input"/>).</summary>
 public enum PartInput
@@ -59,13 +60,19 @@ public static class InputDevices
 {
     public const int Keyboard = -1;
     public const int FirstXboxOne = 64;
+
+    /// <summary>USB-MIDI drum kits: one device per MIDI input, by its index (see <see cref="DrumPads"/>).</summary>
+    public const int FirstMidi = 128;
+
     public const int FirstMicrophone = 256;
+
+    public static bool IsMidi(int device) => device is >= FirstMidi and < FirstMicrophone;
 
     /// <summary>
     /// What a device can play. The keyboard has keys for frets and for pads, never a voice; an Xbox One
-    /// guitar has frets; a microphone has a voice. A joypad Godot sees is told apart by its
-    /// <paramref name="name"/> (a drum kit or a guitar says so); anything else (a gamepad, a controller
-    /// that doesn't say) may play frets or pads, and the player picks.
+    /// guitar has frets; a MIDI drum kit has pads; a microphone has a voice. A joypad (or an Xbox One
+    /// controller) is told apart by its <paramref name="name"/> (a drum kit or a guitar says so); anything
+    /// else (a gamepad, a controller that doesn't say) may play frets or pads, and the player picks.
     /// </summary>
     public static PartInputs Drives(int device, string name = "")
     {
@@ -79,14 +86,14 @@ public static class InputDevices
             return PartInputs.Voice;
         }
 
+        if (IsMidi(device) || DrumPads.LooksLikeDrums(name))
+        {
+            return PartInputs.Pads;
+        }
+
         if (device >= FirstXboxOne)
         {
             return PartInputs.Frets;
-        }
-
-        if (name.Contains("drum", StringComparison.OrdinalIgnoreCase))
-        {
-            return PartInputs.Pads;
         }
 
         return name.Contains("guitar", StringComparison.OrdinalIgnoreCase) ? PartInputs.Frets : PartInputs.Frets | PartInputs.Pads;

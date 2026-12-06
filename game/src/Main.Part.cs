@@ -67,10 +67,15 @@ public partial class Main
         p.Lobby.Ready = false;
         var last = _partChoices.FindIndex(i => i.Instrument == p.Part.Instrument);
         // Start where the seat left off; a guest who hasn't picked yet starts on what their device suits
-        // (a drum kit on drums). Never a lock: every part stays open.
-        if (last < 0 || (p != P1 && !p.Picked && !SeatSuits(p, p.Part.Instrument)))
+        // (a drum kit on drums), and so does player 1 on a drum kit, whatever they played last. Never a
+        // lock: every part stays open.
+        Func<Instrument, bool> suits = p == P1
+            ? i => !IsDrumDevice(_lobby.AccountDevice) || Instruments.Info(i).Input == PartInput.Pads
+            : i => SeatSuits(p, i);
+        var fresh = p != P1 || IsDrumDevice(_lobby.AccountDevice);
+        if (last < 0 || (fresh && (p == P1 || !p.Picked) && !suits(p.Part.Instrument)))
         {
-            var suited = _partChoices.FindIndex(i => SeatSuits(p, i.Instrument));
+            var suited = _partChoices.FindIndex(i => suits(i.Instrument));
             last = suited >= 0 ? suited : last;
         }
 

@@ -347,6 +347,8 @@ public sealed class HudModel
 
     public string BindPrompt = "";
     public int BindLane = -1;
+    public bool BindDrums;
+    public string BindHint = "Esc cancels.";
 
     /// <summary>The button prompts along the bottom of the screen; empty while playing.</summary>
     public IReadOnlyList<Prompt> Prompts = Array.Empty<Prompt>();
@@ -1831,7 +1833,10 @@ public partial class Hud : CanvasLayer
                 break;
             case Screen.Binding:
                 _bindPrompt.Text = model.BindPrompt;
-                _bindPrompt.AddThemeColorOverride("font_color", model.BindLane is >= 0 and < 5 ? Stage.StageScene.LaneColors[model.BindLane] : Colors.White);
+                _bindPrompt.AddThemeColorOverride("font_color",
+                    model.BindLane is >= 0 and < 5 ? (model.BindDrums ? Stage.StageScene.DrumColors : Stage.StageScene.LaneColors)[model.BindLane] : Colors.White);
+                _bindEyebrow.Text = model.BindDrums ? "BIND YOUR DRUMS" : "BIND YOUR GUITAR";
+                _bindHint.Text = model.BindHint;
                 break;
         }
 

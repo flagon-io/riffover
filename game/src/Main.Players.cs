@@ -229,11 +229,19 @@ public partial class Main
 
     /// <summary>The devices on this PC besides the keyboard: joypads Godot sees, and Xbox One guitars.</summary>
     private IEnumerable<int> ConnectedDevices() =>
-        Input.GetConnectedJoypads().Concat(Enumerable.Range(InputDevices.FirstXboxOne, _guitars.Connected.Count));
+        Input.GetConnectedJoypads().Concat(Enumerable.Range(InputDevices.FirstXboxOne, _guitars.Connected.Count))
+            .Concat(Enumerable.Range(InputDevices.FirstMidi, _midiInputs.Length));
 
-    /// <summary>What a device can play (a joypad's name tells a drum kit or a guitar apart).</summary>
-    private PartInputs DeviceDrives(int device) =>
-        InputDevices.Drives(device, device is >= 0 and < InputDevices.FirstXboxOne ? Input.GetJoyName(device) : "");
+    /// <summary>What a device can play (a joypad's name tells a drum kit or a guitar apart; a MIDI kit has pads).</summary>
+    private PartInputs DeviceDrives(int device) => device switch
+    {
+        >= 0 and < InputDevices.FirstXboxOne => InputDevices.Drives(device, Input.GetJoyName(device)),
+        >= InputDevices.FirstXboxOne and < InputDevices.FirstMidi when _guitars.IsDrums(device) => PartInputs.Pads,
+        _ => InputDevices.Drives(device),
+    };
+
+    /// <summary>A drum kit: only pads (MIDI kits, and controllers that say they're drums).</summary>
+    private bool IsDrumDevice(int device) => device != InputDevices.Keyboard && DeviceDrives(device) == PartInputs.Pads;
 
     private bool SeatCanPlay(SeatPlay p, Instrument instrument) => _lobby.CanPlay(p.Index, instrument, ConnectedDevices(), DeviceDrives);
 

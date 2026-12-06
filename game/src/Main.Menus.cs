@@ -418,6 +418,13 @@ public partial class Main
                 _phase = Phase.Binding;
                 _controls.BeginBinding();
             }),
+            new("drumkits", new MenuItem("DRUM KITS", DrumKitsValue(), DrumKitsHint()), () => RescanDrumKits()),
+            new("binddrums", new MenuItem("BIND DRUMS", "",
+                "Hit each pad when asked. A USB-MIDI kit whose pads play the wrong lanes, or a drum controller that isn't laid out like a Rock Band kit."), () =>
+            {
+                _phase = Phase.Binding;
+                _controls.BeginBinding(drums: true);
+            }),
             new("back", new MenuItem("BACK"), () => Back()),
         };
 
@@ -765,8 +772,13 @@ public partial class Main
     /// <summary>Guitar in menus: strum up/down moves, green picks, red backs out, yellow/blue adjust.</summary>
     private void DrainMenuInputs()
     {
-        while (_controls.TryDequeue(out var input))
+        while (_controls.TryDequeue(out var raw))
         {
+            if (MenuInputOf(raw) is not { } input) // a drum kit's pads stand for a guitar's frets and strum here
+            {
+                continue;
+            }
+
             if (Asking != null)
             {
                 AskPad(input); // a confirmation dialog is open: the menu underneath gets nothing
@@ -775,7 +787,7 @@ public partial class Main
 
             if (!input.FromGuitar || HandlePlayersPad(input))
             {
-                continue; // keys go through HandleMenuKey; player 2's guitar on part select through Main.TwoPlayer.cs
+                continue; // keys go through HandleMenuKey; guests on part select through Main.Players.cs
             }
 
             switch (input.Kind)

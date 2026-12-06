@@ -30,6 +30,13 @@ public interface IXboxOneGuitars : IDisposable
     /// <summary>Whether a guitar with this vendor and product id is being read.</summary>
     bool Has(ushort vendorId, ushort productId);
 
+    /// <summary>
+    /// Whether the controller read as <paramref name="device"/> calls itself a drum kit (Windows' name for it
+    /// says "drum"). Untested: no Xbox One or Series drum kit has been tried. Its buttons then play drum
+    /// lanes through Settings.Drums; if its name doesn't say, BIND DRUMS still maps it.
+    /// </summary>
+    bool IsDrums(int device);
+
     void Start();
 
     bool TryDequeue(out GuitarButtonEvent e);
@@ -63,6 +70,7 @@ public sealed class NullXboxOneGuitars : IXboxOneGuitars
 {
     public IReadOnlyList<string> Connected => Array.Empty<string>();
     public bool Has(ushort vendorId, ushort productId) => false;
+    public bool IsDrums(int device) => false;
     public void Start() { }
     public bool TryDequeue(out GuitarButtonEvent e)
     {
@@ -118,6 +126,10 @@ public sealed class WgiXboxOneGuitars : IXboxOneGuitars
 
     public bool Has(ushort vendorId, ushort productId) => Array.IndexOf(_ids, (vendorId, productId)) >= 0;
 
+    private volatile bool[] _drums = Array.Empty<bool>();
+
+    public bool IsDrums(int device) => device - FirstDevice is var i && i >= 0 && i < _drums.Length && _drums[i];
+
     public void Start()
     {
         try
@@ -153,6 +165,7 @@ public sealed class WgiXboxOneGuitars : IXboxOneGuitars
         var pads = new List<Pad>();
         var names = new List<string>();
         var ids = new List<(ushort, ushort)>();
+        var drums = new List<bool>();
         foreach (var raw in Windows.Gaming.Input.RawGameController.RawGameControllers)
         {
             if (Windows.Gaming.Input.Gamepad.FromGameController(raw) != null)
@@ -187,7 +200,9 @@ public sealed class WgiXboxOneGuitars : IXboxOneGuitars
                 Switches = new Windows.Gaming.Input.GameControllerSwitchPosition[raw.SwitchCount],
                 Axes = new double[raw.AxisCount],
             });
-            names.Add(XboxOneGuitarsFactory.FriendlyNameFor(raw.DisplayName, raw.HardwareVendorId, raw.HardwareProductId));
+            var drum = DrumPads.LooksLikeDrums(raw.DisplayName);
+            drums.Add(drum);
+            names.Add(drum ? raw.DisplayName.Trim() : XboxOneGuitarsFactory.FriendlyNameFor(raw.DisplayName, raw.HardwareVendorId, raw.HardwareProductId));
             ids.Add((raw.HardwareVendorId, raw.HardwareProductId));
         }
 
@@ -211,6 +226,7 @@ public sealed class WgiXboxOneGuitars : IXboxOneGuitars
 
         _connected = names.ToArray();
         _ids = ids.ToArray();
+        _drums = drums.ToArray();
 
         if (names.Count > 0)
         {

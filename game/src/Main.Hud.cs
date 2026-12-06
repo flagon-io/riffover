@@ -188,6 +188,8 @@ public partial class Main
 
         m.BindPrompt = _controls.BindingPrompt;
         m.BindLane = _controls.BindingLane;
+        m.BindDrums = _controls.IsBindingDrums;
+        m.BindHint = _controls.BindingHint;
 
         var guitar = _controls.LastInputWasGuitar;
         m.Help = _phase switch

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Godot;
@@ -52,6 +53,13 @@ public sealed class GuitarBindings
         JoyBinding.Button((int)JoyButton.DpadUp),
         JoyBinding.Button((int)JoyButton.DpadDown),
     };
+}
+
+/// <summary>A joypad drum kit's pads, by drum lane: the kick, then red, yellow, blue and green (<see cref="DrumPads"/>).</summary>
+public sealed class DrumBindings
+{
+    /// <summary>The usual layout of drum kits for Xbox 360: the pedal on the left bumper, pads on B, Y, X and A. The wizard rebinds it.</summary>
+    public List<JoyBinding> Pads { get; set; } = DrumPads.JoypadLayout.Select(JoyBinding.Button).ToList();
 }
 
 /// <summary>Persisted to user://settings.json.</summary>
@@ -175,6 +183,12 @@ public sealed class Settings
 
     public GuitarBindings Guitar { get; set; } = new();
 
+    /// <summary>Joypad drum kits' pads (Settings → BIND DRUMS on a joypad kit).</summary>
+    public DrumBindings Drums { get; set; } = new();
+
+    /// <summary>USB-MIDI kits mapped with Settings → BIND DRUMS: by the kit's MIDI name, each note it sends and its drum lane. Unlisted notes use General MIDI.</summary>
+    public Dictionary<string, Dictionary<int, int>> DrumKits { get; set; } = new();
+
     /// <summary>
     /// Settings → LOCAL PLAYERS: up to three more guitars (or the keyboard, when player 1 isn't on it) can join
     /// on part select. Off: every device plays as player 1 and nobody is asked to join.
@@ -265,6 +279,10 @@ public sealed class Settings
         Guitar ??= defaults;
         Guitar.Frets = Guitar.Frets?.FindAll(b => b != null) is { Count: > 0 } frets ? frets : defaults.Frets;
         Guitar.Strum = Guitar.Strum?.FindAll(b => b != null) is { Count: > 0 } strum ? strum : defaults.Strum;
+        var drums = new DrumBindings();
+        Drums ??= drums;
+        Drums.Pads = Drums.Pads?.FindAll(b => b != null) is { Count: 5 } pads ? pads : drums.Pads;
+        DrumKits ??= new();
         PlayLatencyByApp ??= new();
         PartDifficulty ??= new();
         SongFolders = SongFolders?.FindAll(f => !string.IsNullOrWhiteSpace(f)) ?? new();

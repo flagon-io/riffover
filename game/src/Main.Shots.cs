@@ -378,6 +378,10 @@ public partial class Main
             case "settings":
                 _phase = Phase.Settings;
                 break;
+            case "bind-drums":
+                _phase = Phase.Binding;
+                _controls.BeginBinding(drums: true);
+                break;
             case "cue":
                 if (song != null)
                 {

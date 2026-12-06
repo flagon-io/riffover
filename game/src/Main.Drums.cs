@@ -1,0 +1,125 @@
+using System;
+using System.Linq;
+using Godot;
+using Riffover.Game;
+
+namespace Riffover;
+
+/// <summary>
+/// Drum kits. USB-MIDI kits are opened at startup (OS.OpenMidiInputs) and again from Settings → DRUM KITS
+/// and on the main menu, so a kit plugged in later is found; each MIDI input is its own device
+/// (<see cref="InputDevices.FirstMidi"/> + its index). Joypad kits are told apart by name. Controls turns
+/// their hits into drum lanes (<see cref="DrumPads"/>); here they also drive the menus the Rock Band way:
+/// green picks, red backs out, yellow and blue move up and down.
+/// </summary>
+public partial class Main
+{
+    private string[] _midiInputs = Array.Empty<string>();
+
+    private void InitDrums()
+    {
+        _controls.IsDrums = IsDrumDevice;
+        OpenMidi(announce: false);
+    }
+
+    /// <summary>(Re)opens every MIDI input. Reopening renumbers them, so it's done only where no guest owns one.</summary>
+    private void OpenMidi(bool announce)
+    {
+        string[] names;
+        try
+        {
+            if (_midiInputs.Length > 0 || announce)
+            {
+                OS.CloseMidiInputs();
+            }
+
+            OS.OpenMidiInputs();
+            names = OS.GetConnectedMidiInputs();
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[drums] MIDI unavailable: {ex.Message}");
+            names = Array.Empty<string>();
+        }
+
+        var changed = !names.SequenceEqual(_midiInputs);
+        if (changed && names.Length > 0)
+        {
+            GD.Print($"[drums] MIDI inputs: {string.Join(", ", names)}");
+        }
+
+        if (announce && changed)
+        {
+            foreach (var added in names.Except(_midiInputs))
+            {
+                Toast("Drum kit connected", added);
+            }
+
+            foreach (var gone in _midiInputs.Except(names))
+            {
+                Toast("Drum kit disconnected", gone);
+            }
+        }
+
+        _midiInputs = names;
+        _controls.MidiInputs = names;
+    }
+
+    /// <summary>On the main menu (guests have gone): pick up kits plugged in or pulled out since.</summary>
+    private void RescanMidiOnMenu()
+    {
+        if (_lobby.Seats.Any(s => s.Owner.IsLocal && s.Index > 0 && InputDevices.IsMidi(s.Owner.Device)))
+        {
+            return;
+        }
+
+        OpenMidi(announce: true);
+    }
+
+    /// <summary>
+    /// A drum kit's hit in a menu, as the guitar input it stands for: green picks (green fret), red backs
+    /// out, yellow and blue move up and down (strum). The kick does nothing in menus. Other devices as they are.
+    /// </summary>
+    private PlayInput? MenuInputOf(PlayInput input)
+    {
+        if (!input.Pads)
+        {
+            return input;
+        }
+
+        if (input.Kind != PlayInputKind.FretDown)
+        {
+            return null;
+        }
+
+        return input.Lane switch
+        {
+            DrumPads.Green => input with { Lane = 0 },
+            DrumPads.Red => input with { Lane = 1 },
+            DrumPads.Yellow => input with { Kind = PlayInputKind.Strum, Lane = -1 },
+            DrumPads.Blue => input with { Kind = PlayInputKind.Strum, Lane = 1 },
+            _ => null,
+        };
+    }
+
+    /// <summary>Settings → DRUM KITS: what's found, and a rescan.</summary>
+    private string DrumKitsValue() => _midiInputs.Length switch
+    {
+        0 => "NONE FOUND",
+        1 => "1 MIDI KIT",
+        var n => $"{n} MIDI KITS",
+    };
+
+    private string DrumKitsHint() => _midiInputs.Length == 0
+        ? "Plug a USB-MIDI drum kit in and press Enter to look again. Joypad drum kits work without this."
+        : $"{string.Join(", ", _midiInputs)}. Press Enter to look again. Kits aren't tested with Riffover yet.";
+
+    private void RescanDrumKits()
+    {
+        OpenMidi(announce: true);
+        if (_midiInputs.Length == 0)
+        {
+            Toast("No MIDI drum kit found", "Check it's plugged in by USB and switched on, then try again.");
+        }
+    }
+}

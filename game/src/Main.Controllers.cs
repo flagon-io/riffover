@@ -19,13 +19,14 @@ public partial class Main
     private double _controllersPolledAt = -100;
     private double _padInputAt = -100;
     private List<string> _controllerNames = new();
-    private bool _controllerGuitar;
+    private bool _controllerGuitar, _controllerDrums;
     private bool _controllersKnown;
 
     /// <summary>Called for every input: a pressed button or a pushed axis on any controller counts.</summary>
     private void StampControllerInput(InputEvent e)
     {
-        if (e is InputEventJoypadButton { Pressed: true } or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f })
+        if (e is InputEventJoypadButton { Pressed: true } or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f }
+            or InputEventMidi { Message: MidiMessage.NoteOn, Velocity: > 0 })
         {
             _padInputAt = Now;
         }
@@ -41,6 +42,7 @@ public partial class Main
         _controllersPolledAt = now;
         var guitars = _guitars.Connected.ToList();
         var names = new List<string>(guitars);
+        names.AddRange(_midiInputs.Where(n => !names.Contains(n, StringComparer.OrdinalIgnoreCase)));
         foreach (var id in Input.GetConnectedJoypads())
         {
             var name = Input.GetJoyName(id);
@@ -52,14 +54,21 @@ public partial class Main
         }
 
         var isGuitar = guitars.Count > 0 || names.Any(LooksLikeGuitar);
+        _controllerDrums = !isGuitar && (_midiInputs.Length > 0 || names.Any(Game.DrumPads.LooksLikeDrums));
         if (_controllersKnown)
         {
             foreach (var added in names.Except(_controllerNames))
             {
-                Toast(LooksLikeGuitar(added) || guitars.Contains(added) ? "Guitar connected" : "Controller connected", added);
+                if (_midiInputs.Contains(added))
+                {
+                    continue; // OpenMidi says so
+                }
+
+                Toast(LooksLikeGuitar(added) || guitars.Contains(added) ? "Guitar connected"
+                    : Game.DrumPads.LooksLikeDrums(added) ? "Drum kit connected" : "Controller connected", added);
             }
 
-            foreach (var gone in _controllerNames.Except(names))
+            foreach (var gone in _controllerNames.Except(names).Where(n => !_midiInputs.Contains(n)))
             {
                 Toast("Controller disconnected", names.Count > 0 ? $"{gone}. Still connected: {names[0]}." : $"{gone}. The keyboard still works.");
             }
@@ -87,7 +96,7 @@ public partial class Main
             return;
         }
 
-        var kind = _controllerGuitar ? "GUITAR" : "CONTROLLER";
+        var kind = _controllerGuitar ? "GUITAR" : _controllerDrums ? "DRUMS" : "CONTROLLER";
         var more = count > 1 ? $" +{count - 1}" : "";
         m.ControllerLine = $"{kind}  ·  {_controllerNames[0].ToUpperInvariant()}{more}";
     }

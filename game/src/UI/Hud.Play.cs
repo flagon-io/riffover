@@ -50,7 +50,7 @@ public partial class Hud
 
     // Binding
     private Control _bind = null!;
-    private Label _bindPrompt = null!;
+    private Label _bindPrompt = null!, _bindEyebrow = null!, _bindHint = null!;
 
     // --- Learning ------------------------------------------------------------------
 
@@ -612,10 +612,12 @@ public partial class Hud
         _bind = Group(root);
         var card = Card(680);
         var col = Col(10);
-        col.AddChild(Brand.Eyebrow("Bind your guitar"));
+        _bindEyebrow = Brand.Eyebrow("Bind your guitar");
+        col.AddChild(_bindEyebrow);
         _bindPrompt = Wrap(Brand.Text("", Brand.Display, 46), 590);
         col.AddChild(_bindPrompt);
-        col.AddChild(Brand.Text("Esc cancels.", Brand.Sans, 14, Brand.Faint));
+        _bindHint = Wrap(Brand.Text("Esc cancels.", Brand.Sans, 14, Brand.Faint), 590);
+        col.AddChild(_bindHint);
         card.AddChild(col);
         Place(_bind, card, Control.LayoutPreset.Center, Vector2.Zero, center: true);
         Strip(_bind, card);

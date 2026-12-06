@@ -129,13 +129,17 @@ public sealed class Seat : ISeatState
         OutAt = -1;
     }
 
-    /// <summary>Whether a fret press alone counts as a hit: drums, or the keyboard with tap mode on.</summary>
-    public bool TapMode(bool keyboardTap) => OnDrums || (!LastInputWasGuitar && keyboardTap);
+    /// <summary>Whether a fret press alone counts as a hit: drums, a drum kit's pads, or the keyboard with tap mode on.</summary>
+    public bool TapMode(bool keyboardTap) => OnDrums || LastInputWasPads || (!LastInputWasGuitar && keyboardTap);
+
+    /// <summary>The last input came from a drum kit's pads (they tap on a five-lane part too).</summary>
+    public bool LastInputWasPads { get; private set; }
 
     /// <summary>Plays one input (at song time <paramref name="t"/>, with these frets held) into the judge.</summary>
     public SeatCall Apply(PlayInput input, double t, bool[] held, bool keyboardTap)
     {
         LastInputWasGuitar = input.FromGuitar;
+        LastInputWasPads = input.Pads;
         var tap = TapMode(keyboardTap);
         switch (input.Kind)
         {

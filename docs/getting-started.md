@@ -123,7 +123,18 @@ On the keyboard, Riffover starts in **tap mode**: holding the right fret as the 
 
 A guitar always needs a strum. Hold the note's fret and strum; holding lower frets as well is fine, higher ones isn't. Xbox 360 guitars and newer Xbox guitars work with no setup. For any other guitar, press `B` on the main menu to bind it.
 
-Drums are tapped: every pad press is a hit. Drum kit controllers aren't supported yet.
+Drums are tapped: every pad press is a hit.
+
+### Drum kits
+
+Riffover reads two kinds of drum kit. Neither has been tested on a real kit yet, so tell us how yours does (see below).
+
+- **USB-MIDI electronic kits** (most electronic kits with a USB port): plug the kit in by USB and switch it on, before starting Riffover or before going back to the main menu, which looks for kits again; **Settings → DRUM KITS** shows what it found and looks again when you press `Enter`. Pads are read by the notes they send, the standard General MIDI drum notes: the kick plays the kick; the snare red; the hi-hat and high tom yellow; the ride and mid tom blue; the crashes and floor tom green. If a pad lands on the wrong lane, run **Settings → BIND DRUMS** and hit each drum when it asks (`Enter` skips one your kit doesn't have). The mapping is kept for that kit.
+- **Drum controllers** that Windows sees as a game controller (Rock Band and Guitar Hero kits for Xbox 360, and others that call themselves drums): the kick pedal on the left bumper and the pads on B (red), Y (yellow), X (blue) and A (green) work as they are. Any other layout: **Settings → BIND DRUMS**, then hit the kick and each pad when asked. Xbox One and Series drum kits are read only if Windows calls them drums; that's untested.
+
+A drum kit starts part select on drums, but you can pick any part: the pads play five lanes too (kick green, red, yellow, blue, green pad orange). In menus the green pad picks, red goes back, and yellow and blue move up and down. Start pauses on a controller kit; on a MIDI kit, use `Esc` on the keyboard. Each kit is its own player in local multiplayer.
+
+If a kit doesn't work, or a pad plays the wrong lane even after BIND DRUMS, [open an issue](https://github.com/flagon-io/riffover/issues) with the kit's name (as Settings → DRUM KITS shows it) and what happened.
 
 The full list of keys is in the [README](https://github.com/flagon-io/riffover#controls).
 

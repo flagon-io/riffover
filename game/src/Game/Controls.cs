@@ -11,7 +11,10 @@ namespace Riffover.Game;
 /// Keyboard: A S D F G = frets, Enter / Space / Up / Down = strum.
 /// Drums (<see cref="DrumMode"/>): Space = kick (lane 0), D F J K = the four pads (lanes 1-4).
 /// Each input carries its device (<see cref="InputDevices"/>), and frets are held per device, so two
-/// players on two devices never share a fret (see <see cref="LocalPlayers"/>).
+/// players on two devices never share a fret (see <see cref="Lobby"/>).
+/// Drum kits: a USB-MIDI kit's note-ons (each MIDI input is device <see cref="InputDevices.FirstMidi"/> + its
+/// index) and a joypad kit's buttons (<see cref="IsDrums"/>, Settings.Drums) arrive as drum lanes, kick 0 and
+/// pads 1-4 (<see cref="DrumPads"/>), every hit a press and release at the same instant, marked as pads.
 /// </summary>
 public sealed class Controls
 {
@@ -30,6 +33,25 @@ public sealed class Controls
     private readonly Dictionary<int, bool[]> _padHeld = new(); // by device
     private readonly Dictionary<(int Device, int Key), bool> _axisActive = new();
     private readonly Queue<PlayInput> _queue = new();
+    private readonly DrumPads.Debounce _debounce = new();
+
+    /// <summary>Whether a device is a drum kit (MIDI kits always; a joypad or Xbox One controller that says so). Main sets it.</summary>
+    public Func<int, bool> IsDrums { get; set; } = InputDevices.IsMidi;
+
+    /// <summary>The names of the open MIDI inputs, by index (OS.GetConnectedMidiInputs); Main sets it when it opens them.</summary>
+    public IReadOnlyList<string> MidiInputs { get; set; } = Array.Empty<string>();
+
+    /// <summary>The name of a MIDI device, for its saved pad mapping.</summary>
+    public string MidiName(int device) =>
+        device - InputDevices.FirstMidi is var i && i >= 0 && i < MidiInputs.Count ? MidiInputs[i] : $"MIDI input {device - InputDevices.FirstMidi + 1}";
+
+    /// <summary>The time of the last hit from a drum kit (MIDI or joypad), for the controller pill.</summary>
+    public double LastDrumHitAt { get; private set; } = -100;
+
+    // Drum binding: a MIDI kit's hit-each-pad flow, or a joypad kit's five pads.
+    private bool _drumBind;
+    private int _drumBindDevice = int.MinValue;
+    private DrumPads.PadWizard? _padWizard;
 
     // Binding wizard state: steps 0-4 are frets, 5-6 are strum down/up.
     private int _bindStep = -1;
@@ -50,16 +72,31 @@ public sealed class Controls
 
     public bool IsBinding => _bindStep >= 0;
 
-    /// <summary>The fret lane being bound right now, or -1 (strum steps, or not binding).</summary>
-    public int BindingLane => _bindStep is >= 0 and < LaneCount ? _bindStep : -1;
+    /// <summary>Binding drums (BIND DRUMS) rather than a guitar.</summary>
+    public bool IsBindingDrums => IsBinding && _drumBind;
 
-    public string BindingPrompt => _bindStep switch
-    {
-        >= 0 and < LaneCount => $"Press the {LaneNames[_bindStep]} fret on your guitar",
-        LaneCount => "Strum DOWN",
-        LaneCount + 1 => "Strum UP (or strum down again to skip)",
-        _ => "",
-    };
+    /// <summary>The lane being bound right now (a fret, or a drum lane when <see cref="IsBindingDrums"/>), or -1.</summary>
+    public int BindingLane => _drumBind
+        ? _padWizard?.Lane ?? (_bindStep is >= 0 and < LaneCount ? _bindStep : -1)
+        : _bindStep is >= 0 and < LaneCount ? _bindStep : -1;
+
+    public string BindingPrompt => _drumBind
+        ? _padWizard != null ? _padWizard.Prompt
+        : _bindStep == 0 ? "Hit the KICK PEDAL on your drums"
+        : _bindStep is > 0 and < LaneCount ? $"Hit the {DrumPads.LaneNames[_bindStep]} pad"
+        : ""
+        : _bindStep switch
+        {
+            >= 0 and < LaneCount => $"Press the {LaneNames[_bindStep]} fret on your guitar",
+            LaneCount => "Strum DOWN",
+            LaneCount + 1 => "Strum UP (or strum down again to skip)",
+            _ => "",
+        };
+
+    /// <summary>The line under the prompt.</summary>
+    public string BindingHint => !_drumBind ? "Esc cancels."
+        : _padWizard != null ? $"{MidiName(_drumBindDevice)}. Enter skips a drum your kit doesn't have. Esc cancels."
+        : "A USB-MIDI kit or a drum controller. Esc cancels.";
 
     public static readonly string[] LaneNames = { "GREEN", "RED", "YELLOW", "BLUE", "ORANGE" };
 
@@ -156,8 +193,14 @@ public sealed class Controls
 
     public void ClearQueue() => _queue.Clear();
 
-    public void BeginBinding()
+    public void BeginBinding() => BeginBinding(drums: false);
+
+    /// <summary>Starts the binding wizard: a guitar's frets and strum, or a drum kit's pads (<paramref name="drums"/>).</summary>
+    public void BeginBinding(bool drums)
     {
+        _drumBind = drums;
+        _drumBindDevice = int.MinValue;
+        _padWizard = null;
         _bindStep = 0;
         _pendingFrets.Clear();
         _pendingStrum.Clear();
@@ -182,9 +225,41 @@ public sealed class Controls
                 return HandlePad(JoyBinding.Button((int)button.ButtonIndex), button.Pressed, localNow, button.Device);
             case InputEventJoypadMotion motion:
                 return HandleAxis(motion, localNow);
+            case InputEventMidi midi:
+                return HandleMidi(midi, localNow);
             default:
                 return false;
         }
+    }
+
+    /// <summary>A MIDI note-on (velocity above 0) from a drum kit: the lane its pad plays, as one hit.</summary>
+    private bool HandleMidi(InputEventMidi midi, double t)
+    {
+        if (midi.Message != MidiMessage.NoteOn || midi.Velocity <= 0)
+        {
+            return midi.Message is MidiMessage.NoteOff or MidiMessage.NoteOn; // note-offs (and velocity 0) mean nothing to a drum
+        }
+
+        var device = InputDevices.FirstMidi + Math.Max(0, midi.Device);
+        _settings.DrumKits.TryGetValue(MidiName(device), out var kit);
+        var lane = DrumPads.LaneOf(midi.Pitch, kit);
+        return lane < 0 || DrumHit(device, lane, t);
+    }
+
+    /// <summary>One drum hit: pressed and released at once (a pad has nothing to hold), unless it's chatter.</summary>
+    private bool DrumHit(int device, int lane, double t)
+    {
+        if (!_debounce.Accept(device, lane, t))
+        {
+            return true;
+        }
+
+        LastInputWasGuitar = true;
+        LastDevice = device;
+        LastDrumHitAt = t;
+        _queue.Enqueue(new PlayInput(PlayInputKind.FretDown, lane, t, true, device, Pads: true));
+        _queue.Enqueue(new PlayInput(PlayInputKind.FretUp, lane, t, true, device, Pads: true));
+        return true;
     }
 
     private bool HandleKey(InputEventKey key, double t)
@@ -218,6 +293,20 @@ public sealed class Controls
 
     private bool HandlePad(JoyBinding input, bool pressed, double t, int device)
     {
+        if (IsDrums(device))
+        {
+            var pads = _settings.Drums.Pads;
+            for (var lane = 0; lane < LaneCount && lane < pads.Count; lane++)
+            {
+                if (Matches(pads[lane], input))
+                {
+                    return !pressed || DrumHit(device, lane, t);
+                }
+            }
+
+            return false;
+        }
+
         var bindings = _settings.Guitar;
         if (!_padHeld.TryGetValue(device, out var padHeld))
         {
@@ -355,6 +444,11 @@ public sealed class Controls
             return true;
         }
 
+        if (_drumBind)
+        {
+            return HandleDrumBinding(e, t);
+        }
+
         if (t < _bindCooldownUntil)
         {
             return true;
@@ -403,5 +497,87 @@ public sealed class Controls
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// BIND DRUMS: the first input says which kind of kit it is. A MIDI kit runs the hit-each-pad flow
+    /// (<see cref="DrumPads.PadWizard"/>, saved for that kit's name); a joypad kit binds its kick and four
+    /// pads to buttons (Settings.Drums).
+    /// </summary>
+    private bool HandleDrumBinding(InputEvent e, double t)
+    {
+        if (e is InputEventMidi { Message: MidiMessage.NoteOn, Velocity: > 0 } midi)
+        {
+            var device = InputDevices.FirstMidi + Math.Max(0, midi.Device);
+            if (_padWizard == null && _drumBindDevice == int.MinValue)
+            {
+                _padWizard = new DrumPads.PadWizard();
+                _drumBindDevice = device;
+            }
+
+            if (_padWizard == null || device != _drumBindDevice || !_padWizard.Hit(midi.Pitch))
+            {
+                return true;
+            }
+
+            FinishPadWizard();
+            return true;
+        }
+
+        if (_padWizard != null)
+        {
+            if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Enter or Key.KpEnter })
+            {
+                _padWizard.Skip();
+                FinishPadWizard();
+            }
+
+            return e is InputEventKey or InputEventMidi;
+        }
+
+        if (t < _bindCooldownUntil)
+        {
+            return true;
+        }
+
+        JoyBinding? captured = e switch
+        {
+            InputEventJoypadButton { Pressed: true } b => JoyBinding.Button((int)b.ButtonIndex),
+            InputEventJoypadMotion m when Math.Abs(m.AxisValue) > 0.8f => JoyBinding.Axis((int)m.Axis, m.AxisValue > 0 ? 1 : -1),
+            _ => null,
+        };
+
+        if (captured == null || (_drumBindDevice != int.MinValue && e.Device != _drumBindDevice))
+        {
+            return e is InputEventJoypadButton or InputEventJoypadMotion or InputEventMidi;
+        }
+
+        _drumBindDevice = e.Device;
+        _bindCooldownUntil = t + 0.2;
+        _pendingFrets.Add(captured);
+        _bindStep++;
+        if (_bindStep >= LaneCount)
+        {
+            _settings.Drums.Pads = new List<JoyBinding>(_pendingFrets);
+            _settings.Save();
+            GD.Print($"[controls] bound drum pads: {string.Join(", ", _pendingFrets)}");
+            _bindStep = -1;
+        }
+
+        return true;
+    }
+
+    private void FinishPadWizard()
+    {
+        if (_padWizard is not { Done: true } wizard)
+        {
+            return;
+        }
+
+        var name = MidiName(_drumBindDevice);
+        _settings.DrumKits[name] = new Dictionary<int, int>(wizard.Map);
+        _settings.Save();
+        GD.Print($"[controls] mapped drum kit '{name}': {string.Join(", ", wizard.Map)}");
+        _bindStep = -1;
     }
 }

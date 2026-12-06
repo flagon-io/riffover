@@ -134,7 +134,7 @@ Menus work with the mouse, the keyboard or a guitar.
 | --- | --- | --- |
 | Frets | `A` `S` `D` `F` `G` | Green, red, yellow, blue, orange |
 | Strum | `Enter` / `Space` / `↑` / `↓` | Strum bar |
-| Drums: pads / kick | `D` `F` `J` `K` / `Space` | |
+| Drums: pads / kick | `D` `F` `J` `K` / `Space` | A drum kit's pads / kick pedal |
 | Surge | `Shift` | Tilt the neck up, or Select |
 | Whammy (Surge sustains) | | Whammy bar |
 | Menu: move / select / back | `↑` `↓` / `Enter` / `Esc` | Strum / green / red |
@@ -157,7 +157,7 @@ Guitar defaults match Xbox 360 guitars (XInput). Xbox One and Series guitars (te
 
 **Local multiplayer:** up to four players on one PC. Another guitar (or the keyboard, when player 1 is on a guitar) joins on part select with Green, Start or `Enter`, as the next free player. Each player picks any part and plays it on their own highway, side by side, with their own score, streak, Surge and crowd meter; each controller then plays only its own player. A player leaves with red or `Esc` on their controller, or everyone but player 1 by going back to the main menu; only player 1's score goes to the account, the others' stay on this PC. Settings → LOCAL PLAYERS turns joining off. With one player, every controller plays as player 1. Paused, DIFFICULTY switches a player's difficulty mid-song; that run isn't saved or uploaded.
 
-**Drums** are a tap part: every pad press is a hit, no strum, no sustains. Drum kit controllers aren't supported yet.
+**Drums** are a tap part: every pad press is a hit, no strum, no sustains. **Drum kits** (untested on real kits so far): USB-MIDI kits are opened at startup and on the main menu (Settings → DRUM KITS looks again), and their General MIDI notes map to the kick and four pads (kick; snare red; hi-hat and high tom yellow; ride and mid tom blue; crashes and floor tom green), with a 25 ms debounce per pad. Joypad drum kits (those that call themselves drums, like the Rock Band and Guitar Hero kits for Xbox 360) play with the pedal on the left bumper and pads on B, Y, X and A. Settings → BIND DRUMS remaps either kind by hitting each drum. A kit starts part select on drums, can play any part, and drives menus with green (pick), red (back), and yellow and blue (up and down).
 
 **Surge:** some phrases glow blue. Hit every note in one to charge a quarter of the meter (the whammy on their sustains adds more). With half a meter or more, tilt up, press Select or `Shift` to double your multiplier until it drains.
 
@@ -260,7 +260,7 @@ npm run build
 - [ ] Better notes: Basic Pitch for transcription, Demucs to isolate guitar
 - [x] Surge (the power-up), tilt and whammy on Xbox One/Series guitars
 - [x] Drums: charted from the mix, playable on the keyboard
-- [ ] Drum kit controllers
+- [x] Drum kit controllers (USB-MIDI and Xbox 360-style kits; untested on real kits)
 - [ ] Vocals (microphone, scored on pitch)
 - [x] Free songs: download freely licensed songs with hand-made charts in-game, and play them without a music app
 - [x] Explore across sources: Riffover's listings plus any source you add, searched together, with GET CHART for the song that's playing

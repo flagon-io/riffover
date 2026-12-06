@@ -29,6 +29,9 @@ export const releases: Release[] = [
           "Surge: glowing phrases charge a meter; tilt your guitar, press Select or Shift to double your multiplier.",
           "Whammy makes sustains wave and adds Surge charge.",
           "Drums on four pads and a kick, on the keyboard (D F J K and Space).",
+          "Drum kits: USB-MIDI electronic kits and drum controllers for Xbox 360 play drums, and any other part. Settings → BIND DRUMS maps a kit whose pads land on the wrong lanes. Not tested on real kits yet.",
+          "Up to four players on one PC, each on their own highway and part. Another guitar, drum kit or the keyboard joins on part select.",
+          "Paused, DIFFICULTY switches difficulty mid-song and carries on from there. That run isn't saved or uploaded.",
           "Guitar on the keyboard (A S D F G) in tap mode or with a strum.",
           "A count-in at the song's tempo, and pause and resume that pick up right where the highway stopped.",
           "The crowd and Surge meters ride the highway's rails beside the strike line, with the multiplier next to them.",
@@ -132,7 +135,7 @@ export const releases: Release[] = [
       {
         area: "Coming",
         items: [
-          "Drum kit controllers and vocals.",
+          "Vocals.",
         ],
       },
     ],
