@@ -32,6 +32,9 @@ export const releases: Release[] = [
           "Guitar on the keyboard (A S D F G) in tap mode or with a strum.",
           "A count-in at the song's tempo, and pause and resume that pick up right where the highway stopped.",
           "The crowd and Surge meters ride the highway's rails beside the strike line, with the multiplier next to them.",
+          "Settings → CALIBRATE: strum along to clicks, then to a gem with the sound off, and Riffover sets your audio and video offsets for this setup. VIDEO OFFSET moves the picture on its own.",
+          "Timing windows narrow with difficulty, like the classic guitar games: ±70 ms on Expert up to ±100 ms on Easy, a little more on drums.",
+          "On songs with their own audio the highway locks onto what's coming out of your speakers, and with VSync it's drawn a refresh ahead so gems cross the line on the beat.",
         ],
       },
       {

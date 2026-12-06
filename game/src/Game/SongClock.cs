@@ -31,17 +31,20 @@ public sealed class SongClock
     /// <summary>
     /// Precise readings (the game's own player, read from the audio mix every frame): the clock locks onto them. The
     /// 30 ms deadband above is for a music app's jittery readings; on our own audio it left the clock up to 30 ms off
-    /// what you hear for a whole song (the count-in starts the audio on the next mix, a few ms to a frame off the
-    /// highway), so gems crossed the line just off the beat even when the judge called hits on time. Here every frame
-    /// corrects a slice of the error, smoothing the reading jitter while settling within half a second.
+    /// what you hear for a whole song, so gems crossed the line just off the beat even when the judge called hits on
+    /// time. Here the error halves every <see cref="PreciseHalfLifeSec"/> of real time, whatever the frame rate (like
+    /// osu!'s interpolating clock): enough to filter the mix's few-ms reading jitter, quick enough to settle within a
+    /// few tenths of a second. No deadband, and the clock never runs backwards.
     /// </summary>
-    public const double PreciseDeadbandSec = 0.0005;
+    public const double PreciseHalfLifeSec = 0.1;
 
-    /// <summary>Share of the error corrected per precise reading (per frame).</summary>
-    public const double PreciseSlewFactor = 0.08;
+    /// <summary>Precise readings further off than this, twice in a row, are a seek: jump.</summary>
+    public const double PreciseSnapSec = 0.05;
 
-    /// <summary>The readings come from the game's own audio player (see <see cref="PreciseDeadbandSec"/>).</summary>
+    /// <summary>The readings come from the game's own audio player (see <see cref="PreciseHalfLifeSec"/>).</summary>
     public bool Precise { get; set; }
+
+    private double _lastReadingLocal = double.NaN;
 
     private int _bigDriftReadings;
 
@@ -58,6 +61,7 @@ public sealed class SongClock
 
     public void Set(double position, double localNow, bool running)
     {
+        _lastReadingLocal = double.NaN;
         _anchorPos = position;
         _anchorLocal = localNow;
         Running = running;
@@ -106,6 +110,27 @@ public sealed class SongClock
         _lastStamp = snap.PositionUpdatedAt;
         var drift = target - PositionAt(localNow);
         LastDriftSec = drift;
+        var dt = double.IsNaN(_lastReadingLocal) ? 0 : Math.Clamp(localNow - _lastReadingLocal, 0, 0.1);
+        _lastReadingLocal = localNow;
+        if (Precise)
+        {
+            if (Math.Abs(drift) > PreciseSnapSec)
+            {
+                if (++_bigDriftReadings >= 2)
+                {
+                    Godot.GD.Print($"[clock] snapped {drift:+0.000;-0.000}s to {target:0.000}s");
+                    Set(target, localNow, running: true);
+                    _bigDriftReadings = 0;
+                }
+
+                return;
+            }
+
+            _bigDriftReadings = 0;
+            var correction = drift * (1 - Math.Pow(2, -dt / PreciseHalfLifeSec));
+            _anchorPos += Math.Max(correction, -dt * 0.9); // slow down, never step back
+            return;
+        }
 
         if (Math.Abs(drift) > SnapThresholdSec)
         {
@@ -121,10 +146,9 @@ public sealed class SongClock
         }
 
         _bigDriftReadings = 0;
-        var deadband = Precise ? PreciseDeadbandSec : DeadbandSec;
-        if (Math.Abs(drift) > deadband)
+        if (Math.Abs(drift) > DeadbandSec)
         {
-            _anchorPos += (drift - Math.Sign(drift) * deadband) * (Precise ? PreciseSlewFactor : SlewFactor);
+            _anchorPos += (drift - Math.Sign(drift) * DeadbandSec) * SlewFactor;
         }
     }
 }

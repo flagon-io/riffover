@@ -140,8 +140,12 @@ Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normaliz
 ## Timing
 
 - Input events are timestamped with `Time.GetTicksUsec()` when they arrive (`Input.UseAccumulatedInput = false`, agile event flushing on), so judging isn't quantized to the frame rate.
+- With the song's own audio, the clock reads the heard position (playback position + time since the last mix − output latency) every frame and corrects a slice of the error, halving it every 0.1 s, so it stays on the audio without jitter; with a music app it ignores drift under 30 ms, since those readings are coarse.
 - Song time at an input = `SongClock.PositionAt(eventTime) - AudioOffsetMs`.
-- Hit windows by Settings → Timing window: Relaxed ±130ms (perfect ±55), Standard ±100ms (±45), Strict ±75ms (±35).
+- The highway is drawn at song time + `VideoOffsetMs` + one screen refresh with VSync on (the frame shows up a refresh later), so the picture and the judge agree.
+- Count-in clicks are started early by the output latency, so they're heard on the beat.
+- Hit windows (`Judge.Windows`) narrow with difficulty: Standard is ±100 ms on Easy, ±90 Medium, ±80 Hard, ±70 Expert (perfect ±50/45/40/38), drums +5 ms; Relaxed adds 30 ms (perfect +10), Strict takes 10 (perfect −5). The site's replay judge (`web/lib/scores/judge.ts`) uses the same numbers.
+- Settings → CALIBRATE (`Main.Calibrate.cs`, arithmetic in `Game/Calibration.cs`): taps against clicks give the audio offset; taps against a falling gem, sound off, give the video offset. Signed errors to the nearest beat, outliers dropped, median.
 
 ## Controllers (`game/src/Main.Controllers.cs`, `game/src/Game/`)
 

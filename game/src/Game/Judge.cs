@@ -312,15 +312,36 @@ public sealed class Judge
     /// <summary>Fires at every 25-note streak milestone.</summary>
     public event Action<int>? StreakMilestone;
 
-    public void SetLeniency(Leniency leniency)
+    /// <summary>
+    /// The hit window (± seconds, as early as late) and the Perfect window. Standard narrows with difficulty, like the
+    /// classic guitar games and their open-source successors: ±100 ms on Easy down to ±70 ms on Expert (140 ms in all),
+    /// drums 5 ms wider; Relaxed adds 30 ms, Strict takes 10 off. A wide window on Expert made hits feel mushy rather
+    /// than locked to the beat.
+    /// </summary>
+    public static (double Hit, double Perfect) Windows(Leniency leniency, Difficulty difficulty, bool drums)
     {
-        (HitWindow, PerfectWindow) = leniency switch
+        var (hit, perfect) = difficulty switch
         {
-            Leniency.Relaxed => (0.13, 0.055),
-            Leniency.Strict => (0.075, 0.035),
-            _ => (0.1, 0.045),
+            Difficulty.Easy => (0.100, 0.050),
+            Difficulty.Medium => (0.090, 0.045),
+            Difficulty.Hard => (0.080, 0.040),
+            _ => (0.070, 0.038), // Expert, Expert+
+        };
+        if (drums)
+        {
+            hit += 0.005;
+        }
+
+        return leniency switch
+        {
+            Leniency.Relaxed => (hit + 0.030, perfect + 0.010),
+            Leniency.Strict => (hit - 0.010, perfect - 0.005),
+            _ => (hit, perfect),
         };
     }
+
+    public void SetLeniency(Leniency leniency, Difficulty difficulty = Difficulty.Expert, bool drums = false) =>
+        (HitWindow, PerfectWindow) = Windows(leniency, difficulty, drums);
 
     /// <param name="beatLengthAt">Seconds per beat at a song time, for HOPO spacing (null: no natural HOPOs).</param>
     /// <param name="hopos">Guitar-style: HOPOs, taps and open notes count. Drums have none.</param>

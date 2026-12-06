@@ -36,6 +36,7 @@
     <Compile Include="../../src/Platform/SingleInstance.cs" Link="Linked/SingleInstance.cs" />
     <Compile Include="../../src/Platform/UrlProtocol.cs" Link="Linked/UrlProtocol.cs" />
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
+    <Compile Include="../../src/Game/Calibration.cs" Link="Linked/Calibration.cs" />
     <Compile Include="../../src/Game/Health.cs" Link="Linked/Health.cs" />
     <!-- Versions of a song's chart, and scores per version (Scores.cs is Godot-free; its file handling is Scores.Store.cs). -->
     <Compile Include="../../src/Charts/ChartVersions.cs" Link="Linked/ChartVersions.cs" />

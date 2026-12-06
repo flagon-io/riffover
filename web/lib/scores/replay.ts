@@ -164,9 +164,9 @@ export const TICK_HZ = 120;
 export function runReplay(replay: Replay): ReplayResult {
   const input = judgeInput(replay.chart);
   const judge = new Judge();
-  judge.setLeniency(replay.settings.leniency);
-  const playableFrom = replay.playableFrom / 1e6;
   const drums = replay.chart.instrument === "drums";
+  judge.setLeniency(replay.settings.leniency, replay.chart.difficulty, drums);
+  const playableFrom = replay.playableFrom / 1e6;
   judge.load(input.notes, playableFrom, (t) => beatLengthAt(input.beats, input.bpm, t), !drums, input.hopoThreshold, input.surge);
   // In the order Main.LoadJudge calls them.
   judge.useLanes(input.lanes, !drums);

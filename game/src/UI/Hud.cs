@@ -21,6 +21,7 @@ public enum Screen
     Paused,
     Results,
     Binding,
+    Calibrate,
 }
 
 public enum UiKind
@@ -214,6 +215,12 @@ public sealed class HudModel
     public string SetlistSort = "";
 
     /// <summary>The setlist's tabs (ALL, FAVORITES, the player's lists) and which one is on.</summary>
+    /// <summary>SETTINGS → CALIBRATE: the step, its title and text, the tap count, and the gems falling in the video step
+    /// (seconds until each crosses the line).</summary>
+    public string CalStep = "", CalTitle = "", CalLede = "", CalStatus = "";
+    public bool CalRunning, CalVideo;
+    public List<float> CalGems = new();
+
     public IReadOnlyList<string> SetlistTabs = Array.Empty<string>();
     public int SetlistTab;
 
@@ -510,6 +517,7 @@ public partial class Hud : CanvasLayer
         BuildPause(root);
         BuildResults(root);
         BuildBind(root);
+        BuildCalibrate(root);
         BuildBar(root);
         BuildToast(root);
 
@@ -524,6 +532,7 @@ public partial class Hud : CanvasLayer
         _groups[Screen.Paused] = _pause;
         _groups[Screen.Results] = _results;
         _groups[Screen.Binding] = _bind;
+        _groups[Screen.Calibrate] = _cal;
 
         _help = Brand.Text("", Brand.Sans, 14, Brand.Faint);
         Brand.Shadow(_help, 6, 0.6f);
@@ -1684,6 +1693,7 @@ public partial class Hud : CanvasLayer
         _pause.Visible = s == Screen.Paused;
         _results.Visible = s == Screen.Results;
         _bind.Visible = s == Screen.Binding;
+        _cal.Visible = s == Screen.Calibrate;
 
         if (s != _shownScreen)
         {
@@ -1698,6 +1708,7 @@ public partial class Hud : CanvasLayer
             Screen.Menu => 0.22f,
             Screen.Paused => 0.35f,
             Screen.Setlist or Screen.Explore or Screen.Settings or Screen.Results or Screen.Part or Screen.Studio => 0.55f,
+            Screen.Calibrate => 0.8f,
             _ => 0.45f,
         };
         ((ShaderMaterial)_post.Material).SetShaderParameter("dim", dim);
@@ -1760,6 +1771,9 @@ public partial class Hud : CanvasLayer
                 break;
             case Screen.Results:
                 ApplyResults();
+                break;
+            case Screen.Calibrate:
+                ApplyCalibrate();
                 break;
             case Screen.Binding:
                 _bindPrompt.Text = model.BindPrompt;

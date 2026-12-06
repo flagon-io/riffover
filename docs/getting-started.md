@@ -132,10 +132,14 @@ The full list of keys is in the [README](https://github.com/flagon-io/riffover#c
 
 ## Timing
 
-If your hits feel early or late, it's the audio offset, not you:
+If your hits feel early or late, or the gems don't look like they cross the line on the beat, it's your setup, not you. Every TV, speaker and controller adds its own delay.
 
-- After a song, **FIX MY TIMING** sets the offset from how your hits landed.
-- While playing, `[` and `]` nudge the offset. Hold `Shift` for bigger steps.
+- **Settings → CALIBRATE** measures it in under a minute. First you strum along to clicks with nothing to watch, which sets the **audio offset** (when hits count). Then, with the sound off, you strum as a gem crosses the line, which sets the **video offset** (when the highway is drawn). Each step can be kept, tried again or skipped.
+- After a song, **FIX MY TIMING** sets the audio offset from how your hits landed.
+- While playing, `[` and `]` nudge the audio offset. Hold `Shift` for bigger steps.
+- **VIDEO OFFSET** in Settings moves the picture alone, if gems look early or late but hits count fine.
+
+The **timing window** is how far off a hit can be and still count: ±70 ms on Expert, widening to ±100 ms on Easy, with drums 5 ms more. Relaxed adds 30 ms; Strict takes away 10.
 
 Bluetooth headphones add a lot of delay. Wired headphones or speakers are easier to play with.
 

@@ -34,7 +34,7 @@ public partial class Main
             return;
         }
 
-        var t = SongTimeAt(now);
+        var t = RenderTimeAt(now);
         _gemViews.Clear();
         foreach (var n in _judge.Notes)
         {
@@ -148,6 +148,7 @@ public partial class Main
             Phase.Paused => Screen.Paused,
             Phase.Results => Screen.Results,
             Phase.Binding => Screen.Binding,
+            Phase.Calibrate => Screen.Calibrate,
             _ => Screen.Menu,
         };
 
@@ -182,6 +183,10 @@ public partial class Main
         if (_phase == Phase.Setlist)
         {
             BuildSetlist(snap, m);
+        }
+        else if (_phase == Phase.Calibrate)
+        {
+            BuildCalibrationHud(m, Now);
         }
         else if (_phase == Phase.Part)
         {
@@ -349,6 +354,10 @@ public partial class Main
             Phase.Paused => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Resume") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Resume") },
+            Phase.Calibrate when CalibrationRunning => guitar ? new[] { P("strum", "Tap") } : new[] { P("Enter", "Tap"), P("Esc", "Cancel") },
+            Phase.Calibrate => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Learning or Phase.Analyzing or Phase.Binding => new[] { P("Esc", "Cancel") },
             _ => Array.Empty<Prompt>(),
         };

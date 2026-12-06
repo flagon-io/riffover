@@ -207,6 +207,23 @@ public partial class Main
                 }
 
                 break;
+            case "calibrate" or "calibrate-video" or "calibrate-done":
+                EnterSettings();
+                EnterCalibration();
+                if (_shot == "calibrate-video")
+                {
+                    StartVideoCalibration();
+                    _calStart = Now - (1.6 + 2 * 0.6 - 0.35); // a gem a third of a second from the line
+                }
+                else if (_shot == "calibrate-done")
+                {
+                    _calPlayer?.Stop();
+                    _calStage = CalStage.AudioDone;
+                    _calResult = new CalibrationResult(28, 18, 9);
+                    _menuSel[Phase.Calibrate] = "use";
+                }
+
+                break;
             case "setlist-empty":
                 _shotEmptySetlist = true;
                 EnterSetlist();

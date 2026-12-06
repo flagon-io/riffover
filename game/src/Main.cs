@@ -45,6 +45,7 @@ public partial class Main : Node
         Results,
         Binding,
         Editor,
+        Calibrate,
     }
 
     private enum IntroStage
@@ -161,6 +162,18 @@ public partial class Main : Node
     private static double Now => Time.GetTicksUsec() / 1_000_000.0;
     private double OffsetSec => _settings.AudioOffsetMs / 1000.0;
     private double SongTimeAt(double local) => _clock.PositionAt(local) - OffsetSec;
+
+    /// <summary>
+    /// The song time the highway draws: judging time, plus the video offset and, with VSync, one screen refresh, since a
+    /// frame shows up on screen at least a refresh after it's drawn. The audio offset keeps judging on the beat you hear;
+    /// this keeps the gems crossing the line on it too. Every game we looked at keeps the two apart.
+    /// </summary>
+    private double RenderTimeAt(double local) => SongTimeAt(local) + VideoLeadSec;
+
+    private double VideoLeadSec => _settings.VideoOffsetMs / 1000.0 + (_graphics.VSync ? _refreshSec : 0);
+
+    /// <summary>One refresh of the screen the game is on, in seconds (60 Hz when it can't tell).</summary>
+    private double _refreshSec = 1 / 60.0;
     private bool Settled => Now - _candidateSince >= TrackSettleSec;
 
     public override void _Ready()
@@ -334,6 +347,21 @@ public partial class Main : Node
         TrackPadExtras(e);
         StampControllerInput(e);
 
+        if (CalibrationRunning)
+        {
+            if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape })
+            {
+                LeaveCalibration();
+            }
+            else
+            {
+                _controls.Handle(e, now); // every strum, fret and Enter is a tap, timed as it arrived
+            }
+
+            MarkHandled();
+            return;
+        }
+
         if (_phase == Phase.Binding)
         {
             _controls.Handle(e, now);
@@ -492,7 +520,8 @@ public partial class Main : Node
     /// <summary>"0.1.0-dev.42" on development builds, "0.1.0 (local)" otherwise: recorded in charts.</summary>
     private static string GameVersion => ThisBuild.Label;
 
-    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results;
+    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results
+        || (_phase == Phase.Calibrate && !CalibrationRunning);
 
     private bool HandleGlobalKey(InputEventKey key)
     {
@@ -571,6 +600,7 @@ public partial class Main : Node
 
         var instrument = MyPart.Instrument;
         var difficulty = MyPart.Difficulty;
+        _judge.SetLeniency(_settings.Leniency, difficulty, OnDrums);
         _judge.Load(chart.NotesFor(instrument, difficulty), playableFrom, chart.BeatLengthAt, hopos: !OnDrums,
             chart.HopoThreshold, chart.SurgeFor(instrument, difficulty) ?? SurgePlanner.Plan(chart, instrument));
         _judge.UseLanes(chart.LanesFor(instrument, difficulty), trillsAsTaps: !OnDrums);
@@ -692,6 +722,12 @@ public partial class Main : Node
                 break;
             case Phase.Editor:
                 TickEditor(snap, now);
+                break;
+            case Phase.Calibrate when CalibrationRunning:
+                TickCalibration(now);
+                break;
+            case Phase.Calibrate:
+                DrainMenuInputs();
                 break;
         }
 
@@ -1283,7 +1319,8 @@ public partial class Main : Node
                     return;
                 }
 
-                var clickAt = _countStartAt + _clicksPlayed * _beatLen;
+                // Clicks are sent early by the output latency, like the song itself, so you hear them on the count.
+                var clickAt = _countStartAt + _clicksPlayed * _beatLen - AudioServer.GetOutputLatency();
                 if (_clicksPlayed < 4 && now >= clickAt)
                 {
                     _crowd.Click(accent: _clicksPlayed == 0);

@@ -159,8 +159,14 @@ export class Judge {
     return true;
   }
 
-  setLeniency(leniency: Leniency) {
-    [this.hitWindow, this.perfectWindow] = leniency === "relaxed" ? [0.13, 0.055] : leniency === "strict" ? [0.075, 0.035] : [0.1, 0.045];
+  /** Judge.Windows: ±100 ms on Easy down to ±70 ms on Expert, drums 5 ms wider; Relaxed +30 ms, Strict −10 ms. */
+  setLeniency(leniency: Leniency, difficulty = "expert", drums = false) {
+    let [hit, perfect] =
+      difficulty === "easy" ? [0.1, 0.05] : difficulty === "medium" ? [0.09, 0.045] : difficulty === "hard" ? [0.08, 0.04] : [0.07, 0.038];
+    if (drums) hit += 0.005;
+    if (leniency === "relaxed") [hit, perfect] = [hit + 0.03, perfect + 0.01];
+    else if (leniency === "strict") [hit, perfect] = [hit - 0.01, perfect - 0.005];
+    [this.hitWindow, this.perfectWindow] = [hit, perfect];
   }
 
   load(notes: Note[], playableFrom: number, beatLengthAt: ((t: number) => number) | null, hopos: boolean, hopoThreshold: number | null, surge: Phrase[]) {

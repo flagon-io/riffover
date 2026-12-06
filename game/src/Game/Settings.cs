@@ -73,6 +73,12 @@ public sealed class Settings
     public double AudioOffsetMs { get; set; }
 
     /// <summary>
+    /// How far ahead the highway is drawn, in ms, on top of one screen refresh with VSync: raise it if gems reach the
+    /// line after the beat you hear (TVs often need 30 to 100). Judging isn't affected; that's <see cref="AudioOffsetMs"/>.
+    /// </summary>
+    public double VideoOffsetMs { get; set; }
+
+    /// <summary>
     /// How long a music app takes to actually start audio after we tell it to play. The default
     /// for any app without its own value in <see cref="PlayLatencyByApp"/>.
     /// </summary>

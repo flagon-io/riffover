@@ -47,6 +47,8 @@ public partial class Main
     private void ApplyGraphics(bool save = true)
     {
         var g = _graphics;
+        var hz = DisplayServer.ScreenGetRefreshRate();
+        _refreshSec = hz > 20 ? 1 / hz : 1 / 60.0;
         var vp = GetViewport();
         vp.Scaling3DMode = g.Fsr && g.RenderScale < 100 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
         vp.Scaling3DScale = g.RenderScale / 100f;

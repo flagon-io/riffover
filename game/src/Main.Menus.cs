@@ -86,6 +86,7 @@ public partial class Main
         Phase.Setlist when _listsOpen => ListsMenu(),
         Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
         Phase.Paused => PauseMenu(),
+        Phase.Calibrate when !CalibrationRunning => CalibrationMenu(),
         Phase.Results => ResultsMenu(),
         _ => new List<MenuEntry>(),
     };
@@ -367,9 +368,9 @@ public partial class Main
             new("timing", new MenuItem("TIMING WINDOW", s.Leniency.ToString().ToUpperInvariant(),
                     s.Leniency switch
                     {
-                        Leniency.Relaxed => "±130 ms to hit a note. Forgiving: great for learning a song or laggy setups.",
-                        Leniency.Strict => "±75 ms. For when you want every note to count.",
-                        _ => "±100 ms, about like the classic guitar games.",
+                        Leniency.Relaxed => "30 ms wider than Standard on every difficulty (±100 ms on Expert). Forgiving: great for learning a song or laggy setups.",
+                        Leniency.Strict => "10 ms tighter than Standard (±60 ms on Expert). For when you want every note to count.",
+                        _ => "±70 ms on Expert, up to ±100 ms on Easy (drums 5 ms more), like the classic guitar games.",
                     }, Adjustable: true),
                 Adjust: d =>
                 {
@@ -377,11 +378,20 @@ public partial class Main
                     _judge.SetLeniency(s.Leniency);
                     Save();
                 }),
+            new("calibrate", new MenuItem("CALIBRATE", "", "Tap along to clicks, then to a gem with the sound off: Riffover sets both offsets below for your speakers, screen and controller."),
+                EnterCalibration),
             new("offset", new MenuItem("AUDIO OFFSET", $"{s.AudioOffsetMs:+0;-0;0} MS",
-                    "Notes feel early? Raise it. Late? Lower it. Bluetooth headphones usually need 150 to 250 ms. After a song, results offer an automatic fix.", Adjustable: true),
+                    "When hits count. Your hits judged late? Raise it. Early? Lower it. Bluetooth headphones usually need 150 to 250 ms. After a song, results offer an automatic fix.", Adjustable: true),
                 Adjust: d =>
                 {
                     s.AudioOffsetMs += d * 5;
+                    Save();
+                }),
+            new("video", new MenuItem("VIDEO OFFSET", $"{s.VideoOffsetMs:+0;-0;0} MS",
+                    "Where the gems are drawn. Gems reach the line after the beat you hear? Raise it. Before? Lower it. TVs often need 30 to 100 ms. Judging isn't changed.", Adjustable: true),
+                Adjust: d =>
+                {
+                    s.VideoOffsetMs += d * 5;
                     Save();
                 }),
             new("player", new MenuItem("MUSIC APP", PlayerLabel(),
@@ -1010,6 +1020,9 @@ public partial class Main
     {
         switch (_phase)
         {
+            case Phase.Calibrate:
+                LeaveCalibration();
+                break;
             case Phase.Setlist when _listsOpen && _listName.Length > 0:
                 _listName = "";
                 break;

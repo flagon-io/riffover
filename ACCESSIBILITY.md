@@ -14,7 +14,7 @@ Riffover is pre-alpha, so this list will change a lot. If something here is wron
 - **NO FAIL.** Turn it on in Settings to play every song to the end, however many notes you miss.
 - **Meters beside the notes, not only in color.** The crowd and Surge meters are on the highway's edges by the strike line: how many segments are lit and how high carries the level, a notch marks the line that matters (Surge's half-way, the crowd's danger line), and each meter has an icon. Their pulses are slow and soft, never a strobe.
 - **TIMING WINDOW.** A more forgiving timing window in Settings gives you more time to hit each note.
-- **Timing calibration.** FIX MY TIMING and AUDIO OFFSET line the notes up with what you hear, including over Bluetooth headphones.
+- **Timing calibration.** Settings → CALIBRATE measures your setup (strum to clicks, then to a gem with the sound off). FIX MY TIMING, AUDIO OFFSET and VIDEO OFFSET line the notes up with what you hear and see, including over Bluetooth headphones.
 - **MISS SOUNDS** can be turned off. Crowd volume has its own setting.
 - **Difficulties for every part.** Easy through Expert.
 - **Your music, your volume.** Songs play from your own music app, so your system's audio settings, mono audio and volume tools all still apply.

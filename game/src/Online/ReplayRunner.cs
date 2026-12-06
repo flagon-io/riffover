@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Riffover.Charts;
 using Riffover.Game;
 
 namespace Riffover.Online;
@@ -58,7 +59,7 @@ public static class ReplayRunner
     {
         var chart = replay.Chart.ToChart();
         var judge = new Judge();
-        judge.SetLeniency(replay.Leniency);
+        judge.SetLeniency(replay.Leniency, Chart.TryParseDifficulty(replay.Chart.Difficulty, out var d) ? d : Difficulty.Expert, replay.Chart.IsDrums);
         var notes = chart.Parts[replay.Chart.Instrument][replay.Chart.Difficulty];
         var surge = chart.Surge![replay.Chart.Instrument][replay.Chart.Difficulty];
         var playableFrom = replay.PlayableFrom / 1e6;
