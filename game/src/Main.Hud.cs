@@ -212,6 +212,7 @@ public partial class Main
             Phase.Explore => guitar
                 ? "Strum ▲▼ choose · Green open (then choose a button) · Yellow/Blue row · Orange filter · Start switch source · Select delete · Red back"
                 : "↑↓ choose · ◀ ▶ row · Enter open (then ◀ ▶ a button, Enter press it, Esc back) · Tab filter · F5 switch source · F4 add sources · Del delete · type to search · Esc back",
+            Phase.Settings when !SelectedAdjustable => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
             Phase.Settings => guitar ? "Strum ▲▼ choose · Yellow/Blue change · Red back" : "↑↓ choose · ◀ ▶ change · Esc back",
             Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
             Phase.Results => "↑↓ choose · Enter select · Esc menu",
@@ -269,6 +270,9 @@ public partial class Main
     /// The button prompts along the bottom of each screen: the keyboard's keys, or the frets (which
     /// double as an Xbox pad's A B Y X and LB) once a guitar or pad was used. None while playing.
     /// </summary>
+    /// <summary>The focused menu row changes with ◀ ▶ (a setting), rather than only opening something.</summary>
+    private bool SelectedAdjustable => _entries.Count > 0 && _entries[Math.Clamp(SelectedIndex(_entries), 0, _entries.Count - 1)].Item.Adjustable;
+
     private Prompt[] PromptsFor(bool guitar)
     {
         static Prompt P(string key, string label) => new(key, label);
@@ -295,6 +299,9 @@ public partial class Main
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("green", "Get / Play"), P("start", "Switch chart"), P("select", "Delete"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("F4", "Add sources"), P("Del", "Delete"), P("Esc", "Back") },
             Phase.Explore => ExplorePrompts(guitar),
+            Phase.Settings when !SelectedAdjustable => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Settings => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },

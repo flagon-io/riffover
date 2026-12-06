@@ -200,6 +200,11 @@ public partial class Main
     /// <summary>Each frame: back on the main menu, guests go home; with remote seats, this PC's seats are shared.</summary>
     private void TickPlayers()
     {
+        if (_phase != Phase.Playing)
+        {
+            StopVoice(); // paused, results, menus: the microphone stops listening (Main.Vocals.cs)
+        }
+
         if (_phase == Phase.Menu && _lobby.Multiplayer)
         {
             GD.Print("[players] back on the main menu: one player again");
