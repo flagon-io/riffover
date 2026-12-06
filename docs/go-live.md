@@ -1,3 +1,10 @@
+---
+title: Go-live checklist
+description: "The dashboard steps (Stripe, Vercel, email) still to do before the website's features work in production, and the switches to flip when pre-alpha ends."
+section: Developers
+order: 3
+---
+
 # Go-live checklist
 
 Things to finish in outside dashboards (Stripe, Vercel, email) before the website's features work in production, plus the switches to flip when pre-alpha ends. Tick each box as it's done. Code changes that need one of these steps add it here.
@@ -18,7 +25,8 @@ Until these are done, the download page offers the free download only (no `STRIP
 - [ ] **Try it in test mode first:** a test-mode key (`rk_test_…`) and a test-mode endpoint's secret in the Preview environment, then pay with Stripe's test card `4242 4242 4242 4242` and check that the SUPPORTER badge appears in Settings → Support and badges.
 - [ ] **Optional:** a Stripe product for reports (`STRIPE_PRODUCT_ID`).
 - [ ] **Before taking payments abroad:** set up Stripe Tax, then `STRIPE_AUTOMATIC_TAX=1`.
-- [ ] **Decide the checkout button's label.** Stripe's page says "Pay" (`submit_type: "pay"` in `web/app/download/checkout/route.ts`). Stripe also offers "Donate", but that can read as a tax-deductible gift, and Flagon isn't a charity. Keep "Pay" unless that changes.
+
+Stripe's checkout button stays **Pay** (`submit_type: "pay"` in `web/app/download/checkout/route.ts`), not "Donate": that can read as a tax-deductible gift, and Flagon isn't a charity.
 
 The database tables for donations and badges (migration `0009_badges_donations`) need nothing by hand: `npm run db:migrate` runs before every build.
 

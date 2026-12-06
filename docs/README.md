@@ -23,7 +23,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 - [REST API](api.md): the API at api.riffover.com.
 - [Accounts and Explore uploads](explore-uploads.md): how the website's accounts, uploads (community song folders, .sng and zipped song folders), review, listings and Open in Riffover links work, and how to run them. Not published on the site.
 - [Supporting Riffover](payments.md): the optional tip under the free download, Stripe Checkout and its webhook, donations and the SUPPORTER badge, what happens with no key, and how to set Stripe up. Not published on the site.
-- [Go-live checklist](go-live.md): the dashboard steps (Stripe, Vercel, email) still to do before features work in production, and the switches to flip when pre-alpha ends. Not published on the site.
+- [Go-live checklist](go-live.md): the dashboard steps (Stripe, Vercel, email) still to do before features work in production, and the switches to flip when pre-alpha ends.
 
 ## Publishing a doc on the website
 
