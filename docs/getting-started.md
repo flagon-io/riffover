@@ -71,6 +71,8 @@ To clear space, open EXPLORE's **ON THIS PC** tab: everything Riffover keeps, bi
 
 The editor edits the chart, never the music. A song with its own audio (from Explore, or imported) plays that; anything else plays in your music app, so play the song there first, and the editor jumps around in it and pauses it. Saving keeps the edit as a new version; the lower difficulties are kept as they are or made from your Expert, as you choose.
 
+**PUBLISH** (on a song's pages, signed in) puts a take you recorded or a chart you edited on Explore with your name on it: the chart only, never audio. The first publish is reviewed; publishing a newer version later updates the same listing, and players who got it see **UPDATE AVAILABLE**. AUTO CHART versions stay private. See [Publish](creating-content.md#publish).
+
 ### From EXPLORE
 
 1. Choose **EXPLORE** on the main menu.

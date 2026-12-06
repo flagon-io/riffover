@@ -103,6 +103,8 @@ export const releases: Release[] = [
           "Says plainly when a source can't be reached; everything you already have keeps working.",
           "Settings → Explore sources → LOCAL PROXY lets Explore go through a proxy on your own network (office networks, VPN tools). It's off unless you turn it on.",
           "Rate a chart 👍 or 👎 once you've finished a run of it, signed in. Explore on riffover.com shows each chart's share and count, and can sort by Top rated.",
+          "PUBLISH in STUDIO, signed in: put a take you recorded or a chart you edited on Explore, the chart only, never audio. Publish a newer version and the same listing updates. AUTO CHART versions stay private.",
+          "UPDATE AVAILABLE on charts you got from Explore when whoever shared them puts out a newer version, in EXPLORE and ON THIS PC. UPDATE gets it in place and your scores stay.",
         ],
       },
       {
@@ -126,7 +128,6 @@ export const releases: Release[] = [
       {
         area: "Coming",
         items: [
-          "Signed in, PUBLISH: put the version you choose on Explore, and publish a newer one whenever you like.",
           "Drum kit controllers and vocals.",
         ],
       },

@@ -137,6 +137,29 @@ A checked upload is **pending** until a reviewer approves or rejects it. Your [u
 
 Approved uploads show in the game's Explore through Riffover's own source, next to the free songs from Riffover's catalog ([catalog sources](catalog-sources.md)).
 
+## Publish
+
+Charts you make in the game's STUDIO can go on Explore without leaving the game. Every version stays private on your PC until you publish one.
+
+1. Sign the game in to your account (Settings → ACCOUNT, with a code; PUBLISH offers SIGN IN TO PUBLISH when you aren't).
+2. Open PUBLISH: on the page after charting a song, on a song's VERSIONS in YOUR CHARTS, or on one version (PUBLISH THIS ONE).
+3. PUBLISH VERSION N sends that version's chart (`notes.mid` or `notes.chart`) and its `song.ini`. Nothing else goes up: never audio, so the listing is **Chart only, no audio** and players play along with their own copy.
+
+What can be published:
+
+- **Takes you recorded** (RECORD) and **charts you edited** (EDIT IT). Those are your own work.
+- **Not AUTO CHART versions.** Anyone can auto chart a song in their own game, and Explore lists charts people made. They stay private.
+- **Not charts that came with a download**, or edits of them: someone else made that chart, so it's theirs to share.
+
+The first publish of a song is reviewed like any upload, and shows on your [uploads page](https://www.riffover.com/settings/uploads). Publishing again **updates the same listing**: one listing per song for you, with the version number going up. An approved listing stays on Explore through updates; a rejected one goes back to review with the new chart. TAKE IT DOWN removes the listing.
+
+How the game shows it:
+
+- **For you:** VERSIONS marks the version that's PUBLISHED. When you have a newer take or edit, PUBLISH reads **UPDATE PUBLISHED · V3 → V5**, and YOUR CHARTS flags the song.
+- **For players who got your chart:** EXPLORE and ON THIS PC say **UPDATE AVAILABLE**, and UPDATE gets the new version in place of the old one (their scores stay). The game checks the charts it got from Explore in the background every half hour; if Riffover can't be reached it says so and carries on.
+
+Developers: the endpoints are in [the API reference](api.md#publishing-charts).
+
 ## Running your own source
 
 If you run a store, a charting community, or just want to host your own songs, you can serve them yourself. A **source** is a small web service that answers a few JSON requests. Players add it by its address, and its songs show up in Explore next to everything else, marked with your name and your license.
