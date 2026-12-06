@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { fretColors } from "@/components/sections/GameScreen";
+import * as surge from "@/components/stage/surge";
 
 /*
  * Surge on the Features page: the game's electric highway (game/src/Stage/StageScene.Surge.cs) drawn on a small 2D
@@ -47,21 +48,6 @@ function jag(x: number, seed: number) {
   return (hash(i, seed) * (1 - f) + hash(i + 1, seed) * f) * 2 - 1;
 }
 
-/** As the game: full until half the meter, easing to 55% as it empties, and faltering in the last 15%. */
-function strength(meter: number, t: number) {
-  const s = Math.min(1, Math.max(0, meter / 0.3));
-  let k = 0.55 + 0.45 * s * s * (3 - 2 * s);
-  if (meter < 0.15 && meter > 0) {
-    const slot = Math.floor(t * 2.5);
-    const phase = t * 2.5 - slot;
-    const near = 1 - meter / 0.15;
-    if (hash(slot, 9) < 0.35 + 0.6 * near && phase < 1 / 3) {
-      k *= 1 - 0.55 * near * Math.sin(Math.PI * phase * 3) ** 2;
-    }
-  }
-  return k;
-}
-
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; rgb: string };
 type State = { sparks: Spark[]; hits: Set<string>; cycle: number };
 
@@ -84,7 +70,8 @@ function draw(ctx: CanvasRenderingContext2D, t: number, state: State, dt: number
   const on = cyc < ON_FOR;
   const meter = on ? 1 - cyc / ON_FOR : 0;
   const fadeOut = on ? 1 : Math.max(0, 1 - (cyc - ON_FOR) / 0.35);
-  const k = (on ? Math.min(1, cyc * 6) * strength(meter, t) : 0.55 * fadeOut);
+  // Surge's timing is the game's (stage/surge.ts, shared with the 3D stage).
+  const k = on ? surge.strength(Math.min(1, cyc * 6), meter, t, 2) : 0.55 * fadeOut;
   const age = cyc;
   const shape = Math.floor(t * 14);
 
@@ -212,7 +199,7 @@ function draw(ctx: CanvasRenderingContext2D, t: number, state: State, dt: number
         const id = i * 17 + seg * 3.1;
         const phase = t * 1.1 + hash(id, 1) * 7;
         const life = phase - Math.floor(phase);
-        const alive = hash(id, Math.floor(phase)) < 0.42 * (0.3 + 0.7 * Math.min(1, meter / 0.4 || 0)) ? Math.sin(Math.PI * life) : 0;
+        const alive = hash(id, Math.floor(phase)) < 0.42 * surge.arcs(meter) ? Math.sin(Math.PI * life) : 0;
         if (alive <= 0 || !on) continue;
         const sd = id + shape * 7.3;
         const pts: [number, number][] = [];
@@ -262,9 +249,10 @@ function draw(ctx: CanvasRenderingContext2D, t: number, state: State, dt: number
   }
 
   // The activation front: a jagged wall of charge racing up the highway, and the strike line's flash.
-  if (age < 0.7) {
-    const dist = age * 34;
-    const wk = 1 - Math.max(0, Math.min(1, (age - 0.15) / 0.55));
+  const [front, wk] = surge.wave(age);
+  if (front >= 0) {
+    const dist = front * (34 / surge.WAVE_SPEED); // this camera's highway is shorter
+
     const pts: [number, number][] = [];
     for (let x = -EDGE; x <= EDGE + 0.001; x += 0.1) {
       pts.push([...proj(x, dist + jag(x * 6, Math.floor(t * 24)) * 0.18)] as [number, number]);
@@ -332,7 +320,7 @@ function draw(ctx: CanvasRenderingContext2D, t: number, state: State, dt: number
 
   // The strike line and the frets.
   ctx.globalCompositeOperation = "lighter";
-  const flash = Math.exp(-age * 9);
+  const flash = surge.flash(age);
   ctx.strokeStyle = `rgba(255,255,255,${0.55 + flash * 0.45})`;
   ctx.lineWidth = 2 + flash * 4;
   ctx.beginPath();

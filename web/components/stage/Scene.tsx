@@ -21,6 +21,8 @@ import {
   railCapFragment,
   railFragment,
   railVertex,
+  surgeCurtainFragment,
+  surgeCurtainVertex,
 } from "./shaders";
 import { BAND_COLORS, BAND_SCALE, type Mesh, PALETTE, Role, bandMembers, buildFigure, buildMember, buildProps, layout, pack, packMember, scaleOf } from "./crowd";
 import {
@@ -34,6 +36,7 @@ import {
 } from "./crowd-shaders";
 import { FRET, GEM, GEM_COLORS, OPEN_BAR, TAP_BASE_GLOW, TAP_CAP_SCALE, instancedPlastic, mattePlastic } from "./playfield";
 import { type Song, demoMeters } from "./song";
+import * as look from "./surge";
 
 /* World layout. The highway is a raised runway that leaves the stage and runs out over the crowd. */
 const LANE_W = 0.56;
@@ -78,8 +81,14 @@ const fogUniforms = () => ({
 /** hero: the landing shot. game: the in-song camera the game uses (the How it works card). */
 export type Variant = "hero" | "game";
 
-export default function Scene({ song, variant, lite }: { song: Song; variant: Variant; lite: boolean }) {
+/**
+ * lite: the game's LOW crowd (phones and the small game card). phone: phones, where Surge draws its
+ * lighter look (the game's REDUCED highway effects).
+ */
+export default function Scene({ song, variant, lite, phone }: { song: Song; variant: Variant; lite: boolean; phone: boolean }) {
   useFrame((_, dt) => song.advance(dt));
+  const [sparks] = useState(() => new SparkPool());
+  const surge = useMemo(() => new SurgeFx(phone ? 1 : 2), [phone]);
 
   return (
     <>
@@ -97,13 +106,14 @@ export default function Scene({ song, variant, lite }: { song: Song; variant: Va
       <LedWall song={song} />
       <Truss song={song} />
       <Spotlights song={song} />
-      <Runway song={song} />
+      <Runway song={song} surge={surge} />
+      <SurgeEdges song={song} surge={surge} sparks={sparks} />
       {/* The hero's buttons sit over the strike line, right where the meters' icon caps stand: the hero keeps the meters, not the caps. */}
       <Rails song={song} caps={variant !== "hero"} />
       <Frets song={song} />
       <Gems song={song} />
       <Flames song={song} />
-      <Sparks song={song} />
+      <Sparks song={song} pool={sparks} />
       <Crowd song={song} lite={lite} />
       <Band song={song} lite={lite} />
       <Dust count={lite ? 250 : 600} />
@@ -460,7 +470,7 @@ function Spotlights({ song }: { song: Song }) {
 
 /* ---------- Highway board ---------- */
 
-function Runway({ song }: { song: Song }) {
+function Runway({ song, surge }: { song: Song; surge: SurgeFx }) {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -475,6 +485,15 @@ function Runway({ song }: { song: Song }) {
           uStrikeZ: { value: STRIKE_Z },
           uFarZ: { value: FAR_Z },
           uEnergy: { value: 0 },
+          uSurge: { value: 0 },
+          uSurgeQuality: { value: 2 },
+          uSurgeTime: { value: 0 },
+          uSurgeArcs: { value: 1 },
+          uSurgeWave: { value: -1 },
+          uSurgeWaveK: { value: 0 },
+          uSurgeFlash: { value: 0 },
+          uHitX: { value: [0, 1, 2, 3, 4].map(laneX) },
+          uHitK: { value: [0, 0, 0, 0, 0] },
         },
         transparent: true,
       }),
@@ -487,6 +506,14 @@ function Runway({ song }: { song: Song }) {
     if (!u) return;
     u.uTime.value = song.time;
     u.uEnergy.value = song.energy;
+    u.uSurge.value = surge.strength;
+    u.uSurgeQuality.value = surge.quality;
+    u.uSurgeTime.value = surge.time;
+    u.uSurgeArcs.value = surge.arcs;
+    u.uSurgeWave.value = surge.wave;
+    u.uSurgeWaveK.value = surge.waveK;
+    u.uSurgeFlash.value = surge.flash;
+    u.uHitK.value = surge.hitK;
   });
 
   const len = NEAR_Z - FAR_Z;
@@ -494,6 +521,187 @@ function Runway({ song }: { song: Song }) {
     <mesh ref={ref} rotation-x={-Math.PI / 2} position={[0, DECK_Y + 0.01, (NEAR_Z + FAR_Z) / 2]} material={mat}>
       <planeGeometry args={[BOARD_W, len]} />
     </mesh>
+  );
+}
+
+/* ---------- Surge ---------- */
+
+/*
+ * Surge on the highway: electricity with depth, not a tint (the game's StageScene.Surge.cs), in layers
+ * that sit around and under the notes, never over them:
+ *   - the board (boardFragment, surgeLayers): it darkens and cools; an energy field glows 0.9 units
+ *     below it, seen through it with parallax, moving with the notes; arcs jump between nodes along the
+ *     lane dividers; the lane edges glow; hits crackle out from the fret;
+ *   - curtains (surgeCurtainFragment) standing on both lane edges, leaning out over the crowd: a glow
+ *     rising off them and lightning crawling along them toward the strike line, branches flicking up;
+ *   - spill: the light Surge throws on the floor beside the runway;
+ *   - activation: a jagged front races up the board and both curtains, the strike line flashes white,
+ *     and sparks burst off every fret;
+ *   - drain: as the meter empties the arcs thin out and the whole effect weakens, then falters
+ *     (surge.ts: at most 2.5 soft dips a second, never dark).
+ * Phones get the game's REDUCED look: no parallax under the board, a bolt less per edge, thinner arcs.
+ * The demo's meters (demoMeters) say when it's on.
+ */
+const CURTAIN_H = 0.8;
+const CURTAIN_LEAN = 0.5; // radians outward from upright, so the camera sees it, over the crowd
+const CURTAIN_NEAR = 0.8; // the curtains start this far in front of the strike line
+const SPILL_W = 2.6;
+const CURTAIN_LEN = STRIKE_Z + CURTAIN_NEAR - (FAR_Z + 2);
+const CURTAIN_X = BOARD_W / 2 + 0.005; // the runway's outer edge, beyond the meters on the rails
+const CURTAIN_MID = STRIKE_Z + CURTAIN_NEAR - CURTAIN_LEN / 2;
+const SURGE_SPARK = new THREE.Color("#bfe9ff");
+
+/** Surge's state for this frame, shared by the board, the curtains and the sparks. */
+class SurgeFx {
+  strength = 0;
+  arcs = 1;
+  wave = -1;
+  waveK = 0;
+  flash = 0;
+  time = 0;
+  readonly hitK = [0, 0, 0, 0, 0];
+  on = false;
+  private started = false;
+  private shown = 0;
+  private age = 99;
+
+  constructor(readonly quality: number) {}
+
+  /** Advances to the song's time; true on the frame Surge goes on. */
+  update(song: Song, dt: number) {
+    const m = demoMeters(song.time);
+    const was = this.on;
+    this.on = m.surgeOn;
+    // The first frame lands where the song is (a page opened mid-Surge doesn't replay its activation).
+    const activated = this.started && this.on && !was;
+    if (!this.started) {
+      this.started = true;
+      this.shown = this.on ? 1 : 0;
+    }
+    if (activated) this.age = 0;
+    this.age += dt;
+    this.shown = look.ease(this.shown, this.on, dt);
+    const decay = Math.exp(-dt * 9);
+    for (let l = 0; l < 5; l++) this.hitK[l] *= decay;
+
+    this.time = song.time % 3600;
+    this.strength = look.strength(this.shown, m.surge, song.time, this.quality);
+    [this.wave, this.waveK] = look.wave(this.age);
+    this.flash = look.flash(this.age);
+    this.arcs = look.arcs(m.surge);
+    return activated;
+  }
+}
+
+function curtainMaterial(mode: number, size: [number, number], side: number) {
+  return new THREE.ShaderMaterial({
+    vertexShader: surgeCurtainVertex,
+    fragmentShader: surgeCurtainFragment,
+    uniforms: {
+      uMode: { value: mode },
+      uSize: { value: new THREE.Vector2(...size) },
+      uSide: { value: side },
+      uSurge: { value: 0 },
+      uQuality: { value: 2 },
+      uSurgeTime: { value: 0 },
+      uArcs: { value: 1 },
+      uWave: { value: -1 },
+      uWaveK: { value: 0 },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+}
+
+/** Where a curtain stands (leaning out from its edge) and where the spill lies on the floor beside it. */
+function edgePlacement(side: number) {
+  const along = new THREE.Vector3(0, 0, -1);
+  const up = new THREE.Vector3(side * Math.sin(CURTAIN_LEAN), Math.cos(CURTAIN_LEAN), 0);
+  const curtain = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, up, along.clone().cross(up)));
+  const curtainAt = new THREE.Vector3(side * CURTAIN_X, DECK_Y + 0.012, CURTAIN_MID).addScaledVector(up, CURTAIN_H / 2);
+  // The spill: its x up the highway, its y outward.
+  const spill = new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(along, new THREE.Vector3(side, 0, 0), new THREE.Vector3(0, -side, 0)),
+  );
+  const spillAt = new THREE.Vector3(side * (BOARD_W / 2 + 0.05 + SPILL_W / 2), 0.02, CURTAIN_MID);
+  return { curtain, curtainAt, spill, spillAt };
+}
+
+function SurgeEdges({ song, surge, sparks }: { song: Song; surge: SurgeFx; sparks: SparkPool }) {
+  const parts = useMemo(
+    () =>
+      [-1, 1].map((side) => ({
+        side,
+        ...edgePlacement(side),
+        curtainMat: curtainMaterial(0, [CURTAIN_LEN, CURTAIN_H], side),
+        spillMat: curtainMaterial(1, [CURTAIN_LEN, SPILL_W], side),
+      })),
+    [],
+  );
+  const meshes = useRef<(THREE.Mesh | null)[]>([]);
+
+  // Hits while Surge is on crackle at the fret and throw Surge-white sparks.
+  useEffect(
+    () =>
+      song.onHit((lane) => {
+        if (!surge.on) return;
+        surge.hitK[lane] = 1;
+        sparks.burst(laneX(lane), SURGE_SPARK, 6);
+      }),
+    [song, surge, sparks],
+  );
+
+  useFrame((_, dt) => {
+    // Surge just went on: sparks fly off every fret as the front starts its run.
+    if (surge.update(song, dt)) for (let l = 0; l < 5; l++) sparks.burst(laneX(l), SURGE_SPARK, 18);
+    const visible = surge.strength > 0.002 || surge.waveK > 0.002;
+    for (const m of meshes.current) {
+      if (!m) continue;
+      m.visible = visible;
+      const u = uniformsOf(m);
+      if (!visible || !u) continue;
+      u.uSurge.value = Math.max(surge.strength, surge.waveK);
+      u.uQuality.value = surge.quality;
+      u.uSurgeTime.value = surge.time;
+      u.uArcs.value = surge.arcs;
+      u.uWave.value = surge.wave < 0 ? -1 : surge.wave + CURTAIN_NEAR;
+      u.uWaveK.value = surge.waveK;
+    }
+  });
+
+  return (
+    <group>
+      {parts.map((p, i) => (
+        <group key={p.side}>
+          <mesh
+            position={p.curtainAt}
+            quaternion={p.curtain}
+            material={p.curtainMat}
+            renderOrder={2}
+            visible={false}
+            ref={(el) => {
+              meshes.current[i * 2] = el;
+            }}
+          >
+            <planeGeometry args={[CURTAIN_LEN, CURTAIN_H]} />
+          </mesh>
+          <mesh
+            position={p.spillAt}
+            quaternion={p.spill}
+            material={p.spillMat}
+            renderOrder={2}
+            visible={false}
+            ref={(el) => {
+              meshes.current[i * 2 + 1] = el;
+            }}
+          >
+            <planeGeometry args={[CURTAIN_LEN, SPILL_W]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
   );
 }
 
@@ -987,12 +1195,11 @@ class SparkPool {
     this.points.frustumCulled = false;
   }
 
-  burst(lane: number) {
-    const c = LANE_COLORS[lane];
-    for (let n = 0; n < 16; n++) {
+  burst(x: number, c: THREE.Color, count = 16) {
+    for (let n = 0; n < count; n++) {
       const i = this.next;
       this.next = (this.next + 1) % SparkPool.SIZE;
-      this.pos[i * 3] = laneX(lane) + (Math.random() - 0.5) * 0.3;
+      this.pos[i * 3] = x + (Math.random() - 0.5) * 0.3;
       this.pos[i * 3 + 1] = DECK_Y + 0.1;
       this.pos[i * 3 + 2] = STRIKE_Z + (Math.random() - 0.5) * 0.2;
       const a = Math.random() * Math.PI * 2;
@@ -1033,9 +1240,8 @@ class SparkPool {
   }
 }
 
-function Sparks({ song }: { song: Song }) {
-  const [pool] = useState(() => new SparkPool());
-  useEffect(() => song.onHit((lane) => pool.burst(lane)), [pool, song]);
+function Sparks({ song, pool }: { song: Song; pool: SparkPool }) {
+  useEffect(() => song.onHit((lane) => pool.burst(laneX(lane), LANE_COLORS[lane])), [pool, song]);
   useFrame((state, dt) => pool.update(dt, pointScale(state)));
   return <primitive object={pool.points} />;
 }

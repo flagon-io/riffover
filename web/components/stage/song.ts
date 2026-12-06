@@ -147,7 +147,8 @@ export class Song {
     this.judgeHopo = hopo;
     this.energy = Math.min(1, this.energy + 0.18);
     this.streak += 1;
-    this.score += 50 * Math.min(4, 1 + Math.floor(this.streak / 10));
+    // Surge doubles the multiplier, as in the game (Judge.Multiplier).
+    this.score += 50 * Math.min(4, 1 + Math.floor(this.streak / 10)) * (demoMeters(this.time).surgeOn ? 2 : 1);
     for (const l of open ? [0, 1, 2, 3, 4] : [lane]) {
       this.flash[l] = Math.max(this.flash[l], open ? 0.7 : 1);
       for (const fn of this.listeners) fn(l);

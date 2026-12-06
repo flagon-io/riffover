@@ -59,6 +59,7 @@ export const releases: Release[] = [
           "A band on the deck (guitar, vocals, bass, and drums on a riser) that plays to the beat and reacts to how you play.",
           "Real crowd recordings, freely licensed and credited: a murmur, cheers, a roar, and end-of-set applause that follows how you played.",
           "Surge looks electric: lightning crawls along the runway's edges and arcs between the lanes, an energy grid glows under the board, hits crackle, and turning it on sends a charge racing up the highway with a zap. It falters as the meter runs out. Lighter on LOW, a steady glow with highway effects off.",
+          "The stage on riffover.com matches: Surge's lightning, arcs, energy grid and charge front play on the website's highway too, and its in-song card drops centre banners for a streak box that pops with a \"25 STREAK\" tag and a multiplier that doubles to 8× in Surge blue.",
           "Settings → GRAPHICS: LOW, MEDIUM and HIGH presets, and AUTO, which picks one for your PC. LOW holds 60 fps at 1080p on laptop integrated graphics.",
           "Your controller is read 240 times a second whatever the frame rate, so timing is judged the same at 30 fps as at 144.",
         ],

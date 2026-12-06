@@ -15,12 +15,16 @@ export type StageCanvasProps = {
   onReady?: () => void;
 };
 
+// Development only: ?at=seconds starts the demo song there (Surge goes on at about 16.2 s), to compare with the game.
+const devAtParam = process.env.NODE_ENV !== "production" && typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("at") : null;
+const devAt = devAtParam ? Number(devAtParam) : undefined;
+
 /** A moment in the loop with plenty happening, used as the still frame for reduced motion. */
 const STILL_AT = 9.35;
 
 export default function StageCanvas({ variant, onSong, onReady }: StageCanvasProps) {
   const wrap = useRef<HTMLDivElement>(null);
-  const [song] = useState(() => new Song(variant === "hero" ? 0 : 4));
+  const [song] = useState(() => new Song(devAt ?? (variant === "hero" ? 0 : 4)));
   const [visible, setVisible] = useState(false);
   // three.js builds the scene and compiles its shaders on mount, which holds the main thread for a
   // while on a phone. Mount only once the stage is near the viewport, and then when the browser is
@@ -85,7 +89,7 @@ export default function StageCanvas({ variant, onSong, onReady }: StageCanvasPro
         gl={{ antialias: false, powerPreference: "high-performance", alpha: false, stencil: false }}
         camera={{ position: [0, 4.3, 8.2], fov: 48, near: 0.1, far: 80 }}
       >
-        <Scene song={song} variant={variant} lite={lite} />
+        <Scene song={song} variant={variant} lite={lite} phone={small} />
         {/* Fade in once frames are actually coming (shaders compiled), not when the context is created. */}
         <ReadyAfter frames={reduced ? 1 : 3} onReady={onReady} />
         {lite && !slow && <FrameRateWatch onSlow={onSlow} />}

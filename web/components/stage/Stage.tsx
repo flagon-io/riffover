@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Variant } from "./Scene";
-import type { Song } from "./song";
+import { type Song, demoMeters } from "./song";
 
 const StageCanvas = dynamic(() => import("./StageCanvas"), { ssr: false });
 
@@ -37,9 +37,13 @@ export default function Stage({ variant, className = "" }: { variant: Variant; c
  * top-left, score, streak and accuracy top-right, the multiplier beside the crowd rail's cap at the
  * strike line (NO FAIL under it: the demo can't fail), and each judgement popping in the gutter right
  * of the strike line. The crowd and Surge meters are on the highway's rails, in the 3D scene. No
- * centre banners: the streak box pops on every 25 notes and the multiplier tile on each step up.
+ * centre banners: the streak box pops on every 25 notes with a "25 STREAK" tag beside it, and the
+ * multiplier tile pops on each step up (Surge doubling it to 8× included, in Surge's blue).
  */
 const LOOP_LEN = 150;
+const AMBER = "var(--color-amber)";
+const AMBER_HOT = "var(--color-amber-hot)";
+const SURGE_BLUE = "#5cc8ff";
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 function GameHud({ song }: { song: Song }) {
@@ -47,6 +51,7 @@ function GameHud({ song }: { song: Song }) {
   const score = useRef<HTMLSpanElement>(null);
   const streakBox = useRef<HTMLDivElement>(null);
   const streak = useRef<HTMLSpanElement>(null);
+  const streakTag = useRef<HTMLSpanElement>(null);
   const mult = useRef<HTMLSpanElement>(null);
   const tile = useRef<HTMLDivElement>(null);
   const tileBox = useRef<HTMLDivElement>(null);
@@ -60,16 +65,21 @@ function GameHud({ song }: { song: Song }) {
     let raf = 0;
     // When things last happened, on the page's clock (seconds): a step up, a streak milestone, a judgement.
     const at = { step: -10, streak: -10, judge: -10 };
-    let lastStep = 1;
+    let lastMult = 1;
     let lastStreak = song.streak;
     let lastJudge = song.judgeSerial;
     const tick = () => {
       const now = performance.now() / 1000;
       const step = Math.min(4, 1 + Math.floor(song.streak / 10));
-      if (step > lastStep) at.step = now;
-      lastStep = step;
+      const surge = demoMeters(song.time).surgeOn;
+      const multiplier = step * (surge ? 2 : 1);
+      if (multiplier > lastMult) at.step = now;
+      lastMult = multiplier;
       // The game's Judge fires a streak milestone every 25 notes.
-      if (Math.floor(song.streak / 25) > Math.floor(lastStreak / 25)) at.streak = now;
+      if (Math.floor(song.streak / 25) > Math.floor(lastStreak / 25)) {
+        at.streak = now;
+        if (streakTag.current) streakTag.current.textContent = `${Math.floor(song.streak / 25) * 25} streak`;
+      }
       lastStreak = song.streak;
       if (song.judgeSerial !== lastJudge) {
         lastJudge = song.judgeSerial;
@@ -79,30 +89,44 @@ function GameHud({ song }: { song: Song }) {
 
       if (score.current) score.current.textContent = song.score.toLocaleString("en-US").padStart(7, "0");
       if (streak.current) streak.current.textContent = String(song.streak);
-      if (mult.current) mult.current.textContent = `${step}×`;
+      const ink = surge ? SURGE_BLUE : AMBER;
+      if (mult.current) {
+        mult.current.textContent = `${multiplier}×`;
+        mult.current.style.color = ink;
+      }
       if (notches.current) {
         const lit = step >= 4 ? 10 : song.streak % 10;
         const kids = notches.current.children;
-        for (let i = 0; i < kids.length; i++) (kids[i] as HTMLElement).dataset.lit = i < lit ? "1" : "";
+        for (let i = 0; i < kids.length; i++) (kids[i] as HTMLElement).style.background = i < lit ? ink : "";
       }
       if (tile.current && tileBox.current) {
         const c = song.capLeft;
         tile.current.style.visibility = c.known ? "visible" : "hidden";
         tile.current.style.left = `calc(${(c.x * 100).toFixed(2)}% - 14px)`;
         tile.current.style.top = `calc(${(c.y * 100).toFixed(2)}% - 1px)`;
-        tileBox.current.dataset.full = step >= 4 ? "1" : "";
-        tileBox.current.classList.toggle("cut-chip", step >= 4); // live: the top step
-        // A small pop when the multiplier steps up (Hud.Rails.cs).
-        const pt = Math.min(1, Math.max(0, (now - at.step) / 0.25));
-        tileBox.current.style.transform = `scale(${1 + 0.1 * (1 - pt) * (1 - pt)})`;
+        const live = step >= 4 || surge; // the top step, or Surge doubling it
+        tileBox.current.classList.toggle("cut-chip", live);
+        tileBox.current.style.setProperty("--chip", ink);
+        // A pop when the multiplier steps up (Hud.Rails.cs; it has no banner of its own): it grows, its fill and outline flash.
+        const pt = Math.min(1, Math.max(0, (now - at.step) / 0.3));
+        const f = (1 - pt) * (1 - pt);
+        tileBox.current.style.transform = `scale(${(1 + 0.16 * f).toFixed(3)})`;
+        tileBox.current.style.backgroundColor = `color-mix(in srgb, color-mix(in srgb, ${ink} 35%, transparent) ${(f * 60).toFixed(0)}%, rgb(0 0 0 / 0.7))`;
+        const edge = live ? `color-mix(in srgb, ${ink} 70%, transparent)` : "rgb(255 255 255 / 0.15)";
+        tileBox.current.style.borderColor = `color-mix(in srgb, ${ink} ${(f * 100).toFixed(0)}%, ${edge})`;
       }
       if (streakBox.current) {
-        // A streak milestone: the box pops to about 1.12 and flashes amber, easing back over a quarter second.
+        // A streak milestone (Hud.Players.cs, ProcessStreakPop): the box pops to about 1.12 and flashes
+        // amber, easing back over a quarter second; its tag stays a little longer beside it, then fades.
         const k = 1 - Math.min(1, Math.max(0, (now - at.streak) / 0.25));
         const e = k * k;
         streakBox.current.style.transform = `scale(${1 + 0.12 * e})`;
-        streakBox.current.style.borderColor = `color-mix(in srgb, var(--color-amber) ${(e * 100).toFixed(0)}%, rgb(255 255 255 / 0.15))`;
-        if (streak.current) streak.current.style.color = `color-mix(in srgb, var(--color-amber-hot) ${(e * 100).toFixed(0)}%, white)`;
+        streakBox.current.style.borderColor = `color-mix(in srgb, ${AMBER_HOT} ${(e * 100).toFixed(0)}%, rgb(255 255 255 / 0.15))`;
+        if (streak.current) streak.current.style.color = `color-mix(in srgb, ${AMBER_HOT} ${(e * 100).toFixed(0)}%, white)`;
+        if (streakTag.current) {
+          const tt = Math.min(1, Math.max(0, (now - at.streak) / 1.1));
+          streakTag.current.style.opacity = (tt < 1 ? Math.min(1, Math.max(0, 1.4 - tt * 1.4)) : 0).toFixed(3);
+        }
       }
       if (judge.current && root.current) {
         // Judgement: a quick pop beside the strike line, a small drift up, gone in about half a second.
@@ -153,21 +177,29 @@ function GameHud({ song }: { song: Song }) {
           <span className="text-[8px] uppercase tracking-[0.2em] text-white/60">Score</span>
           <span ref={score} className="text-sm tabular-nums tracking-wider text-amber" />
         </div>
-        <div ref={streakBox} className="flex origin-right items-center gap-2 cut-sm border border-white/15 bg-black/55 px-2 py-1">
-          <span className="text-[8px] uppercase tracking-[0.2em] text-white/60">Streak</span>
-          <span ref={streak} className="min-w-6 text-right text-sm tabular-nums" />
+        <div className="relative">
+          <div ref={streakBox} className="flex items-center gap-2 cut-sm border border-white/15 bg-black/55 px-2 py-1">
+            <span className="text-[8px] uppercase tracking-[0.2em] text-white/60">Streak</span>
+            <span ref={streak} className="min-w-6 text-right text-sm tabular-nums" />
+          </div>
+          {/* Beside the box, outside the layout, so nothing shifts. */}
+          <span
+            ref={streakTag}
+            style={{ opacity: 0 }}
+            className="absolute top-1/2 right-full mr-3 -translate-y-1/2 text-[8px] whitespace-nowrap uppercase tracking-[0.2em] text-amber-hot [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]"
+          />
         </div>
         <span className="text-[7px] uppercase tracking-[0.2em] text-white/60 [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]">100% accuracy</span>
       </div>
       <div ref={tile} style={{ visibility: "hidden" }} className="absolute flex -translate-x-full -translate-y-1/2 flex-col items-end gap-0.5">
         <div
           ref={tileBox}
-          className="flex flex-col items-center gap-0.5 cut-sm border border-white/15 bg-black/70 px-1.5 pt-0.5 pb-1 data-[full=1]:border-amber/70"
+          className="flex flex-col items-center gap-0.5 cut-sm border border-white/15 bg-black/70 px-1.5 pt-0.5 pb-1"
         >
           <span ref={mult} className="font-display text-base leading-none text-amber" />
           <span ref={notches} className="flex gap-px" aria-hidden="true">
             {Array.from({ length: 10 }, (_, i) => (
-              <span key={i} className="block h-[3px] w-[3px] bg-white/16 data-[lit=1]:bg-amber" />
+              <span key={i} className="block size-[3px] bg-white/16" />
             ))}
           </span>
         </div>
