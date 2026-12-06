@@ -154,12 +154,21 @@ public sealed class SingleInstance : IDisposable
         var send = Task.Run(() => SendAsync(link, name, cts.Token));
         try
         {
-            return send.Wait(timeoutMs + 500) && send.Result;
+            if (send.Wait(timeoutMs + 500))
+            {
+                return send.Result;
+            }
         }
         catch (Exception)
         {
-            return false;
+            // Falls through to cancel.
         }
+
+        // Given up: cancel before the using disposes the source. Disposing alone stops its timer, and a send
+        // that started late would then run on with a token that never cancels and deliver the link after
+        // this copy was told nobody took it, so both copies would open it.
+        cts.Cancel();
+        return false;
     }
 
     private static async Task<bool> SendAsync(DeepLink link, string pipeName, CancellationToken token)

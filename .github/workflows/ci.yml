@@ -24,11 +24,11 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
-      # Godot.NET.Sdk restores from NuGet, so this compiles the game without the editor.
-      - run: dotnet build game/Riffover.csproj -c Debug
+      # Godot.NET.Sdk restores from NuGet, so this compiles the game without the editor. No warnings allowed.
+      - run: dotnet build game/Riffover.csproj -c Debug -warnaserror
       # Engine-free logic (track keys, app names, timeline checks, the charter and its
       # golden listening results), compiled in by link.
-      - run: dotnet test game/tests/Riffover.Tests -c Debug
+      - run: dotnet test game/tests/Riffover.Tests -c Debug -warnaserror
       # The chart eval harness has to keep compiling against the charter it scores.
       - run: dotnet build tools/eval -c Release
 

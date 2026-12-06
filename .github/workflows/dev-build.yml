@@ -97,8 +97,13 @@ jobs:
           if (-not $exe) { throw "Godot console executable not found" }
           "GODOT=$($exe.FullName)" >> $env:GITHUB_ENV
 
+      # The game builds with no warnings at all (nullable ones fail any build already); here every
+      # warning stops the build, before the tests and the export.
+      - name: Build (no warnings)
+        run: dotnet build game/Riffover.csproj -c Release -warnaserror
+
       - name: Test
-        run: dotnet test game/tests/Riffover.Tests -c Release
+        run: dotnet test game/tests/Riffover.Tests -c Release -warnaserror
 
       # Godot's import cache (.godot isn't in git). Godot checks each asset against it and reimports only
       # what changed, so a stale cache costs nothing but a fresh one saves the full import.

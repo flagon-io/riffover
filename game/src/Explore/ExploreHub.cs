@@ -179,6 +179,9 @@ public sealed class ExploreHub : IDisposable
                 kind = "songs";
             }
 
+            // Saved before it's published, so anything that sees the source answer (Loading turning false)
+            // also finds the saved copy on disk.
+            Save(config, "browse", JsonSerializer.Serialize(new SavedRows { Kind = kind, Json = raw }));
             lock (_lock)
             {
                 s.Rows = rows;
@@ -187,7 +190,6 @@ public sealed class ExploreHub : IDisposable
                 s.Error = "";
             }
 
-            Save(config, "browse", JsonSerializer.Serialize(new SavedRows { Kind = kind, Json = raw }));
             _log($"[explore] {config.Url}: {rows.Count} rows");
         }
         catch (Exception ex) when (!_stop.IsCancellationRequested)
