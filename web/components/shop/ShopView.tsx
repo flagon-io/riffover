@@ -85,7 +85,7 @@ export default function ShopView({ category }: { category?: Category }) {
                                     {cat.title}
                                 </h2>
                             )}
-                            <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+                            <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 {items.map((p) => (
                                     <li key={p.id}>
                                         <ProductCard p={p} />
@@ -400,7 +400,7 @@ function Spec({ p, large = false }: { p: Product; large?: boolean }) {
                 aria-hidden="true"
                 className="absolute inset-0 bg-linear-to-tr from-ink via-ink/70 via-30% to-transparent to-60%"
             />
-            <div className="relative flex h-full flex-col justify-end p-6 sm:p-8">
+            <div className={`relative flex h-full flex-col justify-end p-6 ${large ? "sm:p-8" : "sm:p-8 xl:p-6"}`}>
                 <div className="text-shadow-lg text-shadow-ink">
                     {p.maker && (
                         <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-white/75">
@@ -408,7 +408,7 @@ function Spec({ p, large = false }: { p: Product; large?: boolean }) {
                         </p>
                     )}
                     <p
-                        className={`font-display uppercase leading-[0.95] text-balance ${large ? "text-5xl sm:text-7xl" : "text-4xl sm:text-5xl lg:text-4xl"}`}
+                        className={`font-display uppercase leading-[0.95] text-balance ${large ? "text-5xl sm:text-7xl" : "text-4xl sm:text-5xl lg:text-4xl xl:text-3xl"}`}
                     >
                         {model}
                     </p>
