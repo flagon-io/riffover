@@ -144,13 +144,14 @@ if (all.Count > 0)
     Console.WriteLine("== Mean over songs");
     foreach (var g in all.GroupBy(s => s.Difficulty))
     {
-        Console.WriteLine($"   {g.Key,-7} dens {g.Average(s => s.Density):0.00}  P {g.Average(s => s.Precision):0.00}  R {g.Average(s => s.Recall):0.00}  F1 {g.Average(s => s.F1):0.00}  F1* {g.Average(s => s.F1Loose):0.00}  contour {g.Average(s => s.Contour):0.00}  lane {g.Average(s => s.LaneExact):0.00}  sus {g.Average(s => s.RefSustain):0.00}/{g.Average(s => s.OurSustain):0.00}  chord {g.Average(s => s.RefChords):0.00}/{g.Average(s => s.OurChords):0.00}  same {g.Average(s => s.RefSame):0.00}/{g.Average(s => s.OurSame):0.00}  riff {g.Average(s => s.RefRiff):0.00}/{g.Average(s => s.OurRiff):0.00}  against {against.Where(a => a.Diff == g.Key).Average(a => a.Share):0.00}");
+        Console.WriteLine($"   {g.Key,-7} dens {g.Average(s => s.Density):0.00}  P {g.Average(s => s.Precision):0.00}  R {g.Average(s => s.Recall):0.00}  F1 {g.Average(s => s.F1):0.00}  F1* {g.Average(s => s.F1Loose):0.00}  contour {g.Average(s => s.Contour):0.00}  lane {g.Average(s => s.LaneExact):0.00}  sus {g.Average(s => s.RefSustain):0.00}/{g.Average(s => s.OurSustain):0.00}  chord {g.Average(s => s.RefChords):0.00}/{g.Average(s => s.OurChords):0.00}  same {g.Average(s => s.RefSame):0.00}/{g.Average(s => s.OurSame):0.00}  riff {g.Average(s => s.RefRiff):0.00}/{g.Average(s => s.OurRiff):0.00}  against {against.Where(a => a.Diff == g.Key).Average(a => a.Share):0.00}  holdF1 {g.Average(s => s.HoldF1):0.00}");
     }
 
     Console.WriteLine($"   overall F1 {all.Average(s => s.F1):0.000}  F1* {all.Average(s => s.F1Loose):0.000}  contour {all.Average(s => s.Contour):0.000}");
     Console.WriteLine();
     Console.WriteLine("   P/R/F1: notes within ±60 ms of a reference note. F1*: within ±120 ms. dens: ours/ref note count.");
     Console.WriteLine("   off: median (ours - ref) of matched notes. lane: same lane. contour: matched consecutive pairs moving the same way (up/down/same).");
+    Console.WriteLine("   holdF1: on matched notes, F1 of holding (over 0.2 s) the notes the hand-made chart holds.");
     Console.WriteLine("   against: our consecutive notes whose lanes move opposite to the pitch we heard (ours only; a riff going up should go up the frets).");
     Console.WriteLine("   sus/chord/same/riff are ref/ours. same: consecutive notes on the same lane. riff: when an 8-note rhythm repeats one heard before, the share whose frets repeat too.");
 }
@@ -390,7 +391,7 @@ sealed record Score(
     string Song, string Difficulty, int RefCount, int OurCount, double Density,
     double Precision, double Recall, double F1, double F1Loose, double MedianOffsetMs,
     double LaneExact, double Contour, double RefChords, double OurChords, double RefSustain, double OurSustain,
-    double RefSame, double OurSame, double RefRiff, double OurRiff)
+    double RefSame, double OurSame, double RefRiff, double OurRiff, double HoldF1)
 {
     public const double Window = 0.060;
 
@@ -428,7 +429,15 @@ sealed record Score(
             o.Count == 0 ? 0 : o.Average(e => e.Size > 1 ? 1.0 : 0),
             r.Count == 0 ? 0 : r.Average(e => e.Len > 0.2 ? 1.0 : 0),
             o.Count == 0 ? 0 : o.Average(e => e.Len > 0.2 ? 1.0 : 0),
-            Same(r), Same(o), Riff(r, beat), Riff(o, beat));
+            Same(r), Same(o), Riff(r, beat), Riff(o, beat), HoldAgreement(r, o, matches));
+    }
+
+    /// <summary>F1 of "held" (over 0.2 s) on matched notes: do we hold the notes the hand-made chart holds?</summary>
+    static double HoldAgreement(List<Ev> r, List<Ev> o, List<(int R, int O)> matches)
+    {
+        int both = matches.Count(m => r[m.R].Len > 0.2 && o[m.O].Len > 0.2);
+        int refHeld = matches.Count(m => r[m.R].Len > 0.2), ourHeld = matches.Count(m => o[m.O].Len > 0.2);
+        return refHeld + ourHeld == 0 ? 0 : 2.0 * both / (refHeld + ourHeld);
     }
 
     static double Same(List<Ev> e) => e.Count < 2 ? 0 : Enumerable.Range(1, e.Count - 1).Count(i => e[i].Lane == e[i - 1].Lane) / (double)(e.Count - 1);

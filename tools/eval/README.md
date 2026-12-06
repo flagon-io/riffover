@@ -63,6 +63,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `chord r/o`, `sus r/o` | Share of chords and sustains, hand-made / ours |
 | `same r/o` | Consecutive notes on the same lane, hand-made / ours |
 | `riff r/o` | When an 8-note rhythm repeats one heard earlier, the share whose frets repeat too. Hand-made charts play a returning riff the same way |
+| `holdF1` | (Mean only.) On matched notes, F1 of holding (over 0.2 s) the notes the hand-made chart holds |
 | `against` | (Mean only.) Of our consecutive notes where both the fret and the pitch we heard move, the share moving opposite ways: notes going down the neck while the riff goes up |
 
 Hand-made charts are one charter's taste, not ground truth. Use the numbers to catch regressions and find what's systematically off, not to chase a perfect score.
@@ -159,5 +160,24 @@ Still weak:
 
 - **Lanes still agree with the hand-made ones under half the time.** Contour 0.47, with 0.33 for chance. Better pitch won't close that; matching a charter's taste (patterns, how often to move) might, but that's overfitting one person's charts.
 - **Too many same-fret repeats on hard and expert** (0.62-0.69, hand-made 0.47-0.49). The root really doesn't move under a chugging riff; hand-made charts move anyway.
-- **Holds.** 1.4.0's beat alignment cut easy holds from 0.46 to 0.20 (hand-made 0.67), and they're still there.
+- **Holds.** 1.4.0's beat alignment cut easy holds from 0.46 to 0.20 (hand-made 0.67); see the next section.
 - **Drums aren't scored.** The eval reads guitar notes only, and these packs have no drum charts.
+
+## Holds back
+
+The beat alignment that lifted F1 also cut easy holds from 0.46 to 0.20: with the grid on the hits, easy got about twice the notes, and at one note a beat most gaps were shorter than a hold's 0.25 s minimum plus its release. The loudness test, meanwhile, barely tells which notes ring. Holding every note that has room scores better than it on easy (the hand-made easy charts hold two-thirds of their notes), so a hold is mainly about room, with loudness keeping fading notes (palm mutes) short.
+
+Mean over the 8 songs, held share hand-made / before / after, and `holdF1` before / after:
+
+| | Easy | Medium | Hard | Expert |
+| --- | --- | --- | --- | --- |
+| Held | 0.67 / 0.20 / 0.73 | 0.59 / 0.32 / 0.55 | 0.41 / 0.09 / 0.18 | 0.27 / 0.05 / 0.11 |
+| Hold F1 | 0.28 / 0.67 | 0.40 / 0.60 | 0.21 / 0.34 | 0.14 / 0.23 |
+
+`SustainMinSec` 0.25 → 0.2, `SustainMinBeats` 0.5 → 0.35, `SustainDropDb` 12 → 8. Note F1 and lanes are unchanged.
+
+Still weak:
+
+- **Hard and expert hold half as often as hand-made.** Our hard has 1.25× the hand-made note count, so gaps are short. That's note selection, not the hold rule.
+- **Which notes ring is mostly guessed.** The loudness of the harmonic part doesn't separate held notes from short ones well; on easy, holding everything with room would match the hand-made holds better (hold F1 0.81), but every note becoming a sustain plays badly.
+

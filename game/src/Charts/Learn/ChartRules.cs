@@ -685,12 +685,12 @@ public static class ChartRules
     }
 
     /// <summary>A note is held only if it can ring at least this long (seconds and beats; the larger wins).</summary>
-    public static double SustainMinSec { get; set; } = 0.25;
+    public static double SustainMinSec { get; set; } = 0.2;
 
-    public static double SustainMinBeats { get; set; } = 0.5;
+    public static double SustainMinBeats { get; set; } = 0.35;
 
     /// <summary>A hold ends when the sustained sound falls this far (dB) below where it started.</summary>
-    public static double SustainDropDb { get; set; } = 12;
+    public static double SustainDropDb { get; set; } = 8;
 
     /// <summary>Share of a difficulty's notes (the strongest on-beat hits) played as two-note chords; 0 = none.</summary>
     public static IReadOnlyDictionary<string, double> ChordShare { get; set; } = new Dictionary<string, double>
