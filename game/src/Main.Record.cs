@@ -135,7 +135,7 @@ public partial class Main
             Guide = chart,
             Source = snap,
             PartBefore = MyPart,
-            ShowGuide = guide && chart != null && chart.Has(MyPart.Instrument),
+            ShowGuide = guide && chart != null && chart.Has(MyPart.Instrument == Instrument.Vocals ? Instrument.Guitar : MyPart.Instrument), // a singer records guitar
             ReturnToVersions = _versionsKey,
         };
         GD.Print($"[record] {_rec.Key}: {MyPart.Instrument}{(_rec.ShowGuide ? ", guide on" : "")}{(chart != null ? $", beat grid {chart.Beats.Count} beats" : "")}");

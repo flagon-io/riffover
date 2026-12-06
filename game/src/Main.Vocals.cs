@@ -29,7 +29,7 @@ public partial class Main
     private SeatPlay? Singer => _chart == null ? null : LocalOnStage.FirstOrDefault(Sings);
 
     /// <summary>Whether this PC has a voice to sing with: the virtual singer, or any microphone input.</summary>
-    private bool VoiceAvailable => _settings.VoiceInput == "virtual" || AudioServer.GetInputDeviceList().Length > 0;
+    private bool VoiceAvailable => _settings.VoiceInput == "virtual" || AudioServer.GetInputDeviceList().Any(d => d != "Default");
 
     /// <summary>Another seat already picked vocals on part select (one voice, one singer).</summary>
     private SeatPlay? SingerPicked(SeatPlay except) =>
@@ -76,7 +76,7 @@ public partial class Main
 
         var judge = p.Vocal;
         _voice.Poll(now, SongTimeAt, judge.Sing);
-        judge.Advance(songTime);
+        judge.Advance(songTime - _voice.LagSec); // a reading lands this late: settle a phrase only once its last readings are in
         if (p.Health.Empty && !NoFail && _edit == null)
         {
             SeatEmptied(p);
@@ -150,7 +150,7 @@ public partial class Main
     /// <summary>What the HUD shows for the singer: the vocal track, and their meters and feedback on it.</summary>
     private void BuildVocalHud(HudModel m)
     {
-        if (_phase is not (Phase.Intro or Phase.Playing or Phase.Paused) || OnStage.FirstOrDefault(Sings) is not { } singer
+        if (_phase is not (Phase.Intro or Phase.Playing or Phase.Paused) || (Singer ?? OnStage.FirstOrDefault(Sings)) is not { } singer
             || _chart?.LeadVocalPart is not { } part)
         {
             m.Vocals = null;

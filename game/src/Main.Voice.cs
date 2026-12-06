@@ -32,6 +32,9 @@ public partial class Main
 
         /// <summary>Readings since the last poll, in song time (<paramref name="songAt"/> turns a local time into song time).</summary>
         void Poll(double now, Func<double, double> songAt, Action<PitchReading> onReading);
+
+        /// <summary>How far behind the song a reading can arrive (the microphone's delay, the pitch window, a frame): phrases settle that much later.</summary>
+        double LagSec { get; }
     }
 
     /// <summary>The rate the microphone is read for pitch at: the mix rate divided down to about this.</summary>
@@ -58,6 +61,8 @@ public partial class Main
 
         public string Name => _main._settings.MicDevice ?? "Default microphone";
 
+        public double LagSec => _main._settings.MicDelayMs / 1000.0 + (_tracker?.Detector.WindowSize ?? VoiceRate / 20) / (double)(_rate > 0 ? _rate : VoiceRate) + 0.05;
+
         public double LevelDb { get; private set; } = -120;
 
         public int Rate => _rate;
@@ -77,10 +82,7 @@ public partial class Main
 
             _capture = (AudioEffectCapture)AudioServer.GetBusEffect(bus, 0);
             _capture.ClearBuffer();
-            if (_main._settings.MicDevice is { } device && AudioServer.GetInputDeviceList().Contains(device))
-            {
-                AudioServer.InputDevice = device;
-            }
+            AudioServer.InputDevice = _main._settings.MicDevice is { } device && AudioServer.GetInputDeviceList().Contains(device) ? device : "Default";
 
             var mix = (int)AudioServer.GetMixRate();
             _factor = Math.Max(1, (int)Math.Round(mix / (double)VoiceRate));
@@ -177,6 +179,8 @@ public partial class Main
         }
 
         public string Name => "Virtual singer";
+
+        public double LagSec => _tracker.Detector.WindowSize / (double)VoiceRate + 0.02;
 
         public double LevelDb { get; private set; } = -120;
 

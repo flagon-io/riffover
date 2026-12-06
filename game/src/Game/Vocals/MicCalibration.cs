@@ -67,6 +67,7 @@ public static class MicCalibration
     public static List<double> Onsets(ReadOnlySpan<float> samples, int rate)
     {
         var n = Math.Max(1, (int)(Window * rate));
+        var win = n / (double)rate; // the window's true length: Window rounded to whole samples
         var energy = new List<double>();
         for (var i = 0; i + n <= samples.Length; i += n)
         {
@@ -91,7 +92,7 @@ public static class MicCalibration
                 before = Math.Max(before, energy[b]);
             }
 
-            var t = k * Window;
+            var t = k * win;
             if (energy[k] > gate && energy[k] > before * 3 && t - lastOnset > 0.1)
             {
                 // Back to the window where it starts to rise, for the attack rather than the peak.
@@ -101,7 +102,7 @@ public static class MicCalibration
                     start--;
                 }
 
-                onsets.Add(start * Window);
+                onsets.Add(start * win);
                 lastOnset = t;
             }
         }

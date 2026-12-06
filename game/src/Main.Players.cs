@@ -40,6 +40,13 @@ public partial class Main
 
         public Game.Vocals.VocalJudge Vocal => Seat.Vocal;
 
+        /// <summary>Nothing to play: both judges emptied, so no score from the last song shows.</summary>
+        public void Clear()
+        {
+            Judge.Load(System.Array.Empty<Note>(), 0);
+            Vocal.Load(new VocalPart(), Vocal.Difficulty);
+        }
+
         public Health Health => Seat.Health;
 
         public Part Part
@@ -226,7 +233,7 @@ public partial class Main
         _lobby.Reset();
         foreach (var p in _plays.Skip(1))
         {
-            p.Judge.Load(Array.Empty<Note>(), 0);
+            p.Clear();
             p.Results = null;
         }
     }
@@ -286,7 +293,7 @@ public partial class Main
 
         GD.Print($"[players] player {p.Index + 1} left");
         _crowd.MenuBack();
-        p.Judge.Load(Array.Empty<Note>(), 0);
+        p.Clear();
         p.Results = null;
         if (!_lobby.Multiplayer)
         {

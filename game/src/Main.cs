@@ -501,7 +501,7 @@ public partial class Main : Node
             }
             else
             {
-                p.Judge.Load(Array.Empty<Note>(), 0);
+                p.Clear();
             }
         }
 
@@ -677,7 +677,7 @@ public partial class Main : Node
         _chart = null;
         foreach (var p in _plays)
         {
-            p.Judge.Load(Array.Empty<Note>(), 0);
+            p.Clear();
         }
 
         _clock.Reset();
@@ -1048,7 +1048,7 @@ public partial class Main : Node
         P1.Judge.SetLeniency(_settings.Leniency);
         foreach (var p in _plays)
         {
-            p.Judge.Load(Array.Empty<Note>(), 0);
+            p.Clear();
         }
 
         // Always play from the top: restart the track if it's underway, then pause for the count-in.

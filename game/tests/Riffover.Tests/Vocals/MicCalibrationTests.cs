@@ -8,10 +8,10 @@ public class MicCalibrationTests
     private const int Rate = 16000;
 
     /// <summary>A recording of clicks that came out of the speakers at <paramref name="clicks"/>, heard <paramref name="delay"/> later, over noise.</summary>
-    private static float[] Recording(IReadOnlyList<double> clicks, double delay, double noise = 0.005, double level = 0.3, int seed = 3, double jitter = 0)
+    private static float[] Recording(IReadOnlyList<double> clicks, double delay, double noise = 0.005, double level = 0.3, int seed = 3, double jitter = 0, int rate = Rate)
     {
         var rng = new Random(seed);
-        var n = (int)((clicks[^1] + 1) * Rate);
+        var n = (int)((clicks[^1] + 1) * rate);
         var x = new float[n];
         for (var i = 0; i < n; i++)
         {
@@ -20,11 +20,11 @@ public class MicCalibrationTests
 
         foreach (var c in clicks)
         {
-            var at = (int)((c + delay + (rng.NextDouble() * 2 - 1) * jitter) * Rate);
-            for (var k = 0; k < Rate / 50 && at + k < n; k++)
+            var at = (int)((c + delay + (rng.NextDouble() * 2 - 1) * jitter) * rate);
+            for (var k = 0; k < rate / 50 && at + k < n; k++)
             {
                 // A decaying burst, like a stick click through a room.
-                x[at + k] += (float)(level * Math.Exp(-k / (Rate * 0.004)) * Math.Sin(k * 0.9));
+                x[at + k] += (float)(level * Math.Exp(-k / (rate * 0.004)) * Math.Sin(k * 0.9));
             }
         }
 
@@ -44,6 +44,17 @@ public class MicCalibrationTests
 
         Assert.NotNull(result);
         Assert.InRange(result!.DelayMs, delay * 1000 - 6, delay * 1000 + 6);
+        Assert.True(result.Used >= 14);
+    }
+
+    [Fact]
+    public void A_mix_rate_of_44_1_khz_reads_the_same_delay()
+    {
+        const int rate = 14700; // 44100 / 3: the 5 ms window isn't a whole number of samples
+        var result = MicCalibration.Analyze(Recording(Clicks, 0.12, rate: rate), rate, Clicks);
+
+        Assert.NotNull(result);
+        Assert.InRange(result!.DelayMs, 114, 126);
         Assert.True(result.Used >= 14);
     }
 
