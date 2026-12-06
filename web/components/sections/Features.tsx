@@ -41,7 +41,7 @@ function FeaturesTop() {
       <div className="reveal mx-auto max-w-6xl">
         <Eyebrow className="text-amber">Features</Eyebrow>
         <h1 id="features-title" className="mt-5 max-w-5xl font-display text-[clamp(3.25rem,9vw,8rem)] uppercase leading-[0.92] text-white">
-          Built for the living-room <span className="gold">headliner</span>
+          Built for the {"living-⁠room"} <span className="gold">headliner</span>
         </h1>
         <p className="mt-7 max-w-2xl text-lg leading-relaxed text-white/75 sm:text-xl">{featuresIntro}</p>
         <GemRow className="mt-9" size={14} />
@@ -198,10 +198,10 @@ function Slab({ hero }: { hero: Hero }) {
 /** The big-number strip in YOURS: each stat under a lane-colored bar. */
 function Stats({ stats }: { stats: NonNullable<FeatureChapter["stats"]> }) {
   return (
-    <ul className="reveal mt-16 grid gap-x-8 gap-y-10 sm:mt-20 sm:grid-cols-2 lg:grid-cols-4">
+    <ul className="reveal mt-16 grid grid-cols-2 gap-x-5 gap-y-10 sm:mt-20 sm:gap-x-8 lg:grid-cols-4">
       {stats.map((s, i) => (
         <li key={s.value} className="border-t-4 pt-5" style={{ borderColor: fretColors[i % fretColors.length] }}>
-          <p className="font-display text-6xl uppercase leading-none text-neutral-950 sm:text-7xl">{s.value}</p>
+          <p className="font-display text-5xl uppercase leading-none text-neutral-950 sm:text-7xl">{s.value}</p>
           <p className="mt-3 max-w-64 text-sm leading-snug text-neutral-700">{s.label}</p>
         </li>
       ))}
@@ -255,8 +255,8 @@ function SurgeVisual() {
       aria-hidden="true"
       className="relative aspect-[4/3] overflow-hidden cut-xl border border-white/10 bg-[radial-gradient(80%_70%_at_50%_100%,#0f2a52,#0b0812)] select-none"
     >
-      <div className="absolute inset-x-0 -bottom-[6%] top-[8%] [perspective:520px]">
-        <div className="relative mx-auto h-full w-[62%] origin-bottom [transform:rotateX(50deg)] border-x-2 border-lane-blue/70 bg-[linear-gradient(to_bottom,transparent,rgb(77_171_247/0.2))] shadow-[0_0_60px_-10px_var(--color-lane-blue)]">
+      <div className="absolute inset-x-0 -bottom-[2%] top-[4%] [perspective:640px]">
+        <div className="relative mx-auto h-full w-[74%] origin-bottom [transform:rotateX(42deg)] border-x-2 border-lane-blue/70 bg-[linear-gradient(to_bottom,transparent,rgb(77_171_247/0.2))] shadow-[0_0_60px_-10px_var(--color-lane-blue)]">
           {[1, 2, 3, 4].map((i) => (
             <span key={i} className="absolute inset-y-0 w-px bg-white/10" style={{ left: `${i * 20}%` }} />
           ))}
@@ -272,7 +272,7 @@ function SurgeVisual() {
                 />
               )}
               <span
-                className={`absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 ${n.glow ? "border-lane-blue shadow-[0_0_22px_6px_rgb(77_171_247/0.75)]" : "border-white/30"}`}
+                className={`absolute size-10 -translate-x-1/2 sm:size-12 -translate-y-1/2 rounded-full border-4 ${n.glow ? "border-lane-blue shadow-[0_0_22px_6px_rgb(77_171_247/0.75)]" : "border-white/30"}`}
                 style={{ left: `${n.lane * 20 + 10}%`, top: `${n.y}%`, background: fretColors[n.lane] }}
               />
             </span>
@@ -281,7 +281,7 @@ function SurgeVisual() {
           {fretColors.map((c, i) => (
             <span
               key={c}
-              className="absolute size-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-ink/70"
+              className="absolute size-11 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 bg-ink/70 sm:size-13"
               style={{ left: `${i * 20 + 10}%`, top: "86%", borderColor: c }}
             />
           ))}
@@ -295,14 +295,12 @@ function SurgeVisual() {
               <span key={i} className={`h-2 flex-1 cut-xs ${i < 6 ? "bg-lane-blue shadow-[0_0_8px_rgb(77_171_247/0.8)]" : "bg-white/12"}`} />
             ))}
           </div>
+          <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-white/60">Tilt up · Select · Shift</p>
         </div>
         <p className="font-display text-4xl leading-none text-white sm:text-5xl">
           8<span className="text-lane-blue">×</span>
         </p>
       </div>
-      <p className="absolute inset-x-0 bottom-4 text-center font-mono text-[10px] uppercase tracking-widest text-white/60">
-        Tilt up · Select · Shift to unleash
-      </p>
     </div>
   );
 }
