@@ -29,7 +29,7 @@ export const featureChapters: FeatureChapter[] = [
     label: "Play",
     color: lanes.green,
     title: "Any song. Your part. Your band.",
-    pitch: "Guitar, bass or drums, up to four players on one PC.",
+    pitch: "Guitar, bass, drums or vocals, up to four players on one PC.",
     intro: "If your music app plays it, it's playable. Pick a part and a difficulty, call in up to three friends, and the band and the crowd come in with you.",
     heroes: [
       {
@@ -48,7 +48,7 @@ export const featureChapters: FeatureChapter[] = [
         visual: "band",
         eyebrow: "Local multiplayer · up to 4",
         title: "Bring the band",
-        body: "Up to four players on one PC, each on their own highway with their own part, difficulty, score, Surge and crowd meter. Guitar, bass and drums together, on any mix of guitars, drum kits and the keyboard: grab a controller and press Green on part select to join. Drop out and the band plays on. Online play is where it's headed, and the lobby is already built for it.",
+        body: "Up to four players on one PC, each on their own highway with their own part, difficulty, score, Surge and crowd meter. Guitar, bass and drums together, with a singer on songs that have vocals, on any mix of guitars, drum kits and the keyboard: grab a controller and press Green on part select to join. Drop out and the band plays on. Online play is where it's headed, and the lobby is already built for it.",
       },
     ],
     more: [
@@ -61,6 +61,10 @@ export const featureChapters: FeatureChapter[] = [
         line: "USB-MIDI electronic kits and Xbox 360 drum controllers play by the standard drum notes, and BIND DRUMS fixes any pad that lands wrong. Not tested on a real kit yet.",
       },
       { title: "Or just a keyboard", line: "No controller? Guitar on A S D F G, drums on D F J K and Space." },
+      {
+        title: "Sing",
+        line: "On songs whose chart has a lead vocal line, the lyrics scroll across the top and your pitch is scored in any octave. Microphones aren't tested with Riffover yet; the virtual singer shows how it plays.",
+      },
       {
         title: "Timing you can feel",
         line: "CALIBRATE sets your audio and video offsets in under a minute, and timing windows tighten from ±100 ms on Easy to ±70 ms on Expert.",
