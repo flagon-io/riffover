@@ -65,7 +65,8 @@ public partial class Main
                 }
 
                 Toast(LooksLikeGuitar(added) || guitars.Contains(added) ? "Guitar connected"
-                    : Game.DrumPads.LooksLikeDrums(added) ? "Drum kit connected" : "Controller connected", added);
+                    : Game.DrumPads.LooksLikeDrums(added) ? "Drum kit connected" : "Controller connected",
+                    Game.DrumPads.LooksLikeDrums(added) && !LooksLikeGuitar(added) && !guitars.Contains(added) ? Platform.Untested.Connected(added) : added);
             }
 
             foreach (var gone in _controllerNames.Except(names).Where(n => !_midiInputs.Contains(n)))

@@ -133,3 +133,21 @@ public static class Capabilities
 
     public static string MusicAppSoon => MusicAppSoonHint(Os);
 }
+
+/// <summary>
+/// Hardware that's built but nobody on the team has played with yet: drum kits and microphones.
+/// It works in tests and with the virtual inputs, and the game says plainly that it's untested,
+/// wherever it's offered, until someone tries it with the real thing.
+/// </summary>
+public static class Untested
+{
+    /// <summary>The badge on a menu item for untested hardware.</summary>
+    public const string Badge = "UNTESTED";
+
+    public const string DrumKits = "Drum kits are untested with Riffover so far: tell us how yours plays.";
+
+    public const string Microphones = "Microphones are untested with Riffover so far: tell us how yours sings.";
+
+    /// <summary>A toast's second line for newly connected untested hardware.</summary>
+    public static string Connected(string name) => $"{name} · untested";
+}

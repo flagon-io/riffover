@@ -52,7 +52,7 @@ public partial class Main
         {
             foreach (var added in names.Except(_midiInputs))
             {
-                Toast("Drum kit connected", added);
+                Toast("Drum kit connected", Platform.Untested.Connected(added));
             }
 
             foreach (var gone in _midiInputs.Except(names))
@@ -111,8 +111,8 @@ public partial class Main
     };
 
     private string DrumKitsHint() => _midiInputs.Length == 0
-        ? "Plug a USB-MIDI drum kit in and press Enter to look again. Joypad drum kits work without this."
-        : $"{string.Join(", ", _midiInputs)}. Press Enter to look again. Kits aren't tested with Riffover yet.";
+        ? $"Plug a USB-MIDI drum kit in and press Enter to look again. Joypad drum kits work without this. {Platform.Untested.DrumKits}"
+        : $"{string.Join(", ", _midiInputs)}. Press Enter to look again. {Platform.Untested.DrumKits}";
 
     private void RescanDrumKits()
     {

@@ -474,9 +474,9 @@ public partial class Main
                 _phase = Phase.Binding;
                 _controls.BeginBinding();
             }),
-            new("drumkits", new MenuItem("DRUM KITS", DrumKitsValue(), DrumKitsHint()), () => RescanDrumKits()),
+            new("drumkits", new MenuItem("DRUM KITS", DrumKitsValue(), DrumKitsHint(), Badge: Platform.Untested.Badge), () => RescanDrumKits()),
             new("binddrums", new MenuItem("BIND DRUMS", "",
-                "Hit each pad when asked. A USB-MIDI kit whose pads play the wrong lanes, or a drum controller that isn't laid out like a Rock Band kit."), () =>
+                "Hit each pad when asked. A USB-MIDI kit whose pads play the wrong lanes, or a drum controller that isn't laid out like a Rock Band kit.", Badge: Platform.Untested.Badge), () =>
             {
                 _phase = Phase.Binding;
                 _controls.BeginBinding(drums: true);
