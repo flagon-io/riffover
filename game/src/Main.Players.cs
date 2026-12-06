@@ -693,6 +693,8 @@ public partial class Main
             {
                 p.TiltUp = false;
             }
+
+            TickAutoSurge(p.Index, p.Judge); // Main.AutoSurge.cs
         }
     }
 

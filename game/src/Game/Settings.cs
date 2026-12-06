@@ -220,6 +220,9 @@ public sealed class Settings
     /// <summary>Short click/clunk sounds on misses and overstrums.</summary>
     public bool MissSounds { get; set; } = true;
 
+    /// <summary>AUTO SURGE: Surge goes on by itself once it's ready, at a busy part of the song (see <see cref="AutoSurge"/>).</summary>
+    public bool AutoSurge { get; set; }
+
     /// <summary>The start delay for an app (by <see cref="Bridge.PlayerApps.Key"/>), or the default.</summary>
     public double PlayLatencyFor(string appKey) =>
         appKey.Length > 0 && PlayLatencyByApp.TryGetValue(appKey, out var ms) ? ms : PlayLatencyMs;

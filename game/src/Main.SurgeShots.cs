@@ -38,10 +38,10 @@ public partial class Main
             case (null, _):
                 return;
             case (_, 5):
-                _judge.DebugSetSurge(_shotSurgeFx == "drain" ? 0.5f : 0.9f, active: true);
+                P1.Judge.DebugSetSurge(_shotSurgeFx == "drain" ? 0.5f : 0.9f, active: true);
                 break;
             case ("drain", 84):
-                _judge.DebugSetSurge(0.05f, active: true);
+                P1.Judge.DebugSetSurge(0.05f, active: true);
                 break;
             case ("activate", 88):
                 _stage.DebugSurgeAge(0.12f);

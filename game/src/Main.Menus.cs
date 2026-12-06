@@ -411,6 +411,9 @@ public partial class Main
             new("nofail", new MenuItem("NO FAIL", NoFail ? "ON" : "OFF",
                     NoFail ? "Play every song to the end, however the crowd meter goes." : "If the crowd meter empties, the song ends: miss too much and you fail.", Adjustable: true),
                 () => ToggleNoFail(), _ => ToggleNoFail()),
+            new("autosurge", new MenuItem("AUTO SURGE", s.AutoSurge ? "ON" : "OFF",
+                    "Turns Surge on for you when it's ready, at a busy part of the song. For when tilting or Select is hard.", Adjustable: true),
+                () => ToggleAutoSurge(), _ => ToggleAutoSurge()),
             new("misses", new MenuItem("MISS SOUNDS", s.MissSounds ? "ON" : "OFF", "A soft clunk when you miss or overstrum.", Adjustable: true),
                 () => ToggleMiss(), _ => ToggleMiss()),
             new("bind", new MenuItem("BIND GUITAR", _controls.LastInputWasGuitar ? "CONNECTED" : "", "Map your guitar's frets and strum bar. Xbox-style guitars work without this."), () =>
@@ -459,6 +462,12 @@ public partial class Main
         void ToggleNoFail()
         {
             s.NoFail = !NoFail;
+            Save();
+        }
+
+        void ToggleAutoSurge()
+        {
+            s.AutoSurge = !s.AutoSurge;
             Save();
         }
 
