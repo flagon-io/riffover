@@ -19,7 +19,7 @@ Code: `game/src/Charts/Import/` and `game/src/Charts/MidiChart.cs` (engine-free,
 2. The scan runs in the background. When it's done, a toast says how many songs were found and how many were skipped (the reason for each skipped song is in the log, `[import] skipped …`).
 3. On the setlist, pick the song. If it came with its audio it plays right away (see [audio](#audio)); otherwise play it in your music app and the chart follows, like a learned song.
 
-On the **Songs folder** row, Enter rescans and ◀ ▶ switch to adding another folder or removing them all. Riffover also rescans at startup. Songs installed from EXPLORE are in a folder the scan always includes. Removing the folders takes their songs off the setlist; your files and your scores are left alone. To drop one song, delete it from the songs folder and rescan (Forget on the setlist explains this instead of deleting, since the next scan would bring it back).
+You can have as many songs folders as you like. On the **Songs folder** row, Enter rescans and ◀ ▶ switch to **ADD A FOLDER…** or **REMOVE n OF m**, one per folder, so one can go without the others. Riffover also rescans at startup. Songs installed from EXPLORE are in a folder the scan always includes. Removing a folder takes its songs off the setlist; your files and your scores are left alone. To drop one song, delete it from the songs folder and rescan (Forget on the setlist explains this instead of deleting, since the next scan would bring it back).
 
 ## Read in place
 
@@ -119,7 +119,7 @@ A song is keyed like any other (`TrackKeys`: normalized artist + title + length)
 Songs from your songs folders are listed apart from the library (`%APPDATA%\Riffover\charts\`), so importing never overwrites a song you learned. When both have the same song (same artist and title, lengths within 10 seconds), the setlist shows one (`SongLibrary.Dedupe`):
 
 - **A downloaded or hand-made chart in the library wins.**
-- **Against a learned chart, the newer one wins.** Importing a song you learned before puts the hand-made chart in front. Learning it again after that (F5 on the setlist) writes a new learned chart, which then wins. Nothing is deleted, so removing the songs folder brings the learned chart back.
+- **Against a learned chart, the newer one wins.** Importing a song you learned before puts the hand-made chart in front. The setlist never offers to auto chart a hand-made song (F5 explains instead), but choosing AUTO CHART for it in STUDIO writes a new learned chart, which then wins. Nothing is deleted, so removing the songs folder brings the learned chart back.
 - **Two imported copies of one song:** the one found more recently.
 
 "Found" means when that version of the source was first read: an unchanged song keeps its date across rescans, and a changed one (the charter updated it) counts as new.

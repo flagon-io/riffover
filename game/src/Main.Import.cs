@@ -103,29 +103,26 @@ public partial class Main
     private static string ImportSummary(ImportScanResult r) =>
         $"{r.Found} chart{(r.Found == 1 ? "" : "s")} found" + (r.Skipped > 0 ? $", {r.Skipped} skipped" : "");
 
-    /// <summary>What Enter does on SONGS FOLDER once a folder is set; ◀ ▶ switch it.</summary>
-    private enum SongsAction
-    {
-        Rescan,
-        Add,
-        Remove,
-    }
-
-    private SongsAction _songsAction;
+    /// <summary>
+    /// What Enter does on SONGS FOLDER once a folder is set, switched with ◀ ▶: 0 rescans, 1 adds a folder, and 2 on
+    /// removes one folder each (folder n - 2), so a single folder can go without losing the others.
+    /// </summary>
+    private int _songsStep;
 
     /// <summary>
-    /// The settings menu with one SONGS FOLDER entry added before BIND GUITAR. With no folder,
-    /// Enter picks one. With folders, it shows the last scan, Enter rescans, and ◀ ▶ switch to
-    /// adding another folder or removing them (one row, so the settings list still fits).
+    /// The settings menu with one SONGS FOLDER entry added before BIND GUITAR. With no folder, Enter picks one. With
+    /// folders, it shows the last scan and Enter rescans; ◀ ▶ switch to adding another folder or removing one of them
+    /// (one row, so the settings list still fits).
     /// </summary>
     private List<MenuEntry> WithImportEntries(List<MenuEntry> entries)
     {
         var folders = _settings.SongFolders;
         if (folders.Count == 0 || _menuSel.GetValueOrDefault(Phase.Settings) != "songs")
         {
-            _songsAction = SongsAction.Rescan;
+            _songsStep = 0;
         }
 
+        _songsStep = Math.Clamp(_songsStep, 0, folders.Count + 1);
         MenuEntry entry;
         if (folders.Count == 0)
         {
@@ -136,30 +133,32 @@ public partial class Main
         else
         {
             var where = folders.Count == 1 ? Short(folders[0], 60) : $"{folders.Count} folders";
-            var (value, hint) = _songsAction switch
+            var removing = _songsStep >= 2 ? folders[_songsStep - 2] : null;
+            var (value, hint) = _songsStep switch
             {
-                SongsAction.Add => ("ADD A FOLDER…", $"{where}. Enter picks another folder to import from."),
-                SongsAction.Remove => ("REMOVE FOLDERS", "Enter takes imported charts off your setlist. Nothing in the folders is touched, and your scores stay."),
+                1 => ("ADD A FOLDER…", $"{where}. Enter picks another folder to import from; Riffover scans every one."),
+                _ when removing != null => ($"REMOVE {_songsStep - 1} OF {folders.Count}",
+                    $"{Short(removing, 70)}. Enter stops importing from it: its charts leave your setlist. Nothing in the folder is touched, and your scores stay."),
                 _ => (_importTask != null ? "SCANNING…" : _importLast is { } r ? $"{r.Found} FOUND" + (r.Skipped > 0 ? $" · {r.Skipped} SKIPPED" : "") : "RESCAN",
-                    $"{where}. Enter rescans for new or changed charts (only charts are read, never the audio). ◀ ▶ to add or remove folders."),
+                    $"{where}. Enter rescans for new or changed charts (only charts are read, never the audio). ◀ ▶ to add a folder or remove one."),
             };
             entry = new("songs", new MenuItem("SONGS FOLDER", value, hint, Adjustable: true),
                 () =>
                 {
-                    switch (_songsAction)
+                    if (_songsStep == 1)
                     {
-                        case SongsAction.Add:
-                            OpenSongsFolderDialog();
-                            break;
-                        case SongsAction.Remove:
-                            ClearSongFolders();
-                            break;
-                        default:
-                            StartImportScan(manual: true);
-                            break;
+                        OpenSongsFolderDialog();
+                    }
+                    else if (removing != null)
+                    {
+                        RemoveSongFolder(removing);
+                    }
+                    else
+                    {
+                        StartImportScan(manual: true);
                     }
                 },
-                d => _songsAction = (SongsAction)(((int)_songsAction + d + 3) % 3));
+                d => _songsStep = (_songsStep + d + folders.Count + 2) % (folders.Count + 2));
         }
 
         var at = entries.FindIndex(e => e.Id == "bind");
@@ -217,14 +216,15 @@ public partial class Main
         StartImportScan(manual: true);
     }
 
-    private void ClearSongFolders()
+    private void RemoveSongFolder(string folder)
     {
-        _songsAction = SongsAction.Rescan;
-        _settings.SongFolders.Clear();
+        _settings.SongFolders.Remove(folder);
         _settings.Save();
+        _songsStep = 0;
         _importLast = null;
         StartImportScan(manual: false);
-        Toast("Songs folders removed", "Imported charts leave your setlist. Your files weren't touched.");
+        Toast($"Stopped importing from {Short(System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(folder)), 40)}",
+            "Its charts leave your setlist. Your files weren't touched.");
     }
 
     /// <summary>Forgetting an imported song: its chart comes back on the next scan, so explain instead. True if handled.</summary>
