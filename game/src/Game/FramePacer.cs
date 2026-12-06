@@ -9,6 +9,9 @@ namespace Riffover.Game;
 /// presses up to 33 ms late. Instead the loop always runs at <see cref="InputHz"/> and this node, which
 /// processes last, draws a frame only when one is due (the cap, or the screen's refresh with VSync).
 /// VSync uses mailbox presentation where the driver has it, so drawing never blocks the loop.
+/// Variable refresh (G-SYNC, FreeSync) presents each frame in order as soon as it's drawn, paced just
+/// under the screen's refresh rate (<see cref="GraphicsConfig.VrrCap"/>), so the screen refreshes when
+/// a frame arrives: no tearing, and no wait for the next fixed refresh.
 /// The stage skips its per-frame work on iterations that don't draw (<see cref="DrawThisFrame"/>).
 /// </summary>
 public partial class FramePacer : Node
@@ -53,8 +56,8 @@ public partial class FramePacer : Node
         ProcessMode = ProcessModeEnum.Always;
     }
 
-    /// <summary>Applies a frame rate cap (0 = none) and VSync.</summary>
-    public void Configure(int fpsCap, bool vsync)
+    /// <summary>Applies a frame rate cap (0 = none), VSync, and variable refresh (with VSync).</summary>
+    public void Configure(int fpsCap, bool vsync, bool vrr = false)
     {
         var refresh = DisplayServer.ScreenGetRefreshRate();
         if (refresh <= 0)
@@ -62,16 +65,22 @@ public partial class FramePacer : Node
             refresh = 60;
         }
 
-        var target = fpsCap > 0 ? fpsCap : vsync ? refresh : 0;
+        vrr = vrr && vsync;
+        var top = vrr ? GraphicsConfig.VrrCap(refresh) : refresh;
+        var target = fpsCap > 0 ? fpsCap : vsync ? top : 0;
         if (vsync && fpsCap > 0)
         {
-            target = Math.Min(fpsCap, refresh);
+            target = Math.Min(fpsCap, top);
         }
 
         _paced = target > 0;
         _target = target;
         _interval = _paced ? 1.0 / target : 0;
-        DisplayServer.WindowSetVsyncMode(!vsync ? DisplayServer.VSyncMode.Disabled : _paced ? DisplayServer.VSyncMode.Mailbox : DisplayServer.VSyncMode.Enabled);
+        // Variable refresh wants every frame shown in order the moment it's ready (FIFO under the cap never queues);
+        // fixed VSync uses mailbox so a late frame never holds up the loop.
+        DisplayServer.WindowSetVsyncMode(!vsync ? DisplayServer.VSyncMode.Disabled
+            : vrr ? DisplayServer.VSyncMode.Enabled
+            : _paced ? DisplayServer.VSyncMode.Mailbox : DisplayServer.VSyncMode.Enabled);
         ApplyLoopRate();
         RenderingServer.RenderLoopEnabled = !_paced;
         _next = Time.GetTicksUsec() / 1e6;

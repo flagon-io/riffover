@@ -27,6 +27,7 @@ public partial class Main
     private FramePacer _pacer = null!;
     private GraphicsPreset? _autoWaiting; // AUTO's first pick, held while a song is on
     private string _appliedWindow = "";
+    private int _pacedScreen = -1;
 
     private void InitGraphics()
     {
@@ -63,7 +64,7 @@ public partial class Main
 
         if (_shot == null)
         {
-            _pacer.Configure(g.FpsCap, g.VSync);
+            _pacer.Configure(g.FpsCap, g.VSync, g.Vrr);
         }
 
         ApplyWindow();
@@ -121,6 +122,18 @@ public partial class Main
     /// <summary>Each frame: AUTO's measurements, and applying its decisions when nothing is playing.</summary>
     private void TickGraphics(double delta)
     {
+        // Moved to another screen: its refresh rate paces VSync and variable refresh.
+        var screen = DisplayServer.WindowGetCurrentScreen();
+        if (screen != _pacedScreen && _shot == null)
+        {
+            var first = _pacedScreen < 0;
+            _pacedScreen = screen;
+            if (!first)
+            {
+                ApplyGraphics(save: false);
+            }
+        }
+
         if (_graphics.Preset != GraphicsPreset.Auto || _shot != null)
         {
             return;
@@ -261,8 +274,7 @@ public partial class Main
             new("fps", new MenuItem("FRAME RATE CAP", g.FpsCap == 0 ? "UNLIMITED" : $"{g.FpsCap} FPS",
                     "Caps how often the screen is drawn, to save power or keep fans quiet. Timing is judged the same at any frame rate.", Adjustable: true),
                 Adjust: d => SetDisplay(g with { FpsCap = Step(GraphicsConfig.FpsCaps, g.FpsCap, d) })),
-            new("vsync", new MenuItem("VSYNC", OnOff(g.VSync), g.VSync ? "Waits for your screen: no tearing." : "Draws as fast as it can: no waiting, some tearing.", Adjustable: true),
-                () => SetDisplay(g with { VSync = !g.VSync }), _ => SetDisplay(g with { VSync = !g.VSync })),
+            SyncEntry(g, SetDisplay),
             new("window", new MenuItem("WINDOW", g.WindowMode.ToString().ToUpperInvariant(),
                     "Windowed, borderless (a window that fills the screen) or exclusive fullscreen. F11 switches too.", Adjustable: true),
                 Adjust: d => SetDisplay(g with { WindowMode = (Game.WindowMode)Math.Clamp((int)g.WindowMode + d, 0, 2) })),
@@ -276,6 +288,29 @@ public partial class Main
 
         list.Add(new("back", new MenuItem("BACK"), GraphicsBack));
         return list;
+    }
+
+    /// <summary>How frames meet the screen: off, VSync, or variable refresh (G-SYNC, FreeSync).</summary>
+    private static readonly (bool VSync, bool Vrr, string Label)[] SyncModes = { (false, false, "OFF"), (true, false, "VSYNC"), (true, true, "VARIABLE REFRESH") };
+
+    private static MenuEntry SyncEntry(GraphicsConfig g, Action<GraphicsConfig> set)
+    {
+        var i = g.VSync ? g.Vrr ? 2 : 1 : 0;
+        var hz = DisplayServer.ScreenGetRefreshRate();
+        var hint = i switch
+        {
+            2 => $"For G-SYNC and FreeSync screens: each frame shows the moment it's drawn, held to {GraphicsConfig.VrrCap(hz)} FPS just under your "
+                + $"{Math.Round(hz > 20 ? hz : 60)} Hz screen. No tearing, no waiting. Best in fullscreen, with it on in your graphics driver.",
+            1 => "Waits for your screen: no tearing. With a G-SYNC or FreeSync screen, VARIABLE REFRESH is smoother and quicker.",
+            _ => "Draws as fast as it can (or at the cap): no waiting, some tearing.",
+        };
+        void Step(int d)
+        {
+            var next = SyncModes[(i + d + SyncModes.Length) % SyncModes.Length];
+            set(g with { VSync = next.VSync, Vrr = next.Vrr });
+        }
+
+        return new MenuEntry("vsync", new MenuItem("SYNC", SyncModes[i].Label, hint, Adjustable: true), () => Step(1), Step);
     }
 
     private static readonly (CrowdProgression Mode, string Label, string Hint)[] CrowdModes =

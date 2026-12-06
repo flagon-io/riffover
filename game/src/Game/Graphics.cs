@@ -64,12 +64,29 @@ public sealed record GraphicsConfig
     // Display (never changed by presets).
     public int FpsCap { get; init; }                // 0 = unlimited
     public bool VSync { get; init; } = true;
+
+    /// <summary>
+    /// Variable refresh (G-SYNC, FreeSync, VESA Adaptive-Sync), with <see cref="VSync"/> on: each frame goes to the screen
+    /// as soon as it's drawn, the frame rate held just under the refresh rate (<see cref="VrrCap"/>) so it never tears or waits.
+    /// </summary>
+    public bool Vrr { get; init; }
+
     public WindowMode WindowMode { get; init; } = WindowMode.Windowed;
     public string Resolution { get; init; } = "";   // windowed size, "1600x900"; "" = as it opens
 
     public static readonly int[] RenderScales = { 50, 58, 67, 75, 85, 100 };
     public static readonly int[] FpsCaps = { 30, 60, 120, 144, 0 };
     public static readonly string[] Resolutions = { "", "1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160" };
+
+    /// <summary>
+    /// The frame rate cap for variable refresh on a screen of <paramref name="refreshHz"/>: a little under it, so frames
+    /// always land inside the screen's range (refresh − refresh²/3600: 60 → 59, 144 → 138, 240 → 224).
+    /// </summary>
+    public static int VrrCap(double refreshHz)
+    {
+        var hz = refreshHz > 20 ? refreshHz : 60;
+        return (int)Math.Floor(hz - hz * hz / 3600);
+    }
 
     /// <summary>The quality settings of a preset (Auto and Custom read as Medium, AUTO's starting point).</summary>
     public static GraphicsConfig For(GraphicsPreset preset) => preset switch
@@ -101,6 +118,7 @@ public sealed record GraphicsConfig
             AutoPicked = preset == GraphicsPreset.Auto ? autoPicked : AutoPicked,
             FpsCap = FpsCap,
             VSync = VSync,
+            Vrr = Vrr,
             WindowMode = WindowMode,
             Resolution = Resolution,
         };

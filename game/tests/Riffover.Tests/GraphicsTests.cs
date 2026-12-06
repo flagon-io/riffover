@@ -35,6 +35,23 @@ public class GraphicsTests
         Assert.Equal(GraphicsPreset.High, (g with { FpsCap = 60 }).Changed().Preset);
     }
 
+    [Theory]
+    [InlineData(60, 59)]
+    [InlineData(120, 116)]
+    [InlineData(144, 138)]
+    [InlineData(165, 157)]
+    [InlineData(240, 224)]
+    [InlineData(0, 59)] // unknown: as 60 Hz
+    public void Variable_refresh_caps_just_under_the_screen(double hz, int cap) => Assert.Equal(cap, GraphicsConfig.VrrCap(hz));
+
+    [Fact]
+    public void Presets_keep_variable_refresh()
+    {
+        var g = new GraphicsConfig { VSync = true, Vrr = true }.WithPreset(GraphicsPreset.Low);
+        Assert.True(g.Vrr);
+        Assert.Equal(GraphicsPreset.Low, (g with { Vrr = false }).Changed().Preset); // a display setting, never CUSTOM
+    }
+
     [Fact]
     public void SanitizeRepairsHandEditedValues()
     {

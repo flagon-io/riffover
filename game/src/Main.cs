@@ -162,7 +162,7 @@ public partial class Main : Node
     /// </summary>
     private double RenderTimeAt(double local) => SongTimeAt(local) + VideoLeadSec;
 
-    private double VideoLeadSec => _settings.VideoOffsetMs / 1000.0 + (_graphics.VSync ? _refreshSec : 0);
+    private double VideoLeadSec => _settings.VideoOffsetMs / 1000.0 + (_graphics.VSync && !_graphics.Vrr ? _refreshSec : 0); // variable refresh shows a frame as it's drawn
 
     /// <summary>One refresh of the screen the game is on, in seconds (60 Hz when it can't tell).</summary>
     private double _refreshSec = 1 / 60.0;

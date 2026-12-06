@@ -244,11 +244,17 @@ public partial class Main
                 EnterSourcesPage();
                 OpenSource(Explore.SourceList.OfficialUrl);
                 break;
-            case "settings-graphics" or "settings-graphics-end":
+            case "settings-graphics" or "settings-graphics-end" or "settings-graphics-sync":
                 EnterGraphicsPage();
                 if (_shot == "settings-graphics-end")
                 {
                     _menuSel[Phase.Settings] = "back"; // the last row, so the list has scrolled
+                }
+
+                if (_shot == "settings-graphics-sync")
+                {
+                    _graphics = _graphics with { VSync = true, Vrr = true }; // the SYNC row on VARIABLE REFRESH, with its hint
+                    _menuSel[Phase.Settings] = "vsync";
                 }
 
                 break;
