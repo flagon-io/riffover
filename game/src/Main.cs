@@ -476,8 +476,8 @@ public partial class Main : Node
 
     private bool OnDrums => P1.Seat.OnDrums;
 
-    /// <summary>Bar lines of the chart being played (from its time signatures), for the stage.</summary>
-    private List<double> _barLines = new();
+    /// <summary>Bar lines of the chart being played (from its time signatures), for the stage; empty for none.</summary>
+    private List<double> _barLines = [];
 
     /// <summary>Load the chart's notes for my part into the judge, with the chart's HOPO rule and Surge phrases.</summary>
     private void LoadJudge(double playableFrom)

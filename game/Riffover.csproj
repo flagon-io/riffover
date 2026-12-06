@@ -13,6 +13,8 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>Riffover</RootNamespace>
     <Nullable>enable</Nullable>
+    <!-- A null where the code says there can't be one fails the build instead of warning. -->
+    <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>

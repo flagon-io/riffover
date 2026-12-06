@@ -561,7 +561,7 @@ public partial class Main
         P1.Part = edit.PartBefore;
         _edit = null;
         _chart = null;
-        _barLines = null;
+        _barLines = [];
         _clock.Reset();
         _bridge.LockedAppId = null;
         DeactivateLocal();
@@ -600,7 +600,7 @@ public partial class Main
         edit.Testing = true;
         _chart = test;
         P1.Part = new Part(edit.Instrument, Difficulty.Expert);
-        _barLines = null;
+        _barLines = [];
         LoadJudge(from);
         P1.Health.Reset(Difficulty.Expert);
         _failPending = false;

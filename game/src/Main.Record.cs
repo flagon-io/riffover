@@ -193,7 +193,7 @@ public partial class Main
         P1.Judge.Load(Array.Empty<Note>(), 0);
         P1.Zones.Clear();
         P1.InSolo = P1.InEnding = false;
-        _barLines = rec.Guide?.BarLines();
+        _barLines = rec.Guide?.BarLines() ?? [];
         rec.Live = new TakeRecorder(OnDrums);
     }
 
