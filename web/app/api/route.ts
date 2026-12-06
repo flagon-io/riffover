@@ -12,6 +12,8 @@ const resources = (request: Request): Record<string, string> => ({
   device_authorizations_url: apiUrl(request, "/devices/authorizations"),
   device_tokens_url: apiUrl(request, "/devices/tokens"),
   current_user_url: apiUrl(request, "/me"),
+  songlists_url: apiUrl(request, "/me/songlists"),
+  songlists_sync_url: apiUrl(request, "/me/songlists/sync"),
   replays_url: apiUrl(request, "/replays"),
   player_url: apiUrl(request, "/players/{username}"),
   leaderboards_url: apiUrl(request, "/leaderboards{?song}"),

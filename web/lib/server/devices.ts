@@ -20,7 +20,8 @@ import { env } from "./env";
  * Tokens are only ever stored as SHA-256 hashes.
  */
 
-export const DEVICE_SCOPE = "scores:write profile:read friends:read";
+/** What a game session's tokens may do. Refreshing a session's tokens brings it up to date, so a scope added here reaches signed-in games within the hour. */
+export const DEVICE_SCOPE = "scores:write profile:read friends:read library:write";
 const CODE_TTL_SEC = 10 * 60;
 const POLL_INTERVAL_SEC = 5;
 const ACCESS_TTL_SEC = 60 * 60;
@@ -226,7 +227,7 @@ export async function refresh(request: Request, refreshToken: string): Promise<T
   const t = issue(s.id);
   const rotated = await db
     .update(deviceSession)
-    .set({ refreshHash: t.refreshHash, accessHash: t.accessHash, accessExpiresAt: t.accessExpiresAt, lastUsedAt: new Date(), lastLocation: approximateLocation(request) ?? s.lastLocation })
+    .set({ refreshHash: t.refreshHash, accessHash: t.accessHash, accessExpiresAt: t.accessExpiresAt, scope: DEVICE_SCOPE, lastUsedAt: new Date(), lastLocation: approximateLocation(request) ?? s.lastLocation })
     .where(and(eq(deviceSession.id, s.id), eq(deviceSession.refreshHash, s.refreshHash), isNull(deviceSession.revokedAt)))
     .returning({ id: deviceSession.id });
   // Two refreshes raced with the same token: the loser is a reuse.

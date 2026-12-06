@@ -52,11 +52,12 @@ export async function limit(key: string, max: number, windowSec: number): Promis
   return error(429, `Too many requests. Try again in ${r.retryAfterSec} seconds.`, { headers: { "retry-after": String(r.retryAfterSec) } });
 }
 
-export async function readJson(request: Request): Promise<{ ok: true; body: unknown } | { ok: false; response: Response }> {
+/** The body as JSON: 415 unless it says it's JSON, 413 over `maxBytes` (64 KB unless given), 400 if it doesn't parse. */
+export async function readJson(request: Request, maxBytes = 64 * 1024): Promise<{ ok: true; body: unknown } | { ok: false; response: Response }> {
   const type = request.headers.get("content-type") ?? "";
   if (!type.toLowerCase().startsWith("application/json")) return { ok: false, response: error(415, "Send JSON (Content-Type: application/json).") };
   const text = await request.text();
-  if (text.length > 64 * 1024) return { ok: false, response: error(413, "The request is too large.") };
+  if (text.length > maxBytes) return { ok: false, response: error(413, "The request is too large.") };
   try {
     return { ok: true, body: JSON.parse(text) };
   } catch {

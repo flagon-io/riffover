@@ -8,6 +8,7 @@ import { revokeBrowserSession } from "@/lib/server/browser-sessions";
 import { revokeAllDeviceSessions, revokeDeviceSession } from "@/lib/server/devices";
 import { changeUsername, unfollowUser, updateProfile } from "@/lib/server/profiles";
 import { getCurrentUser } from "@/lib/server/session";
+import { deleteSonglist as deleteList, removeSong, renameSonglist as renameList } from "@/lib/server/songlists";
 
 /**
  * Server actions behind /settings. Each checks the session itself (an action is a public endpoint) and
@@ -90,4 +91,30 @@ export async function unfollow(username: string): Promise<ActionResult> {
   await unfollowUser(user.id, String(username));
   revalidatePath("/settings/friends");
   return { ok: true, message: `Unfollowed ${username}.` };
+}
+
+/* Songlists: each edit is a new write (the server's time, a new rev), so the game picks it up on its next sync. */
+
+export async function renameSonglist(id: string, name: string): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const r = await renameList(user.id, String(id), String(name ?? ""));
+  revalidatePath("/settings/songlists");
+  return r.ok ? { ok: true, message: "Renamed." } : r;
+}
+
+export async function deleteSonglist(id: string): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const r = await deleteList(user.id, String(id));
+  revalidatePath("/settings/songlists");
+  return r.ok ? { ok: true, message: "Deleted. The game removes it the next time it syncs." } : r;
+}
+
+export async function removeFromSonglist(listId: string, key: string): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const r = await removeSong(user.id, String(listId), String(key));
+  revalidatePath("/settings/songlists");
+  return r.ok ? { ok: true, message: "Removed." } : r;
 }

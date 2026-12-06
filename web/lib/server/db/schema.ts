@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, customType, index, integer, jsonb, pgSequence, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /*
  * Tables for accounts (Better Auth core + username, two-factor and database rate limiting) and the
@@ -296,7 +296,7 @@ export const deviceSession = pgTable(
     platform: text("platform").notNull(),
     /** "device" (signed in with a code) or "steam" (a Steam session ticket, later). */
     kind: text("kind").notNull().default("device"),
-    /** What the tokens may do. Fixed for device sessions: upload scores, read the profile and friends. */
+    /** What the tokens may do: DEVICE_SCOPE (lib/server/devices.ts), brought up to date whenever the tokens are refreshed. */
     scope: text("scope").notNull(),
     refreshHash: text("refresh_hash").notNull(),
     accessHash: text("access_hash").notNull(),
@@ -488,6 +488,61 @@ export const chartVote = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.songRef] }), index("chart_vote_song_idx").on(t.songRef), check("chart_vote_vote_check", sql`${t.vote} in (-1, 1)`)],
 );
 
+/*
+ * Favorites and songlists (lib/server/songlists.ts). The game keeps them on the player's computer and syncs
+ * them through POST /me/songlists/sync: last write wins by the client's own `updated_at`, deletes are
+ * tombstones, and every write takes the next `rev` from one sequence shared by both tables, so a client asks
+ * for "everything after rev N" across lists and songs at once.
+ */
+export const songlistRev = pgSequence("songlist_rev");
+
+/** A player's list: "favorites" (one per player, never deleted) or one they made, with a client-made id. */
+export const songlist = pgTable(
+  "songlist",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** "favorites", or the client's own id (/^[a-z0-9-]{1,64}$/). */
+    id: text("id").notNull(),
+    name: text("name").notNull(),
+    /** "favorites" or "list". */
+    kind: text("kind").notNull().default("list"),
+    /** The client's logical time of the last change (last write wins), or the server's for website edits. */
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    /** A tombstone: deleted lists stay as rows so the delete reaches every device. */
+    deleted: boolean("deleted").notNull().default(false),
+    /** Server write order, from songlist_rev. */
+    rev: bigint("rev", { mode: "number" })
+      .notNull()
+      .default(sql`nextval('songlist_rev')`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.id] }), index("songlist_user_rev_idx").on(t.userId, t.rev)],
+);
+
+/** A song on a list, by the game's track key, with its title and artist for display. */
+export const songlistItem = pgTable(
+  "songlist_item",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    listId: text("list_id").notNull(),
+    /** The game's TrackKey ("artist|title|seconds"). */
+    songKey: text("song_key").notNull(),
+    title: text("title").notNull(),
+    artist: text("artist").notNull(),
+    addedAt: timestamp("added_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    deleted: boolean("deleted").notNull().default(false),
+    rev: bigint("rev", { mode: "number" })
+      .notNull()
+      .default(sql`nextval('songlist_rev')`),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.listId, t.songKey] }), index("songlist_item_user_rev_idx").on(t.userId, t.rev)],
+);
+
 export const schema = {
   user,
   session,
@@ -509,4 +564,6 @@ export const schema = {
   follow,
   avatarReport,
   chartVote,
+  songlist,
+  songlistItem,
 };

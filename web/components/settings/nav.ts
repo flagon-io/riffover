@@ -14,6 +14,7 @@ export const SETTINGS_GROUPS = [
     label: "Riffover",
     items: [
       { href: "/settings/uploads", label: "Uploads" },
+      { href: "/settings/songlists", label: "Songlists" },
       { href: "/settings/friends", label: "Friends" },
       { href: "/settings/scores", label: "Scores" },
     ],

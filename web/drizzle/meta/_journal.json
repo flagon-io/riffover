@@ -50,6 +50,13 @@
       "when": 1796509140180,
       "tag": "0006_explore_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796515530544,
+      "tag": "0007_songlists",
+      "breakpoints": true
     }
   ]
 }

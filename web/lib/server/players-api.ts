@@ -31,12 +31,13 @@ export async function throttle(key: string, max: number, windowSec: number) {
 const UNAUTHORIZED = () =>
   error(401, "Sign in from the game first, or the token has expired: refresh it.", { headers: { "www-authenticate": 'Bearer realm="riffover", error="invalid_token"' } });
 
-/** A handler for a device session: 401 without a valid bearer token, 403 without the scope. */
-export function withDevice(scope: string, handler: (ctx: Ctx, caller: DeviceCaller) => Response | Promise<Response>) {
+/** A handler for a device session: 401 without a valid bearer token, 403 without the scope (or any one of several). */
+export function withDevice(scope: string | string[], handler: (ctx: Ctx, caller: DeviceCaller) => Response | Promise<Response>) {
+  const anyOf = Array.isArray(scope) ? scope : [scope];
   return route(async (ctx) => {
     const caller = await authenticate(ctx.request);
     if (!caller) return UNAUTHORIZED();
-    if (!caller.scope.includes(scope)) return error(403, `This token can't do that (it needs ${scope}).`);
+    if (!anyOf.some((s) => caller.scope.includes(s))) return error(403, `This token can't do that (it needs ${anyOf.join(" or ")}).`);
     return handler(ctx, caller);
   });
 }

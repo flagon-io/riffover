@@ -35,7 +35,7 @@ Codes last ten minutes and work once, and starting a sign-in is rate limited. Th
 - Each signed-in game is a **device session**, listed in [Settings → Devices](https://www.riffover.com/settings/devices) with its name, when it was last used, and a rough location (city and country from our host's request headers; no IP address is stored with it). Sign out any one, or every device except this browser.
 - The game holds two tokens: an **access token** that lasts an hour, and a **refresh token** that gets a new pair. Every refresh replaces the refresh token; if an old one is ever presented again, the server assumes it was copied and signs that device out. The downside: if the network drops the very response that carried a new token, the game has to sign in again. We chose that over leaving a stolen token usable.
 - A session unused for 90 days ends.
-- The tokens can do three things: upload scores, read your profile, and read your follows (`scores:write profile:read friends:read`). They can't change your password, email, username or profile.
+- The tokens can do four things: upload scores, read your profile, read your follows, and sync your favorites and songlists (`scores:write profile:read friends:read library:write`). They can't change your password, email, username or profile. When the game refreshes its tokens, the session gets the current scope, so a signed-in game picks up a new ability within the hour without signing in again.
 - On your PC the tokens are kept in the operating system's protected storage: DPAPI on Windows, tied to your Windows user. macOS (Keychain) and Linux (libsecret) are planned; until then those builds keep the sign-in only until the game closes. Tokens are never written to logs. The server keeps only hashes of them.
 - When a device is signed out from the website, the game says so calmly at its next upload ("Signed out from the website") and keeps playing; replays wait until you sign in again.
 
@@ -123,6 +123,14 @@ The rules are on the [fair play](https://www.riffover.com/fair-play) page: play 
 - Settings → Scores downloads every run as JSON. Deleting your account deletes your profile, follows, device sessions, runs and stored replays.
 
 Difficulties are open-ended string ids (`easy`, `medium`, `hard`, `expert`, `expert_plus`, and whatever comes next), never a fixed list, so boards and profiles show exactly the difficulties a chart has and you've played.
+
+## Favorites and songlists
+
+- **Local first.** Favorite a song or put it on a songlist of your own in PLAY (F3 on a song, or Yellow on a guitar). The game keeps them on your computer, so they work signed out and offline.
+- **Synced when signed in.** A signed-in game sends what changed and gets back what changed elsewhere, through one endpoint ([`POST /me/songlists/sync`](api.md#favorites-and-songlists)). Your other computers, and [Settings → Songlists](https://www.riffover.com/settings/songlists) on the website, see the same lists. On the website you can rename a list, delete one, or take a song off it; the game picks that up on its next sync.
+- **Last write wins.** Every list and every song on a list carries the time it last changed. When two copies disagree, the later change wins, whichever device made it. Deletes are kept as markers (tombstones) so they reach every device, and a later change can bring a list back.
+- **A song is its track key** (artist, title and length, the same key the game matches songs by), with the title and artist kept for showing. Nothing is looked up from them.
+- **Limits:** 100 songlists besides Favorites, and 5,000 songs on each list. Favorites is always there and can't be renamed or deleted.
 
 ## Other sign-in providers
 
