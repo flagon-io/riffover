@@ -153,7 +153,7 @@ Extra players stay in for restarts, PLAY AGAIN, CHANGE PART and BACK TO SONGS. T
 ## Scoring, Surge and the crowd
 
 - **Streak and multiplier:** every 10 notes in a row raise your multiplier, up to 4×. A miss resets it.
-- **Surge:** some phrases glow blue. Hit every note in one to charge the Surge meter on the highway's rail. With half a meter or more, activate Surge to double your multiplier until the meter drains. The whammy bar on blue sustains charges it faster.
+- **Surge:** some phrases glow blue. Hit every note in one to charge the Surge meter on the highway's rail. With half a meter or more, activate Surge to double your multiplier until the meter drains. The whammy bar on blue sustains charges it faster. If tilting or Select is hard on your guitar, turn on **AUTO SURGE** in Settings: once Surge is ready it goes on by itself at a busy part of the song (on drums, at a fill), so it isn't wasted on a gap. It's off by default.
 - **The crowd meter:** the other rail shows how the audience feels. Hits lift it; misses and extra strums drag it down. If it empties, the crowd gives up and the song ends.
 - **NO FAIL:** turn it on in Settings to play to the end whatever the crowd thinks. It's on by default in development builds.
 

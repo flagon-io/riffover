@@ -27,6 +27,7 @@ export const releases: Release[] = [
         items: [
           "Pick a song, then your part: guitar or drums, then a difficulty. Each part keeps its own best scores.",
           "Surge: glowing phrases charge a meter; tilt your guitar, press Select or Shift to double your multiplier.",
+          "Settings → AUTO SURGE (off by default) turns Surge on for you once it's ready, at a busy part of the song, for when tilting or Select is hard.",
           "Whammy makes sustains wave and adds Surge charge.",
           "Drums on four pads and a kick, on the keyboard (D F J K and Space).",
           "Drum kits: USB-MIDI electronic kits and drum controllers for Xbox 360 play drums, and any other part. Settings → BIND DRUMS maps a kit whose pads land on the wrong lanes. Not tested on real kits yet.",
@@ -57,6 +58,7 @@ export const releases: Release[] = [
           "A low-poly concert crowd that bounces at the knees to the beat, and erupts at streaks, Surge, solos and the ending.",
           "A band on the deck (guitar, vocals, bass, and drums on a riser) that plays to the beat and reacts to how you play.",
           "Real crowd recordings, freely licensed and credited: a murmur, cheers, a roar, and end-of-set applause that follows how you played.",
+          "Surge looks electric: lightning crawls along the runway's edges and arcs between the lanes, an energy grid glows under the board, hits crackle, and turning it on sends a charge racing up the highway with a zap. It falters as the meter runs out. Lighter on LOW, a steady glow with highway effects off.",
           "Settings → GRAPHICS: LOW, MEDIUM and HIGH presets, and AUTO, which picks one for your PC. LOW holds 60 fps at 1080p on laptop integrated graphics.",
           "Your controller is read 240 times a second whatever the frame rate, so timing is judged the same at 30 fps as at 144.",
         ],

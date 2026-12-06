@@ -13,6 +13,8 @@ Riffover is pre-alpha, so this list will change a lot. If something here is wron
 - **Menus work with a controller alone.** Everything in the menus can be reached with a guitar's frets and strum, or a gamepad. No typing is needed to find and play songs: DISCOVER browses without a keyboard, and GET CHART finds charts for what's already playing.
 - **NO FAIL.** Turn it on in Settings to play every song to the end, however many notes you miss.
 - **Meters beside the notes, not only in color.** The crowd and Surge meters are on the highway's edges by the strike line: how many segments are lit and how high carries the level, a notch marks the line that matters (Surge's half-way, the crowd's danger line), and each meter has an icon. Their pulses are slow and soft, never a strobe.
+- **AUTO SURGE.** For players who can't tilt the guitar or reach Select, Settings → AUTO SURGE turns Surge on by itself once it's ready, at a busy part of the song. Off by default.
+- **Fewer flashing effects on the highway.** Surge's lightning flickers softly (never more than 2.5 dips a second, and never dark), and Settings → GRAPHICS → HIGHWAY EFFECTS OFF turns its lightning, flicker and activation flash off, leaving a steady glow.
 - **TIMING WINDOW.** A more forgiving timing window in Settings gives you more time to hit each note.
 - **Timing calibration.** Settings → CALIBRATE measures your setup (strum to clicks, then to a gem with the sound off). FIX MY TIMING, AUDIO OFFSET and VIDEO OFFSET line the notes up with what you hear and see, including over Bluetooth headphones.
 - **MISS SOUNDS** can be turned off. Crowd volume has its own setting.

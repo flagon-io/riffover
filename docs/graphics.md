@@ -27,6 +27,8 @@ The 3D stage's GPU time per frame, with a song playing, at a 1920x1080 window. A
 | | HIGH | 100% | 23.5 ms | No |
 | NVIDIA RTX 4090 | LOW / MEDIUM / HIGH | 100% | 0.2 / 0.3 / 0.4 ms | Yes, with room to spare |
 
+Surge on adds about 0.3 ms on LOW, 0.7 ms on MEDIUM and 1 ms on HIGH on the integrated graphics above (8.3 → 8.6, 19.6 → 20.3 and 24.3 → 25.4 ms), so LOW still holds 60 fps with Surge going.
+
 We haven't measured other chips yet. If you play on something that isn't here, the numbers are easy to get (see [Measuring](#measuring)) and we'd love to add them.
 
 ## Gameplay never depends on the frame rate
@@ -55,7 +57,7 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 | LED walls | Detailed (beat rings and sparkle) or simple screens behind the stage. |
 | Glow | Bloom around lights, notes and flames. |
 | Haze | The stage haze the lights shine through. |
-| Highway effects | Full, reduced or off: sparks when you hit notes, and dust drifting in the lights. |
+| Highway effects | Full, reduced or off: sparks when you hit notes, dust drifting in the lights, and Surge's lightning. Reduced (LOW) draws Surge lighter (no energy field under the board, fewer bolts); off keeps Surge to a steady glow with no lightning, flicker or flash. |
 | Frame rate cap | 30, 60, 120, 144 or unlimited. |
 | VSync | Waits for your screen, so there's no tearing. |
 | Window | Windowed, borderless or fullscreen, and the window's size when windowed. |
