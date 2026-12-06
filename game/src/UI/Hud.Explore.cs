@@ -50,6 +50,9 @@ public partial class Hud
     private Label _mdArtist = null!, _mdBy = null!, _mdMatch = null!, _mdParts = null!, _mdEyebrow = null!, _mdFooter = null!, _exploreBadge = null!;
     private Marquee _mdTitle = null!;
     private HBoxContainer _mdActions = null!;
+    private Label _mdActionsHint = null!;
+    private int _mdLastFocus = -1;
+    private double _mdFocusAt = -10;
     private readonly List<(PanelContainer Pill, Label Text)> _mdActionPool = new();
     private readonly List<(Control Row, Label Label, Label Value)> _mdFacts = new();
     private readonly List<(Control Row, Marquee Title, Label Sub, Label Tags, Label Badge, Label Stat)> _explorePool = new();
@@ -163,7 +166,13 @@ public partial class Hud
         d.AddChild(_mdParts);
         _mdMatch = Lines(Brand.Text("", Brand.SansBold, 13, Brand.Green.Lightened(0.3f)), ColumnWidth, 2);
         d.AddChild(_mdMatch);
-        d.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        var spacer = new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
+        d.AddChild(spacer);
+        // Sits in the free space just above the buttons (it adds no height, so nothing moves), shown while focus is on them.
+        _mdActionsHint = Brand.Text("▶  PICK AN ACTION", Brand.Tracked, 11, Brand.Amber);
+        _mdActionsHint.MouseFilter = Control.MouseFilterEnum.Ignore;
+        spacer.AddChild(_mdActionsHint);
+        spacer.Resized += () => _mdActionsHint.Position = new Vector2(0, spacer.Size.Y - 20);
         _mdActions = Row(8);
         d.AddChild(_mdActions);
         d.AddChild(Gap(2));
@@ -227,6 +236,18 @@ public partial class Hud
         }
 
         var live = _m.ExploreDetail?.Actions != null;
+        var focused = _m.ExploreFocused;
+        var focus = live ? _m.ExploreDetail?.Focus ?? -1 : -1;
+        if (focus != _mdLastFocus)
+        {
+            _mdLastFocus = focus;
+            _mdFocusAt = _clock; // the newly focused button pops
+        }
+
+        _mdActionsHint.Modulate = new Color(1, 1, 1, focused && focus >= 0 ? 1f : 0f);
+        var pulse = 0.5f + 0.5f * MathF.Sin((float)_clock * 5f);
+        var popT = (float)Math.Clamp((_clock - _mdFocusAt) / 0.2, 0, 1);
+        var pop = 1f + 0.1f * MathF.Sin(popT * MathF.PI);
         for (var i = 0; i < _mdActionPool.Count; i++)
         {
             var (pill, text) = _mdActionPool[i];
@@ -237,16 +258,28 @@ public partial class Hud
             }
 
             var (label, enabled) = actions[i];
-            var primary = live && enabled && i == (_m.ExploreDetail?.Focus ?? -1);
+            var primary = live && enabled && i == focus;
+            var usable = enabled && live;
             text.Text = label;
-            var s = Cut.Box(primary ? Brand.Amber : enabled && live ? new Color(1, 1, 1, 0.12f) : new Color(1, 1, 1, 0.04f), Cut.Sm);
+            // In the list, the buttons are dark; with focus on them, the focused one is solid amber with a soft pulsing
+            // glow, and the others are outlined so they read as the choices around it.
+            var s = Cut.Box(primary ? Brand.Amber : usable ? new Color(1, 1, 1, focused ? 0.1f : 0.12f) : new Color(1, 1, 1, 0.04f), Cut.Sm,
+                !primary && usable && focused ? new Color(1, 1, 1, 0.35f) : null);
             s.ContentMarginLeft = 14;
             s.ContentMarginRight = 14;
             s.ContentMarginTop = 8;
             s.ContentMarginBottom = 8;
+            if (primary && focused)
+            {
+                s.ShadowColor = new Color(Brand.Amber, 0.25f + 0.3f * pulse);
+                s.ShadowSize = 10 + (int)(6 * pulse);
+            }
+
             pill.AddThemeStyleboxOverride("panel", s);
-            text.AddThemeColorOverride("font_color", primary ? Brand.Ink : enabled && live ? Colors.White : new Color(1, 1, 1, 0.3f));
-            pill.MouseDefaultCursorShape = enabled && live ? Control.CursorShape.PointingHand : Control.CursorShape.Arrow;
+            pill.PivotOffset = pill.Size / 2;
+            pill.Scale = primary && focused ? new Vector2(pop, pop) : Vector2.One;
+            text.AddThemeColorOverride("font_color", primary ? Brand.Ink : usable ? Colors.White : new Color(1, 1, 1, 0.3f));
+            pill.MouseDefaultCursorShape = usable ? Control.CursorShape.PointingHand : Control.CursorShape.Arrow;
         }
     }
 
@@ -341,7 +374,8 @@ public partial class Hud
         _exploreBand.Show(!empty && sel >= 0 && sel < ExploreVisible
             ? new Rect2(0, sel * ExploreRowHeight + _exploreOffset + 4, SetListWidth - 20, ExploreRowHeight - 8)
             : null);
-        _exploreBand.Modulate = new Color(1, 1, 1, m.ExploreFocused ? 0.45f : 1f); // focus is on the buttons
+        _exploreBand.Modulate = new Color(1, 1, 1, m.ExploreFocused ? 0.28f : 1f); // focus is on the buttons: the list steps back
+        _exploreRowsHost.Modulate = new Color(1, 1, 1, m.ExploreFocused ? 0.5f : 1f);
 
         if (m.ExploreDetail is not { } det)
         {
