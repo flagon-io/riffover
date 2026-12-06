@@ -479,8 +479,43 @@ public partial class Main
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
         new("restart", new MenuItem("RESTART", "", "From the top."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); RestartSong(); }),
+        new("part", new MenuItem("CHANGE PART", "", "Leave the stage (no score) and pick another instrument or difficulty for this song."), () => LeaveStage(toPart: true)),
+        new("songs", new MenuItem("BACK TO SONGS", "", "Leave the stage (no score). The setlist opens on this song."), () => LeaveStage(toPart: false)),
         new("quit", new MenuItem("QUIT TO MENU", "", "Leave the stage (no score)."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); EnterMenu("Left the stage", ""); }),
     };
+
+    /// <summary>From the pause menu: off the stage and back to this song, on the setlist or its part picker.</summary>
+    private void LeaveStage(bool toPart)
+    {
+        var key = _songKey;
+        LogJudge();
+        FinishReplay("quit", SongTimeAt(Now));
+        EnterMenu("", "");
+        RefreshLibrary();
+        EnterSetlist();
+        SelectInSetlist(key);
+        if (toPart && _library.FirstOrDefault(s => s.TrackKey == key) is { } song)
+        {
+            EnterPartSelect(song, Phase.Setlist);
+        }
+    }
+
+    /// <summary>Puts the setlist's selection on a song (clearing a search that hides it).</summary>
+    private void SelectInSetlist(string key)
+    {
+        var i = _filtered.FindIndex(s => s.TrackKey == key);
+        if (i < 0 && _query.Length > 0)
+        {
+            SetQuery("");
+            i = _filtered.FindIndex(s => s.TrackKey == key);
+        }
+
+        if (i >= 0)
+        {
+            _setIndex = i;
+            KeepSelectionVisible();
+        }
+    }
 
     /// <summary>Paused in a take: keep going, stop it (and keep it), or throw it away and start over.</summary>
     private List<MenuEntry> RecordPauseMenu() => new()
@@ -519,7 +554,12 @@ public partial class Main
             list.Add(RelearnEntry(snap));
         }
 
-        list.Add(new MenuEntry("setlist", new MenuItem("SETLIST"), EnterSetlist));
+        list.Add(new MenuEntry("setlist", new MenuItem("SETLIST"), () =>
+        {
+            var key = _songKey;
+            EnterSetlist();
+            SelectInSetlist(key); // open on the song just played, not the top of the list
+        }));
         list.Add(new MenuEntry("menu", new MenuItem("MAIN MENU"), () => EnterMenu("", "")));
         return list;
     }
