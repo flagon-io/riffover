@@ -30,7 +30,7 @@ export default function ShopView({ category }: { category?: Category }) {
                     </h1>
                     <p className="mt-5 max-w-2xl text-lg text-white/70">
                         {current?.lede ??
-                            "Riffover plays fine on a keyboard, but it was made for a guitar. Start with one of these, add what you need, and look out for Riffover merch."}
+                            "Riffover plays fine on a keyboard, but it was made for a guitar. Start with one of these, look over drum kits and mics, add what you need, and look out for Riffover merch."}
                     </p>
                 </div>
             </section>
@@ -251,6 +251,11 @@ function ProductCard({ p }: { p: Product }) {
                         )}
                     />
                 )}
+                {p.instrument && (
+                    <p className="mt-2.5 text-xs">
+                        <TestedNote tested={p.variants.some((v) => v.tested)} />
+                    </p>
+                )}
                 <p className="mt-3 text-sm leading-relaxed text-neutral-600">
                     {p.blurb}
                 </p>
@@ -361,16 +366,16 @@ function SetupPill({
     return (
         <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <SetupChip setup={setup} />
-            {tested ? (
-                <span className="font-bold text-neutral-700">
-                    ✓ Tested with Riffover
-                </span>
-            ) : (
-                <span className="text-neutral-600">
-                    Not tested with Riffover yet
-                </span>
-            )}
+            <TestedNote tested={tested} />
         </p>
+    );
+}
+
+function TestedNote({ tested }: { tested: boolean }) {
+    return tested ? (
+        <span className="font-bold text-neutral-700">✓ Tested with Riffover</span>
+    ) : (
+        <span className="text-neutral-600">Not tested with Riffover yet</span>
     );
 }
 

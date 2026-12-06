@@ -1,5 +1,6 @@
 /**
- * The shop: guitars first (getting a guitar in players' hands matters most), then accessories and merch.
+ * The shop: guitars first (getting a guitar in players' hands matters most), then drum kits and mics,
+ * accessories and merch.
  *
  * Gear links are Amazon Associates links (tag syntaqx-20): built as amazon.com/dp/<ASIN>?tag=…, or the
  * short links SiteStripe made. The rules that keep them allowed and honest:
@@ -12,10 +13,11 @@
  * - Compatibility says only what's known. Riffover's default guitar layout is built for controllers that
  *   show up in Windows as an Xbox controller (XInput); anything else is mapped once in the binding wizard.
  *   A card says "Tested with Riffover" only for an edition we've played on (`tested`); the rest say they
- *   haven't been tested yet.
+ *   haven't been tested yet. Drum kits follow the same rule (`instrument: "drums"`): untested until we've
+ *   played on one. Mics are described plainly, with no claim about what Riffover does with them.
  */
 
-export type Category = "guitars" | "accessories" | "merch";
+export type Category = "guitars" | "drums-mics" | "accessories" | "merch";
 
 /** How a guitar gets going in Riffover. */
 export type Setup = "default" | "bind";
@@ -33,6 +35,8 @@ export type Product = {
   maker?: string;
   /** Guitars only. */
   setup?: Setup;
+  /** Gear you play Riffover on that isn't a guitar, so the card says whether we've tested it. */
+  instrument?: "drums";
   /** Color/edition options; the first is the card's main link. */
   variants: Variant[];
   badge?: string;
@@ -121,6 +125,72 @@ export const products: Product[] = [
     variants: [{ label: "See colors", href: amazon("B09PXYSB5B"), body: "#1d1d24" }],
   },
 
+  // Drum kits: electronic kits with USB-MIDI, the way a kit talks to a computer.
+  {
+    id: "alesis-nitro-max",
+    category: "drums-mics",
+    maker: "Alesis",
+    name: "Alesis Nitro Max",
+    edition: "8-piece mesh kit, USB-MIDI",
+    blurb:
+      "A popular first full kit: quiet mesh pads with a 10\" dual-zone snare and three 8\" toms, 440+ sounds, Bluetooth for playing along, and USB-MIDI to a computer.",
+    instrument: "drums",
+    badge: "Our pick",
+    variants: [{ label: "Kit", href: amazon("B0C43R8SRB"), body: "#1b1b21" }],
+  },
+  {
+    id: "alesis-turbo-mesh",
+    category: "drums-mics",
+    maker: "Alesis",
+    name: "Alesis Turbo Mesh Kit",
+    edition: "7-piece mesh kit, USB-MIDI",
+    blurb: "A long-running budget kit: seven mesh pieces, 100+ sounds and 30 play-along tracks, with a USB port that sends MIDI to a computer.",
+    instrument: "drums",
+    badge: "Budget pick",
+    variants: [{ label: "Kit", href: amazon("B07HYTRL7D"), body: "#202027" }],
+  },
+  {
+    id: "alesis-debut",
+    category: "drums-mics",
+    maker: "Alesis",
+    name: "Alesis Debut Kit",
+    edition: "Kids' mesh kit",
+    blurb: "A kit sized for kids, with four mesh pads, three cymbal pads, 120 sounds, and a stool, sticks and headphones in the box. Its module has a USB port for MIDI.",
+    instrument: "drums",
+    badge: "For kids",
+    variants: [{ label: "Kit", href: amazon("B08MFQKTB8"), body: "#26262e" }],
+  },
+
+  // Microphones: USB, so no audio interface needed.
+  {
+    id: "hyperx-solocast",
+    category: "drums-mics",
+    maker: "HyperX",
+    name: "HyperX SoloCast",
+    edition: "USB-C desk mic",
+    blurb: "A small plug-and-play USB condenser mic with tap-to-mute and a light that shows when it's live. Its stand swivels, and it fits a boom arm too.",
+    variants: [{ label: "Black", href: amazon("B08KFL3SFV"), body: "#16161b" }],
+  },
+  {
+    id: "fifine-k669b",
+    category: "drums-mics",
+    maker: "FIFINE",
+    name: "FIFINE K669B",
+    edition: "USB desk mic",
+    blurb: "A metal USB condenser mic on a tripod, with a volume knob on the front. A cheap, well-liked way to get a mic on your desk.",
+    badge: "Budget pick",
+    variants: [{ label: "Black", href: amazon("B06XCKGLTP"), body: "#1d1d23" }],
+  },
+  {
+    id: "blue-yeti",
+    category: "drums-mics",
+    maker: "Logitech for Creators",
+    name: "Blue Yeti",
+    edition: "USB desk mic",
+    blurb: "A big, well-known USB mic: three capsules, four pickup patterns, gain, mute and a headphone jack on the mic, on a heavy desktop stand.",
+    variants: [{ label: "Blackout", href: amazon("B00N1YPXW2"), body: "#141418" }],
+  },
+
   // Accessories
   {
     id: "xbox-360-receiver",
@@ -178,6 +248,13 @@ export const categories: { id: Category; label: string; href: string; title: str
     href: "/shop/guitars",
     title: "Guitars",
     lede: "Riffover is better with a guitar in your hands. These are the controllers we'd look at first, and what it takes to set each one up.",
+  },
+  {
+    id: "drums-mics",
+    label: "Drums & mics",
+    href: "/shop/drums-mics",
+    title: "Drums & mics",
+    lede: "Electronic drum kits and USB microphones we'd look at: kits that connect to a computer over USB-MIDI, and mics that plug straight in with no audio interface.",
   },
   {
     id: "accessories",

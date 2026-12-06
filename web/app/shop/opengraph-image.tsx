@@ -5,5 +5,5 @@ export const size = ogSize;
 export const contentType = ogContentType;
 
 export default function Image() {
-  return ogImage({ title: "Shop", line: "Guitars and gear for playing Riffover, and merch on the way." });
+  return ogImage({ title: "Shop", line: "Guitars, drum kits, mics and gear, and merch on the way." });
 }

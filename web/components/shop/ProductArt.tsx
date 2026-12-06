@@ -842,6 +842,214 @@ function Neck() {
   );
 }
 
+// ---------------------------------------------------------------- drum kits
+//
+// An electronic kit seen from the drummer's front left, a little above: mesh pads on a rack, three rubber
+// cymbal pads on arms and stands, a kick tower or pad, the module clamped to the left post. Pads and shells
+// take the variant's `body`; the kits differ in their kick, snare size and scale.
+
+type DrumSpec = {
+  /** A mesh kick tower (Nitro Max) or a small kick pad (Turbo Mesh, Debut). */
+  kick: "tower" | "pad";
+  /** Snare radius: a 10" snare reads bigger than the toms. */
+  snare: number;
+  /** Mesh head color. */
+  head: string;
+  scale: number;
+};
+
+const drumKits: Record<string, DrumSpec> = {
+  "alesis-nitro-max": { kick: "tower", snare: 30, head: "#3b3c46", scale: 0.8 },
+  "alesis-turbo-mesh": { kick: "pad", snare: 25, head: "#30313a", scale: 0.8 },
+  "alesis-debut": { kick: "pad", snare: 23, head: "#4a4b56", scale: 0.7 },
+};
+
+/** A drum pad: a short shell under an elliptical mesh head, lit from above. */
+function pad(k: Kit, cx: number, cy: number, rx: number, shell: string, head: string, depth = 13) {
+  const ry = rx * 0.4;
+  const bottom = Array.from({ length: 9 }, (_, i) => {
+    const a = Math.PI - (i / 8) * Math.PI;
+    return [cx + Math.cos(a) * rx, cy + depth + Math.sin(a) * ry] as Pt;
+  });
+  k.part([[cx - rx, cy], ...bottom, [cx + rx, cy]], shell, { inset: 0.7, gloss: 1.1, rim: true });
+  k.part(ngon(cx, cy, rx, 14, ry), shade(shell, 0.25), { inset: 0.9, gloss: 0.6, edgeWidth: 0.6 });
+  k.part(ngon(cx, cy, rx * 0.86, 14, ry * 0.86), head, { inset: 0.6, gloss: 0.5, edgeWidth: 0 });
+}
+
+/** A rubber cymbal pad: a thin faceted disc with a bell. */
+function cymbal(k: Kit, cx: number, cy: number, rx: number) {
+  k.part(ngon(cx, cy, rx, 14, rx * 0.22), "#1e1e24", { inset: 0.45, gloss: 1.3, rim: true });
+  k.part(ngon(cx, cy - 1.5, rx * 0.22, 8, rx * 0.08), "#3a3b44", { inset: 0.4, gloss: 1.2, edgeWidth: 0.4 });
+}
+
+function DrumKit({ p }: { p: Product }) {
+  const s = drumKits[p.id];
+  const shell = p.variants[0]?.body ?? "#1b1b21";
+  const rack = "#2c2d35";
+  const k = new Kit(p.id);
+  const bar = (q: Pt[], w = 4, c = rack) =>
+    k.raw(<polyline points={pts(q)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />);
+  const chrome = "#8d909b";
+
+  // Stands and arms behind everything: hi-hat stand on the left, crash and ride arms off the rack posts.
+  bar([[-134, 100], [-134, -30]], 3, chrome);
+  bar([[-150, 104], [-134, 92], [-118, 104]], 2.5, chrome);
+  bar([[-96, -28], [-80, -74]], 3, chrome);
+  bar([[96, -28], [114, -54]], 3, chrome);
+  cymbal(k, -80, -78, 36);
+  cymbal(k, 116, -58, 40);
+  cymbal(k, -134, -38, 32);
+  cymbal(k, -134, -31, 31);
+
+  // The rack: two posts, a crossbar, feet.
+  bar([[-96, 100], [-96, -32]], 6);
+  bar([[96, 100], [96, -32]], 6);
+  bar([[-112, -14], [112, -14]], 6);
+  bar([[-116, 102], [-76, 102]], 5);
+  bar([[76, 102], [116, 102]], 5);
+
+  // Kick.
+  if (s.kick === "tower") {
+    k.part(chamfer(-24, 30, 48, 66, 6), shell, { inset: 0.75, gloss: 1.1, rim: true });
+    k.part(ngon(0, 56, 18, 12), s.head, { inset: 0.6, gloss: 0.6 });
+  } else {
+    bar([[-10, 98], [-6, 58]], 4);
+    bar([[10, 98], [6, 58]], 4);
+    k.part(chamfer(-16, 44, 32, 26, 5), shell, { inset: 0.7, gloss: 1.1, rim: true });
+    k.part(ngon(0, 57, 9, 10), s.head, { inset: 0.6, gloss: 0.6 });
+  }
+  k.part(chamfer(-9, 96, 18, 9, 2), "#18181d", { inset: 0.5, gloss: 1.2 });
+  k.part(chamfer(-143, 96, 18, 9, 2), "#18181d", { inset: 0.5, gloss: 1.2 });
+
+  // Toms on the crossbar, a third low on the right post, the snare on the left.
+  pad(k, -40, -26, 23, shell, s.head);
+  pad(k, 12, -30, 23, shell, s.head);
+  pad(k, 66, 16, 25, shell, s.head, 16);
+  bar([[-64, 30], [-64, 100]], 3, chrome);
+  pad(k, -64, 14, s.snare, shell, s.head);
+
+  // The module on the left post, with a little lit screen.
+  k.part(chamfer(-124, -4, 32, 22, 3), "#17171c", { inset: 0.6, gloss: 1.2, rim: true });
+  k.part(rect(-119, 0, 14, 7), lanes.blue, { inset: 0.5, gloss: 0.6, edgeWidth: 0, opacity: 0.85 });
+  for (const x of [-100, -99]) k.part(ngon(x, 12, 2.4, 6), "#4a4c56", { inset: 0.4, edgeWidth: 0.3 });
+
+  return (
+    <>
+      <Shadow cx={284} cy={206} rx={130} ry={12} />
+      <g transform={`translate(284 ${124 - (1 - s.scale) * 40}) scale(${s.scale})`}>{k.nodes}</g>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- microphones
+//
+// USB desk mics standing upright: a small stick mic on a swivel stand, a metal mic on a tripod, and a big
+// side-address mic in a yoke on a heavy base. Body color from the variant's `body`; grilles are a darker mesh.
+
+type MicKind = "stick" | "tripod" | "big";
+
+const mics: Record<string, MicKind> = {
+  "hyperx-solocast": "stick",
+  "fifine-k669b": "tripod",
+  "blue-yeti": "big",
+};
+
+/** A grille: a faceted dome-topped mesh panel with a few horizontal wires. */
+function grille(k: Kit, x: number, y: number, w: number, h: number, c: number) {
+  k.part(chamfer(x, y, w, h, c), "#2c2d35", { inset: 0.72, gloss: 1.2, rim: true });
+  for (let i = 1; i < 6; i++) {
+    const yy = y + (h * i) / 6;
+    k.raw(<line x1={x + 3} y1={yy} x2={x + w - 3} y2={yy} stroke="#4b4d58" strokeWidth={0.8} opacity={0.7} />);
+  }
+}
+
+function Mic({ p }: { p: Product }) {
+  const kind = mics[p.id];
+  const body = p.variants[0]?.body ?? "#16161b";
+  const metal = "#9a9da8";
+  const k = new Kit(p.id);
+  const line = (q: Pt[], w: number, c: string) =>
+    k.raw(<polyline points={pts(q)} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />);
+
+  if (kind === "stick") {
+    // Round base, short neck, a fork holding the mic tipped back a little.
+    k.part(ngon(0, 96, 46, 14, 11), body, { inset: 0.7, gloss: 1.2, rim: true });
+    k.part(rect(-5, 46, 10, 50), shade(body, 0.1), { inset: 0.6, gloss: 1.1 });
+    const m = new Kit(`${p.id}-m`, -8);
+    m.part(chamfer(-19, -60, 38, 118, 9), body, { inset: 0.75, gloss: 1.1, rim: true });
+    grille(m, -19, -60, 38, 50, 12);
+    // The tap-to-mute top and its light.
+    m.part(chamfer(-14, -66, 28, 8, 3), shade(body, 0.15), { inset: 0.6, gloss: 1.3 });
+    m.part(rect(-10, -65, 20, 2.4), "#ff4b4b", { inset: 0.6, edgeWidth: 0, opacity: 0.9 });
+    m.part(rect(-2.5, 54, 5, 3), metal, { inset: 0.5, edgeWidth: 0 });
+    k.raw(<g transform="translate(0 4) rotate(-8)">{m.nodes}</g>);
+    k.part(
+      [
+        [-26, 6],
+        [-20, 6],
+        [-20, 40],
+        [20, 40],
+        [20, 6],
+        [26, 6],
+        [26, 48],
+        [-26, 48],
+      ],
+      shade(body, 0.08),
+      { inset: 0.7, gloss: 1.2 },
+    );
+    for (const x of [-23, 23]) k.part(ngon(x, 10, 4, 8), metal, { inset: 0.4, gloss: 1.3, edgeWidth: 0.4 });
+  } else if (kind === "tripod") {
+    // Three legs splayed from a clamp, the mic upright on top.
+    line([[0, 48], [-56, 102]], 4, "#1a1a1f");
+    line([[0, 48], [52, 100]], 4, "#1a1a1f");
+    line([[0, 48], [10, 110]], 4, "#26262c");
+    k.part(chamfer(-8, 40, 16, 14, 3), "#1a1a1f", { inset: 0.6, gloss: 1.2 });
+    k.part(chamfer(-21, -74, 42, 118, 8), body, { inset: 0.78, gloss: 1.2, rim: true });
+    grille(k, -21, -74, 42, 52, 14);
+    // A band between grille and body, the volume knob on the front, the USB socket at the foot.
+    k.part(rect(-21, -24, 42, 5), metal, { inset: 0.5, gloss: 1.3, edgeWidth: 0.4 });
+    k.part(ngon(0, 8, 7, 10), "#2e2f36", { inset: 0.5, gloss: 1.3 });
+    k.part(ngon(0, 8, 2, 6), metal, { inset: 0.4, edgeWidth: 0 });
+    k.part(rect(-5, 36, 10, 5), "#0c0c10", { inset: 0.5, edgeWidth: 0 });
+  } else {
+    // Heavy base, a U yoke with big side knobs, a tall body with the grille in its upper half.
+    k.part(chamfer(-62, 88, 124, 18, 7), body, { inset: 0.75, gloss: 1.2, rim: true });
+    k.part(rect(-6, 70, 12, 20), shade(body, 0.08), { inset: 0.6 });
+    k.part(
+      [
+        [-54, -4],
+        [-44, -4],
+        [-44, 64],
+        [44, 64],
+        [44, -4],
+        [54, -4],
+        [54, 74],
+        [-54, 74],
+      ],
+      shade(body, 0.05),
+      { inset: 0.75, gloss: 1.2, rim: true },
+    );
+    k.part(chamfer(-40, -92, 80, 152, 16), body, { inset: 0.8, gloss: 1.1, rim: true });
+    grille(k, -40, -92, 80, 70, 20);
+    k.part(rect(-40, -24, 80, 5), shade(body, 0.3), { inset: 0.5, gloss: 1.3, edgeWidth: 0.3 });
+    for (const x of [-49, 49]) {
+      k.part(ngon(x, 2, 11, 10), "#24242a", { inset: 0.55, gloss: 1.3 });
+      k.part(ngon(x, 2, 4, 8), shade(body, 0.25), { inset: 0.4, edgeWidth: 0 });
+    }
+    // The mute button with its light, and the gain knob.
+    k.part(ngon(0, -4, 7.5, 10), "#c42c2c", { inset: 0.5, gloss: 1.3 });
+    k.part(ngon(0, 32, 9, 10), "#2e2f36", { inset: 0.5, gloss: 1.3 });
+    k.part(rect(-1, 24, 2, 5), metal, { inset: 0.5, edgeWidth: 0 });
+  }
+
+  return (
+    <>
+      <Shadow cx={kind === "big" ? 306 : 292} cy={228} rx={90} ry={12} />
+      <g transform={`translate(${kind === "big" ? 306 : 292} 126) scale(0.95)`}>{k.nodes}</g>
+    </>
+  );
+}
+
 /** A black tee with the chrome-and-gold print. */
 function Tee() {
   const k = new Kit("tee");
@@ -982,7 +1190,7 @@ function Backdrop({ glow }: { glow: Pt }) {
   );
 }
 
-/** The drawings that aren't guitars, by product id. */
+/** The other drawings (not guitars, drum kits or mics), by product id. */
 const others: Record<string, () => ReactNode> = {
   "xbox-360-receiver": Receiver,
   "wall-hanger": Hanger,
@@ -992,10 +1200,12 @@ const others: Record<string, () => ReactNode> = {
 };
 
 /** Whether a product has a drawing (every product in the catalog should). */
-export const hasArt = (p: Product) => p.id in guitars || p.id in others;
+export const hasArt = (p: Product) => p.id in guitars || p.id in drumKits || p.id in mics || p.id in others;
 
 function Drawing({ p }: { p: Product }) {
   if (p.id in guitars) return <Guitar id={p.id} />;
+  if (p.id in drumKits) return <DrumKit p={p} />;
+  if (p.id in mics) return <Mic p={p} />;
   const Other = others[p.id];
   return Other ? <Other /> : null;
 }

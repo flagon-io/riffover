@@ -20,6 +20,7 @@ const pages = [
   "/docs",
   "/shop",
   "/shop/guitars",
+  "/shop/drums-mics",
   "/shop/accessories",
   "/shop/merch",
   "/leaderboards",

@@ -6,7 +6,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/shop",
   title: "Shop",
-  description: "Guitar controllers for playing Riffover on PC, what each takes to set up, accessories, and merch on the way.",
+  description: "Guitar controllers for playing Riffover on PC, what each takes to set up, drum kits and mics, accessories, and merch on the way.",
 });
 
 export default function Shop() {
