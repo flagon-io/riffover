@@ -81,6 +81,8 @@ public partial class Hud
 
         _partDiff = PartDifficultyView();
         stage.AddChild(_partDiff);
+        _partSolo = PartSoloView();
+        stage.AddChild(_partSolo);
         _partStage = stage;
         Place(_part, stage, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 6));
         BuildPartSeats();
@@ -250,6 +252,9 @@ public partial class Hud
         LayoutPart(m.PartCards.Count);
         ApplyPartSeats();
         var choosing = m.PartStep == 0;
+        // One player picking a difficulty gets the whole stage (Hud.PartSolo.cs); with more, each picks in their column.
+        var solo = !choosing && m.PartSeats.Count <= 1 && !_partPanelsOnly;
+        _partSolo.Visible = solo;
         _partEyebrow.Text = _partPanelsOnly ? "CHOOSE YOUR PARTS" : $"{m.PartPlayer}  ·  CHOOSE YOUR PART".ToUpperInvariant();
         _partStepText.Text = choosing ? "·  INSTRUMENT" : "·  DIFFICULTY";
         _partTitle.Text = m.Title;
@@ -262,7 +267,7 @@ public partial class Hud
             // Re-applied every update: a size set while the old (wider) minimum is still cached gets clamped to it.
             column.Size = new Vector2(PartColumnWidth, PartHeight);
             var c = i < m.PartCards.Count ? m.PartCards[i] : null;
-            column.Visible = c != null;
+            column.Visible = c != null && !solo;
             if (c == null)
             {
                 continue;
@@ -285,6 +290,15 @@ public partial class Hud
             tag.Text = c.Playable ? "" : c.Ribbon;
             tag.AddThemeColorOverride("font_color", c.Locked ? new Color("ff6aa8") : Brand.AmberHot);
             icon.QueueRedraw();
+        }
+
+        if (solo)
+        {
+            _partBand.Show(null);
+            _partDiff.Visible = false;
+            _partDiffBand.Show(null);
+            ApplyPartSolo();
+            return;
         }
 
         var focused = m.PartIndex < m.PartCards.Count ? m.PartCards[m.PartIndex] : null;
