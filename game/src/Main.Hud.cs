@@ -234,6 +234,7 @@ public partial class Main
             _ => "",
         };
         m.Prompts = PromptsFor(guitar);
+        m.GuitarPrompts = guitar;
         ApplyAskToHud(m, guitar); // the confirmation dialog, and its prompts while it's open
         if (m.Seats.Count > 1 && _phase is Phase.Playing or Phase.Intro)
         {
@@ -323,7 +324,10 @@ public partial class Main
             : new List<Prompt> { new("↑↓", "Choose"), new("◀▶", "List"), new("Enter", "Play"), new("F3", "Lists"), new("Tab", "Sort") };
         if (auto)
         {
-            list.Add(guitar ? new("start", "Auto chart") : new("F5", "Auto chart"));
+            if (!guitar)
+            {
+                list.Add(new("F5", "Auto chart")); // on a guitar, Start sorts; AUTO CHART is in the song's menu
+            }
         }
 
         list.Add(guitar ? new("select", "Forget") : new("Del", "Forget"));

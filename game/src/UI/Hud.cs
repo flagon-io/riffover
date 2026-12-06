@@ -353,6 +353,9 @@ public sealed class HudModel
     /// <summary>The button prompts along the bottom of the screen; empty while playing.</summary>
     public IReadOnlyList<Prompt> Prompts = Array.Empty<Prompt>();
 
+    /// <summary>The prompts are a guitar's (its buttons, not keys), for key caps drawn outside the prompt bar.</summary>
+    public bool GuitarPrompts;
+
     /// <summary>Plain help text, shown while playing (where there's no prompt bar).</summary>
     public string Help = "";
     public string Debug = "";
@@ -972,6 +975,9 @@ public partial class Hud : CanvasLayer
     private const float SetTop = 178;
     private const float SetListWidth = 690;
 
+    private HBoxContainer _sortRow = null!;
+    private bool _sortGuitar;
+
     private void BuildSetlist(Control root)
     {
         _setlist = Group(root);
@@ -984,7 +990,7 @@ public partial class Hud : CanvasLayer
         var tools = Row(28);
         var search = SearchField(_searchText = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Dim), 260));
         tools.AddChild(search);
-        var sort = Row(10);
+        var sort = _sortRow = Row(10);
         sort.AddChild(Glyphs.Make("Tab", 22));
         _sortText = Ellipsis(Brand.Text("", Brand.Tracked, 13, Colors.White), 180);
         _sortText.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
@@ -1374,6 +1380,17 @@ public partial class Hud : CanvasLayer
             : "⌕ Type to search";
         _searchText.AddThemeColorOverride("font_color", m.SetlistQuery.Length > 0 ? Colors.White : Brand.Faint);
         _sortText.Text = $"SORT  ·  {m.SetlistSort}";
+        if (m.GuitarPrompts != _sortGuitar)
+        {
+            // The key cap beside SORT follows what's in hand: Tab on the keyboard, START on a guitar.
+            _sortGuitar = m.GuitarPrompts;
+            var old = _sortRow.GetChild(0);
+            _sortRow.RemoveChild(old);
+            old.QueueFree();
+            var cap = Glyphs.Make(_sortGuitar ? "start" : "Tab", 22);
+            _sortRow.AddChild(cap);
+            _sortRow.MoveChild(cap, 0);
+        }
         _setClip.Visible = !empty;
         _setScroll.Visible = !empty;
         _setEmpty.Visible = empty;
