@@ -53,6 +53,12 @@ export class Song {
   private nextBurst = 24;
   /** The left rail's cap on screen: the HUD's multiplier sits beside it. */
   capLeft: ScreenPoint = { x: 0, y: 0, known: false };
+  /** The strike line's right end and the middle of the highway's far end on screen: the HUD's judgements go beside them. */
+  strikeRight: ScreenPoint = { x: 0, y: 0, known: false };
+  highwayFar: ScreenPoint = { x: 0, y: 0, known: false };
+  /** Bumped on every judged note (the demo hits them all, PERFECT); judgeHopo: that note was a HOPO. */
+  judgeSerial = 0;
+  judgeHopo = false;
 
   private listeners: HitListener[] = [];
 
@@ -71,6 +77,15 @@ export class Song {
     this.capLeft.x = x;
     this.capLeft.y = y;
     this.capLeft.known = known;
+  }
+
+  /** The scene says where the highway is on screen, each frame. */
+  placeHighway(strikeRight: [number, number], far: [number, number], known: boolean) {
+    this.strikeRight.x = strikeRight[0];
+    this.strikeRight.y = strikeRight[1];
+    this.highwayFar.x = far[0];
+    this.highwayFar.y = far[1];
+    this.strikeRight.known = this.highwayFar.known = known;
   }
 
   onHit(fn: HitListener) {
@@ -96,7 +111,7 @@ export class Song {
       const base = loop * LOOP;
       for (const n of chart) {
         const t = base + n.t;
-        if (t > prev && t <= now) this.hit(n.lane, t + n.len, n.open);
+        if (t > prev && t <= now) this.hit(n.lane, t + n.len, n.open, n.hopo);
       }
     }
 
@@ -126,8 +141,10 @@ export class Song {
   }
 
   /** An open note flashes every fret, a little softer, like the game. */
-  private hit(lane: number, holdUntil: number, open = false) {
+  private hit(lane: number, holdUntil: number, open = false, hopo = false) {
     this.holdUntil[lane] = holdUntil;
+    this.judgeSerial++;
+    this.judgeHopo = hopo;
     this.energy = Math.min(1, this.energy + 0.18);
     this.streak += 1;
     this.score += 50 * Math.min(4, 1 + Math.floor(this.streak / 10));

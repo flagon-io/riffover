@@ -198,14 +198,14 @@ export const pointsVertex = /* glsl */ `
   attribute float aSize;
   attribute vec3 aColor;
   attribute float aAlpha;
-  uniform float uPixelRatio;
+  uniform float uPointScale; // pixels per unit of size at depth 1 (see pointScale in Scene.tsx)
   varying vec3 vColor;
   varying float vAlpha;
   void main() {
     vColor = aColor;
     vAlpha = aAlpha;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * uPixelRatio * (220.0 / -mv.z);
+    gl_PointSize = aSize * uPointScale / -mv.z;
     gl_Position = projectionMatrix * mv;
   }
 `;

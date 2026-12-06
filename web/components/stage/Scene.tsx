@@ -643,6 +643,12 @@ function Rails({ song, caps: showCaps = true }: { song: Song; caps?: boolean }) 
     }
     _capPos.set(-RAIL_X, CAP_Y, CAP_Z).project(cam);
     song.placeCap((_capPos.x + 1) / 2, (1 - _capPos.y) / 2, _capPos.z < 1);
+    // And where the highway is (StageScene.HighwayOnScreen), for the HUD's judgements.
+    _capPos.set(BOARD_W / 2, DECK_Y, STRIKE_Z).project(cam);
+    const sr: [number, number] = [(_capPos.x + 1) / 2, (1 - _capPos.y) / 2];
+    const front = _capPos.z < 1;
+    _capPos.set(0, DECK_Y, FAR_Z + 4).project(cam);
+    song.placeHighway(sr, [(_capPos.x + 1) / 2, (1 - _capPos.y) / 2], front && _capPos.z < 1);
   });
 
   const z = SEG_NEAR + (CAP_RUN - RAIL_LEN) / 2;
@@ -937,11 +943,21 @@ function pointsMaterial() {
   return new THREE.ShaderMaterial({
     vertexShader: pointsVertex,
     fragmentShader: pointsFragment,
-    uniforms: { uPixelRatio: { value: 1 } },
+    uniforms: { uPointScale: { value: 220 } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
+}
+
+/**
+ * Pixels per unit of point size at a depth of 1. The game draws sparks and dust as world-space quads
+ * PointScale (0.22) units across per unit of size, so they keep their size against the scene at any
+ * canvas height and field of view; a fixed pixel size made them huge in the small cards.
+ */
+function pointScale({ camera, size, gl }: { camera: THREE.Camera; size: { height: number }; gl: THREE.WebGLRenderer }) {
+  const fov = (camera as THREE.PerspectiveCamera).fov ?? 48;
+  return (0.22 * size.height * gl.getPixelRatio()) / 2 / Math.tan(THREE.MathUtils.degToRad(fov) / 2);
 }
 
 /** A fixed pool of additive points: each hit recycles the oldest sparks. */
@@ -996,8 +1012,8 @@ class SparkPool {
     attrs.aSize.needsUpdate = true;
   }
 
-  update(dt: number, pixelRatio: number) {
-    (this.points.material as THREE.ShaderMaterial).uniforms.uPixelRatio.value = pixelRatio;
+  update(dt: number, pointScale: number) {
+    (this.points.material as THREE.ShaderMaterial).uniforms.uPointScale.value = pointScale;
     const step = Math.min(dt, 1 / 20);
     for (let i = 0; i < SparkPool.SIZE; i++) {
       if (this.life[i] <= 0) {
@@ -1020,7 +1036,7 @@ class SparkPool {
 function Sparks({ song }: { song: Song }) {
   const [pool] = useState(() => new SparkPool());
   useEffect(() => song.onHit((lane) => pool.burst(lane)), [pool, song]);
-  useFrame((state, dt) => pool.update(dt, state.gl.getPixelRatio()));
+  useFrame((state, dt) => pool.update(dt, pointScale(state)));
   return <primitive object={pool.points} />;
 }
 
@@ -1288,7 +1304,7 @@ function Dust({ count }: { count: number }) {
     const p = ref.current;
     if (!p) return;
     const u = uniformsOf(p);
-    if (u) u.uPixelRatio.value = state.gl.getPixelRatio();
+    if (u) u.uPointScale.value = pointScale(state);
     p.position.y = Math.sin(state.clock.elapsedTime * 0.1) * 0.4;
     p.rotation.y = Math.sin(state.clock.elapsedTime * 0.05) * 0.05;
   });
