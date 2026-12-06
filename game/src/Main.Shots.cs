@@ -44,6 +44,22 @@ public partial class Main
     private int _shotMeasure;    // --measure=N: time N frames and print [perf] (frame, GPU, draws, triangles)
     private readonly System.Collections.Generic.List<double> _shotTimes = new();
 
+    /// <summary>A sample signed-in account for shots (never a real one, and nothing is sent).</summary>
+    private void ShotSignIn()
+    {
+        var store = new Online.MemoryTokenStore();
+        store.Save(new Online.AccountTokens
+        {
+            AccessToken = "shot",
+            RefreshToken = "shot",
+            AccessExpiresAt = DateTime.UtcNow.AddHours(1),
+            Username = "sample-player",
+            DisplayName = "Sample Player",
+        });
+        SetAccount(new Online.AccountClient(new System.Net.Http.HttpClient(), _account.ApiBase, store));
+        _publisher = null;
+    }
+
     private void InitShot()
     {
         foreach (var arg in OS.GetCmdlineUserArgs())
@@ -258,6 +274,41 @@ public partial class Main
                     {
                         _versionDeleteArmed = shotVersion; // asking: KEEP IT / DELETE
                     }
+                }
+
+                break;
+            case "studio-publish" or "studio-publish-update" or "studio-publish-signed-out" or "studio-versions-published":
+                // PUBLISH for a song you charted (the first with a version people made): signed out, not published yet,
+                // or published at its oldest such version (so a newer one reads UPDATE PUBLISHED · V… → V…).
+                _phase = Phase.Studio;
+                var publishSong = _library.Where(CanVersion).FirstOrDefault(x => ChartVersions.List(x.Path).Any(v => Online.PublishRequest.WhyNot(v).Length == 0))
+                    ?? _library.FirstOrDefault(CanVersion);
+                if (publishSong == null)
+                {
+                    break;
+                }
+
+                if (_shot != "studio-publish-signed-out")
+                {
+                    ShotSignIn();
+                    PublishedCharts.Replace(_account.Username, new System.Collections.Generic.List<Online.PublishedChart>()); // nothing left from an earlier shot
+                }
+
+                if (_shot is "studio-publish-update" or "studio-versions-published"
+                    && ChartVersions.List(publishSong.Path).Where(v => Online.PublishRequest.WhyNot(v).Length == 0).MinBy(v => v.Number) is { } oldest)
+                {
+                    PublishedCharts.Put(_account.Username, new Online.PublishedChart
+                    {
+                        Id = "00000000-0000-4000-8000-000000000000", TrackKey = publishSong.TrackKey, Title = publishSong.Title, Artist = publishSong.Artist,
+                        Status = "approved", Version = oldest.Number, VersionSha256 = oldest.Sha256, How = oldest.How, Revision = 1, Url = "https://riffover.com/explore",
+                    });
+                }
+
+                OpenChartsList();
+                OpenVersions(publishSong.TrackKey);
+                if (_shot != "studio-versions-published")
+                {
+                    OpenPublish(publishSong.TrackKey);
                 }
 
                 break;

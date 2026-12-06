@@ -55,6 +55,7 @@
     <Compile Include="../../src/Online/ReplayUploader.cs" Link="Linked/Online/ReplayUploader.cs" />
     <Compile Include="../../src/Online/QrCode.cs" Link="Linked/Online/QrCode.cs" />
     <Compile Include="../../src/Online/Ratings.cs" Link="Linked/Online/Ratings.cs" />
+    <Compile Include="../../src/Online/ChartPublisher.cs" Link="Linked/Online/ChartPublisher.cs" />
     <Compile Include="../../src/Online/SonglistSync.cs" Link="Linked/Online/SonglistSync.cs" />
     <Compile Include="../../src/Game/Songlists.cs" Link="Linked/Songlists.cs" />
     <Compile Include="../../src/Game/Graphics.cs" Link="Linked/Graphics.cs" />

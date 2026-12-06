@@ -30,6 +30,12 @@ public sealed class InstallRecord
     public string LicenseName { get; set; } = "";
     public string Credit { get; set; } = "";
     public DateTime InstalledAt { get; set; }
+
+    /// <summary>The sha256 of the chart (or package) file installed, to tell when the source has a newer one. "" for installs from before it was kept.</summary>
+    public string ChartSha256 { get; set; } = "";
+
+    /// <summary>The chart's version as the source numbered it when installed, or null.</summary>
+    public int? Version { get; set; }
 }
 
 /// <summary>user://explore/installed.json: what came from which source, so Explore shows it as installed and can delete it.</summary>
@@ -96,6 +102,20 @@ public sealed class ExploreInstalls
 /// </summary>
 public static class ExploreInstaller
 {
+    /// <summary>The sha256 of what identifies a result's chart: its chart file, or its package. "" when it has neither.</summary>
+    public static string ChartShaOf(SourceResult r) => r.File("chart")?.Sha256 ?? r.File("package")?.Sha256 ?? "";
+
+    /// <summary>
+    /// The source has a newer chart than the one installed: the same listing, a different chart file. Installs from before
+    /// the chart's sha256 was kept can't tell, so they never say so.
+    /// </summary>
+    public static bool HasUpdate(InstallRecord rec, SourceResult latest) =>
+        rec.ChartSha256.Length > 0 && latest.Id == rec.ResultId && ChartShaOf(latest) is { Length: > 0 } sha && sha != rec.ChartSha256;
+
+    /// <summary>"V3 → V5" when the source numbers versions, else "".</summary>
+    public static string VersionStep(InstallRecord rec, SourceResult latest) =>
+        latest.Song.Version is { } to ? rec.Version is { } from && from != to ? $"V{from} → V{to}" : $"V{to}" : "";
+
     /// <summary>A folder- and catalog-safe id for a result: "s&lt;source key&gt;-&lt;12 hex of the id&gt;".</summary>
     public static string InstallIdOf(Offer o) =>
         $"s{o.SourceKey}-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(o.Result.Id)))[..12].ToLowerInvariant()}";

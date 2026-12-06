@@ -98,6 +98,7 @@ public partial class Main
         _exploreMatch = null;
         _catalog.Refresh();
         _hub.RefreshBrowse();
+        CheckExploreUpdatesSoon();
     }
 
     private bool MatchesQuery(string title, string artist)
@@ -453,6 +454,9 @@ public partial class Main
                     Toast($"Downloading “{Short(o.Result.Title)}”", "Press Delete (or Select) to cancel.");
                 }
 
+                break;
+            case ExploreActionPrimary when installed && UpdateForOffer(o) is { } newer && _installs.Get(ExploreInstaller.InstallIdOf(o)) is { } current:
+                UpdateInstall(current, newer);
                 break;
             case ExploreActionPrimary when installed:
                 if (LibraryEntryForOffer(o) is not { } entry)
@@ -825,7 +829,7 @@ public partial class Main
         }
 
         tags.Add(KindLabel(r.Kind));
-        var state = OfferBusy(o) ?? (OfferInstalled(o) ? "IN SETLIST" : r.FreeToKeep ? "CC · FREE TO KEEP" : "");
+        var state = OfferBusy(o) ?? (OfferInstalled(o) ? UpdateForOffer(o) != null ? "UPDATE AVAILABLE" : "IN SETLIST" : r.FreeToKeep ? "CC · FREE TO KEEP" : "");
         var stat = r.Kind == ResultKind.ChartOnly ? FormatTime(r.DurationSec) : SongInstall.FormatSize(r.TotalSize);
         return new ExploreRow(r.Title, r.Artist, by, tags.ToArray(), state, stat);
     }
@@ -854,6 +858,8 @@ public partial class Main
         var installed = OfferInstalled(o);
         var busy = OfferBusy(o);
         var status = _hub.StatusOf(o.SourceUrl);
+        var record = installed ? _installs.Get(ExploreInstaller.InstallIdOf(o)) : null;
+        var newer = installed ? UpdateForOffer(o) : null;
         var facts = new List<(string, string)>
         {
             ("SOURCE", item.Offers.Count > 1 ? $"{o.SourceName} ({item.Offers.ToList().IndexOf(o) + 1} of {item.Offers.Count})" : o.SourceName),
@@ -862,7 +868,9 @@ public partial class Main
             ("RATING", RatingLabel(r) is { Length: > 0 } rating ? $"{rating} {(r.Song.Rating!.Up + r.Song.Rating.Down == 1 ? "rating" : "ratings")}" : o.Official ? "No ratings yet" : "Not rated on this source"),
             ("LENGTH", r.DurationSec > 0 ? FormatTime(r.DurationSec) : "unknown"),
             ("DOWNLOAD", SongInstall.FormatSize(r.TotalSize)),
-            ("STATUS", busy is { } b ? b[0] + b[1..].ToLowerInvariant() : installed ? "In your setlist" : "Not downloaded"),
+            ("STATUS", busy is { } b ? b[0] + b[1..].ToLowerInvariant()
+                : newer != null && record != null ? $"In your setlist · update available{(ExploreInstaller.VersionStep(record, newer.Result) is { Length: > 0 } step ? $" ({step})" : "")}"
+                : installed ? "In your setlist" : "Not downloaded"),
         };
 
         var lines = new List<string>();
@@ -884,6 +892,7 @@ public partial class Main
         var armed = _exploreDeleteArmed == o.Key;
         var primary = busy != null
             ? (CatalogIdFor(o) != null ? "CANCEL" : "INSTALLING…", CatalogIdFor(o) != null)
+            : newer != null && record != null ? (UpdateLabel(record, newer), true)
             : installed ? ("PLAY", true)
             : (r.Kind == ResultKind.ChartOnly ? $"GET CHART · {SongInstall.FormatSize(r.TotalSize)}" : $"GET · {SongInstall.FormatSize(r.TotalSize)}", true);
         return new ExploreDetail(r.Title, r.Artist, r.Song.License.Credit.Length > 0 ? r.Song.License.Credit : $"From {o.SourceName}", facts.ToArray(), lines.ToArray(), keep)
@@ -900,7 +909,9 @@ public partial class Main
                 (item.Offers.Count > 1 ? "SWITCH SOURCE" : "ONE SOURCE", item.Offers.Count > 1),
                 (armed ? "PRESS AGAIN TO DELETE" : "DELETE", installed),
             },
-            Footer = $"From {o.SourceName}. Nothing downloads until you choose GET; every file is checked (size and checksum) before it's installed.",
+            Footer = newer != null
+                ? $"{o.SourceName} has a newer version of this chart from its publisher. UPDATE gets it in place of yours (every file checked); your scores stay."
+                : $"From {o.SourceName}. Nothing downloads until you choose GET; every file is checked (size and checksum) before it's installed.",
         };
     }
 

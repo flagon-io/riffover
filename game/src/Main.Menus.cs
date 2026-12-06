@@ -192,6 +192,7 @@ public partial class Main
         _chartsList = false;
         _versionsKey = null;
         _versionOpen = null;
+        _publishOpen = false;
         _menuSel.Remove(Phase.Studio);
     }
 
@@ -261,7 +262,7 @@ public partial class Main
     /// <summary>The chart just made in STUDIO (its song key and title): its "what next" page is open.</summary>
     private (string Key, string Title)? _studioMade;
 
-    /// <summary>What next for a chart just made: play it, chart it again, or (soon) record over it, edit it, manage its versions.</summary>
+    /// <summary>What next for a chart just made: play it, chart it again, record over it, edit it, manage its versions, publish it.</summary>
     private List<MenuEntry> MadeMenu(string key, string title, MediaSnapshot snap)
     {
         var list = new List<MenuEntry>();
@@ -286,18 +287,10 @@ public partial class Main
 
         list.Add(RecordEntry(snap, SongByKey(key), "over", "RECORD OVER IT"));
         list.Add(EditEntry(SongByKey(key), snap));
-        (string Id, string Label, string Hint)[] soon =
-        {
-            ("publish", "PUBLISH", "Signed in, put this version on EXPLORE with your name on it (the chart only, never the audio). It stays private until you do, and you can publish a newer version whenever you like."),
-        };
         var versions = SongByKey(key) is { } made && CanVersion(made) ? VersionsOf(made.Path).List.Count : 0;
         list.Add(new MenuEntry("versions", new MenuItem("VERSIONS", Badge: versions > 1 ? $"{versions} VERSIONS" : "",
             Hint: "Every version of this song's chart: pick the one PLAY uses, delete the ones you don't need, and see the space they take."), () => OpenVersions(key)));
-        foreach (var (id, label, hint) in soon)
-        {
-            list.Add(new MenuEntry(id, new MenuItem(label, Hint: hint, Badge: MenuItem.ComingSoon), () => Toast($"{label} is coming soon", "Being built for STUDIO.")));
-        }
-
+        list.Add(PublishEntry(key));
         list.Add(new MenuEntry("done", new MenuItem("DONE"), () => Back()));
         return list;
     }

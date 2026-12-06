@@ -360,6 +360,7 @@ public static class SourceProtocol
             Recording = HttpsOrEmpty(s.Recording) is { Length: > 0 } rec ? rec : null,
             Cover = HttpsOrEmpty(s.Cover) is { Length: > 0 } cov ? cov : null,
             Parts = parts,
+            Version = s.Version is > 0 and < 1_000_000_000 ? s.Version : null,
             Rating = s.Rating is { Up: >= 0, Down: >= 0 } r && r.Up + (long)r.Down > 0
                 ? new SourceRating { Up = Math.Min(r.Up, 10_000_000), Down = Math.Min(r.Down, 10_000_000) }
                 : null,

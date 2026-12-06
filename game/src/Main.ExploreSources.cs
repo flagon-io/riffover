@@ -100,6 +100,8 @@ public partial class Main
 
         TickExploreSearch();
         TickMatch(snap);
+        TickExploreUpdates();
+        TickPublish();
         TickAddSource();
     }
 
@@ -165,10 +167,11 @@ public partial class Main
     /// Get one result. <paramref name="playAs"/>: the music app's song it's for (GET CHART), so a chart lands
     /// under that recording's title, artist and length and PLAY finds it.
     /// </summary>
-    private void InstallOffer(Offer o, MediaSnapshot? playAs = null)
+    /// <param name="replacing">An update: the install it replaces, kept under the same title, artist and length (so scores stay).</param>
+    private void InstallOffer(Offer o, MediaSnapshot? playAs = null, InstallRecord? replacing = null)
     {
         var r = o.Result;
-        if (OfferInstalled(o) || OfferBusy(o) != null)
+        if ((OfferInstalled(o) && replacing == null) || OfferBusy(o) != null)
         {
             return;
         }
@@ -197,12 +200,13 @@ public partial class Main
         }
 
         var id = ExploreInstaller.InstallIdOf(o);
-        var title = playAs?.Title ?? r.Title;
-        var artist = playAs?.Artist ?? r.Artist;
-        var duration = playAs?.DurationSec ?? r.DurationSec;
+        var title = replacing?.Title ?? playAs?.Title ?? r.Title;
+        var artist = replacing?.Artist ?? playAs?.Artist ?? r.Artist;
+        var duration = replacing?.DurationSec ?? playAs?.DurationSec ?? r.DurationSec;
         _installing[id] = 0;
         _crowd.MenuConfirm();
-        Toast($"Getting “{Short(r.Title)}”", $"{SongInstall.FormatSize(r.TotalSize)} from {o.SourceName}. Every file is checked before it's installed.");
+        Toast(replacing != null ? $"Updating “{Short(r.Title)}”" : $"Getting “{Short(r.Title)}”",
+            $"{SongInstall.FormatSize(r.TotalSize)} from {o.SourceName}. Every file is checked before it's installed{(replacing != null ? "; your scores stay" : "")}.");
         GD.Print($"[explore] installing {o.Key} ({r.Kind}) as {id}");
         _ = Task.Run(async () =>
         {
@@ -221,6 +225,8 @@ public partial class Main
                     LicenseName = r.Song.License.Name ?? r.Song.License.Id,
                     Credit = r.Song.License.Credit,
                     InstalledAt = DateTime.UtcNow,
+                    ChartSha256 = ExploreInstaller.ChartShaOf(r),
+                    Version = r.Song.Version,
                 };
                 var folder = System.IO.Path.Combine(PackagesDir, id);
                 if (r.Kind == ResultKind.Package)
@@ -228,7 +234,7 @@ public partial class Main
                     await ExploreInstaller.InstallPackageAsync(_installClient, o, folder, read => _exploreDone.Enqueue(() => _installing[id] = (float)(read / (double)Math.Max(1, r.TotalSize))), CancellationToken.None);
                     record.Kind = "folder";
                     record.Path = folder;
-                    _exploreDone.Enqueue(() => FinishFolderInstall(record, withAudio: true));
+                    _exploreDone.Enqueue(() => FinishFolderInstall(record, withAudio: true, updated: replacing != null));
                     return;
                 }
 
@@ -250,7 +256,7 @@ public partial class Main
                 Directory.Move(temp, folder);
                 record.Kind = "folder";
                 record.Path = folder;
-                _exploreDone.Enqueue(() => FinishFolderInstall(record, withAudio: r.Kind == ResultKind.FullSong));
+                _exploreDone.Enqueue(() => FinishFolderInstall(record, withAudio: r.Kind == ResultKind.FullSong, updated: replacing != null));
             }
             catch (Exception ex)
             {
@@ -265,12 +271,20 @@ public partial class Main
         });
     }
 
-    private void FinishFolderInstall(InstallRecord record, bool withAudio)
+    private void FinishFolderInstall(InstallRecord record, bool withAudio, bool updated = false)
     {
         _installing.Remove(record.InstallId);
         _installs.Add(record);
         _matchCache.Clear();
+        _latestForInstall.Remove(record.InstallId);
+        _diskSize.Clear();
         StartImportScan(manual: false);
+        if (updated)
+        {
+            Toast($"Updated “{Short(record.Title)}”{(record.Version is { } v ? $" to version {v}" : "")}", "The newer chart is in your setlist once it's read. Your scores stay.");
+            return;
+        }
+
         Toast($"Got “{Short(record.Title)}”", withAudio ? "It's in your setlist once it's read." : "It's in your setlist once it's read. Play the song in your music app and choose PLAY.");
     }
 

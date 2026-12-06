@@ -73,6 +73,9 @@ public sealed record SourceSong
     /// <summary>Players' votes on this listing, when the source counts them (Riffover's own does).</summary>
     [JsonPropertyName("rating")] public SourceRating? Rating { get; init; }
 
+    /// <summary>The chart's version, when the source numbers them (charts published from STUDIO do): it goes up with each update.</summary>
+    [JsonPropertyName("version")] public int? Version { get; init; }
+
     private static readonly Regex SafeId = new("^[A-Za-z0-9_-]{1,64}$", RegexOptions.CultureInvariant);
 
     /// <summary>Where the entry for a community upload lives.</summary>

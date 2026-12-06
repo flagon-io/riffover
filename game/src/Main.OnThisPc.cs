@@ -96,10 +96,11 @@ public partial class Main
 
     private ExploreRow OnThisPcRow(SongEntry s)
     {
-        var (kind, from, _, _) = LocalOf(s);
+        var (kind, from, _, rec) = LocalOf(s);
         var versions = CanVersion(s) ? VersionsOf(s.Path).List.Count : 0;
         var by = versions > 1 ? $"{from}  ·  {versions} versions" : from;
-        return new ExploreRow(s.Title, s.Artist, by, PartTags(s), KindLabel(kind), ChartVersions.FormatBytes(LocalSize(s)));
+        var state = UpdateForInstall(rec) != null ? "UPDATE AVAILABLE" : KindLabel(kind);
+        return new ExploreRow(s.Title, s.Artist, by, PartTags(s), state, ChartVersions.FormatBytes(LocalSize(s)));
     }
 
     private ExploreDetail OnThisPcDetail(SongEntry s, IReadOnlyList<SongEntry> all)
@@ -117,6 +118,12 @@ public partial class Main
             ("ADDED", s.LearnedAt.ToLocalTime().ToString("MMM d, yyyy")),
             ("BEST", _scores.Top(s.TrackKey) is { } top ? $"{top.Best.Score:N0} · {top.Best.AccuracyPct}% {Chart.DisplayName(top.Difficulty)}" : "Not played yet"),
         };
+        var newer = UpdateForInstall(rec);
+        if (newer != null && rec != null)
+        {
+            facts.Insert(2, ("UPDATE", $"A newer chart from {from}{(ExploreInstaller.VersionStep(rec, newer.Result) is { Length: > 0 } step ? $" ({step})" : "")}"));
+        }
+
         var armed = _exploreDeleteArmed == s.TrackKey;
         var total = all.Sum(LocalSize);
         var what = kind switch
@@ -132,7 +139,7 @@ public partial class Main
             Actions = new[]
             {
                 ("PLAY", true),
-                (versions.Count > 1 ? $"VERSIONS · {versions.Count}" : "1 VERSION", versions.Count > 1),
+                newer != null && rec != null ? (UpdateLabel(rec, newer), OfferBusy(newer) == null) : (versions.Count > 1 ? $"VERSIONS · {versions.Count}" : "1 VERSION", versions.Count > 1),
                 (armed ? "PRESS AGAIN TO DELETE" : $"DELETE · {ChartVersions.FormatBytes(size)}", true),
             },
             Footer = $"Riffover keeps {ChartVersions.FormatBytes(total)} on this PC in {all.Count} {(all.Count == 1 ? "song" : "songs")}. Songs in your own songs folders aren't listed and are never deleted from here.",
@@ -153,6 +160,9 @@ public partial class Main
             case ExploreActionPrimary:
                 _crowd.MenuConfirm();
                 EnterPartSelect(s, Phase.Explore);
+                break;
+            case ExploreActionChart when LocalOf(s).Record is { } rec && UpdateForInstall(rec) is { } newer:
+                UpdateInstall(rec, newer);
                 break;
             case ExploreActionChart when CanVersion(s) && VersionsOf(s.Path).List.Count > 1:
                 _crowd.MenuConfirm();

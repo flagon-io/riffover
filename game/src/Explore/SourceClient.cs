@@ -125,6 +125,14 @@ public sealed class SourceClient : IDisposable
                 ("duration_sec", durationSec > 0 ? durationSec.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : null), ("album", album)),
             SourceProtocol.MaxPageBytes, json => SourceProtocol.ParsePage(json, src.Local), token);
 
+    /// <summary>
+    /// Just these songs (at most <see cref="SourceProtocol.MaxResults"/> ids), to check installed ones for updates. A source
+    /// that ignores <c>ids</c> answers a plain search: the caller only looks at the ids it asked for.
+    /// </summary>
+    public Task<SourcePage> LookupAsync(SourceConfig src, IReadOnlyCollection<string> ids, CancellationToken token) =>
+        GetAsync(src, SourceUrl.Endpoint(src.Url, "songs", ("ids", string.Join(",", ids.Take(SourceProtocol.MaxResults))), ("limit", SourceProtocol.MaxResults.ToString())),
+            SourceProtocol.MaxPageBytes, json => SourceProtocol.ParsePage(json, src.Local), token);
+
     public Task<IReadOnlyList<string>> SuggestAsync(SourceConfig src, string query, CancellationToken token) =>
         GetAsync(src, SourceUrl.Endpoint(src.Url, "suggest", ("q", query)), SourceProtocol.MaxSuggestBytes, SourceProtocol.ParseSuggestions, token);
 

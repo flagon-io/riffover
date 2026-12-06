@@ -143,6 +143,11 @@ public partial class Main
     /// <summary>Back on YOUR CHARTS' pages: a version → its song's versions → the list (or where versions were opened from).</summary>
     private bool VersionsBack()
     {
+        if (ClosePublish())
+        {
+            return true;
+        }
+
         if (_versionOpen is { } confirming && _versionDeleteArmed == confirming)
         {
             _versionDeleteArmed = null;
@@ -184,8 +189,10 @@ public partial class Main
             var (versions, _) = VersionsOf(song.Path);
             var count = Math.Max(1, versions.Count); // the chart it has now counts, kept or not yet
             var key = song.TrackKey;
-            list.Add(new MenuEntry($"song:{key}", new MenuItem(song.Title.ToUpperInvariant(), Badge: count == 1 ? "1 VERSION" : $"{count} VERSIONS",
-                Hint: $"{song.Artist}. {(versions.Count > 0 ? $"{ChartVersions.FormatBytes(versions.Sum(v => v.Bytes))} on disk. " : "")}Pick the version you play, or delete the ones you don't need."),
+            var countText = count == 1 ? "1 VERSION" : $"{count} VERSIONS";
+            var published = PublishBadge(song); // "PUBLISHED V3", or "V5 NEWER THAN PUBLISHED" when an update is waiting
+            list.Add(new MenuEntry($"song:{key}", new MenuItem(song.Title.ToUpperInvariant(), Badge: published.Length > 0 ? published : countText,
+                Hint: $"{song.Artist}. {countText[0]}{countText[1..].ToLowerInvariant()}{(versions.Count > 0 ? $", {ChartVersions.FormatBytes(versions.Sum(v => v.Bytes))} on disk" : "")}. Pick the version you play, delete the ones you don't need, or publish one."),
                 () => OpenVersions(key)));
         }
 
@@ -201,6 +208,11 @@ public partial class Main
     /// <summary>A song's versions, newest first (the one PLAY uses is marked IN USE), and AUTO CHART AGAIN for a new one.</summary>
     private List<MenuEntry> VersionsMenu(string key, MediaSnapshot snap)
     {
+        if (_publishOpen)
+        {
+            return PublishMenu(key);
+        }
+
         var list = new List<MenuEntry>();
         if (SongByKey(key) is not { } song || !CanVersion(song))
         {
@@ -209,16 +221,19 @@ public partial class Main
         }
 
         var (versions, inUse) = VersionsOf(song.Path);
+        var (_, publishedNumber, _) = PublishInfo(song);
         foreach (var v in versions)
         {
             var number = v.Number;
-            list.Add(new MenuEntry($"v:{number}", new MenuItem($"VERSION {number}", Badge: number == inUse ? "IN USE" : "", Hint: DescribeVersion(key, v)),
+            var badge = number == inUse ? number == publishedNumber ? "IN USE · PUBLISHED" : "IN USE" : number == publishedNumber ? "PUBLISHED" : "";
+            list.Add(new MenuEntry($"v:{number}", new MenuItem($"VERSION {number}", Badge: badge, Hint: DescribeVersion(key, v)),
                 () => OpenVersion(number)));
         }
 
         list.Add(AutoChartAgainEntry(song, snap));
         list.Add(RecordEntry(snap, song, "record", "RECORD OVER IT"));
         list.Add(EditEntry(song, snap, "edit", "EDIT"));
+        list.Add(PublishEntry(key));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
     }
@@ -244,6 +259,11 @@ public partial class Main
     /// <summary>One version: use it, delete it.</summary>
     private List<MenuEntry> VersionMenu(string key, int number)
     {
+        if (_publishOpen)
+        {
+            return PublishMenu(key);
+        }
+
         var list = new List<MenuEntry>();
         var song = SongByKey(key);
         var (versions, inUse) = song != null ? VersionsOf(song.Path) : (Array.Empty<ChartVersion>(), null);
@@ -284,6 +304,7 @@ public partial class Main
             : using_
                 ? $"PLAY switches to version {next}, then this one and its scores are deleted (frees {size}). Riffover asks first."
                 : $"Deletes version {number} and its scores (frees {size}). Your best on the song stays. Riffover asks first.";
+        list.Add(PublishVersionEntry(song, version));
         list.Add(new MenuEntry("delete", new MenuItem(next == null ? "DELETE THE SONG" : "DELETE", next == null ? ChartVersions.FormatBytes(LocalSize(song)) : size, hint), () => DeleteVersion(song, number)));
         list.Add(new MenuEntry("back", new MenuItem("BACK"), () => Back()));
         return list;
@@ -372,6 +393,11 @@ public partial class Main
     /// <summary>The side card on YOUR CHARTS' pages, or null when none of them is open.</summary>
     private StudioCard? VersionsCard()
     {
+        if (PublishCard() is { } publishing)
+        {
+            return publishing;
+        }
+
         if (_versionsKey is not { } key || SongByKey(key) is not { } song)
         {
             return _chartsList
