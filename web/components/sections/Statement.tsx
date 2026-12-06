@@ -2,23 +2,23 @@ import { Button } from "@/components/ui";
 import { worksWith } from "@/lib/content";
 
 export function Statement() {
-  const facts = ["Open source", "Free", "On Windows now, more to come", "Pre-alpha"];
+  const facts = ["Free", "Open source", "Up to 4 players", "Plays offline", "Windows, macOS & Linux"];
   return (
     <section id="statement" className="bg-ink px-5 pt-20 pb-24 text-center sm:pt-24">
       <div className="reveal mx-auto max-w-3xl">
         <h2 className="text-3xl font-bold uppercase leading-[1.08] tracking-tight sm:text-5xl">
           Pick any song.
           <br />
-          Learn it in one listen.
+          Chart it in one listen.
           <br />
           <span className="gold inline-block text-balance">Play it like a headliner.</span>
         </h2>
         <p className="mx-auto mt-8 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">
-          Riffover is a rhythm game that rides on top of{" "}
-          <strong className="text-white">the music app you already use</strong>. No song packs, no licensing waits:{" "}
-          <strong className="text-white">if your music app plays it, you can play it</strong>, on{" "}
-          <strong className="text-white">guitar or drums</strong>, on your keyboard or a guitar controller, across{" "}
-          <strong className="text-white">four difficulties</strong>.
+          Riffover is a rhythm game that plays along with <strong className="text-white">the music app you already use</strong>.
+          If your app plays it, Riffover charts it in one listen for <strong className="text-white">guitar and drums</strong>, at
+          four difficulties. Grab free songs and community charts in Explore, call in{" "}
+          <strong className="text-white">up to three friends</strong> on the same computer, and play on a keyboard, a guitar
+          controller or a drum kit.
         </p>
         {/* Each fact stays whole and keeps its dot, so a narrow screen breaks between facts, never mid-fact or before a dot. */}
         <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em] text-balance text-white">

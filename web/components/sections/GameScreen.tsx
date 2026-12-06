@@ -180,3 +180,44 @@ export function ExploreScreen() {
     </Screen>
   );
 }
+
+/** Part select with a full band: each player picks in their own column, and a seat no one has joined just dims. */
+const seats = [
+  { player: "P1", part: "Guitar", difficulty: "Expert", color: lanes.green },
+  { player: "P2", part: "Bass", difficulty: "Hard", color: lanes.red },
+  { player: "P3", part: "Drums", difficulty: "Medium", color: lanes.yellow },
+  { player: "P4", part: null, difficulty: null, color: lanes.blue },
+];
+
+export function PartsScreen() {
+  return (
+    <Screen eyebrow="Part select · 3 players" title="Your song" footer="Green or Start Join · Red Leave · Enter Ready">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {seats.map((s) => (
+          <div
+            key={s.player}
+            className={`flex min-w-0 flex-col cut-sm border-t-4 bg-white/6 px-3 pt-2.5 pb-3 ${s.part ? "" : "opacity-45"}`}
+            style={{ borderColor: s.color }}
+          >
+            <span className="font-mono text-[10px] uppercase tracking-widest" style={{ color: s.color }}>
+              {s.player}
+            </span>
+            {s.part ? (
+              <>
+                <span className="mt-1 truncate font-display text-2xl uppercase leading-none text-white">{s.part}</span>
+                <span className="mt-1.5 truncate font-mono text-[10px] uppercase tracking-wider text-white/55">{s.difficulty}</span>
+                <span className="mt-3 w-fit bg-amber px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-ink">Ready</span>
+              </>
+            ) : (
+              <>
+                <span className="mt-1 font-display text-2xl uppercase leading-none text-white/70">Open</span>
+                <span className="mt-1.5 font-mono text-[10px] uppercase tracking-wider text-white/55">Press Green</span>
+                <span className="mt-3 w-fit bg-white/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-white/70">To join</span>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </Screen>
+  );
+}

@@ -14,7 +14,7 @@ export default function Hero() {
 
       <div className="relative z-10 flex h-full flex-col items-center px-3 pt-[14vh] text-center sm:pt-[12vh]">
         <h1 id="hero-title" className="flex flex-col items-center">
-          <span className="sr-only">Riffover: play along to any song on your PC</span>
+          <span className="sr-only">Riffover: play any song, and bring the band</span>
           <span aria-hidden="true" className="logo-in block w-[min(94vw,900px)]">
             <Wordmark svgClassName="drop-shadow-[0_24px_40px_rgb(0_0_0/0.7)]" />
           </span>
@@ -23,7 +23,7 @@ export default function Hero() {
             aria-hidden="true"
             className="mt-6 [text-shadow:0_2px_8px_rgb(0_0_0/0.8)] block text-balance text-sm font-bold uppercase tracking-[0.2em] sm:tracking-[0.32em] text-white sm:text-base"
           >
-            Play along to any song on your PC
+            Play any song. Bring the band.
           </span>
         </h1>
 
@@ -35,9 +35,6 @@ export default function Hero() {
             See how it works
           </Button>
         </div>
-        <p className="-mt-[10vh] mb-[13vh] pt-3 text-xs font-bold uppercase tracking-[0.18em] text-white/70 [text-shadow:0_2px_8px_rgb(0_0_0/0.8)]">
-          <span className="text-[#ff8ac0]">Pre-alpha</span> · unstable dev builds, before early access
-        </p>
       </div>
 
       <a

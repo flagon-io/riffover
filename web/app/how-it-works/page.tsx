@@ -12,12 +12,12 @@ export const metadata = pageMetadata({
   path: "/how-it-works",
   title: "How it works",
   description:
-    "Play a song in your music app, AUTO CHART it in STUDIO and play it on stage. RECORD your own take, fix any chart in the editor, keep every version, find more songs and rated charts in Explore, and prove your scores.",
+    "Play a song in your music app, AUTO CHART it in STUDIO and play it on stage, with up to four players on one PC. RECORD your own take, fix any chart in the editor, publish it to Explore, find rated charts and free songs, and prove your scores.",
 });
 
 /*
  * In the order a player meets things: the first song (three steps), the three modes, then STUDIO's versions,
- * RECORD and the editor, EXPLORE, scores and ratings, and what stays theirs. What it works with and where to go next close it.
+ * RECORD and the editor, local multiplayer, EXPLORE, scores and ratings, and what stays theirs. What it works with and where to go next close it.
  */
 export default function HowItWorks() {
   return (
@@ -28,7 +28,7 @@ export default function HowItWorks() {
       <WorksWith />
       <Related
         links={[
-          { href: "/features", title: "Features", line: "Guitar or drums, four difficulties, Surge and real guitar controllers." },
+          { href: "/features", title: "Features", line: "Guitar, bass and drums, local multiplayer, Surge, and real guitars and drum kits." },
           { href: "/faq", title: "FAQ", line: "Which music apps work, what happens to your audio, and latency." },
           { href: "/docs/creating-content", title: "Make a chart", line: "Make songs and charts of your own and share them on Explore." },
         ]}

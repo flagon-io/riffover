@@ -1,3 +1,4 @@
+import Band from "@/components/sections/Band";
 import Closer from "@/components/sections/Closer";
 import Hero from "@/components/sections/Hero";
 import Modes from "@/components/sections/Modes";
@@ -19,6 +20,7 @@ export default function Home() {
       <Statement />
       <WorksWith />
       <Setlist />
+      <Band />
       <Modes />
       <Steps />
       <Show />

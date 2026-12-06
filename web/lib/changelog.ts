@@ -137,6 +137,12 @@ export const releases: Release[] = [
         ],
       },
       {
+        area: "Website",
+        items: [
+          "riffover.com tells the whole story: a Bring the band section for local multiplayer, drum kits, CALIBRATE and the timing windows, electric Surge and AUTO SURGE, RECORD, the editor and PUBLISH, Open in Riffover, and profiles with badges.",
+        ],
+      },
+      {
         area: "Coming",
         items: [
           "Vocals.",

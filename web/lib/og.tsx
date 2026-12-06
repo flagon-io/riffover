@@ -62,7 +62,7 @@ export async function ogImage({ title, line }: { title?: string; line?: string }
             <Gems d={48} gap={26} />
           </div>
           <div style={{ display: "flex", marginTop: 38, fontSize: 40, letterSpacing: 8, textTransform: "uppercase" }}>
-            Play along to any song on your PC
+            Play any song. Bring the band.
           </div>
         </div>
       ),

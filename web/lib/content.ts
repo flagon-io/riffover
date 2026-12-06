@@ -5,7 +5,7 @@ import { lanes } from "./site";
  * mock of the game's screen (`visual`, drawn in components/sections/Features.tsx) and a short list of the rest.
  * Show.tsx on the home page and the How it works chapters say the same things; keep them in step.
  */
-export type FeatureVisual = "stage" | "surge" | "learn" | "record" | "catalog" | "getchart" | "files" | "results";
+export type FeatureVisual = "stage" | "surge" | "band" | "learn" | "record" | "catalog" | "getchart" | "files" | "results";
 
 export type FeatureChapter = {
   id: "play" | "make" | "find" | "yours";
@@ -21,16 +21,16 @@ export type FeatureChapter = {
 };
 
 export const featuresIntro =
-  "Play any song on guitar or drums. Find more to play. Make the chart your own. Keep all of it on your PC.";
+  "Play any song on guitar or drums. Bring the band. Find more to play, make the chart yours, and keep all of it.";
 
 export const featureChapters: FeatureChapter[] = [
   {
     id: "play",
     label: "Play",
     color: lanes.green,
-    title: "Any song. Your part. Your stage.",
-    pitch: "Guitar or drums on whatever your music app plays.",
-    intro: "If your music app plays it, it's playable. Pick a part and a difficulty, and the band and the crowd come in with you.",
+    title: "Any song. Your part. Your band.",
+    pitch: "Guitar, bass or drums, up to four players on one PC.",
+    intro: "If your music app plays it, it's playable. Pick a part and a difficulty, call in up to three friends, and the band and the crowd come in with you.",
     heroes: [
       {
         visual: "stage",
@@ -42,7 +42,13 @@ export const featureChapters: FeatureChapter[] = [
         visual: "surge",
         eyebrow: "Surge",
         title: "Nail the glow. Unleash Surge.",
-        body: "Some phrases glow electric blue. Nail every note in them to charge your Surge meter, then tilt your guitar up (or hit Select, or Shift) to unleash it: double multiplier and a highway that crackles. Work the whammy on a glowing sustain for extra charge.",
+        body: "Some phrases glow electric blue. Nail every note in them to charge your Surge meter, then tilt your guitar up (or hit Select, or Shift) to unleash it: double multiplier, lightning up both edges of the highway and arcs jumping between the lanes. Work the whammy on a glowing sustain for extra charge, or let AUTO SURGE fire it at the busiest stretch.",
+      },
+      {
+        visual: "band",
+        eyebrow: "Local multiplayer · up to 4",
+        title: "Bring the band",
+        body: "Up to four players on one PC, each on their own highway with their own part, difficulty, score, Surge and crowd meter. Guitar, bass and drums together, on any mix of guitars, drum kits and the keyboard: grab a controller and press Green on part select to join. Drop out and the band plays on. Online play is where it's headed, and the lobby is already built for it.",
       },
     ],
     more: [
@@ -50,12 +56,20 @@ export const featureChapters: FeatureChapter[] = [
         title: "Real controllers",
         line: "Xbox 360 guitars and Xbox One and Series guitars like the PDP Riffmaster work with no setup, tilt and whammy included. Anything else takes a ten-second binding wizard.",
       },
+      {
+        title: "Drum kits",
+        line: "USB-MIDI electronic kits and Xbox 360 drum controllers play by the standard drum notes, and BIND DRUMS fixes any pad that lands wrong. Not tested on a real kit yet.",
+      },
       { title: "Or just a keyboard", line: "No controller? Guitar on A S D F G, drums on D F J K and Space." },
       {
-        title: "A stage that plays along",
-        line: "A band on the deck (guitar, vocals, bass and drums) plays the song with you while a low-poly crowd bounces to the beat. Both erupt at your streaks, your Surge and a strong finish.",
+        title: "Timing you can feel",
+        line: "CALIBRATE sets your audio and video offsets in under a minute, and timing windows tighten from ±100 ms on Easy to ±70 ms on Expert.",
       },
-      { title: "A crowd you can hear", line: "The crowd is real recordings, and the applause at the end follows how you played." },
+      { title: "Change difficulty mid-song", line: "Too hard? Pause, switch difficulty and carry on from the same spot." },
+      {
+        title: "A stage that plays along",
+        line: "A band on the deck plays the song with you while a low-poly crowd bounces to the beat, cheering in real recordings. Both erupt at your streaks, your Surge and a strong finish.",
+      },
     ],
   },
   {
@@ -84,6 +98,7 @@ export const featureChapters: FeatureChapter[] = [
         title: "Bring your charts",
         line: "Point Riffover at your songs folder (song.ini with notes.chart or notes.mid, or .sng files) and they join your setlist.",
       },
+      { title: "Open in Riffover", line: "Find a song on riffover.com and send it straight to the game." },
       { title: "Any source you like", line: "Add any song source you like: the protocol is open." },
       { title: "On this PC", line: "Everything Riffover keeps, biggest first, so clearing space is one list." },
     ],
@@ -93,8 +108,8 @@ export const featureChapters: FeatureChapter[] = [
     label: "Make",
     color: "#ff2e88",
     title: "Make the chart yours.",
-    pitch: "AUTO CHART in one listen, RECORD your own take, fix any note.",
-    intro: "STUDIO turns the song that's playing into a chart, writes down what you play over it, and fixes any chart note by note.",
+    pitch: "AUTO CHART in one listen, RECORD your take, fix any note, PUBLISH it.",
+    intro: "STUDIO turns the song that's playing into a chart, writes down what you play over it, fixes any chart note by note, and shares the one you're proud of.",
     heroes: [
       {
         visual: "learn",
@@ -114,8 +129,8 @@ export const featureChapters: FeatureChapter[] = [
       { title: "Easier charts from your take", line: "Play it on Expert, and Hard, Medium and Easy are made from it." },
       { title: "Edits the chart, never the music", line: "The song plays from its own audio or your music app. Only the notes change." },
       {
-        title: "Charts that keep getting better",
-        line: "The charter improves with every update. AUTO CHART a song again and compare it with the version you had.",
+        title: "Publish to Explore",
+        line: "Signed in, PUBLISH a take or an edit with your name on it. Publish a newer version and the same listing updates.",
       },
     ],
   },
@@ -143,12 +158,13 @@ export const featureChapters: FeatureChapter[] = [
         visual: "results",
         eyebrow: "Optional account",
         title: "Scores that count",
-        body: "Choose SIGN IN on the main menu, confirm the code in your browser, and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile, an avatar and friends to follow.",
+        body: "Choose SIGN IN on the main menu, confirm the code in your browser, and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile with your stats, an avatar, badges and friends to follow.",
       },
     ],
     more: [
       { title: "Runs on a laptop", line: "LOW, MEDIUM and HIGH graphics, and AUTO picks one for your PC." },
-      { title: "Signed out, still kept", line: "Without an account, your scores stay on your PC as always." },
+      { title: "Plays offline", line: "No online check to launch. Offline, replays wait on your PC and upload later." },
+      { title: "Open source", line: "The whole game is open source: the code and every build are on GitHub." },
       { title: "Nothing that expires", line: "Your charts, songs and scores never expire, and none of them need an account." },
     ],
   },
@@ -172,9 +188,10 @@ export const steps = [
   {
     kicker: "Count-in",
     title: "Pick your part. Get counted in.",
-    body: "Choose Play, then guitar or drums and a difficulty. Riffover pauses your music app, the crowd fires up, four clicks count you in, and your song comes back in on the downbeat.",
+    body: "Choose PLAY IT, then guitar or drums and a difficulty. Friends grab a controller and join. Riffover pauses your music app, the crowd fires up, four clicks count you in, and your song comes back in on the downbeat.",
     points: [
       "Your music app is the backing track: the real song, at full sound",
+      "Up to four players, each on their own highway",
       "Four difficulties for each part, each with its own best scores",
     ],
   },
@@ -184,7 +201,7 @@ export const steps = [
     body: "Notes ride down the highway in time with the song. Hit them as they cross the line, on a guitar controller or your keyboard, to build your multiplier. Nail the glowing phrases to charge Surge.",
     points: [
       "Keyboard: guitar on A S D F G, drums on D F J K and Space",
-      "Xbox 360 and Xbox One/Series guitars work with no setup",
+      "Xbox 360 and Xbox One/Series guitars work with no setup, and drum kits plug in",
       "Next time it's waiting in PLAY, already charted",
     ],
   },
@@ -209,7 +226,7 @@ export const howChapters = [
       "RECORD a take over the song and save it as a version too",
       "GET CHART instead, when a source already has a chart for that recording",
     ],
-    soon: "Signed in, PUBLISH a take or an edit to Explore. Publish a newer version and the same listing updates.",
+    soon: "Signed in, PUBLISH a take or an edit to Explore with your name on it. Publish a newer version and the same listing updates.",
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {
@@ -229,6 +246,22 @@ export const howChapters = [
     link: { href: "/docs/getting-started", label: "Getting started" },
   },
   {
+    id: "band",
+    screen: "parts",
+    color: lanes.blue,
+    eyebrow: "Local multiplayer",
+    title: "Bring the band. Up to four on one PC.",
+    body: "On part select, another player presses Green or Start on their guitar (or Enter on the keyboard) and their panel opens. Each picks a part and a difficulty on their own controller, and the song starts when everyone is ready. On stage everyone gets their own highway, side by side.",
+    points: [
+      "Guitar and drums, two guitars and a bass, any mix you like",
+      "Each player has their own score, streak, multiplier, Surge and crowd meter",
+      "Drop out and the rest play on; the song only ends if everyone does",
+      "Paused, each player can switch their own difficulty and carry on",
+    ],
+    soon: "Online play is where it's headed: the lobby already knows a player on this PC from one joining from somewhere else.",
+    link: { href: "/docs/getting-started#local-multiplayer", label: "Local multiplayer" },
+  },
+  {
     id: "explore",
     screen: "explore",
     color: lanes.blue,
@@ -236,6 +269,7 @@ export const howChapters = [
     title: "Find songs. Pick the best chart. Clear space.",
     body: "Explore is where songs come from and where you manage them. CATALOG has free, openly licensed songs that play right inside Riffover, and every source you add brings its own charts. Choose a song to open its buttons: get it, play it, switch source or delete it.",
     points: [
+      "Open in Riffover on riffover.com sends a song straight to the game",
       "Several charts for the song that's playing? The best rated comes first",
       "ON THIS PC lists everything Riffover keeps, biggest first, with what each takes",
       "Mouse, keyboard, guitar or controller: every button works with all of them",
@@ -251,6 +285,7 @@ export const howChapters = [
     title: "Prove your score. Rate the chart.",
     body: "Sign the game in with a code (an account is optional) and every run uploads as a replay that our server judges again, so the leaderboards hold verified scores. Finish a run and you can rate the chart: GOOD CHART or BAD CHART, so the next player picks the best one.",
     points: [
+      "A profile with your stats and badges, and friends to follow",
       "Only players who finished a chart can rate it",
       "Ratings rank by confidence: a couple of votes can't beat hundreds",
       "Signed out, your scores stay on your PC as always",
@@ -272,9 +307,9 @@ export const howChapters = [
 ] as const;
 
 export const worksWith = [
-  { label: "Any music on your PC", sub: "Whatever's playing in Windows' media controls", icon: "disc" },
-  { label: "Windows 10 & 11", sub: "macOS and Linux planned", icon: "window" },
-  { label: "Guitar controllers", sub: "Xbox 360, Xbox One & Series, or bind any", icon: "guitar" },
+  { label: "Any music on your computer", sub: "On Windows today; macOS and Linux coming soon", icon: "disc" },
+  { label: "Windows, macOS & Linux", sub: "Pick yours on the download page", icon: "window" },
+  { label: "Guitars & drum kits", sub: "Xbox guitars with no setup; USB-MIDI kits, still untested", icon: "guitar" },
   { label: "Your keyboard", sub: "Guitar on A S D F G, drums on D F J K", icon: "keys" },
 ] as const;
 
@@ -320,7 +355,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Which music apps work?",
-    a: "Riffover plays along with whatever's playing on Windows. It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, open CREATE and choose AUTO CHART.",
+    a: "Riffover plays along with whatever's playing on Windows (following your music app is coming soon to macOS and Linux). It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, open CREATE and choose AUTO CHART.",
   },
   {
     q: "Is Riffover affiliated with any music service?",
@@ -332,7 +367,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Do I need an account?",
-    a: "Not to play. Learning songs, playing them, getting songs and charts from Explore and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends to follow, verified scores on the leaderboards, and sharing songs and charts on Explore. To put your runs on the boards, choose SIGN IN on the game's main menu (or in Settings, under ACCOUNT) and confirm the code in your browser. It uploads a replay of each run, and our server judges it again. There's no multiplayer yet.",
+    a: "Not to play. Learning songs, playing them, getting songs and charts from Explore and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends to follow, verified scores on the leaderboards, and sharing songs and charts on Explore. To put your runs on the boards, choose SIGN IN on the game's main menu (or in Settings, under ACCOUNT) and confirm the code in your browser. It uploads a replay of each run, and our server judges it again. Playing with friends on one PC needs no account either.",
   },
   {
     q: "Why does it pause my song?",
@@ -344,11 +379,15 @@ export const faqs: Faq[] = [
   },
   {
     q: "Can I play drums?",
-    a: "Yes. Every song you learn gets a drum part too: kick, snare, hi-hat, toms and cymbals, at four difficulties. Play it on the keyboard with D F J K for the pads and Space for the kick. Community drum charts play too, with their pro cymbals, accents and ghost notes drawn on the highway, fills, rolls and Expert+ (double kick). USB-MIDI electronic kits and drum controllers for Xbox 360 are read too, though none has been tested with Riffover yet. Songs you learned before drums arrived need a re-learn to get a drum part.",
+    a: "Yes. Every song you learn gets a drum part too: kick, snare, hi-hat, toms and cymbals, at four difficulties. Play it on the keyboard with D F J K for the pads and Space for the kick, or on a drum kit. Community drum charts play too, with their pro cymbals, accents and ghost notes drawn on the highway, fills, rolls and Expert+ (double kick). USB-MIDI electronic kits and drum controllers for Xbox 360 are read too, and Settings → BIND DRUMS fixes any pad that lands on the wrong lane, though none has been tested on a real kit yet. Songs you learned before drums arrived need a re-learn to get a drum part.",
+  },
+  {
+    q: "Can I play with friends?",
+    a: "Yes, up to four of you on one PC. On part select, each extra player presses Green or Start on their guitar (or Enter on the keyboard, if player 1 is on a guitar) and picks their own part and difficulty: guitar and drums, two guitars and a bass, any mix. Everyone gets their own highway, score, Surge and crowd meter, and a player who drops out leaves the rest playing. Player 1's runs count for a signed-in account; everyone else's scores are kept on that PC. Online multiplayer isn't here yet. It's where Riffover is headed, and the lobby is already built for players joining from elsewhere.",
   },
   {
     q: "The notes feel early or late. What do I do?",
-    a: "Use [ and ] to nudge the audio offset while you play (hold Shift for bigger steps). Bluetooth headphones usually need +150 to +250 ms. Wired is best.",
+    a: "Run Settings → CALIBRATE: strum along to clicks, then to a gem crossing the line with the sound off, and Riffover sets your audio and video offsets in under a minute. After a song, FIX MY TIMING sets the offset from how your hits landed, and [ and ] nudge it while you play (hold Shift for bigger steps). Bluetooth headphones add a lot of delay; wired is best.",
   },
   {
     q: "Are the charts as good as hand-made ones?",
@@ -384,6 +423,6 @@ export const faqs: Faq[] = [
   },
   {
     q: "Mac? Linux? Phones?",
-    a: "Windows is the only build today. The aim is every system: macOS and Linux are planned, and phones and tablets after them. Playing community charts and Explore songs is the portable part: the game itself already runs anywhere Godot does. Learning a song from whatever's playing is the part that needs each system's media controls and audio capture, and today that's built for Windows only.",
+    a: "Riffover has pre-alpha builds for Windows, macOS and Linux, and the aim is every system, phones and tablets included. Everything plays on all three: PLAY, EXPLORE's free songs and community charts, RECORD, the editor, multiplayer, drum kits and accounts. One part of STUDIO is Windows-only for now: following your music app (AUTO CHART, recording over what's playing, and PLAY IT along with your music app) needs each system's media controls and audio capture, and it's coming soon to macOS and Linux.",
   },
 ];

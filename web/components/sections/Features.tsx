@@ -3,6 +3,7 @@ import {
   EditorScreen,
   ExploreScreen,
   FilesScreen,
+  PartsScreen,
   Pill,
   ResultsScreen,
   Row,
@@ -88,8 +89,9 @@ function Chapter({ chapter: c, number, light }: { chapter: FeatureChapter; numbe
 
         {c.id === "play" && (
           <div className="mt-16 space-y-20 sm:mt-20 sm:space-y-28">
-            <Split hero={first} light={light} visual={visuals[first.visual]} />
-            <Split hero={second} light={light} visual={visuals[second.visual]} flip />
+            {c.heroes.map((h, i) => (
+              <Split key={h.title} hero={h} light={light} visual={visuals[h.visual]} flip={i % 2 === 1} />
+            ))}
           </div>
         )}
 
@@ -311,6 +313,7 @@ function CatalogScreen() {
 const visuals: Record<FeatureVisual, ReactNode> = {
   stage: <StageFrame />,
   surge: <SurgeVisual />,
+  band: <PartsScreen />,
   learn: <LearnScreen />,
   record: <EditorScreen />,
   catalog: <CatalogScreen />,

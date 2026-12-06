@@ -23,8 +23,8 @@ export const site = {
   },
   /** Where takedown requests and content reports go (linked from the content policy). */
   contentEmail: "copyright@riffover.com",
-  title: "Riffover: play along to any song on your PC",
-  tagline: "Play along to any song on your PC.",
+  title: "Riffover: play any song, bring the band",
+  tagline: "Play any song. Bring the band.",
   /**
    * Where players get the game. The Windows downloads come from the rolling development build, which
    * .github/workflows/dev-build.yml republishes whenever a build is cut by hand; the download page reads its
@@ -35,7 +35,7 @@ export const site = {
     builds: "https://github.com/flagon-io/riffover/releases/tag/dev",
   },
   description:
-    "Riffover turns whatever's playing in your music app into a rhythm game. It learns a song in one listen, then puts you on stage with a band, a crowd, a count-in and a note highway. Play on your keyboard or a controller.",
+    "Riffover is a free, open-source rhythm game for Windows, macOS and Linux. Chart any song your music app plays in one listen, or grab free songs and community charts in Explore. Play on guitar or drums with up to four players on one computer, on a keyboard, a guitar controller or a drum kit, with a band and a crowd on stage and verified leaderboards if you want them.",
 };
 
 /** The main pages, for the top bar, the 404 page and the sitemap. (The footer groups its own links.) */
