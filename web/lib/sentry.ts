@@ -1,5 +1,5 @@
 /**
- * Error reports for the website go to Sentry (syntaqx/riffover-web); the game reports to its own project
+ * Error reports for the website go to Sentry (flagon-io/riffover-web); the game reports to its own project
  * (game/src/Platform/CrashReports.cs). Shared by instrumentation-client.ts, sentry.server.config.ts and
  * sentry.edge.config.ts.
  *
@@ -11,7 +11,7 @@
  * of sessions that hit an error, with every text and input masked, and feedback only when a visitor writes it.
  */
 export const sentryDsn =
-  process.env.NEXT_PUBLIC_SENTRY_DSN || "https://81193a6b8b00370d159084fe3d904333@o463483.ingest.us.sentry.io/4512562606112768";
+  process.env.NEXT_PUBLIC_SENTRY_DSN || "https://a9bfb5a7cab73acb5e049abb14fb96bc@o4511770525696000.ingest.us.sentry.io/4512562946048000";
 
 /** production | preview on Vercel, "local" anywhere else. */
 export const sentryEnvironment = process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.VERCEL_ENV || "local";

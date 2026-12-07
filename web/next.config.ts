@@ -62,10 +62,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-// Error reports (lib/sentry.ts): uploads source maps to syntaqx/riffover-web when SENTRY_AUTH_TOKEN is set (Vercel),
+// Error reports (lib/sentry.ts): uploads source maps to flagon-io/riffover-web when SENTRY_AUTH_TOKEN is set (Vercel),
 // so production stack traces read as the source; without it the build carries on and only the upload is skipped.
 export default withSentryConfig(nextConfig, {
-  org: "syntaqx",
+  org: "flagon-io",
   project: "riffover-web",
   authToken: process.env.SENTRY_AUTH_TOKEN,
   widenClientFileUpload: true,

@@ -26,8 +26,8 @@ namespace Riffover.Platform;
 /// </summary>
 public static class CrashReports
 {
-    /// <summary>syntaqx/riffover-game. A DSN only lets a client send events, so it ships in the game, as Sentry intends.</summary>
-    private const string Dsn = "https://d443c0989e304943fc3435e8feee46ea@o463483.ingest.us.sentry.io/4512562606047232";
+    /// <summary>flagon-io/riffover-game. A DSN only lets a client send events, so it ships in the game, as Sentry intends.</summary>
+    private const string Dsn = "https://bccedc80a8960006cdbf1a84831eec52@o4511770525696000.ingest.us.sentry.io/4512562945785856";
 
     public static readonly CrashScrub Scrub = new();
 

@@ -232,7 +232,7 @@ sequenceDiagram
 
 ## Crash reports (`game/src/Platform/CrashReports.cs`, `CrashScrub.cs`)
 
-Crashes and errors go to Sentry (project `syntaqx/riffover-game`; the website reports to `syntaqx/riffover-web`) through Sentry's SDK for Godot in `game/addons/sentry`. It catches engine crashes (a minidump, sent by its crash handler), C# exceptions, including the ones Godot catches inside a callback and carries on from, and engine errors.
+Crashes and errors go to Sentry (project `flagon-io/riffover-game`; the website reports to `flagon-io/riffover-web`) through Sentry's SDK for Godot in `game/addons/sentry`. It catches engine crashes (a minidump, sent by its crash handler), C# exceptions, including the ones Godot catches inside a callback and carries on from, and engine errors.
 
 - Auto-init is off (`[sentry] options/auto_init=false` in `project.godot`). `Main._Ready` calls `CrashReports.Apply` right after loading settings, so the setting decides: on by default, and **Settings → PRIVACY → CRASH REPORTS** starts or stops Sentry at once.
 - Only CI builds send (`BuildInfo.IsDev`), tagged `release=riffover-game@<version>-dev.<build>` and `environment=dev`. Local and editor builds send nothing unless `RIFFOVER_SENTRY=1` is set (they're tagged `environment=local`), and `--shot` runs never send. `SENTRY_DSN` and `SENTRY_ENVIRONMENT` override the defaults.
