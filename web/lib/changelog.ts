@@ -27,6 +27,7 @@ export const releases: Release[] = [
         items: [
           "Pick a song, then your part: guitar or drums, then a difficulty. Each part keeps its own best scores.",
           "Surge: glowing phrases charge a meter; tilt your guitar, press Select or Shift to double your multiplier.",
+          "The results screen shows how each section of the song went, and names the weakest one.",
           "Settings → AUTO SURGE (off by default) turns Surge on for you once it's ready, at a busy part of the song, for when tilting or Select is hard.",
           "Whammy makes sustains wave and adds Surge charge.",
           "Drums on four pads and a kick, on the keyboard (D F J K and Space).",

@@ -45,6 +45,8 @@ public partial class Hud
     private Control _results = null!;
     private Label _resTitle = null!, _resBanner = null!, _resScore = null!, _resBest = null!, _resTiming = null!, _resAccount = null!;
     private Drawn _stars = null!;
+    private Drawn _resSections = null!;
+    private Label _resWeakest = null!;
     private readonly List<Label> _statValues = new();
     private Drawn _resBestDot = null!;
     private MenuView _resMenu = null!;
@@ -530,6 +532,13 @@ public partial class Hud
 
         col.AddChild(stats);
         col.AddChild(Gap(10));
+        // Section by section: a bar per section in song order, as wide as it runs and as tall as its accuracy (50-100%).
+        _resSections = Paint(new Vector2(640, 40), DrawSections);
+        col.AddChild(_resSections);
+        col.AddChild(Gap(4));
+        _resWeakest = Ellipsis(Brand.Text("", Brand.MonoTracked, 11, Brand.Dim), 640);
+        col.AddChild(_resWeakest);
+        col.AddChild(Gap(8));
         col.AddChild(Hairline(640, 0.12f));
         col.AddChild(Gap(10));
         var best = Status(12);
@@ -558,6 +567,36 @@ public partial class Hud
 
     private double _resultsAt;
     private ResultsInfo? _shownResults;
+
+    private void DrawSections(Drawn d)
+    {
+        var sections = _shownResults?.Sections;
+        if (sections == null || sections.Count == 0)
+        {
+            return;
+        }
+
+        var start = sections[0].Start;
+        var span = Math.Max(1e-3, sections[^1].End - start);
+        const float gap = 3;
+        var width = d.Size.X - gap * (sections.Count - 1);
+        var h = d.Size.Y;
+        var weakest = Game.SectionBreakdown.Weakest(sections);
+        var x = 0f;
+        for (var i = 0; i < sections.Count; i++)
+        {
+            var s = sections[i];
+            var w = Math.Max(2f, (float)((s.End - s.Start) / span) * width);
+            // Bars rise left to right while the score counts up.
+            var t = (float)Math.Clamp((_clock - _resultsAt - 0.1 - i * 0.04) / 0.5, 0, 1);
+            d.DrawRect(new Rect2(x, 0, w, h), new Color(1, 1, 1, 0.06f));
+            // Height reads 50-100%: below half is all the same story, and the differences that matter sit near the top.
+            var fill = (float)Math.Clamp((s.Accuracy - 0.5) / 0.5, 0.06, 1) * h * t;
+            var color = ReferenceEquals(s, weakest) ? Brand.Danger : s.Accuracy >= 0.9 ? Brand.AmberHot : new Color(Brand.Amber, 0.55f);
+            d.DrawRect(new Rect2(x, h - fill, w, fill), color);
+            x += w + gap;
+        }
+    }
 
     private static void DrawStar(Drawn d, Vector2 c, float r, Color color)
     {
@@ -599,6 +638,13 @@ public partial class Hud
         _statValues[3].Text = r.Perfects.ToString();
         _resBest.GetParent<Control>().Visible = r.BestLine.Length > 0;
         SetStatus(_resBestDot, _resBest, r.BestLine.ToUpperInvariant(), r.NewBest ? Brand.AmberHot : Brand.Dim);
+        var sections = r.Sections ?? Array.Empty<Game.SectionResult>();
+        _resSections.Visible = sections.Count > 1;
+        var weakest = Game.SectionBreakdown.Weakest(sections);
+        _resWeakest.Visible = sections.Count > 1;
+        _resWeakest.Text = sections.Count <= 1 ? ""
+            : weakest == null ? "EVERY SECTION CLEAN"
+            : $"WEAKEST: {weakest.Name.ToUpperInvariant()} · {weakest.Pct}% ({Game.SectionBreakdown.Clock(weakest.Start)}–{Game.SectionBreakdown.Clock(weakest.End)})";
         _resTiming.Text = r.TimingLine;
         _resTiming.Visible = r.TimingLine.Length > 0;
         _resAccount.Text = _m.AccountStatus;

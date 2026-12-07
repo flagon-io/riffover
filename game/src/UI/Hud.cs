@@ -119,7 +119,8 @@ public sealed record ResultsInfo(
     string BestLine,
     bool NewBest,
     bool Abandoned,
-    string TimingLine);
+    string TimingLine,
+    IReadOnlyList<Riffover.Game.SectionResult>? Sections = null);
 
 /// <summary>Everything the HUD shows, rebuilt by Main every frame.</summary>
 /// <summary>STUDIO's side card: eyebrow, title, the line under it, a status (green when <paramref name="Good"/>), and the hint shown when the selected row has none.</summary>
@@ -1926,6 +1927,7 @@ public partial class Hud : CanvasLayer
                 break;
             case Screen.Results:
                 _stars.QueueRedraw();
+                _resSections.QueueRedraw();
                 break;
         }
     }

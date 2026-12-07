@@ -556,7 +556,12 @@ public partial class Main
                     _phase = Phase.Results;
                     _timingFixMs = 35;
                     _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, "Encore!", 4, 184_250, 91, 412, 452, 87, 301,
-                        "New best! (was 160,900)", true, false, "YOU HIT 34 MS LATE ON AVERAGE");
+                        "New best! (was 160,900)", true, false, "YOU HIT 34 MS LATE ON AVERAGE", new List<SectionResult>
+                        {
+                            new("Intro", 0, 14, 22, 22), new("Verse 1", 14, 44, 70, 74), new("Chorus", 44, 66, 61, 64),
+                            new("Verse 2", 66, 96, 66, 72), new("Solo", 96, 128, 58, 86), new("Chorus", 128, 150, 63, 64),
+                            new("Outro", 150, 170, 72, 72),
+                        });
                     if (_shot == "results-rate")
                     {
                         // A finished run of a free song, signed in, rated good.

@@ -1429,8 +1429,12 @@ public partial class Main : Node
             }
         }
 
+        // Section by section, for the strip under the score and the section to practice (not for singers yet).
+        var sections = !judge.OnVocals && _chart != null
+            ? SectionBreakdown.Of(judge.Judge.Notes, SectionBreakdown.SectionsOf(_chart), _chart.DurationSec)
+            : null;
         _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, abandoned ? 0 : stars, judge.Score, pct, judge.Hits, judge.Playable,
-            judge.MaxStreak, judge.Perfects, bestLine, newBest, abandoned, timing);
+            judge.MaxStreak, judge.Perfects, bestLine, newBest, abandoned, timing, sections);
         GD.Print($"[flow] results {_songKey}: {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}, timing {timing}{(_run.Ranked ? "" : ", unranked (difficulty changed)")}");
         abandoned = bandAbandoned;
         LogJudge();

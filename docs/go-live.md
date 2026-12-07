@@ -1,6 +1,6 @@
 ---
 title: Go-live checklist
-description: "The dashboard steps (Stripe, Vercel, email) still to do before the website's features work in production, and the switches to flip when pre-alpha ends."
+description: "The dashboard steps (Stripe, Vercel, email, Sentry) still to do before the website's features work in production, and the switches to flip when pre-alpha ends."
 section: Developers
 order: 4
 ---
@@ -36,6 +36,15 @@ Without an email provider, sign-up skips verification and password reset by emai
 
 - [ ] **Email provider:** set `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Riffover <no-reply@riffover.com>`) on Vercel, with the sending domain verified at the provider, then redeploy.
 - [ ] **Check it:** sign up with a fresh address, confirm the verification email arrives, and that password reset sends.
+
+## Crash reports (Sentry)
+
+The game reports to `syntaqx/riffover-game` and the website to `syntaqx/riffover-web` (see [Architecture](architecture.md#crash-reports-gamesrcplatformcrashreportscs-crashscrubcs)). Both work today; these are follow-ups.
+
+- [x] **Source maps:** an organization auth token as `SENTRY_AUTH_TOKEN` on Vercel (Production and Preview), so website stack traces read as the source. The first deploy after it should show "Uploaded … source maps" in the build log.
+- [ ] **GitHub Issues:** connect Sentry's GitHub integration to `flagon-io/riffover`, so a vetted crash or "Report a bug" report becomes an issue with one click and issues link back to Sentry. Adding the `flagon-io` GitHub organization needs Sentry's Business plan, so this waits. Until then, copy a vetted report into a new issue by hand (the bug report template), leaving out anything personal: the repository is public. Never file reports to GitHub automatically.
+- [ ] **Readable engine crashes:** C# frames already read as source. Frames inside the Godot engine need export templates built with debug symbols and those symbols uploaded to Sentry from the dev build (Sentry's [Readable Stack Traces](https://docs.sentry.io/platforms/godot/configuration/stack-traces/) guide). A CI job of its own; worth it once engine crashes show up.
+- [ ] **A Flagon organization:** the projects sit in the `syntaqx` Sentry organization for now. If Flagon gets its own, move them (and update the org in `web/next.config.ts`).
 
 ## When pre-alpha ends
 
