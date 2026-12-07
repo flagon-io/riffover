@@ -414,6 +414,29 @@ public partial class StageScene : Node3D
         _camera = new Camera3D { Fov = 48, Near = 0.1f, Far = 90f, Current = true };
         AddChild(_camera);
         _camera.Position = new Vector3(0, 4.6f, 10.5f);
+        _restCamera = new Camera3D { Fov = 48, Near = 0.1f, Far = 90f, Current = false };
+        AddChild(_restCamera);
+    }
+
+    /// <summary>
+    /// The camera's framing without its slow sway, never rendered: HUD pieces pinned beside the highway (the
+    /// multiplier) are placed from it, so they hold still while the stage drifts behind them.
+    /// </summary>
+    private Camera3D? _restCamera;
+
+    /// <summary>The camera HUD pieces are placed from: the rest framing, or the live camera when there isn't one.</summary>
+    private Camera3D HudCamera => _restCamera is { } rest && rest.IsInsideTree() ? rest : _camera;
+
+    private void UpdateRestCamera(Vector3 position, Vector3 look)
+    {
+        if (_restCamera == null)
+        {
+            return;
+        }
+
+        _restCamera.Fov = _camera.Fov;
+        _restCamera.Position = position;
+        _restCamera.LookAt(look, Vector3.Up);
     }
 
     /// <summary>Screenshots: a fixed camera (position, look-at) instead of the hero and play framings.</summary>
@@ -425,6 +448,7 @@ public partial class StageScene : Node3D
         {
             _camera.Position = fixedCam.Pos;
             _camera.LookAt(fixedCam.Look, Vector3.Up);
+            UpdateRestCamera(fixedCam.Pos, fixedCam.Look);
             return;
         }
 
@@ -446,6 +470,7 @@ public partial class StageScene : Node3D
         var p = _camera.Position;
         _camera.Position = new Vector3(p.X + (target.X - p.X) * 0.04f, p.Y + (target.Y - p.Y) * 0.04f, target.Z);
         _camera.LookAt(heroLook.Lerp(playLook, v), Vector3.Up);
+        UpdateRestCamera(heroPos.Lerp(playPos, v), heroLook.Lerp(playLook, v));
     }
 
     // --- Venue ---------------------------------------------------------------

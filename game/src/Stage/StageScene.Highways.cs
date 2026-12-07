@@ -72,6 +72,7 @@ public partial class StageScene
         {
             var other = new StageScene { Name = $"Highway{_others.Count + 2}", HighwayOnly = true, Demo = false, Visible = false };
             other._effects = _effects;
+            other._restCamera = _restCamera; // its multiplier holds still too
             AddChild(other);
             _others.Add(other);
             _placed = -1; // place it next frame

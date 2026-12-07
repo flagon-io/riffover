@@ -195,15 +195,17 @@ public partial class StageScene
             return false;
         }
 
+        // From the rest framing: the multiplier beside the cap holds still while the camera sways.
+        var cam = HudCamera;
         var l = _hw.GlobalTransform * CapPosition(-1);
         var r = _hw.GlobalTransform * CapPosition(1);
-        if (_camera.IsPositionBehind(l) || _camera.IsPositionBehind(r))
+        if (cam.IsPositionBehind(l) || cam.IsPositionBehind(r))
         {
             return false;
         }
 
-        left = _camera.UnprojectPosition(l);
-        right = _camera.UnprojectPosition(r);
+        left = cam.UnprojectPosition(l);
+        right = cam.UnprojectPosition(r);
         return true;
     }
 }

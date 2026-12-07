@@ -54,6 +54,29 @@ const laneX = (l: number) => (l - 2) * LANE_W;
 const _o = new THREE.Object3D();
 const _col = new THREE.Color();
 const _look = new THREE.Vector3();
+
+/** Where a canvas's camera rests: its framing without the sway (or the pointer's parallax). Kept on the camera, one per canvas. */
+type RestPose = { pos: THREE.Vector3; look: THREE.Vector3; known: boolean };
+function restPose(cam: THREE.Camera): RestPose {
+  const rest = (cam.userData.rest ??= { pos: new THREE.Vector3(), look: new THREE.Vector3(), known: false }) as RestPose;
+  rest.known = true; // the camera rig sets it this frame
+  return rest;
+}
+
+/**
+ * A copy of the camera at its rest pose, never rendered: HUD pieces pinned beside the highway are placed from it. The
+ * live camera when the rig keeps no rest pose for this view.
+ */
+const _restCam = new THREE.PerspectiveCamera();
+function restCamera(cam: THREE.PerspectiveCamera): THREE.PerspectiveCamera {
+  const rest = cam.userData.rest as RestPose | undefined;
+  if (!rest?.known) return cam;
+  _restCam.copy(cam);
+  _restCam.position.copy(rest.pos);
+  _restCam.lookAt(rest.look);
+  _restCam.updateMatrixWorld();
+  return _restCam;
+}
 const WARM = new THREE.Color(3.2, 2.1, 1.1);
 const CAP = new THREE.Color(...GEM_COLORS.cap);
 const TAP_CAP = new THREE.Color(...GEM_COLORS.tapCap);
@@ -137,6 +160,8 @@ function CameraRig({ variant }: { variant: Variant }) {
 
   useFrame((state) => {
     const cam = state.camera as THREE.PerspectiveCamera;
+    const rest = restPose(cam);
+    rest.known = variant === "hero" || variant === "game" || (process.env.NODE_ENV !== "production" && !!devCam);
     const portrait = state.size.width / state.size.height < 1;
     const t = state.clock.elapsedTime;
     const p = pointer.current;
@@ -148,6 +173,8 @@ function CameraRig({ variant }: { variant: Variant }) {
       cam.position.y += (base[1] + Math.sin(t * 0.23) * 0.12 - p.y * 0.25 - cam.position.y) * 0.04;
       cam.position.z = base[2];
       _look.set(p.x * 0.4, portrait ? -3.4 : -1.5, -14);
+      rest.pos.set(base[0], base[1], base[2]);
+      rest.look.set(0, portrait ? -3.4 : -1.5, -14);
     } else if (variant === "game") {
       // The game's in-song camera (StageScene.UpdateCamera, play framing), so this view matches it.
       cam.fov = 40;
@@ -155,12 +182,16 @@ function CameraRig({ variant }: { variant: Variant }) {
       cam.position.y += (3.4 + Math.sin(t * 0.23) * 0.05 - cam.position.y) * 0.04;
       cam.position.z = 9.5;
       _look.set(0, 0.2, -6);
+      rest.pos.set(0, 3.4, 9.5);
+      rest.look.set(0, 0.2, -6);
     }
     // Development only: ?cam=x,y,z,lookx,looky,lookz fixes the camera, like the game's --cam, to compare the two.
     if (process.env.NODE_ENV !== "production" && devCam) {
       cam.fov = 48;
       cam.position.set(devCam[0], devCam[1], devCam[2]);
       _look.set(devCam[3], devCam[4], devCam[5]);
+      rest.pos.copy(cam.position);
+      rest.look.copy(_look);
     }
     cam.lookAt(_look);
     cam.updateProjectionMatrix();
@@ -849,7 +880,8 @@ function Rails({ song, caps: showCaps = true }: { song: Song; caps?: boolean }) 
       const dz = cam.position.z - cap.position.z;
       cap.rotation.x = -Math.atan2(dy, Math.abs(dz));
     }
-    _capPos.set(-RAIL_X, CAP_Y, CAP_Z).project(cam);
+    // The multiplier is placed from the camera's rest framing, so it holds still while the camera sways (StageScene.HudCamera).
+    _capPos.set(-RAIL_X, CAP_Y, CAP_Z).project(restCamera(cam as THREE.PerspectiveCamera));
     song.placeCap((_capPos.x + 1) / 2, (1 - _capPos.y) / 2, _capPos.z < 1);
     // And where the highway is (StageScene.HighwayOnScreen), for the HUD's judgements.
     _capPos.set(BOARD_W / 2, DECK_Y, STRIKE_Z).project(cam);
