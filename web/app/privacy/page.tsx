@@ -31,7 +31,11 @@ export default function Privacy() {
         },
         { heading: "How it's used", note: "To be written: running accounts and Explore, security, and product emails for those who opt in." },
         { heading: "Site analytics", note: "To be written: the site counts page views and visits with Vercel Web Analytics, which uses no cookies and doesn't identify individual visitors." },
-        { heading: "Who it's shared with", note: "To be written: the service providers that host the site, its database and its file storage." },
+        {
+          heading: "Crash and error reports",
+          note: "To be written: the game and the site report crashes and errors to Sentry (run by Functional Software, Inc.) so we can fix them. A game report has the error and where it happened in the code, the game's build, your operating system, processor and graphics card, the screen you were on, and the last warnings before it; an engine crash also sends a minidump (the state of the crashing part of the game). Reports never include your account, songs, charts or files: before a report leaves your computer the game removes your user folder from any file path and your username from any text, and it doesn't attach its log. The game sends reports by default; turn them off in Settings → PRIVACY → CRASH REPORTS. The site's reports have the page, your browser and the error, with no account details; a visit that hits an error also sends a short replay of the page with all text and form fields masked. \"Report a bug\" sends what you write, your email only if you give it, and an optional screenshot. Sentry doesn't store IP addresses for our projects.",
+        },
+        { heading: "Who it's shared with", note: "To be written: the service providers that host the site, its database and its file storage, and Sentry for crash and error reports." },
         { heading: "Your choices", note: "To be written: changing your details, email preference and profile privacy; downloading your scores from Settings; deleting your account, which deletes your profile, badges, follows, device sessions, scores and stored replays; and asking us to delete the email and amount we keep with your support payments." },
         { heading: "Changes to this statement", note: "To be written: how changes are announced." },
       ]}

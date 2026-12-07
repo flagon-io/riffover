@@ -42,13 +42,16 @@ Then open `game/project.godot` in Godot and run it, or press F5 in VS Code. The 
 
 ## Roadmap
 
-- [ ] Follow your music app on macOS and Linux (`game/src/Platform/Capabilities.cs`), and `riffover://` links on macOS
-- [ ] Online multiplayer (the lobby already has seats for remote players)
-- [ ] Vocals: microphone, scored on pitch
-- [ ] Signed builds and a stable release channel
+- [x] Vocals: microphone, scored on pitch
+- [x] Crash reports, with a switch to turn them off
+- [ ] Practice: slow a song down, loop a section, start from any section
 - [ ] Results with per-section accuracy
+- [ ] Online multiplayer (the lobby already has seats for remote players)
+- [ ] Harmony vocals (the lead line plays today)
 - [ ] Better notes from the charter, and tighter sync from the song's own audio
-- [ ] Tested drum kits, and Xbox One/Series guitars off Windows
+- [ ] Tested microphones and drum kits, and Xbox One/Series guitars off Windows
+- [ ] Signed builds and a stable release channel
+- [ ] Follow your music app on macOS and Linux (`game/src/Platform/Capabilities.cs`), and `riffover://` links on macOS
 
 ## License
 

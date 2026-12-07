@@ -230,6 +230,16 @@ sequenceDiagram
 - Only copies installed by the installer update in place (`unins000.exe` next to the game). The portable zip's UPDATE entry opens the download page instead.
 - The installer (`tools/installer/riffover.iss`, Inno Setup) installs per user to `%LOCALAPPDATA%\Programs\Riffover`, replaces the old build's data folder on update, and never touches `%APPDATA%\Riffover`, so songs, scores and settings survive updates and uninstalls.
 
+## Crash reports (`game/src/Platform/CrashReports.cs`, `CrashScrub.cs`)
+
+Crashes and errors go to Sentry (project `syntaqx/riffover-game`; the website reports to `syntaqx/riffover-web`) through Sentry's SDK for Godot in `game/addons/sentry`. It catches engine crashes (a minidump, sent by its crash handler), C# exceptions, including the ones Godot catches inside a callback and carries on from, and engine errors.
+
+- Auto-init is off (`[sentry] options/auto_init=false` in `project.godot`). `Main._Ready` calls `CrashReports.Apply` right after loading settings, so the setting decides: on by default, and **Settings → PRIVACY → CRASH REPORTS** starts or stops Sentry at once.
+- Only CI builds send (`BuildInfo.IsDev`), tagged `release=riffover-game@<version>-dev.<build>` and `environment=dev`. Local and editor builds send nothing unless `RIFFOVER_SENTRY=1` is set (they're tagged `environment=local`), and `--shot` runs never send. `SENTRY_DSN` and `SENTRY_ENVIRONMENT` override the defaults.
+- Every event, breadcrumb and log line passes through `CrashScrub`, which turns home folders in paths into `~` and blanks the signed-in username. The game's log isn't attached, the user is anonymous (no PII, and the projects don't store IP addresses), and only warnings and errors become breadcrumbs. Each report is tagged with the screen (`Phase`) the game was on.
+- Offline, reports wait on disk (`%APPDATA%\Riffover\sentry`) and go later; nothing waits on the network.
+- The SDK's native libraries aren't in git: the first `dotnet build` downloads the release (`FetchSentryGodot` in `Riffover.csproj`), checks its SHA-256 and keeps the three desktop platforms in `addons/sentry/bin`. Godot registers the extension on its next import (open the editor once, or `godot --headless --path game --import`). Without the libraries the game plays on and says `[crash] crash reports unavailable`.
+
 ## Platform seams
 
 `IMediaBridge` and `IAudioRecorder` are the main OS-specific pieces, with the Xbox One guitar readers (`IXboxOneGuitars`, `IGuitarExtras`), the token store and the link registration. Everything else is plain Godot and C#. Non-Windows builds compile without the Windows parts (no `WINDOWS` symbol) and use null implementations.

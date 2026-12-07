@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 /** api.riffover.com (and api.localhost in dev) is this same app, rooted at /api. */
 const apiHost = [{ type: "host" as const, value: "api\..+" }];
@@ -61,4 +62,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Error reports (lib/sentry.ts): uploads source maps to syntaqx/riffover-web when SENTRY_AUTH_TOKEN is set (Vercel),
+// so production stack traces read as the source; without it the build carries on and only the upload is skipped.
+export default withSentryConfig(nextConfig, {
+  org: "syntaqx",
+  project: "riffover-web",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  widenClientFileUpload: true,
+  silent: !process.env.CI,
+  telemetry: false,
+});

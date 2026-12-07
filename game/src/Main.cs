@@ -179,6 +179,7 @@ public partial class Main : Node
         Input.UseAccumulatedInput = false;
 
         _settings = Settings.Load();
+        Platform.CrashReports.Apply(_settings.CrashReports, ThisBuild, ShotRequested); // first, so the rest of startup is covered
         Scores.Log = msg => GD.Print(msg);
         _scores = Scores.Load();
         _controls = new Controls(_settings);
@@ -546,6 +547,7 @@ public partial class Main : Node
         TickAccount();
         TickSonglists();
         TickGraphics(delta);
+        TickCrashReports();
         var snap = _bridge.Current;
         TickExplore(snap);
         if (_libraryDirty && IsMenuPhase)

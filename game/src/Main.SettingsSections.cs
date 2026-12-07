@@ -7,7 +7,7 @@ namespace Riffover;
 
 /// <summary>
 /// Settings in sections, as games group them: the first page lists GAMEPLAY, TIMING &amp; SYNC, SOUND,
-/// CONTROLLERS and SONGS &amp; MUSIC (each opens its own short page), then GRAPHICS and ACCOUNT, which
+/// CONTROLLERS, MICROPHONE, SONGS &amp; MUSIC and PRIVACY (each opens its own short page), then GRAPHICS and ACCOUNT, which
 /// already open pages of their own. Every row is built as before (<see cref="SettingsMenu"/> and the
 /// entries added to it); this only chooses which show. Back from a section returns to its row.
 /// </summary>
@@ -29,6 +29,8 @@ public partial class Main
             new[] { "voiceinput", "micdevice", "micdelay", "miccal" }),
         new("songs", "SONGS & MUSIC", "Your songs folders, the music app to follow, whose audio plays, and EXPLORE's sources.",
             new[] { "songs", "player", "songaudio", "sources" }),
+        new("privacy", "PRIVACY", "Crash reports: whether the game sends one when something breaks.",
+            new[] { "crashreports" }),
     };
 
     /// <summary>Rows shown on the first page as they are (they open pages of their own).</summary>
@@ -43,6 +45,7 @@ public partial class Main
     private List<MenuEntry> Sectioned(List<MenuEntry> all)
     {
         all.InsertRange(Math.Max(0, all.Count - 1), VoiceEntries());
+        all.Insert(Math.Max(0, all.Count - 1), CrashReportsEntry());
         var back = all.FirstOrDefault(e => e.Id == "back") ?? new MenuEntry("back", new MenuItem("BACK"), () => Back());
         if (_settingsSection is { } open)
         {

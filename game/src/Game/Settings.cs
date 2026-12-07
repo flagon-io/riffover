@@ -229,6 +229,12 @@ public sealed class Settings
     /// <summary>Short click/clunk sounds on misses and overstrums.</summary>
     public bool MissSounds { get; set; } = true;
 
+    /// <summary>
+    /// Settings → PRIVACY → CRASH REPORTS: send a report to Sentry when the game crashes or hits an error
+    /// (<see cref="Platform.CrashReports"/>). On by default; off sends nothing.
+    /// </summary>
+    public bool CrashReports { get; set; } = true;
+
     /// <summary>AUTO SURGE: Surge goes on by itself once it's ready, at a busy part of the song (see <see cref="AutoSurge"/>).</summary>
     public bool AutoSurge { get; set; }
 

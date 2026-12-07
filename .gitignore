@@ -55,3 +55,6 @@ Thumbs.db
 # Dev builds (CI writes build_info.json; exports and installers land in build/)
 /build/
 game/build_info.json
+
+# Sentry's native libraries for Godot: game/Riffover.csproj downloads them at build time (FetchSentryGodot)
+game/addons/sentry/bin/

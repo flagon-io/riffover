@@ -3,6 +3,7 @@ import Link from "next/link";
 import { GemRow } from "@/components/ui";
 import Wordmark from "@/components/Wordmark";
 import FooterAccount from "./FooterAccount";
+import ReportBug from "@/components/ReportBug";
 import { site } from "@/lib/site";
 
 /** Cached into the static shell; the year refreshes on the next deploy. */
@@ -50,7 +51,6 @@ const groups: { id: string; heading: string; links: FooterLink[] }[] = [
       { href: "/docs/search-protocol", label: "Source protocol" },
       { href: "/docs/api", label: "REST API" },
       { href: site.repo, label: "GitHub" },
-      { href: `${site.repo}/issues`, label: "Report a bug" },
     ],
   },
   {
@@ -71,8 +71,10 @@ const groups: { id: string; heading: string; links: FooterLink[] }[] = [
   },
 ];
 
+const footerLinkClass = "inline-block py-1.5 text-white/70 transition-colors hover:text-white md:py-1";
+
 function FooterAnchor({ href, label }: FooterLink) {
-  const className = "inline-block py-1.5 text-white/70 transition-colors hover:text-white md:py-1";
+  const className = footerLinkClass;
   return href.startsWith("/") ? (
     <Link href={href} className={className}>
       {label}
@@ -113,11 +115,18 @@ export default async function Footer() {
                   {g.id === "account" ? (
                     <FooterAccount />
                   ) : (
-                    g.links.map((l) => (
-                      <li key={l.href}>
-                        <FooterAnchor {...l} />
-                      </li>
-                    ))
+                    <>
+                      {g.links.map((l) => (
+                        <li key={l.href}>
+                          <FooterAnchor {...l} />
+                        </li>
+                      ))}
+                      {g.id === "developers" && (
+                        <li>
+                          <ReportBug className={footerLinkClass} />
+                        </li>
+                      )}
+                    </>
                   )}
                 </ul>
               </div>

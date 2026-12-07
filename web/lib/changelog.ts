@@ -104,6 +104,7 @@ export const releases: Release[] = [
           "The download page offers your system's build first, with the others listed. It suggests $10 to support Riffover right at the button, on through to the download, and Download free sits beside it: the file, straight away.",
           "The installed game updates itself: UPDATE shows up on the main menu when a newer build is out.",
           "The title screen says which development build you're on, and which controller it sees.",
+          "Crash reports: when the game crashes or hits an error it sends a report (the error, the build, your system and screen; never your account, songs or files) so it gets fixed. Settings → PRIVACY → CRASH REPORTS turns them off.",
         ],
       },
       {
@@ -145,6 +146,7 @@ export const releases: Release[] = [
       {
         area: "Website",
         items: [
+          "Report a bug in the footer opens a short form right on the page: what happened, your email if you'd like a reply, and a screenshot if it helps.",
           "riffover.com tells the whole story: a Bring the band section for local multiplayer, drum kits, CALIBRATE and the timing windows, electric Surge and AUTO SURGE, RECORD, the editor and PUBLISH, Open in Riffover, and profiles with badges.",
         ],
       },

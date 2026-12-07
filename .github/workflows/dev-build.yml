@@ -175,7 +175,8 @@ jobs:
             Write-Warning "Godot didn't exit after exporting; stopping it"
             $p.Kill($true)
           }
-          foreach ($f in "Riffover.exe", "Riffover.pck", "data_Riffover_windows_x86_64") {
+          # Crash reports: Sentry's library and its crash handler sit next to the exe (game/src/Platform/CrashReports.cs).
+          foreach ($f in "Riffover.exe", "Riffover.pck", "data_Riffover_windows_x86_64", "libsentry.windows.release.x86_64.dll", "crashpad_handler.exe", "crashpad_wer.dll") {
             if (-not (Test-Path "build/Riffover/$f")) { throw "export produced no $f" }
           }
           # Godot is MIT: its license and its bundled components' notices ship with the game.
@@ -422,7 +423,7 @@ jobs:
           # Headless Godot can hang on the way out after writing everything: five minutes, then stop it.
           timeout -s KILL 300 "$GODOT" --headless --path game --export-release "Linux" ../build/linux/Riffover/Riffover.x86_64 \
             || echo "::warning::Godot exited with $? (stopped after five minutes, or failed); checking the files"
-          for f in Riffover.x86_64 Riffover.pck data_Riffover_linuxbsd_x86_64; do
+          for f in Riffover.x86_64 Riffover.pck data_Riffover_linuxbsd_x86_64 libsentry.linux.release.x86_64.so crashpad_handler; do
             test -e "build/linux/Riffover/$f" || { echo "export produced no $f"; ls -la build/linux/Riffover; exit 1; }
           done
           chmod +x build/linux/Riffover/Riffover.x86_64

@@ -217,6 +217,10 @@ Bluetooth headphones add a lot of delay. Wired headphones or speakers are easier
 
 Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riffover` on Windows, `~/Library/Application Support/Riffover` on macOS and `~/.local/share/Riffover` on Linux. They're kept through updates and uninstalls.
 
+## Crash reports
+
+When the game crashes or hits an error it sends a report so we can fix it: the error and where it happened in the code, the build, your system (operating system, processor, graphics card) and the screen you were on. Reports never include your account, songs, charts or files: the game takes your user folder out of any file path and your username out of any text before a report leaves your PC. Turn them off in **Settings → PRIVACY → CRASH REPORTS**. Builds you make yourself never send them.
+
 ## Accounts are optional
 
 You never need an account to play. Signing in at [riffover.com](https://www.riffover.com) adds a profile, leaderboards and verified scores; to sign the game in, go to Settings → ACCOUNT → SIGN IN and enter the code it shows at [riffover.com/link](https://www.riffover.com/link). There's no password in the game.

@@ -58,6 +58,8 @@ dotnet test game/tests/Riffover.Tests
 
 Warnings fail the build in CI (`-warnaserror`), and nullable warnings fail it everywhere, so keep it at zero.
 
+The first build also downloads Sentry's native libraries for crash reports (about 40 MB, checked against a pinned SHA-256, into the git-ignored `game/addons/sentry/bin`). Open the Godot editor once afterwards, or run `godot --headless --path game --import`, so Godot registers the extension. Builds you make yourself don't send crash reports; set `RIFFOVER_SENTRY=1` to try them (see [Crash reports](architecture.md#crash-reports-gamesrcplatformcrashreportscs-crashscrubcs)).
+
 The game charts songs itself, in C# (`game/src/Charts/Learn/`). That code is the one and only charter: improve it there, and measure it against hand-made charts with [`tools/eval`](https://github.com/flagon-io/riffover/blob/main/tools/eval/README.md).
 
 ### Run it from VS Code
@@ -106,6 +108,7 @@ npm run build
 - Copy (features, steps, FAQ, requirements) is in `web/lib/content.ts`, the changelog in `web/lib/changelog.ts`, and the shop's gear list in `web/lib/shop.ts`.
 - The download page reads the newest dev build's `latest.json` from GitHub (`web/lib/builds.ts`, cached for a minute), so new builds show up without a deploy.
 - The hero and gameplay scenes are a real-time three.js stage in `web/components/stage/`. It mirrors the game's look, loads after the page is interactive, pauses offscreen, and shows one still frame to visitors who prefer reduced motion.
+- Errors go to Sentry (`syntaqx/riffover-web`, `web/lib/sentry.ts`) from Vercel deploys only; set `NEXT_PUBLIC_SENTRY_DSN` to send from `npm run dev`. "Report a bug" in the footer opens Sentry's feedback form. Builds upload source maps when `SENTRY_AUTH_TOKEN` is set.
 - Production configuration is listed in `web/.env.example`; accounts and uploads are in [Accounts and Explore uploads](https://github.com/flagon-io/riffover/blob/main/docs/explore-uploads.md), support payments in [Supporting Riffover](https://github.com/flagon-io/riffover/blob/main/docs/payments.md), and what's left to switch on in production in the [Go-live checklist](go-live.md).
 
 **Deploys:** the Vercel project builds `web/` on every push. Pushes to `main` go to production at [www.riffover.com](https://www.riffover.com), and the bare domain redirects there; other branches get preview URLs behind Vercel Authentication. DNS is on Cloudflare, with the records pointing at Vercel kept DNS-only so Vercel can issue and renew the certificate.

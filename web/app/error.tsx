@@ -1,5 +1,7 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
+import { useEffect } from "react";
 import { Button } from "@/components/ui";
 import { HeroBackdrop } from "@/components/PageHero";
 
@@ -7,7 +9,11 @@ import { HeroBackdrop } from "@/components/PageHero";
  * Something on this page broke while it loaded (a server it needs didn't answer, say). The site's own frame
  * stays up, the page says so plainly, and offers to try again. The game never depends on this.
  */
-export default function PageError({ retry }: { error: unknown; retry: () => void }) {
+export default function PageError({ error, retry }: { error: unknown; retry: () => void }) {
+  useEffect(() => {
+    Sentry.captureException(error);
+  }, [error]);
+
   return (
     <section className="relative isolate overflow-hidden bg-ink px-5 pt-24 pb-28 text-center sm:pt-32 sm:pb-36">
       <HeroBackdrop glow="miss" align="center" base="ink" seed={41} className="inset-x-0 top-0 h-[36rem]" />

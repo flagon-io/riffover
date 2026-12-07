@@ -37,4 +37,37 @@
     <!-- WASAPI loopback capture for the learn pass. -->
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
   </ItemGroup>
+
+  <!--
+    Crash reports: Sentry's SDK for Godot (MIT, addons/sentry). Its .NET wrapper, sentry.gdextension and license are
+    committed; its native libraries (about 36 MB for the three desktops) are downloaded here on the first build, checked
+    against the release's SHA-256, and kept out of git. To update: change the version, asset and hash, and copy the new
+    release's addons/sentry/dotnet and sentry.gdextension over the committed ones. See src/Platform/CrashReports.cs.
+  -->
+  <Import Project="addons/sentry/dotnet/Sentry.Godot.props" Condition="Exists('addons/sentry/dotnet/Sentry.Godot.props')" />
+
+  <PropertyGroup>
+    <SentryGodotVersion>2.5.1</SentryGodotVersion>
+    <SentryGodotAsset>sentry-godot-2.5.1%2Bd30e663.zip</SentryGodotAsset>
+    <SentryGodotSha256>b639df4d50c4f00f6e57f26fc126640fa4a29a74050970cbfc0ecc85e5d0b460</SentryGodotSha256>
+    <SentryGodotBin>$(MSBuildProjectDirectory)/addons/sentry/bin</SentryGodotBin>
+    <SentryGodotStamp>$(SentryGodotBin)/.version-$(SentryGodotVersion)</SentryGodotStamp>
+    <SentryGodotWork>$(MSBuildProjectDirectory)/.godot/sentry-godot-$(SentryGodotVersion)</SentryGodotWork>
+  </PropertyGroup>
+
+  <Target Name="FetchSentryGodot" BeforeTargets="BeforeBuild" Condition="!Exists('$(SentryGodotStamp)')">
+    <DownloadFile SourceUrl="https://github.com/getsentry/sentry-godot/releases/download/$(SentryGodotVersion)/$(SentryGodotAsset)"
+                  DestinationFolder="$(SentryGodotWork)" DestinationFileName="sentry-godot.zip" Retries="3" />
+    <VerifyFileHash File="$(SentryGodotWork)/sentry-godot.zip" Algorithm="SHA256" Hash="$(SentryGodotSha256)" />
+    <RemoveDir Directories="$(SentryGodotWork)/x;$(SentryGodotBin)" />
+    <Unzip SourceFiles="$(SentryGodotWork)/sentry-godot.zip" DestinationFolder="$(SentryGodotWork)/x"
+           Include="addons/sentry/bin/windows/x86_64/*;addons/sentry/bin/linux/x86_64/*;addons/sentry/bin/macos/*" />
+    <ItemGroup>
+      <SentryGodotFiles Include="$(SentryGodotWork)/x/addons/sentry/bin/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SentryGodotFiles)" DestinationFiles="@(SentryGodotFiles->'$(SentryGodotBin)/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Exec Command="chmod +x &quot;$(SentryGodotBin)/linux/x86_64/crashpad_handler&quot;" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+    <RemoveDir Directories="$(SentryGodotWork)" />
+    <Touch Files="$(SentryGodotStamp)" AlwaysCreate="true" />
+  </Target>
 </Project>

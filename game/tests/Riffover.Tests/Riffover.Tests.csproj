@@ -39,6 +39,8 @@
     <Compile Include="../../src/Platform/UrlProtocol.cs" Link="Linked/UrlProtocol.cs" />
     <!-- What each OS can do (the music app, system audio, Xbox guitars), and pretending to be another for shots. -->
     <Compile Include="../../src/Platform/Capabilities.cs" Link="Linked/Capabilities.cs" />
+    <!-- What crash reports take out of their text before they leave the PC. -->
+    <Compile Include="../../src/Platform/CrashScrub.cs" Link="Linked/CrashScrub.cs" />
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
     <Compile Include="../../src/Game/Calibration.cs" Link="Linked/Calibration.cs" />
     <Compile Include="../../src/Game/Health.cs" Link="Linked/Health.cs" />
