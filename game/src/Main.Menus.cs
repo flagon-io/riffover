@@ -590,10 +590,20 @@ public partial class Main
             return RecordPauseMenu();
         }
 
+        if (_practice != null)
+        {
+            return PracticePauseMenu(); // Main.Practice.cs
+        }
+
         var list = SongPauseMenu();
         if (DifficultyEntry() is { } difficulty)
         {
             list.Insert(1, difficulty); // under RESUME: switch and keep playing from here
+        }
+
+        if (PracticeEntry() is { } practice)
+        {
+            list.Insert(list.FindIndex(e => e.Id == "restart"), practice);
         }
 
         return list;
@@ -614,7 +624,7 @@ public partial class Main
         var key = _songKey;
         LogJudge();
         FinishReplay("quit", SongTimeAt(Now));
-        EnterMenu("", "");
+        EnterMenu("", ""); // ends practice too
         RefreshLibrary();
         EnterSetlist();
         SelectInSetlist(key);
@@ -684,6 +694,11 @@ public partial class Main
                 _timingFixMs = 0;
                 _menuSel[Phase.Results] = "again";
             }));
+        }
+
+        if (PracticeWeakestEntry() is { } practice)
+        {
+            list.Add(practice); // Main.Practice.cs
         }
 
         list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", Multi ? $"{Counted[OnStage.Count - 1]} players".ToUpperInvariant() : $"{MyPart.Instrument} {Chart.DisplayName(MyPart.Difficulty)}".ToUpperInvariant()), RestartSong));

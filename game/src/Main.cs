@@ -96,7 +96,7 @@ public partial class Main : Node
     private bool _failPending;
 
     /// <summary>No fail: the setting, or the build's default (on for dev builds and the editor).</summary>
-    private bool NoFail => _settings.NoFail ?? (ThisBuild.IsDev || OS.HasFeature("editor"));
+    private bool NoFail => _practice != null || (_settings.NoFail ?? (ThisBuild.IsDev || OS.HasFeature("editor")));
     private Crowd _crowd = null!;
     private StageScene _stage = null!;
     private Hud _hud = null!;
@@ -153,14 +153,15 @@ public partial class Main : Node
 
     private static double Now => Time.GetTicksUsec() / 1_000_000.0;
     private double OffsetSec => _settings.AudioOffsetMs / 1000.0;
-    private double SongTimeAt(double local) => _clock.PositionAt(local) - OffsetSec;
+    // The offsets are real time; slowed down (practice), they cover less of the song.
+    private double SongTimeAt(double local) => _clock.PositionAt(local) - OffsetSec * _clock.Rate;
 
     /// <summary>
     /// The song time the highway draws: judging time, plus the video offset and, with VSync, one screen refresh, since a
     /// frame shows up on screen at least a refresh after it's drawn. The audio offset keeps judging on the beat you hear;
     /// this keeps the gems crossing the line on it too. Every game we looked at keeps the two apart.
     /// </summary>
-    private double RenderTimeAt(double local) => SongTimeAt(local) + VideoLeadSec;
+    private double RenderTimeAt(double local) => SongTimeAt(local) + VideoLeadSec * _clock.Rate;
 
     private double VideoLeadSec => _settings.VideoOffsetMs / 1000.0 + (_graphics.VSync && !_graphics.Vrr ? _refreshSec : 0); // variable refresh shows a frame as it's drawn
 
@@ -666,6 +667,7 @@ public partial class Main : Node
     private void EnterMenu(string toast, string sub)
     {
         GD.Print($"[flow] menu: {toast} {sub}".TrimEnd());
+        EndPractice();
         if (toast.Length > 0)
         {
             Toast(toast, sub);
@@ -1047,6 +1049,7 @@ public partial class Main : Node
         _clicksPlayed = 0;
         _playSent = false;
         _clock.Reset();
+        SetUpPractice(chart); // Main.Practice.cs
         P1.Judge.SetLeniency(_settings.Leniency);
         foreach (var p in _plays)
         {
@@ -1120,7 +1123,7 @@ public partial class Main : Node
                     // pause lands, and some apps report a stale position on top of that, so the music
                     // came in ~0.4 s ahead of the notes and the highway jumped. Resuming starts where
                     // the highway stopped; a fresh start from the top (or where it's paused).
-                    var at = _resuming ? _clock.PositionAt(now) : _introRestarted ? 0 : snap.PositionSec;
+                    var at = _resuming ? _clock.PositionAt(now) : _practice != null ? _practice.From : _introRestarted ? 0 : snap.PositionSec;
                     if (!_cueSeekSent && snap.CanSeek)
                     {
                         _cueSeekSent = true;
@@ -1188,15 +1191,26 @@ public partial class Main : Node
 
     private void StartCountIn(double resumePos, double now)
     {
-        _beatLen = Math.Clamp(_chart!.BeatLengthAt(resumePos), 0.35, 1.0);
+        // Practice can slow the song: the clicks, the clock and the player all run at that speed.
+        var rate = PlayRate;
+        _switch.Local.Rate = rate;
+        _clock.Rate = rate;
+        _beatLen = Math.Clamp(_chart!.BeatLengthAt(resumePos) / rate, 0.35, 1.0);
         _countStartAt = now + (_resuming ? 0.4 : CountLeadSec);
         _songStartAt = _countStartAt + 4 * _beatLen;
 
         // Run the clock from before the song so notes scroll in during the count-in.
-        _clock.Set(resumePos - (_songStartAt - now), now, running: true);
+        _clock.Set(resumePos - (_songStartAt - now) * rate, now, running: true);
         if (!_resuming)
         {
-            LoadJudge(resumePos + 0.05);
+            if (_practice != null)
+            {
+                LoadPractice();
+            }
+            else
+            {
+                LoadJudge(resumePos + 0.05);
+            }
         }
 
         _switch.Local.UnduckAll();
@@ -1205,8 +1219,13 @@ public partial class Main : Node
 
     private void StartPlaying(double position)
     {
+        _clock.Rate = _switch.Local.Rate = PlayRate;
         _clock.Set(position, Now, running: true);
-        if (!_resuming)
+        if (_practice != null && !_resuming)
+        {
+            LoadPractice();
+        }
+        else if (!_resuming)
         {
             LoadJudge(position + 0.3);
             foreach (var p in OnStage)
@@ -1278,6 +1297,12 @@ public partial class Main : Node
         var songOver = snap.State == PlaybackState.Stopped
             || (snap.DurationSec > 0 && songTime >= snap.DurationSec - 0.3)
             || (lastNoteEnd > 0 && songTime > lastNoteEnd + 4 && songTime > snap.DurationSec - 5);
+        if (_practice is { Loop: true } && (songOver || _practice.PastEnd(songTime)))
+        {
+            PracticeLap(); // Main.Practice.cs
+            return;
+        }
+
         if (songOver)
         {
             ShowResults(abandoned: false);
@@ -1405,7 +1430,7 @@ public partial class Main : Node
         var bestLine = failed
             ? $"The crowd gave up at {FormatTime(failedAt)}. Turn on NO FAIL in Settings to play through."
             : !_run.Ranked
-            ? RunRules.NotSavedLine
+            ? _run.NotSaved
             : record.SongBest
             ? previousBest == null ? $"First score on {Chart.DisplayName(part.Difficulty)}!" : $"New best! (was {previousBest.Score:N0})"
             : record.VersionBest && previousBest != null
@@ -1435,6 +1460,7 @@ public partial class Main : Node
             : null;
         _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, abandoned ? 0 : stars, judge.Score, pct, judge.Hits, judge.Playable,
             judge.MaxStreak, judge.Perfects, bestLine, newBest, abandoned, timing, sections);
+        EndPractice(); // a practice run played on to the end: full speed again
         GD.Print($"[flow] results {_songKey}: {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}, timing {timing}{(_run.Ranked ? "" : ", unranked (difficulty changed)")}");
         abandoned = bandAbandoned;
         LogJudge();

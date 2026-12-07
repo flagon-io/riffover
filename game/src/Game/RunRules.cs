@@ -5,19 +5,32 @@ namespace Riffover.Game;
 /// this PC is saved here only, and a remote seat's score belongs to its own PC. A run where anyone
 /// changed difficulty mid-song (pause → DIFFICULTY) is unranked: no upload, no replay (the server
 /// judges a replay at one difficulty), and no local best, since a mixed-difficulty score would
-/// mislead in a difficulty's bests.
+/// mislead in a difficulty's bests. Practice is unranked the same way.
 /// </summary>
 public sealed class RunRules
 {
     public const string NotSavedLine = "DIFFICULTY CHANGED · NOT SAVED";
+    public const string PracticeLine = "PRACTICE · NOT SAVED";
     public const string SavedHereLine = "SAVED ON THIS PC";
 
     public bool DifficultyChanged { get; private set; }
 
-    public bool Ranked => !DifficultyChanged;
+    public bool Practicing { get; private set; }
+
+    public bool Ranked => !DifficultyChanged && !Practicing;
+
+    /// <summary>Why an unranked run isn't saved, for the results screen.</summary>
+    public string NotSaved => Practicing ? PracticeLine : NotSavedLine;
 
     /// <summary>A new run (start, restart, play again).</summary>
-    public void Begin() => DifficultyChanged = false;
+    public void Begin()
+    {
+        DifficultyChanged = false;
+        Practicing = false;
+    }
+
+    /// <summary>A practice run: a section, maybe looped or slowed down.</summary>
+    public void Practice() => Practicing = true;
 
     /// <summary>Someone switched difficulty mid-song: the rest of the run is unranked.</summary>
     public void ChangeDifficulty() => DifficultyChanged = true;

@@ -935,7 +935,7 @@ public partial class Main
                 continue;
             }
 
-            var saved = !_run.Ranked && !p.Remote ? RunRules.NotSavedLine
+            var saved = !_run.Ranked && !p.Remote ? _run.NotSaved
                 : p.Remote ? "SAVED ON THEIR PC"
                 : p == AccountPlay ? AccountLine()
                 : RunRules.SavedHereLine;

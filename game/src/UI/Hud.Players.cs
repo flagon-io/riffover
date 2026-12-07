@@ -895,7 +895,7 @@ public partial class Hud
             card.Stats[1].Text = $"{r.Hits}/{r.Total}";
             card.Stats[2].Text = r.MaxStreak.ToString();
             card.Stats[3].Text = r.Perfects.ToString();
-            var best = s.Saved == Riffover.Game.RunRules.NotSavedLine ? "" : r.BestLine.ToUpperInvariant(); // an unranked run has no best
+            var best = s.Saved is Riffover.Game.RunRules.NotSavedLine or Riffover.Game.RunRules.PracticeLine ? "" : r.BestLine.ToUpperInvariant(); // an unranked run has no best
             card.Best.Text = string.Join("  ·  ", new[] { best, best == s.Saved ? "" : s.Saved }.Where(x => x.Length > 0));
             card.Best.AddThemeColorOverride("font_color", r.NewBest ? Brand.AmberHot : Brand.Dim);
             card.Stars.QueueRedraw();

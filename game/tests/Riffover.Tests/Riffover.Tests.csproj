@@ -43,6 +43,7 @@
     <Compile Include="../../src/Platform/CrashScrub.cs" Link="Linked/CrashScrub.cs" />
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
     <Compile Include="../../src/Game/SectionBreakdown.cs" Link="Linked/SectionBreakdown.cs" />
+    <Compile Include="../../src/Game/Practice.cs" Link="Linked/Practice.cs" />
     <Compile Include="../../src/Game/Calibration.cs" Link="Linked/Calibration.cs" />
     <Compile Include="../../src/Game/Health.cs" Link="Linked/Health.cs" />
     <Compile Include="../../src/Game/Vocals/*.cs" Link="Linked/Vocals/%(Filename)%(Extension)" />

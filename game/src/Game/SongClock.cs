@@ -54,10 +54,16 @@ public sealed class SongClock
 
     public bool Running { get; private set; }
 
+    /// <summary>
+    /// Song seconds per real second: 1, or less when practice slows the song down. Set it with the clock stopped or just
+    /// before <see cref="Set"/>: it doesn't re-anchor.
+    /// </summary>
+    public double Rate { get; set; } = 1;
+
     /// <summary>Most recent correction applied, for the debug HUD.</summary>
     public double LastDriftSec { get; private set; }
 
-    public double PositionAt(double localNow) => Running ? _anchorPos + (localNow - _anchorLocal) : _anchorPos;
+    public double PositionAt(double localNow) => Running ? _anchorPos + (localNow - _anchorLocal) * Rate : _anchorPos;
 
     public void Set(double position, double localNow, bool running)
     {
@@ -128,7 +134,7 @@ public sealed class SongClock
 
             _bigDriftReadings = 0;
             var correction = drift * (1 - Math.Pow(2, -dt / PreciseHalfLifeSec));
-            _anchorPos += Math.Max(correction, -dt * 0.9); // slow down, never step back
+            _anchorPos += Math.Max(correction, -dt * Rate * 0.9); // slow down, never step back
             return;
         }
 

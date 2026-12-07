@@ -201,6 +201,14 @@ Extra players stay in for restarts, PLAY AGAIN, CHANGE PART and BACK TO SONGS. T
 - **NO FAIL:** turn it on in Settings to play to the end whatever the crowd thinks. It's on by default in development builds.
 - **Section by section:** the results screen has a bar for each section of the song: as wide as the section runs, as tall as your accuracy in it. The weakest one is named underneath, with where it starts and ends. Charts with named sections (Verse, Chorus, Solo) use them; others are cut into stretches of about 20 seconds named by when they start.
 
+## Practice
+
+Pause and pick **PRACTICE** to work on the section you're in, or pick **PRACTICE** on the results screen to loop the weakest one. While practicing, the pause menu changes the **SECTION** (◀ ▶), the **SPEED** (down to 50%, same pitch), and **LOOP**: on goes round the section until you pause, off plays on to the end of the song. Each time round, a note says how the section went.
+
+- Slowing down needs the song's own audio (a downloaded song, or an imported one that came with its audio). A music app plays at its own speed, so SPEED isn't offered then.
+- Practice is never saved or uploaded, and the crowd never gives up.
+- One player at a time, and not for vocals yet. **PLAY FULL SONG** goes back to a normal run from the top.
+
 ## Timing
 
 If your hits feel early or late, or the gems don't look like they cross the line on the beat, it's your setup, not you. Every TV, speaker and controller adds its own delay.

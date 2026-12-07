@@ -149,7 +149,7 @@ public partial class Main
         m.CountIn = _phase == Phase.Intro ? _clicksPlayed : 0;
         m.Resuming = _resuming;
         m.Editing = _edit is { Testing: false };
-        m.PauseTitle = _edit is { Testing: false } ? "EDITOR" : "PAUSED";
+        m.PauseTitle = _edit is { Testing: false } ? "EDITOR" : _practice != null ? "PRACTICE" : "PAUSED";
         if (_edit is { Testing: false } ed)
         {
             m.EditSnap = ed.Edit.SnapLabel;

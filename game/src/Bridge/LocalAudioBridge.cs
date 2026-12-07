@@ -63,8 +63,61 @@ public sealed partial class LocalAudioBridge : Node, IMediaBridge
 
     public override void _Ready()
     {
-        _player = new AudioStreamPlayer { Name = "LocalSong" };
+        _player = new AudioStreamPlayer { Name = "LocalSong", Bus = SongBus() };
         AddChild(_player);
+    }
+
+    private const string BusName = "Song";
+
+    /// <summary>
+    /// The song's own bus, sending to Master, with a pitch shifter that's on only while practice slows the song: the
+    /// player's pitch scale slows it (and drops its pitch), and the shifter puts the pitch back.
+    /// </summary>
+    private static string SongBus()
+    {
+        if (AudioServer.GetBusIndex(BusName) < 0)
+        {
+            AudioServer.AddBus();
+            var bus = AudioServer.BusCount - 1;
+            AudioServer.SetBusName(bus, BusName);
+            AudioServer.SetBusSend(bus, "Master");
+            AudioServer.AddBusEffect(bus, new AudioEffectPitchShift { PitchScale = 1, FftSize = AudioEffectPitchShift.FftSizeEnum.Size2048 });
+            AudioServer.SetBusEffectEnabled(bus, 0, false);
+        }
+
+        return BusName;
+    }
+
+    private double _rate = 1;
+
+    /// <summary>
+    /// Playback speed, 1 or slower for practice, at the same pitch. Main thread. Takes effect at once, playing or not;
+    /// positions stay in song seconds.
+    /// </summary>
+    public double Rate
+    {
+        get => _rate;
+        set
+        {
+            var rate = Math.Clamp(value, 0.25, 1);
+            if (rate == _rate)
+            {
+                return;
+            }
+
+            _rate = rate;
+            if (_player != null)
+            {
+                _player.PitchScale = (float)rate;
+            }
+
+            var bus = AudioServer.GetBusIndex(BusName);
+            if (bus >= 0 && AudioServer.GetBusEffect(bus, 0) is AudioEffectPitchShift shift)
+            {
+                shift.PitchScale = (float)(1 / rate);
+                AudioServer.SetBusEffectEnabled(bus, 0, rate < 1);
+            }
+        }
     }
 
     public void Start()
@@ -176,6 +229,7 @@ public sealed partial class LocalAudioBridge : Node, IMediaBridge
     /// <summary>Stop and forget the song. Main thread.</summary>
     public void Unload()
     {
+        Rate = 1;
         if (_player != null)
         {
             _player.Stop();
@@ -325,7 +379,8 @@ public sealed partial class LocalAudioBridge : Node, IMediaBridge
             return _heldAt;
         }
 
-        return _player.GetPlaybackPosition() + AudioServer.GetTimeSinceLastMix() - AudioServer.GetOutputLatency();
+        // The time since the mix and the output latency are real seconds: in song seconds they're scaled by the speed.
+        return _player.GetPlaybackPosition() + (AudioServer.GetTimeSinceLastMix() - AudioServer.GetOutputLatency()) * _rate;
     }
 
     private MediaSnapshot Build()
