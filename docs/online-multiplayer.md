@@ -1,0 +1,133 @@
+# Online multiplayer: design
+
+A plan, not a description of something built. It covers playing one song together from two to four PCs: what's shared, how the song starts on every PC together, how the PCs talk, and the order to build it in. Repository only (no frontmatter); it moves into [Architecture](architecture.md) as each part lands.
+
+## What we're building
+
+- **Friends, not strangers.** One player opens a room and gets a short code (`K7Q-2MX`). The others type it in, or open an invite link (`riffover://room/K7Q2MX`). No matchmaking, no public rooms, no voice or text chat.
+- **Up to four players across up to four PCs**, any mix of guitar, bass, drums and vocals: the same four seats as local multiplayer. One PC can bring more than one player.
+- **Co-op first.** Everyone plays in one band, and the band's results come at the end: what local multiplayer has today. A head-to-head mode (same part, scores side by side) is a small step after that and is listed under [Later](#later).
+- **Online play never changes offline play.** With no room open, the game doesn't touch the network. A room that can't be reached says so ([Riffover keeps working without us](works-without-riffover.md)).
+
+Not in v1: a host migrating mid-song, spectators, joining a song already underway, ranked online play, cross-room leaderboards.
+
+## What's already there
+
+Local multiplayer was built with remote seats in mind ([Architecture](architecture.md), "The remote seam"):
+
+- `Lobby` already knows a seat can be **remote** (`SeatOwner.Remote(peerId, name)`, `Lobby.SeatRemote`, `Release`), and only a local seat can be the **account seat** that uploads.
+- `ISeatState` is a seat's state as the HUD needs it. `SeatSnapshot` is one as data, with a hit or miss mark per note.
+- `ISeatFeed` carries snapshots: `Publish` and `TryLatest`, neither of which waits. `InMemorySeatFeed` stands in for the network today. When the lobby has a remote seat, local seats publish to it every frame, a remote seat's judge holds only its notes for drawing, and its gems are marked from its snapshot.
+- `JudgeChart.Fingerprint()` is a SHA-256 of a part's canonical notes, already used to tie replays to a chart.
+
+What's missing: a network, a room, agreeing on a song, and starting it together.
+
+## The model: every PC judges its own players
+
+Each PC judges only the players sitting at it, from its own audio, exactly as it does offline, and shares the results. Nobody judges anyone else's inputs, and nothing about a player's run waits on the network.
+
+This sidesteps the hard part of online rhythm games. Inputs never cross the network to be judged, so network latency never touches timing: a hit is judged against the music coming out of your own speakers. What the network carries is a picture of everyone else's run (their score, streak, Surge, health and which notes they hit) for the HUD and the band's results. If a snapshot arrives 150 ms late, a friend's gem changes color 150 ms late. Nothing else happens.
+
+The cost is trust: a PC could lie about its players' scores. That's fine for friends playing together, and online runs don't feed anything ranked beyond each player's own replay. Their replay uploads from their own PC and is re-judged by the server like any other ([Accounts and verified scores](accounts-and-scores.md)).
+
+## Rooms and seats
+
+- **The host** is the PC that opened the room. It picks the song, starts it, and decides who sits where. If the host leaves between songs, the room closes and everyone gets a clear message; there's no migration in v1.
+- **Seats:** the room holds the lobby's four seats. Each PC claims seats for its players (one per guitar, drum kit or microphone, as locally) and picks their parts. Every PC holds the whole lobby: its own seats as local, the others as remote with the owner's display name.
+- **Names:** an account's display name, or "Player 3" for a guest. Guests can join without an account (a room code is enough), so a friend can try it before signing up. Only signed-in players' replays upload.
+- **Ready:** the part select screen works as it does locally, with remote seats shown with their owner's name. The host can start when every seat is ready.
+
+## Agreeing on the song
+
+Every PC needs the same chart and its own way to hear the song. When the host picks a song, the room sends its catalog id or track key plus, for each part in play, the part's `JudgeChart` fingerprint at the chosen difficulty. Each PC answers with one of:
+
+| Answer | When | What the player sees |
+|---|---|---|
+| **Have it** | Same chart (fingerprints match) and audio this PC can play | Ready to go |
+| **Can get it** | A free catalog song not downloaded yet | GET SONG, then ready |
+| **Different chart** | Same song, another version of the chart | "Your chart for this song is different": pick it from Explore, or the host picks another song |
+| **Can't play it** | Not in their library, or a music-app song with no music app on this PC | "This song isn't on your PC" |
+
+In practice the catalog's free songs are the reliable choice: everyone can download the same chart and audio. Imported and AUTO CHART songs work when the charts match, which mostly means friends who imported the same pack. Songs heard through a music app work too: each PC plays from its own app, as it does offline, so every player needs the song in their own app. Riffover never sends audio between PCs.
+
+The song picker in a room marks songs everyone has, and the host can filter to just those.
+
+## Starting together
+
+Every PC plays its own audio, so starting together means every PC's song time 0 falls at the same moment.
+
+1. **A shared clock.** Each guest estimates the offset between its monotonic clock and the host's with timestamped pings through the relay (NTP-style: the offset from the round trip with the shortest delay, out of the last eight). Over a relay a ping takes tens of milliseconds, and the shortest-round-trip estimate is good to a few milliseconds, which is all a shared start needs.
+2. **The host announces a start time** a little ahead, on the host's clock: now plus 3 s, so the message reaches everyone with time to spare.
+3. **Each PC converts it to its own clock** and runs the intro it already has (pause, seek, count-in, play), timed so the song starts at that moment. The count-in already lands the song at a chosen local time (`StartCountIn`), and each PC's own START DELAY (`PlayLatencyFor`) and audio offset still apply, so a slow music app on one PC doesn't put it behind.
+4. **After that, each PC follows its own audio.** There's no correction between PCs mid-song. Each PC's clock tracks its own playback, which is what judging needs, and remote gems are marked by note index from snapshots, so a few milliseconds between PCs never shows.
+
+If a PC's audio can't start (its music app didn't play), that PC drops out of the song with the usual message, and the others play on.
+
+## During the song
+
+- **Snapshots:** each PC sends its seats' snapshots 15 times a second. Marks go as deltas, the notes resolved since the last snapshot, so a 2,000-note song costs bytes per message, not kilobytes. `Seq` already makes late or repeated snapshots harmless. 15 Hz is plenty for a HUD and keeps a four-PC room around a few kB/s per PC.
+- **Band outcome:** each PC computes the band's state from every seat's state: its own seats and the latest snapshot of each remote one. Today's local rules apply unchanged: a seat drops out when its crowd meter empties, and the song fails only when everyone's out.
+- **Pause:** any player can pause, and pausing pauses everyone. The pausing PC sends the song position it stopped at. Every PC stops, and the pause menu says who paused. RESUME (anyone) counts everyone back in together from the earliest stopped position, with a fresh start time from the host. Leaving from the pause menu leaves the room's song for that PC only.
+- **A lost connection:** a remote seat that goes quiet for 3 s shows OFFLINE on its card, and its gems stop changing. If it comes back, it picks up from its next snapshot. If not, it's left out of the band's results. Local players never notice beyond that card.
+- **Results:** each PC shows the band's results from the final snapshots. Local scores save as they do locally (the account seat uploads its replay, other local seats save on this PC), and remote seats' scores are only shown.
+
+## The connection
+
+Snapshots are small, frequent and fine to lose (the next one supersedes it), and the control messages (song pick, ready, start, pause) are rare and must arrive. One ordered connection per PC to a relay is the simplest thing that does both. At 15 Hz, a lost snapshot just means the next one arrives a bit later.
+
+**A relay, not peer to peer.** Every PC connects out to a Riffover room service over a WebSocket, and the service forwards each message to the other PCs in the room. Compared with connecting the PCs to each other directly:
+
+- **It always connects.** No NAT traversal, no port forwarding, and no TURN fallback to pay for anyway.
+- **It keeps players' IP addresses private.** Peer to peer would hand every friend's address to everyone in the room.
+- **It's tiny.** The service holds no game logic: it checks the room code, forwards messages, and drops a room when its last PC leaves.
+
+**Where it runs.** The website runs on Vercel, which doesn't hold WebSocket connections open. The recommendation is **Cloudflare Workers with a Durable Object per room**: a room is one object that holds its sockets, WebSocket hibernation means an idle room costs nothing, and rooms start close to their first player. It deploys with the repository (`services/rooms/`) and checks game sign-in tokens with the same keys as the API, so signed-in players show their names. The alternatives were a small always-on server (Fly.io; more to run and patch) and a hosted realtime service (PartyKit and similar; less to write, one more vendor). A Durable Object is the smallest thing that does the job.
+
+**In the game:** Godot's `WebSocketPeer` needs no new dependencies. A `RoomClient` (Godot-free apart from the socket, unit tested over an in-memory transport) implements `ISeatFeed` and the room's control messages, and does its sending and receiving on its own thread so the game loop never waits on it, as `ISeatFeed` already promises.
+
+**Messages** are small JSON objects with a `type`. They're versioned only by what the service accepts, since there are no users to stay compatible with yet:
+
+| Type | From | Carries |
+|---|---|---|
+| `hello` | PC | Name, account token or none, game build |
+| `room` | Service | Room code, the PCs in it, who hosts |
+| `seat` | PC | Claim or release a seat; its part and ready |
+| `song` | Host | Song id or key, part fingerprints, difficulty per seat |
+| `have` | PC | Have it / can get it / different chart / can't play it |
+| `ping` / `pong` | Any | Timestamps for the shared clock |
+| `start` | Host | Start time on the host's clock |
+| `snap` | PC | A seat's snapshot, with marks as a delta |
+| `pause` / `resume` | Any / host | Stopped position; resume start time |
+| `bye` | PC | Leaving |
+
+The service forwards everything but `hello` and `room`. It enforces a message rate per PC and a size cap, and rejects a room that's full or a game build it doesn't speak to.
+
+## Privacy and safety
+
+- The relay sees display names, room codes and game messages, and stores nothing once a room closes. No IP addresses go to other players.
+- Guests are anonymous: a name the room makes up, or one they type, checked against the same word list as display names.
+- There's no chat, so there's nothing to moderate in v1. The host can remove a PC from the room between songs.
+- The privacy page gets a short "Online rooms" section when this ships.
+
+## Steam
+
+Once Steamworks is set up, Steam's friends list and invites become another way into the same rooms: "Invite to game" carries the room code. The connection stays the relay, so Steam and non-Steam players (the free download from our site) play together. Steam's own relay can replace ours for Steam-only rooms later if that ever matters; behind `RoomClient` it's a different transport, not a different design.
+
+## Build order
+
+1. **Two games on one PC over an in-memory transport.** A `--room` launch flag starts a second game sharing a room through a loopback transport, so the whole flow runs on one machine: seats, song agreement, starting together, snapshots, pause and resume, a dropped PC. Most of the work is here, and none of it needs a server.
+2. **The room service:** the Durable Object, room codes, forwarding and limits, run locally with `wrangler dev` and deployed from CI.
+3. **Rooms in the game:** PLAY → PLAY ONLINE (open a room, or join with a code), the room on part select, and invite links. With a latency simulator in development builds (`--net-delay=120,30` adds delay and jitter) to test what friends far apart see.
+4. **Docs, the privacy page and the site's Play chapter**, then a pre-alpha build with online play marked as new.
+
+## Later
+
+- **Head to head:** two players on the same part, scores side by side, a winner at the end.
+- **Joining between songs, setlists played as a room, and the host passing the room on.**
+- **Rooms from a friends list** once friends are in the game (accounts already have them on the website).
+
+## Open questions
+
+- **Cloudflare:** the room service needs a Cloudflare account for Flagon (Workers paid plan, $5 a month, covers Durable Objects with plenty of headroom).
+- **Guests:** should a room allow players without an account, or does online play need one? The design allows guests; requiring accounts would make removing someone stick.
+- **Different charts:** should a room offer to send the host's chart to a PC with a different version (charts are small and the player's library already keeps versions), or leave it to Explore? v1 leaves it.
