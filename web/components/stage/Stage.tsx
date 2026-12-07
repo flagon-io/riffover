@@ -15,6 +15,7 @@ export default function Stage({ variant, className = "" }: { variant: Variant; c
   const [ready, setReady] = useState(false);
   const [song, setSong] = useState<Song | null>(null);
   const onReady = useCallback(() => setReady(true), []);
+  const onGone = useCallback(() => setReady(false), []);
   const onSong = useCallback((s: Song) => setSong(s), []);
   // Hidden with its page (see StageCanvas), the canvas is dropped: fade the fresh one in again when it's back.
   useEffect(() => () => setReady(false), []);
@@ -22,7 +23,7 @@ export default function Stage({ variant, className = "" }: { variant: Variant; c
   return (
     <div className={`stage-poster absolute inset-0 overflow-hidden ${className}`}>
       <div className={`absolute inset-0 transition-opacity duration-[1400ms] ${ready ? "opacity-100" : "opacity-0"}`}>
-        <StageCanvas variant={variant} onReady={onReady} onSong={onSong} />
+        <StageCanvas variant={variant} onReady={onReady} onGone={onGone} onSong={onSong} />
       </div>
       {variant === "game" && song && <GameHud song={song} />}
     </div>
