@@ -38,6 +38,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | --- | --- |
 | `--song=name` | Only songs whose folder name contains this |
 | `--diff=expert` | Only one difficulty |
+| `--drums` | Also score the drum part against the hand-made one (`PART DRUMS`): hit F1, kick and snare F1, kick share |
 | `--stats` | Note spacing in beats, notes per second, sustain share and lane spread: hand-made vs ours |
 | `--detail` | Timeline of the first 40 s, hand-made vs ours, lanes as GRYBO |
 | `--pitch` | Whether the analysis' pitch moves with the hand-made lanes: up/same/down agreement and the full confusion |

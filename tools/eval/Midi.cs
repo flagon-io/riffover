@@ -5,8 +5,10 @@ public readonly record struct RefNote(double T, int Lane, double Len);
 
 /// <summary>
 /// Reads Frets on Fire / Guitar Hero style notes.mid charts: notes 60-64 Easy, 72-76 Medium, 84-88
-/// Hard, 96-100 Expert, green to orange. Times follow the file's tempo map. Only what charts use is
-/// parsed: notes, tempo and track names.
+/// Hard, 96-100 Expert, green to orange (for drums: kick, red, yellow, blue, green). Times follow the
+/// file's tempo map. The guitar part is the <c>PART GUITAR</c> track (or <c>T1 GEMS</c>, or every
+/// track when none is named, as in the Frets on Fire packs); drums are <c>PART DRUMS</c>. Only what
+/// charts use is parsed: notes, tempo and track names.
 /// </summary>
 public static class Midi
 {
@@ -15,7 +17,9 @@ public static class Midi
         ("easy", 60), ("medium", 72), ("hard", 84), ("expert", 96),
     };
 
-    public sealed record Chart(Dictionary<string, List<RefNote>> Difficulties, double Bpm);
+    /// <param name="Difficulties">The guitar part by difficulty.</param>
+    /// <param name="Drums">The drum part by difficulty, lanes 0 kick to 4 green; empty when the chart has none.</param>
+    public sealed record Chart(Dictionary<string, List<RefNote>> Difficulties, double Bpm, Dictionary<string, List<RefNote>> Drums);
 
     public static Chart Read(string path)
     {
@@ -33,7 +37,8 @@ public static class Midi
         }
 
         var tempos = new List<(long Tick, int UsPerBeat)>();
-        var notes = new List<(long On, long Off, int Key)>();
+        var notes = new List<(long On, long Off, int Key, int Track)>();
+        var names = new Dictionary<int, string>();
         int i = 14;
         for (int tr = 0; tr < ntracks && i + 8 <= b.Length; tr++)
         {
@@ -55,6 +60,10 @@ public static class Midi
                     if (type == 0x51 && l == 3)
                     {
                         tempos.Add((tick, (b[i] << 16) | (b[i + 1] << 8) | b[i + 2]));
+                    }
+                    else if (type == 0x03 && !names.ContainsKey(tr))
+                    {
+                        names[tr] = System.Text.Encoding.ASCII.GetString(b, i, l).Trim();
                     }
 
                     i += l;
@@ -91,7 +100,7 @@ public static class Midi
                 {
                     if (open.Remove(key, out var on))
                     {
-                        notes.Add((on, tick, key));
+                        notes.Add((on, tick, key, tr));
                     }
                 }
             }
@@ -125,17 +134,32 @@ public static class Midi
             return s;
         }
 
-        var result = new Dictionary<string, List<RefNote>>();
-        foreach (var (name, baseKey) in Difficulties)
+        int? TrackNamed(params string[] wanted) =>
+            names.Where(kv => wanted.Any(w => string.Equals(kv.Value, w, StringComparison.OrdinalIgnoreCase))).Select(kv => (int?)kv.Key).FirstOrDefault();
+
+        Dictionary<string, List<RefNote>> Part(Func<int, bool> inTrack)
         {
-            var list = notes.Where(n => n.Key >= baseKey && n.Key < baseKey + 5)
-                .Select(n => new RefNote(Seconds(n.On), n.Key - baseKey, Seconds(n.Off) - Seconds(n.On)))
-                .OrderBy(n => n.T).ThenBy(n => n.Lane).ToList();
-            if (list.Count > 0)
+            var part = new Dictionary<string, List<RefNote>>();
+            foreach (var (name, baseKey) in Difficulties)
             {
-                result[name] = list;
+                var list = notes.Where(n => inTrack(n.Track) && n.Key >= baseKey && n.Key < baseKey + 5)
+                    .Select(n => new RefNote(Seconds(n.On), n.Key - baseKey, Seconds(n.Off) - Seconds(n.On)))
+                    .OrderBy(n => n.T).ThenBy(n => n.Lane).ToList();
+                if (list.Count > 0)
+                {
+                    part[name] = list;
+                }
             }
+
+            return part;
         }
+
+        // The guitar part: its own track when the file names one; the Frets on Fire packs have just the one track.
+        var guitarTrack = TrackNamed("PART GUITAR", "T1 GEMS");
+        var anyPartTrack = names.Values.Any(n => n.StartsWith("PART ", StringComparison.OrdinalIgnoreCase));
+        var result = Part(t => guitarTrack is { } g ? t == g : !anyPartTrack);
+        var drumTrack = TrackNamed("PART DRUMS");
+        var drums = drumTrack is { } d ? Part(t => t == d) : new Dictionary<string, List<RefNote>>();
 
         // Weighted by how long each tempo lasts up to the last note.
         double last = notes.Count > 0 ? notes.Max(n => (double)n.On) : 0;
@@ -147,7 +171,7 @@ public static class Midi
             weight += to - from;
         }
 
-        return new Chart(result, weight > 0 ? sum / weight : 120);
+        return new Chart(result, weight > 0 ? sum / weight : 120, drums);
     }
 
     private static long Vlq(byte[] b, ref int i)

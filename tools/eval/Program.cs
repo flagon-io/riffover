@@ -7,7 +7,7 @@ using Riffover.Eval;
 // Usage: dotnet run --project tools/eval -- <songs folder> [--fresh] [--song=name] [--diff=expert] [--detail]
 //
 // A songs folder holds one folder per song with notes.mid (the hand-made chart) and its audio as
-// .ogg files (song.ogg, guitar.ogg, rhythm.ogg... all mixed, the way a player hears it). The
+// .ogg files (song.ogg, guitar.ogg, rhythm.ogg... all mixed, the way a player hears it; crowd.ogg left out). The
 // analysis (the slow, listening half) is cached next to the binary per song, so changing the
 // charting rules and re-running takes seconds. --fresh ignores the cache.
 
@@ -54,6 +54,8 @@ foreach (var a in args)
 bool detail = args.Contains("--detail");
 bool pitchDiag = args.Contains("--pitch");
 bool stats = args.Contains("--stats");
+// --drums also scores the drum part against the hand-made one, where the chart has one (PART DRUMS).
+bool drumsEval = args.Contains("--drums");
 string? only = args.FirstOrDefault(a => a.StartsWith("--song="))?[7..];
 string? onlyDiff = args.FirstOrDefault(a => a.StartsWith("--diff="))?[7..];
 // --stem=guitar analyzes one stem alone (an upper bound: what a perfectly separated part would give).
@@ -78,7 +80,7 @@ if (args.Contains("--pitchlab"))
     {
         var reference = Midi.Read(Path.Combine(dir, "notes.mid"));
         if (!reference.Difficulties.TryGetValue("expert", out var ex)) continue;
-        var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase))
+        var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("crowd", StringComparison.OrdinalIgnoreCase))
             .Where(f => stems is null || Path.GetFileNameWithoutExtension(f).Equals(stems, StringComparison.OrdinalIgnoreCase)).OrderBy(f => f).ToArray();
         var (mono, rate) = Mix(oggs);
         var (onsets, spectra, midi) = PitchLab.Spectra(Resampler.Resample(mono, rate, ChartGenerator.SampleRate));
@@ -94,11 +96,23 @@ if (args.Contains("--pitchlab"))
 
 var all = new List<Score>();
 var against = new List<(string Diff, double Share)>();
+var drumScores = new List<DrumScore>();
 foreach (var dir in songs)
 {
     string name = Path.GetFileName(dir);
-    var reference = Midi.Read(Path.Combine(dir, "notes.mid"));
-    var analysis = LoadOrAnalyze(dir, name);
+    Midi.Chart reference;
+    LearnAnalysis analysis;
+    try
+    {
+        reference = Midi.Read(Path.Combine(dir, "notes.mid"));
+        analysis = LoadOrAnalyze(dir, name);
+    }
+    catch (Exception err) when (err is InvalidDataException or IOException)
+    {
+        Console.Error.WriteLine($"skipped {name}: {err.Message}"); // stems at different sample rates, a broken file
+        continue;
+    }
+
     var chart = ChartGenerator.BuildChart(analysis, name, "", analysis.Duration, 0);
 
     if (stats)
@@ -136,6 +150,36 @@ foreach (var dir in songs)
             PrintDetail(refNotes, ours);
         }
     }
+
+    if (drumsEval && reference.Drums.Count > 0)
+    {
+        Console.WriteLine($"   {"drums",-7}{"ref",6}{"ours",6}{"dens",6}{"P",6}{"R",6}{"F1",6}{"off ms",8}{"kick",6}{"snare",7}{"pads",6}{"kick r/o",10}");
+        foreach (var (diff, _) in Midi.Difficulties)
+        {
+            if ((onlyDiff is not null && diff != onlyDiff) || !reference.Drums.TryGetValue(diff, out var refDrums))
+            {
+                continue;
+            }
+
+            var ourDrums = chart.Drums.TryGetValue(diff, out var od) ? od : new List<ChartJsonNote>();
+            var d = DrumScore.Compute(diff, refDrums, ourDrums);
+            drumScores.Add(d);
+            Console.WriteLine($"   {diff,-7}{d.RefCount,6}{d.OurCount,6}{d.Density,6:0.00}{d.Precision,6:0.00}{d.Recall,6:0.00}{d.F1,6:0.00}{d.MedianOffsetMs,8:0}{d.KickF1,6:0.00}{d.SnareF1,7:0.00}{d.PadF1,6:0.00}{d.RefKick,5:0.00}/{d.OurKick,-4:0.00}");
+        }
+    }
+}
+
+if (drumScores.Count > 0)
+{
+    Console.WriteLine();
+    Console.WriteLine($"== Drums, mean over {drumScores.Select(d => d.Difficulty).Count() / Math.Max(1, drumScores.Select(d => d.Difficulty).Distinct().Count())} songs");
+    foreach (var g in drumScores.GroupBy(d => d.Difficulty))
+    {
+        Console.WriteLine($"   {g.Key,-7} dens {g.Average(d => d.Density):0.00}  P {g.Average(d => d.Precision):0.00}  R {g.Average(d => d.Recall):0.00}  F1 {g.Average(d => d.F1):0.00}  off {g.Average(d => d.MedianOffsetMs):0} ms  kick F1 {g.Average(d => d.KickF1):0.00}  snare F1 {g.Average(d => d.SnareF1):0.00}  pads F1 {g.Average(d => d.PadF1):0.00}  kick share {g.Average(d => d.RefKick):0.00}/{g.Average(d => d.OurKick):0.00}");
+    }
+
+    Console.WriteLine($"   overall drum F1 {drumScores.Average(d => d.F1):0.000}  kick {drumScores.Average(d => d.KickF1):0.000}  snare {drumScores.Average(d => d.SnareF1):0.000}");
+    Console.WriteLine("   F1: hits (a moment with any drum) within ±60 ms. kick/snare: F1 of just the kick or the snare (red). pads: F1 of hits on any pad (not the kick). kick share: share of hits with a kick, ref/ours.");
 }
 
 if (all.Count > 0)
@@ -160,7 +204,7 @@ return 0;
 
 LearnAnalysis LoadOrAnalyze(string dir, string name)
 {
-    var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase))
+    var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("crowd", StringComparison.OrdinalIgnoreCase))
         .Where(f => stems is null || Path.GetFileNameWithoutExtension(f).Equals(stems, StringComparison.OrdinalIgnoreCase)).OrderBy(f => f).ToArray();
     long stamp = oggs.Sum(f => new FileInfo(f).Length);
     string cache = Path.Combine(cacheDir, $"{string.Concat(name.Split(Path.GetInvalidFileNameChars()))}-{stems ?? "mix"}{(part is null ? "" : "+" + part)}-{stamp}.json");
@@ -554,4 +598,61 @@ sealed class CachedAnalysis
         Pitches = Pitches, Envelope = Envelope, EnvelopeRate = EnvelopeRate, DrumHits = DrumHits,
         Chroma = Chroma, Sustain = Sustain,
     };
+}
+
+/// <summary>How a drum part compares with the hand-made one: when the hits land, and whether kick and snare are where they belong.</summary>
+sealed record DrumScore(string Difficulty, int RefCount, int OurCount, double Precision, double Recall, double MedianOffsetMs,
+    double KickF1, double SnareF1, double PadF1, double RefKick, double OurKick)
+{
+    public const double Window = 0.06;
+
+    public double Density => RefCount == 0 ? 0 : (double)OurCount / RefCount;
+
+    public double F1 => Precision + Recall == 0 ? 0 : 2 * Precision * Recall / (Precision + Recall);
+
+    public static DrumScore Compute(string diff, List<RefNote> reference, List<ChartJsonNote> ours)
+    {
+        // A hit is a moment: notes struck together (kick and cymbal, say) are one.
+        static List<double> Moments(IEnumerable<double> times) => times.OrderBy(t => t).Aggregate(new List<double>(), (l, t) =>
+        {
+            if (l.Count == 0 || t - l[^1] > 0.005) l.Add(t);
+            return l;
+        });
+
+        var refAll = Moments(reference.Select(n => n.T));
+        var ourAll = Moments(ours.Select(n => n.T));
+        var (p, r, offsets) = Match(refAll, ourAll);
+        var kick = Fscore(Moments(reference.Where(n => n.Lane == 0).Select(n => n.T)), Moments(ours.Where(n => n.Lane == 0).Select(n => n.T)));
+        var snare = Fscore(Moments(reference.Where(n => n.Lane == 1).Select(n => n.T)), Moments(ours.Where(n => n.Lane == 1).Select(n => n.T)));
+        var pads = Fscore(Moments(reference.Where(n => n.Lane > 0).Select(n => n.T)), Moments(ours.Where(n => n.Lane > 0).Select(n => n.T)));
+        double KickShare(IEnumerable<double> kicks, List<double> all) => all.Count == 0 ? 0 : (double)Moments(kicks).Count / all.Count;
+        offsets.Sort();
+        return new DrumScore(diff, refAll.Count, ourAll.Count, p, r, offsets.Count == 0 ? 0 : offsets[offsets.Count / 2] * 1000,
+            kick, snare, pads, KickShare(reference.Where(n => n.Lane == 0).Select(n => n.T), refAll), KickShare(ours.Where(n => n.Lane == 0).Select(n => n.T), ourAll));
+    }
+
+    private static double Fscore(List<double> reference, List<double> ours)
+    {
+        var (p, r, _) = Match(reference, ours);
+        return p + r == 0 ? 0 : 2 * p * r / (p + r);
+    }
+
+    /// <summary>Greedy one-to-one matching in time order within the window: precision, recall and the matched offsets (ours minus ref).</summary>
+    private static (double P, double R, List<double> Offsets) Match(List<double> reference, List<double> ours)
+    {
+        var offsets = new List<double>();
+        int i = 0, matched = 0;
+        foreach (var t in ours)
+        {
+            while (i < reference.Count && reference[i] < t - Window) i++;
+            if (i < reference.Count && Math.Abs(reference[i] - t) <= Window)
+            {
+                offsets.Add(t - reference[i]);
+                matched++;
+                i++;
+            }
+        }
+
+        return (ours.Count == 0 ? 0 : (double)matched / ours.Count, reference.Count == 0 ? 0 : (double)matched / reference.Count, offsets);
+    }
 }
