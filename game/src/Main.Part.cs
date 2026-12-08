@@ -378,6 +378,7 @@ public partial class Main
                 Seat = p.Index,
                 Device = p.Remote ? p.Lobby.Owner.Name.ToUpperInvariant() : p.Lobby.Owner.Device == InputDevices.Keyboard ? "KEYBOARD" : "GUITAR",
                 Remote = p.Remote,
+                RemoteNote = p.Remote ? RoomNoteFor(p.Lobby.Owner.PeerId) : "",
                 Step = p.Remote ? (RemoteReady(p) ? 2 : 0) : p.Step,
                 Index = p.Remote ? Math.Max(0, _partChoices.FindIndex(i => i.Instrument == p.Part.Instrument)) : p.Instrument,
                 Difficulty = p.Remote ? Math.Max(0, PartDifficulties(p).IndexOf(p.Part.Difficulty)) : p.Difficulty,

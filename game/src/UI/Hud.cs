@@ -421,6 +421,10 @@ public sealed class PartSeatHud
     /// <summary>"KEYBOARD", "GUITAR", or a remote player's name.</summary>
     public string Device = "";
     public bool Remote;
+
+    /// <summary>What a remote player's PC is doing instead of picking, e.g. "GETTING THE SONG · 40%"; else empty.</summary>
+    public string RemoteNote = "";
+
     public int Step, Index, Difficulty;
     public IReadOnlyList<PartRow> Rows = Array.Empty<PartRow>();
 

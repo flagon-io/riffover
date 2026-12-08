@@ -15,7 +15,8 @@ public sealed record RoomPc(int Id, string Name, bool SignedIn);
 public sealed record RoomSeat(int Seat, Part Part, bool Ready, string Name, int Line = 0);
 
 /// <summary>The host's song pick, with the fingerprint of the host's chart for it (<c>ChartVersions.CurrentHash</c>).</summary>
-public sealed record RoomSong(string Key, string Title, string Artist, string Chart);
+/// <param name="Catalog">The song's id in Explore's free songs when the host's copy came from there, so a PC without it can download it (never sent between PCs).</param>
+public sealed record RoomSong(string Key, string Title, string Artist, string Chart, string Catalog = "");
 
 /// <summary>A PC's answer to the song pick (docs/online-multiplayer.md, "Agreeing on the song").</summary>
 public enum RoomHave
@@ -91,6 +92,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     /// <summary>The other PCs this one has seen join (a new one is sent what it missed).</summary>
     private readonly HashSet<int> _known = new();
     private readonly Dictionary<int, RoomHave> _have = new();
+    private readonly Dictionary<int, int> _progress = new();
     private readonly Dictionary<double, double> _pings = new();
     private readonly Dictionary<(int Pc, int Seat), RemoteSeat> _remote = new();
     private Dictionary<int, (int Pc, int Seat)> _lobbyMap = new();
@@ -143,6 +145,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
 
     /// <summary>Every other PC's answer to the current song pick.</summary>
     public RoomHave HaveOf(int pc) => _have.GetValueOrDefault(pc);
+
+    /// <summary>How far a PC that's getting the song has got (0–100), or -1.</summary>
+    public int ProgressOf(int pc) => HaveOf(pc) == RoomHave.Getting ? _progress.GetValueOrDefault(pc, -1) : -1;
 
     /// <summary>Whether every other PC can play the current pick (answered "have").</summary>
     public bool EveryoneHas => Pcs.Where(p => p.Id != You).All(p => HaveOf(p.Id) == RoomHave.Have);
@@ -228,6 +233,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     private static JsonObject SongMessage(RoomSong song, int? to)
     {
         var msg = new JsonObject { ["type"] = "song", ["key"] = song.Key, ["title"] = song.Title, ["artist"] = song.Artist, ["chart"] = song.Chart };
+        if (song.Catalog.Length > 0)
+        {
+            msg["catalog"] = song.Catalog;
+        }
+
         if (to != null)
         {
             msg["to"] = to;
@@ -236,8 +246,17 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         return msg;
     }
 
-    public void Answer(string key, RoomHave answer) =>
-        Send(new JsonObject { ["type"] = "have", ["key"] = key, ["answer"] = HaveName(answer) });
+    /// <param name="progress">For <see cref="RoomHave.Getting"/>: how far the download has got, 0–100.</param>
+    public void Answer(string key, RoomHave answer, int progress = -1)
+    {
+        var msg = new JsonObject { ["type"] = "have", ["key"] = key, ["answer"] = HaveName(answer) };
+        if (progress >= 0)
+        {
+            msg["progress"] = Math.Clamp(progress, 0, 100);
+        }
+
+        Send(msg);
+    }
 
     /// <summary>Yes to the host's chart for this song.</summary>
     public void RequestChart(string key) => Send(new JsonObject { ["type"] = "chart-request", ["key"] = key, ["to"] = Host });
@@ -436,13 +455,14 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 _events.Enqueue(new RoomSeatsChanged(from));
                 break;
             case "song":
-                Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "", (string?)m["chart"] ?? "");
+                Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "", (string?)m["chart"] ?? "", (string?)m["catalog"] ?? "");
                 _have.Clear();
                 _events.Enqueue(new RoomSongPicked(Song));
                 break;
             case "have":
                 var answer = ParseHave((string?)m["answer"]);
                 _have[from] = answer;
+                _progress[from] = (int?)m["progress"] ?? -1;
                 _events.Enqueue(new RoomHaveChanged(from, (string?)m["key"] ?? "", answer));
                 break;
             case "chart-request":

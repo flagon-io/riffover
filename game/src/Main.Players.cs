@@ -680,7 +680,7 @@ public partial class Main
     }
 
     /// <summary>Surge for a seat: Select on their guitar, Shift on the keyboard, or tilting up.</summary>
-    private void TryActivateSurge(int seat)
+    private void TryActivateSurge(int seat, string by = "")
     {
         if (_phase != Phase.Playing || seat < 0 || _plays[seat] is not { Remote: false } p || !OnStage.Contains(p) || p.Seat.Out)
         {
@@ -694,9 +694,12 @@ public partial class Main
 
         if (p.Seat.ActivateSurge())
         {
-            GD.Print($"[surge] {(Multi ? $"player {p.Index + 1} " : "")}on at {SongTimeAt(Now):0.00}s");
+            GD.Print($"[surge] {(Multi ? $"player {p.Index + 1} " : "")}on at {SongTimeAt(Now):0.00}s{(by.Length > 0 ? $" ({by})" : "")}");
         }
     }
+
+    /// <summary>--surge=full in builds run from source: every seat's Surge meter stays full (refilled once it runs out), to test the buttons.</summary>
+    private static readonly bool SurgeAlwaysFull = !OS.HasFeature("template") && OS.GetCmdlineUserArgs().Contains("--surge=full");
 
     /// <summary>The Xbox One guitar's whammy and tilt (read without a device) go to the first seat on such a guitar, else player 1's.</summary>
     private int ExtrasSeat => !Multi ? 0
@@ -732,12 +735,17 @@ public partial class Main
             _shareSeen = share;
             if (Now - share < 0.25) // a press just now, not one left over from a menu
             {
-                TryActivateSurge(extrasSeat); // Share on a guitar read through GameInput: Surge, as View is
+                TryActivateSurge(extrasSeat, "share"); // Share on a guitar read through GameInput: Surge, as View is
             }
         }
 
         foreach (var p in LocalOnStage)
         {
+            if (SurgeAlwaysFull && !p.Seat.OnVocals && !p.Judge.SurgeActive && p.Judge.SurgeMeter < 1f)
+            {
+                p.Judge.DebugSetSurge(1f, false); // --surge=full: testing Surge buttons
+            }
+
             var extras = extrasSeat == p.Index;
             var whammy = Math.Max(extras ? _extras.Whammy : 0, p.PadWhammy) > 0.5f;
             if (p.Index == _lobby.AccountSeat && whammy != p.Judge.Whammy)
@@ -750,7 +758,7 @@ public partial class Main
             if (!p.TiltUp && tilt > 0.6f)
             {
                 p.TiltUp = true;
-                TryActivateSurge(p.Index);
+                TryActivateSurge(p.Index, "tilt");
             }
             else if (p.TiltUp && tilt < 0.4f)
             {

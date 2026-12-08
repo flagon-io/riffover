@@ -407,14 +407,14 @@ public partial class Main : Node
         // Surge: Select on a guitar or pad, or Shift on the keyboard, for the player it belongs to. (Tilt is read per frame.)
         if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Back } surgePad)
         {
-            TryActivateSurge(SeatOfDevice(surgePad.Device));
+            TryActivateSurge(SeatOfDevice(surgePad.Device), "select");
             MarkHandled();
             return;
         }
 
         if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Shift })
         {
-            TryActivateSurge(SeatOfDevice(InputDevices.Keyboard));
+            TryActivateSurge(SeatOfDevice(InputDevices.Keyboard), "shift");
             MarkHandled();
             return;
         }

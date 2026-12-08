@@ -256,7 +256,7 @@ public partial class Hud
         var readyOthers = seats.Where(o => o.Seat != s.Seat && o.Step == 2).Select(o => o.Seat + 1).ToList();
         var waiting = seats.Count == 2 && readyOthers.Count == 1 ? $"PLAYER {readyOthers[0]} IS READY.  " : "";
         var leave = s.Seat == 0 ? "BACK" : "LEAVES";
-        panel.Footer.Text = s.Remote ? (s.Step == 2 ? "READY" : "PICKING ON THEIR PC")
+        panel.Footer.Text = s.Remote ? (s.Step == 2 ? "READY" : s.RemoteNote.Length > 0 ? s.RemoteNote : "PICKING ON THEIR PC")
             : s.Step switch
             {
                 0 => $"{waiting}{pick}  ·  {back} {leave}",

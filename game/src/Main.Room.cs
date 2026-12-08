@@ -37,6 +37,12 @@ public partial class Main
 
     private string _roomStatus = "";
 
+    /// <summary>The host's pick this PC is downloading from Explore (or waiting on Explore's list for), and how far it had got when last told.</summary>
+    private RoomSong? _roomGetting;
+    private string _roomGettingId = "";
+    private int _roomGettingSent = -1;
+    private bool _roomGettingAsked;
+
     private bool InRoom => _room is { InRoom: true };
 
     /// <summary>
@@ -226,6 +232,7 @@ public partial class Main
             room.SendSeats(mine);
         }
 
+        TickRoomGetting(room);
         if (_phase == Phase.Part && room.IsHost)
         {
             TryStartAll(); // remote players' ready arrives any time
@@ -252,6 +259,9 @@ public partial class Main
                 break;
             case RoomSongPicked picked:
                 OnSongPicked(picked.Song);
+                break;
+            case RoomHaveChanged { Answer: RoomHave.Getting } have when _room is { IsHost: true } room && room.ProgressOf(have.Pc) == 0:
+                Toast($"{room.NameOf(have.Pc)} is getting “{Short(room.Song?.Title ?? "")}” from Explore", "The song can start once it's in.");
                 break;
             case RoomHaveChanged have when have.Answer == RoomHave.Cant && _room is { } room:
                 Toast($"{room.NameOf(have.Pc)} doesn't have this song", "Pick one everyone has (the room marks them), or wait for them to get it.");
@@ -322,7 +332,7 @@ public partial class Main
         }
 
         var chart = SafeHash(song.Path);
-        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart));
+        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart, CatalogSongFor(song.TrackKey)?.Id ?? ""));
         GD.Print($"[room] picked {song.TrackKey} ({chart[..Math.Min(8, chart.Length)]})");
     }
 
@@ -346,7 +356,17 @@ public partial class Main
             return;
         }
 
+        if (_roomGetting?.Key != pick.Key)
+        {
+            _roomGetting = null; // a new pick: whatever was downloading for the last one carries on, but isn't the room's
+        }
+
         var song = SongByKey(pick.Key);
+        if (song == null && OfferFromExplore(pick))
+        {
+            return;
+        }
+
         if (song == null || !CanPlayHere(song))
         {
             room.Answer(pick.Key, RoomHave.Cant);
@@ -367,7 +387,7 @@ public partial class Main
 
             AskFirst(new ConfirmQuestion("YOUR CHART IS DIFFERENT",
                     $"Your chart for “{Short(pick.Title)}” isn't the one {room.NameOf(room.Host)} has. Get theirs to play this song together? Yours stays as a version you can switch back to.",
-                    "GET CHART", "NOT NOW sits this song out.", "From the room"),
+                    "GET CHART", "CANCEL sits this song out.", "From the room"),
                 () =>
                 {
                     if (_room is { } r)
@@ -382,6 +402,119 @@ public partial class Main
 
         room.Answer(pick.Key, RoomHave.Have);
         GoToRoomSong(song);
+    }
+
+    /// <summary>
+    /// The host's pick isn't on this PC but is one of Explore's free songs: ask once, then download it from Explore (never from
+    /// the host's PC) while the room waits. True when that's under way, or Explore's list is still loading.
+    /// </summary>
+    private bool OfferFromExplore(RoomSong pick)
+    {
+        if (_room is not { } room)
+        {
+            return false;
+        }
+
+        var listed = _catalog.AllSongs().FirstOrDefault(s => (pick.Catalog.Length > 0 && s.Id == pick.Catalog) || KeyOfCatalog(s) == pick.Key);
+        if (listed == null)
+        {
+            if (pick.Catalog.Length > 0 && _catalog.Status == Catalog.CatalogStatus.Loading)
+            {
+                _roomGetting = pick; // asked again once the list arrives (TickRoomGetting)
+                _roomGettingId = "";
+                _roomGettingAsked = false;
+                return true;
+            }
+
+            return false;
+        }
+
+        _roomGetting = pick;
+        _roomGettingId = listed.Id;
+        _roomGettingSent = -1;
+        if (_catalog.DownloadingId == listed.Id || _catalog.IsQueued(listed.Id))
+        {
+            room.Answer(pick.Key, RoomHave.Getting, 0);
+            return true;
+        }
+
+        if (_roomGettingAsked)
+        {
+            return true;
+        }
+
+        _roomGettingAsked = true;
+        room.Answer(pick.Key, RoomHave.Get);
+        var license = listed.License.Name.Length > 0 ? listed.License.Name : listed.License.Id;
+        AskFirst(new ConfirmQuestion($"GET “{Short(listed.Title).ToUpperInvariant()}”?",
+                $"{room.NameOf(room.Host)} picked a free song from Explore that isn't on this PC: “{listed.Title}” by {listed.Artist}, {Catalog.SongInstall.FormatSize(listed.TotalSize)}, {license}. It downloads from Explore while the room waits.",
+                "GET IT", "CANCEL sits this song out.", "From the room"),
+            () =>
+            {
+                if (_room is { } r && _roomGetting?.Key == pick.Key && _catalog.Download(listed))
+                {
+                    r.Answer(pick.Key, RoomHave.Getting, 0);
+                    Toast($"Getting “{Short(listed.Title)}” from Explore", "Part select opens when it's in.");
+                }
+            },
+            () =>
+            {
+                if (_room is { } r && _roomGetting?.Key == pick.Key)
+                {
+                    _roomGetting = null;
+                    r.Answer(pick.Key, RoomHave.Cant);
+                }
+            });
+        return true;
+    }
+
+    /// <summary>Per frame while getting the host's pick: tell the room how far it's got, and open part select once it's in.</summary>
+    private void TickRoomGetting(RoomClient room)
+    {
+        if (_roomGetting is not { } pick)
+        {
+            return;
+        }
+
+        if (room.Song?.Key != pick.Key)
+        {
+            _roomGetting = null;
+            return;
+        }
+
+        if (_roomGettingId.Length == 0)
+        {
+            if (_catalog.Status != Catalog.CatalogStatus.Loading)
+            {
+                _roomGetting = null;
+                OnSongPicked(pick); // Explore's list is in: offer it, or say it isn't here
+            }
+
+            return;
+        }
+
+        if (SongByKey(pick.Key) != null)
+        {
+            _roomGetting = null;
+            _roomGettingAsked = false;
+            OnSongPicked(pick); // installed: the usual checks, then part select
+            return;
+        }
+
+        if (_catalog.DownloadingId == _roomGettingId)
+        {
+            var pct = (int)(_catalog.Progress * 100);
+            if (pct / 10 != _roomGettingSent / 10)
+            {
+                _roomGettingSent = pct;
+                room.Answer(pick.Key, RoomHave.Getting, pct);
+            }
+        }
+        else if (_roomGettingSent >= 0 && !_catalog.IsQueued(_roomGettingId) && !_catalog.Installed.ContainsKey(_roomGettingId))
+        {
+            _roomGetting = null; // the download failed (its own toast says why)
+            room.Answer(pick.Key, RoomHave.Cant);
+        }
     }
 
     /// <summary>A guest's part select for the host's song, from wherever they are between songs.</summary>
@@ -638,6 +771,24 @@ public partial class Main
                 }
             }));
         return list;
+    }
+
+    /// <summary>A remote player's PC, as part select shows it while that PC gets the song or can't play it.</summary>
+    private string RoomNoteFor(string peerId)
+    {
+        if (_room is not { } room || !RoomSeating.TryParse(peerId, out var pc, out _))
+        {
+            return "";
+        }
+
+        return room.HaveOf(pc) switch
+        {
+            RoomHave.Getting => room.ProgressOf(pc) is >= 0 and var pct ? $"GETTING THE SONG · {pct}%" : "GETTING THE SONG",
+            RoomHave.Get => "DECIDING WHETHER TO GET IT",
+            RoomHave.Different => "THEIR CHART IS DIFFERENT",
+            RoomHave.Cant => "DOESN'T HAVE THIS SONG",
+            _ => "",
+        };
     }
 
     /// <summary>The room's card on the right: who's in it and what's happening.</summary>
