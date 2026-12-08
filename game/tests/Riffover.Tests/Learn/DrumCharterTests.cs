@@ -67,7 +67,7 @@ public sealed class DrumCharterTests(ITestOutputHelper output)
         Assert.True(kickRecall >= 0.7, $"kick recall {kickRecall:P0}");
         Assert.True(kickPrecision >= 0.6, $"kick precision {kickPrecision:P0}");
         Assert.True(snareRecall >= 0.7, $"snare recall {snareRecall:P0}");
-        Assert.True(snarePrecision >= 0.6, $"snare precision {snarePrecision:P0}");
+        Assert.True(snarePrecision >= 0.9, $"snare precision {snarePrecision:P0}");
         Assert.Contains(expert, n => n.Lane == DrumCharter.Yellow);
     }
 

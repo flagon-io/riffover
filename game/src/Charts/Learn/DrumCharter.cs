@@ -157,6 +157,13 @@ public static class DrumCharter
     /// <summary>How long after a hit its decay is measured.</summary>
     internal const double DecaySec = 0.15;
 
+    /// <summary>
+    /// A snare off the backbeat (the beats, odd or even, that carry more snare) has to be stronger than this
+    /// percentile of the song's snares. Guitar and cymbal noise rise in the snare band anywhere; the snare lives on
+    /// the backbeat. On 84 hand-charted songs this took snare F1 from 0.335 to 0.393 (tools/eval).
+    /// </summary>
+    public static double OffBackbeatSnarePct { get; set; } = 80;
+
     /// <summary>How far either side "nearby" reaches, in seconds.</summary>
     public static double PeakWindowSec { get; set; } = 1.5;
 
@@ -354,6 +361,20 @@ public static class DrumCharter
         var toms = slots.Values.Where(k => k.ContainsKey(DrumKind.Tom)).Select(k => k[DrumKind.Tom]).OrderBy(v => v).ToArray();
         var tomFloor = toms.Length == 0 ? double.MaxValue : toms[(int)(toms.Length * 0.8)];
 
+        // The backbeat: whichever beats, odd or even, carry more snare. A snare elsewhere has to be strong.
+        double odd = 0, even = 0;
+        foreach (var (i, kinds) in slots)
+        {
+            if (levels[i] == 0 && kinds.TryGetValue(DrumKind.Snare, out var sv))
+            {
+                if (i / 4 % 2 == 0) even += sv; else odd += sv;
+            }
+        }
+
+        var backbeat = odd >= even ? 1 : 0;
+        var snares = slots.Values.Where(k => k.ContainsKey(DrumKind.Snare)).Select(k => k[DrumKind.Snare]).OrderBy(v => v).ToArray();
+        var offFloor = snares.Length == 0 ? 0 : snares[(int)Math.Min(snares.Length - 1, snares.Length * OffBackbeatSnarePct / 100)];
+
         var notes = new List<ChartRules.NoteOut>();
         var lastAt = new double[5];
         Array.Fill(lastAt, double.NegativeInfinity);
@@ -381,7 +402,7 @@ public static class DrumCharter
                     case DrumKind.Kick when level <= spec.KickMaxLevel:
                         kick = true;
                         break;
-                    case DrumKind.Snare:
+                    case DrumKind.Snare when (level == 0 && i / 4 % 2 == backbeat) || strength >= offFloor:
                         pads.Add((Red, strength + 0.3)); // the backbeat outranks other pads
                         break;
                     case DrumKind.HiHat when spec.Cymbals && strength >= crash && level == 0:

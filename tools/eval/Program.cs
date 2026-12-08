@@ -175,7 +175,7 @@ if (drumScores.Count > 0)
     Console.WriteLine($"== Drums, mean over {drumScores.Select(d => d.Difficulty).Count() / Math.Max(1, drumScores.Select(d => d.Difficulty).Distinct().Count())} songs");
     foreach (var g in drumScores.GroupBy(d => d.Difficulty))
     {
-        Console.WriteLine($"   {g.Key,-7} dens {g.Average(d => d.Density):0.00}  P {g.Average(d => d.Precision):0.00}  R {g.Average(d => d.Recall):0.00}  F1 {g.Average(d => d.F1):0.00}  off {g.Average(d => d.MedianOffsetMs):0} ms  kick F1 {g.Average(d => d.KickF1):0.00}  snare F1 {g.Average(d => d.SnareF1):0.00}  pads F1 {g.Average(d => d.PadF1):0.00}  kick share {g.Average(d => d.RefKick):0.00}/{g.Average(d => d.OurKick):0.00}");
+        Console.WriteLine($"   {g.Key,-7} dens {g.Average(d => d.Density):0.00}  P {g.Average(d => d.Precision):0.00}  R {g.Average(d => d.Recall):0.00}  F1 {g.Average(d => d.F1):0.00}  off {g.Average(d => d.MedianOffsetMs):0} ms  kick F1 {g.Average(d => d.KickF1):0.00}  snare F1 {g.Average(d => d.SnareF1):0.00} (P {g.Average(d => d.SnareP):0.00} R {g.Average(d => d.SnareR):0.00}, share {g.Average(d => d.RefSnare):0.00}/{g.Average(d => d.OurSnare):0.00})  pads F1 {g.Average(d => d.PadF1):0.00}  kick share {g.Average(d => d.RefKick):0.00}/{g.Average(d => d.OurKick):0.00}");
     }
 
     Console.WriteLine($"   overall drum F1 {drumScores.Average(d => d.F1):0.000}  kick {drumScores.Average(d => d.KickF1):0.000}  snare {drumScores.Average(d => d.SnareF1):0.000}");
@@ -602,7 +602,7 @@ sealed class CachedAnalysis
 
 /// <summary>How a drum part compares with the hand-made one: when the hits land, and whether kick and snare are where they belong.</summary>
 sealed record DrumScore(string Difficulty, int RefCount, int OurCount, double Precision, double Recall, double MedianOffsetMs,
-    double KickF1, double SnareF1, double PadF1, double RefKick, double OurKick)
+    double KickF1, double SnareF1, double PadF1, double RefKick, double OurKick, double SnareP = 0, double SnareR = 0, double RefSnare = 0, double OurSnare = 0)
 {
     public const double Window = 0.06;
 
@@ -623,12 +623,16 @@ sealed record DrumScore(string Difficulty, int RefCount, int OurCount, double Pr
         var ourAll = Moments(ours.Select(n => n.T));
         var (p, r, offsets) = Match(refAll, ourAll);
         var kick = Fscore(Moments(reference.Where(n => n.Lane == 0).Select(n => n.T)), Moments(ours.Where(n => n.Lane == 0).Select(n => n.T)));
-        var snare = Fscore(Moments(reference.Where(n => n.Lane == 1).Select(n => n.T)), Moments(ours.Where(n => n.Lane == 1).Select(n => n.T)));
+        var refSnares = Moments(reference.Where(n => n.Lane == 1).Select(n => n.T));
+        var ourSnares = Moments(ours.Where(n => n.Lane == 1).Select(n => n.T));
+        var snare = Fscore(refSnares, ourSnares);
+        var (sp, sr, _) = Match(refSnares, ourSnares);
         var pads = Fscore(Moments(reference.Where(n => n.Lane > 0).Select(n => n.T)), Moments(ours.Where(n => n.Lane > 0).Select(n => n.T)));
         double KickShare(IEnumerable<double> kicks, List<double> all) => all.Count == 0 ? 0 : (double)Moments(kicks).Count / all.Count;
         offsets.Sort();
         return new DrumScore(diff, refAll.Count, ourAll.Count, p, r, offsets.Count == 0 ? 0 : offsets[offsets.Count / 2] * 1000,
-            kick, snare, pads, KickShare(reference.Where(n => n.Lane == 0).Select(n => n.T), refAll), KickShare(ours.Where(n => n.Lane == 0).Select(n => n.T), ourAll));
+            kick, snare, pads, KickShare(reference.Where(n => n.Lane == 0).Select(n => n.T), refAll), KickShare(ours.Where(n => n.Lane == 0).Select(n => n.T), ourAll),
+            sp, sr, refAll.Count == 0 ? 0 : (double)refSnares.Count / refAll.Count, ourAll.Count == 0 ? 0 : (double)ourSnares.Count / ourAll.Count);
     }
 
     private static double Fscore(List<double> reference, List<double> ours)
