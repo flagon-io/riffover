@@ -385,7 +385,7 @@ public partial class Main
         }
 
         var chart = SafeHash(song.Path);
-        if (room.Song is { } already && already.Key == song.TrackKey && already.Chart == chart)
+        if (room.Song is { } already && already.Key == song.TrackKey && already.Chart == chart && already.Versus == _settings.RoomVersus)
         {
             return; // back on part select for the song already picked: nothing new for the room
         }
@@ -393,7 +393,7 @@ public partial class Main
         var catalog = CatalogSongFor(song.TrackKey)?.Id ?? "";
         // A song folder with its own audio can go to a PC that hasn't got it; a chart over the music app never does.
         var send = catalog.Length == 0 && HasOwnAudioFiles(song) ? SharedSong.SizeOf(song.Provenance!.ImportedFrom!) : 0;
-        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart, catalog, send));
+        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart, catalog, send, _settings.RoomVersus));
         GD.Print($"[room] picked {song.TrackKey} ({chart[..Math.Min(8, chart.Length)]})");
     }
 
@@ -1074,6 +1074,25 @@ public partial class Main
 
     private string? _guestAvatar;
 
+    /// <summary>The host's MODE row: one band, or head to head. A song already picked is picked again in the new mode.</summary>
+    private MenuEntry RoomModeEntry() => new("mode", new MenuItem("MODE", _settings.RoomVersus ? "HEAD TO HEAD" : "BAND",
+        _settings.RoomVersus
+            ? "Everyone's score side by side, and a winner at the end. Pick the same part and difficulty to make it a fair fight."
+            : "Everyone plays in one band, and the band's result comes at the end.",
+        Adjustable: true), ToggleRoomMode, _ => ToggleRoomMode());
+
+    private void ToggleRoomMode()
+    {
+        _settings.RoomVersus = !_settings.RoomVersus;
+        _settings.Save();
+        if (_room is { IsHost: true, Song: { } picked } room && SongByKey(picked.Key) is { } song)
+        {
+            RoomPickSong(song); // the room hears the new mode with the pick
+        }
+
+        Toast(_settings.RoomVersus ? "Head to head" : "One band", _settings.RoomVersus ? "A winner at the end of each song." : "Results together at the end of each song.");
+    }
+
     /// <summary>Everyone in the room was ready last time it was looked at (so "Everyone's ready" shows once).</summary>
     private bool _roomAllReady;
 
@@ -1233,6 +1252,7 @@ public partial class Main
             () => { DisplayServer.ClipboardSet(RoomClient.Pretty(room.Code)); Toast("Copied the room code", RoomClient.Pretty(room.Code)); }));
         if (room.IsHost)
         {
+            list.Add(RoomModeEntry());
             list.Add(RoomPrivacyEntry());
             foreach (var pc in room.Pcs.Where(p => p.Id != room.You))
             {

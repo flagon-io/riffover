@@ -1413,6 +1413,9 @@ public partial class Main : Node
     private List<SeatPlay> _resultSeats = new();
     private bool _resultsMulti;
 
+    /// <summary>The results are a room's head to head: ranked, with a winner.</summary>
+    private bool _resultsVersus;
+
     private void ShowResults(bool abandoned, double failedAt = -1)
     {
         if (_rec != null)
@@ -1430,6 +1433,7 @@ public partial class Main : Node
         // Every seat that played gets a card; the account seat's run is the one with a replay, timing advice and a rating.
         _resultSeats = OnStage;
         _resultsMulti = Multi;
+        _resultsVersus = _room?.Song is { Versus: true } versus && versus.Key == _songKey;
         foreach (var p in _resultSeats.Where(p => p != AccountPlay))
         {
             ShowGuestResults(p, abandoned);

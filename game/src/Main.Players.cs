@@ -1055,6 +1055,16 @@ public partial class Main
                 : RunRules.SavedHereLine;
             m.ResultSeats.Add(new SeatResultHud(p.Index, $"{p.Label}  ·  {PartLabel(p.Part)}", r, saved));
         }
+
+        m.ResultsVersus = _resultsVersus;
+        if (_resultsVersus)
+        {
+            // Head to head: highest score first, each card with its place.
+            var ranked = HeadToHead.Rank(m.ResultSeats.Select(s => (Score: s.Results.Score, Left: s.Results.Abandoned)).ToList());
+            var ordered = ranked.Select(r => m.ResultSeats[r.Index] with { Label = $"{HeadToHead.Place(r.Place)}  ·  {m.ResultSeats[r.Index].Label}" }).ToList();
+            m.ResultSeats.Clear();
+            m.ResultSeats.AddRange(ordered);
+        }
     }
 
     /// <summary>The account seat's card: whose account the score goes to, and the upload status.</summary>

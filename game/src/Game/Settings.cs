@@ -191,6 +191,9 @@ public sealed class Settings
     /// </summary>
     public bool RoomFriendsJoin { get; set; } = true;
 
+    /// <summary>How rooms this player hosts play: false, one band (results together); true, head to head (a winner).</summary>
+    public bool RoomVersus { get; set; }
+
     /// <summary>Where the last chart export went (the export folder picker opens there).</summary>
     public string? ExportFolder { get; set; }
 

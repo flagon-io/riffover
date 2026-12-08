@@ -90,6 +90,13 @@ public partial class Hud
 
     private static string Who(int seat) => $"PLAYER {seat + 1}";
 
+    /// <summary>A result card's player name from its label ("1ST  ·  SAM  ·  GUITAR EXPERT" → "SAM").</summary>
+    private static string Name(string label)
+    {
+        var parts = label.Split("  ·  ");
+        return (parts.Length >= 3 ? parts[1] : parts[0]).ToUpperInvariant();
+    }
+
     // --- Part select ------------------------------------------------------------
 
     private PartPanel BuildPanel(int seat)
@@ -874,10 +881,12 @@ public partial class Hud
             _resBand.AddThemeConstantOverride("v_separation", compact ? 8 : 18);
         }
 
-        // One verdict for the band: how everyone did together.
+        // One verdict for the band: how everyone did together. Head to head: who won.
         var all = seats.All(s => s.Results.Abandoned);
         var pct = (int)seats.Average(s => s.Results.AccuracyPct);
-        _resBanner.Text = all ? "SHOW'S OVER" : pct >= 95 ? "LEGENDARY!" : pct >= 85 ? "ENCORE!" : pct >= 70 ? "NICE SET" : pct >= 40 ? "KEEP ROCKING" : "KEEP PRACTICING";
+        _resBanner.Text = _m.ResultsVersus
+            ? Riffover.Game.HeadToHead.Verdict(seats.Select(s => (Name(s.Label), s.Results.Score, s.Results.Abandoned)).ToList())
+            : all ? "SHOW'S OVER" : pct >= 95 ? "LEGENDARY!" : pct >= 85 ? "ENCORE!" : pct >= 70 ? "NICE SET" : pct >= 40 ? "KEEP ROCKING" : "KEEP PRACTICING";
         var account = seats.FirstOrDefault(s => ReferenceEquals(s.Results, p1));
         var whose = account != null ? $"{Who(account.Seat)}: " : "";
         if (_resTiming.Text.Length > 0 && !_resTiming.Text.StartsWith("PLAYER ", StringComparison.Ordinal))

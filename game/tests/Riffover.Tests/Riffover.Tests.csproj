@@ -86,6 +86,7 @@
     <Compile Include="../../src/Charts/Learn/*.cs" Link="Linked/Learn/%(Filename)%(Extension)" />
     <!-- Deleting a song or a version: what goes and stays, and the confirmation dialog's question. -->
     <Compile Include="../../src/Game/ConfirmQuestion.cs" Link="Linked/ConfirmQuestion.cs" />
+    <Compile Include="../../src/Game/HeadToHead.cs" Link="Linked/HeadToHead.cs" />
     <Compile Include="../../src/Game/SongDelete.cs" Link="Linked/SongDelete.cs" />
   </ItemGroup>
 

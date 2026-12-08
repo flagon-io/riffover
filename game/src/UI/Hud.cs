@@ -277,6 +277,9 @@ public sealed class HudModel
     /// <summary>A band's results: a card per seat, in seat order (empty alone).</summary>
     public List<SeatResultHud> ResultSeats = new();
 
+    /// <summary>The result cards are a head to head, best first (the verdict names the winner).</summary>
+    public bool ResultsVersus;
+
     /// <summary>Player 1's last streak milestone and how many there have been: the STREAK box pops on each.</summary>
     public int StreakMilestone, StreakSerial;
 

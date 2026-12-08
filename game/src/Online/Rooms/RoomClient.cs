@@ -32,7 +32,8 @@ public sealed record RoomDoing(string What, string Detail, string Avatar, string
         id is { Length: 32 } && id.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f') ? id : "";
 }
 
-public sealed record RoomSong(string Key, string Title, string Artist, string Chart, string Catalog = "", long SendBytes = 0);
+/// <param name="Versus">Head to head: everyone's score side by side and a winner at the end, instead of one band's result.</param>
+public sealed record RoomSong(string Key, string Title, string Artist, string Chart, string Catalog = "", long SendBytes = 0, bool Versus = false);
 
 /// <summary>A PC's answer to the song pick (docs/online-multiplayer.md, "Agreeing on the song").</summary>
 public enum RoomHave
@@ -333,6 +334,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         if (song.SendBytes > 0)
         {
             msg["send"] = song.SendBytes;
+        }
+
+        if (song.Versus)
+        {
+            msg["versus"] = true;
         }
 
         if (to != null)
@@ -705,7 +711,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 break;
             case "song":
                 Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "", (string?)m["chart"] ?? "", (string?)m["catalog"] ?? "",
-                    Math.Max(0, (long?)m["send"] ?? 0));
+                    Math.Max(0, (long?)m["send"] ?? 0), m["versus"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
                 _have.Clear();
                 _events.Enqueue(new RoomSongPicked(Song));
                 break;
