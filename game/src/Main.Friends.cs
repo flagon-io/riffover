@@ -332,7 +332,7 @@ public partial class Main
                 : $"@{p.Username}, your friend. Enter to remove them or see their profile."
                 : p.FollowsYou ? $"@{p.Username} follows you. Enter to follow them back and be friends."
                 : $"You follow @{p.Username}. When they follow you back, you're friends. Enter to unfollow.";
-            list.Add(new MenuEntry("person:" + p.Username, new MenuItem(p.DisplayName.ToUpperInvariant(), FriendsClient.StatusOf(p, now), hint, Badge: p.Friend ? "" : p.FollowsYou ? "NEW" : ""),
+            list.Add(new MenuEntry("person:" + p.Username, new MenuItem(p.DisplayName.ToUpperInvariant(), FriendsClient.StatusOf(p, now), hint),
                 () => OpenPerson(person)));
         }
 

@@ -2,7 +2,7 @@ import { Button } from "@/components/ui";
 import { worksWith } from "@/lib/content";
 
 export function Statement() {
-  const facts = ["Free", "Open source", "Up to 4 players", "Plays offline", "Windows, macOS & Linux"];
+  const facts = ["Free", "Open source", "Up to 4 players", "Online with friends", "Plays offline", "Windows, macOS & Linux"];
   return (
     <section id="statement" className="bg-ink px-5 pt-20 pb-24 text-center sm:pt-24">
       <div className="reveal mx-auto max-w-3xl">
@@ -17,7 +17,7 @@ export function Statement() {
           Riffover is a rhythm game that plays along with <strong className="text-white">the music app you already use</strong>.
           If your app plays it, Riffover charts it in one listen for <strong className="text-white">guitar and drums</strong>, at
           four difficulties. Grab free songs and community charts in Explore, call in{" "}
-          <strong className="text-white">up to three friends</strong> on the same computer, and play on a keyboard, a guitar
+          <strong className="text-white">up to three friends</strong> on the same computer or online, and play on a keyboard, a guitar
           controller or a drum kit.
         </p>
         {/* Each fact stays whole and keeps its dot, so a narrow screen breaks between facts, never mid-fact or before a dot. */}

@@ -52,7 +52,7 @@ Windows SmartScreen will warn you about an unrecognized app. Choose **More info*
 
 Riffover follows your music app through the system's media controls, and learns songs by listening to that app. That part is Windows-only for now; it's coming to macOS and Linux. Until then, on those systems:
 
-- **Works:** PLAY and EXPLORE with songs that have their own audio (free songs from EXPLORE, community charts that come with their music), RECORD and EDIT on those songs, versions, YOUR CHARTS, PUBLISH, local multiplayer, guitars, drum kits (USB-MIDI too), and your account.
+- **Works:** PLAY and EXPLORE with songs that have their own audio (free songs from EXPLORE, community charts that come with their music), RECORD and EDIT on those songs, versions, YOUR CHARTS, PUBLISH, local and online multiplayer, FRIENDS, sharing your songs, guitars, drum kits (USB-MIDI too), and your account.
 - **Coming soon** (shown as **COMING SOON ON MACOS** or **ON LINUX**): STUDIO's **CREATE** (AUTO CHART and RECORD over what your music app plays), playing a song along with your music app, and Settings → MUSIC APP, START DELAY and SONG AUDIO. Xbox One and Series guitars read through their wireless dongle are Windows-only too.
 - `riffover://` links from the website open the game on Linux; on macOS they don't yet.
 
@@ -193,6 +193,26 @@ On stage everyone gets their own highway, side by side, with their own score, st
 
 Extra players stay in for restarts, PLAY AGAIN, CHANGE PART and BACK TO SONGS. To leave, press **Red** (or `Esc` on the keyboard) on their controller on part select; going back to the main menu makes it one player again. To keep other controllers from ever joining, turn off **Settings → LOCAL PLAYERS**.
 
+## Online play
+
+Friends on their own PCs can play a song with you: up to four players across up to four PCs, any mix of guitar, bass, drums and vocals, in one band. Results come at the end, for the whole band.
+
+- **Open a room:** choose **PLAY**, then **PLAY ONLINE** → **OPEN A ROOM**. It needs a Riffover account (**Settings → ACCOUNT → SIGN IN**). You get a short code like `K7Q-2MX`: send it, or the invite link (`riffover://room/K7Q2MX`), to your friends.
+- **Join a room:** choose **PLAY → PLAY ONLINE → JOIN A ROOM** and type the code, or open the invite link. No account needed: you join as a guest.
+- **Join a friend:** signed in, choose **FRIENDS** on the main menu, pick a friend who's in a room, and choose **JOIN THEIR ROOM**. **PLAY ONLINE → JOIN A FRIEND** lists the same rooms.
+
+The host picks the song. If a friend doesn't have it, they get it while the room waits: a free song from EXPLORE downloads from Explore, and an imported song with its own audio comes from the host's PC. Only share songs you have the rights to share. A song played over a music app is never sent: everyone needs it in their own music app. Each PC seats its own players the way local multiplayer does, so one PC can bring more than one player.
+
+Each PC judges its own players against its own audio, so the network never touches your timing. Each signed-in player's run counts for their own account. If the game closes while you're in a room, it offers **REJOIN** the next time it starts.
+
+Rooms are for friends: there's no matchmaking, no public rooms and no chat. With no room open, online play sends nothing, and everything offline works as before.
+
+## Friends
+
+Signed in, **FRIENDS** on the main menu lists your friends (people you follow who follow you back) and who's online, playing a song or in a room. **ADD A FRIEND** adds one by username. Pick someone on the list to **JOIN THEIR ROOM**, **FOLLOW BACK** (when they follow you), or **REMOVE FRIEND**. [Settings → Friends](https://www.riffover.com/settings/friends) on the website shows the same.
+
+Only friends see whether you're online. To hide it, turn off **Settings → PRIVACY → SHOW FRIENDS I'M ONLINE**. To share your songs folders with friends, see [Share your songs with friends](song-server.md).
+
 ## Scoring, Surge and the crowd
 
 - **Streak and multiplier:** every 10 notes in a row raise your multiplier, up to 4×. A miss resets it.
@@ -232,9 +252,9 @@ When the game crashes or hits an error it sends a report so we can fix it: the e
 
 ## Accounts are optional
 
-You never need an account to play. Signing in at [riffover.com](https://www.riffover.com) adds a profile, leaderboards and verified scores; to sign the game in, go to Settings → ACCOUNT → SIGN IN and enter the code it shows at [riffover.com/link](https://www.riffover.com/link). There's no password in the game.
+You never need an account to play. Signing in at [riffover.com](https://www.riffover.com) adds a profile, leaderboards and verified scores, friends, opening online rooms and sharing your songs; to sign the game in, go to Settings → ACCOUNT → SIGN IN and enter the code it shows at [riffover.com/link](https://www.riffover.com/link). There's no password in the game.
 
-Everything you need to play runs on your PC. If Riffover's servers are down, or gone for good, the game keeps working. Only online features like EXPLORE and leaderboards say they can't reach us. See [Works without our servers](works-without-riffover.md).
+Everything you need to play runs on your PC. If Riffover's servers are down, or gone for good, the game keeps working. Only online features like EXPLORE, leaderboards, online rooms and friends say they can't reach us. See [Works without our servers](works-without-riffover.md).
 
 ## Where to go next
 

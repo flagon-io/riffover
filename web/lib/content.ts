@@ -21,7 +21,7 @@ export type FeatureChapter = {
 };
 
 export const featuresIntro =
-  "Play any song on guitar or drums. Bring the band. Find more to play, make the chart yours, and keep all of it.";
+  "Play any song on guitar or drums. Bring the band, on one PC or online. Find more to play, make the chart yours, and keep all of it.";
 
 export const featureChapters: FeatureChapter[] = [
   {
@@ -29,8 +29,8 @@ export const featureChapters: FeatureChapter[] = [
     label: "Play",
     color: lanes.green,
     title: "Any song. Your part. Your band.",
-    pitch: "Guitar, bass, drums or vocals, up to four players on one PC.",
-    intro: "If your music app plays it, it's playable. Pick a part and a difficulty, call in up to three friends, and the band and the crowd come in with you.",
+    pitch: "Guitar, bass, drums or vocals. Up to four players, on one PC or online.",
+    intro: "If your music app plays it, it's playable. Pick a part and a difficulty, call in up to three friends, on the couch or from their own PCs, and the band and the crowd come in with you.",
     heroes: [
       {
         visual: "stage",
@@ -46,9 +46,9 @@ export const featureChapters: FeatureChapter[] = [
       },
       {
         visual: "band",
-        eyebrow: "Local multiplayer · up to 4",
-        title: "Bring the band",
-        body: "Up to four players on one PC, each on their own highway with their own part, difficulty, score, Surge and crowd meter. Guitar, bass and drums together, with a singer on songs that have vocals, on any mix of guitars, drum kits and the keyboard: grab a controller and press Green on part select to join. Drop out and the band plays on. Online play is where it's headed, and the lobby is already built for it.",
+        eyebrow: "Multiplayer · local or online · up to 4",
+        title: "Bring the band. Wherever they are.",
+        body: "Up to four players, each on their own highway with their own part, difficulty, score, Surge and crowd meter. On one PC, grab a controller and press Green on part select to join. On their own PCs, PLAY ONLINE opens a room with a short code: friends type it in or open your invite link, and the room plays one song together as one band, with the band's results at the end. Guitar, bass, drums and vocals, any mix. Drop out and the band plays on.",
       },
     ],
     more: [
@@ -70,6 +70,10 @@ export const featureChapters: FeatureChapter[] = [
         line: "CALIBRATE sets your audio and video offsets in under a minute, and timing windows tighten from ±100 ms on Easy to ±70 ms on Expert.",
       },
       { title: "Change difficulty mid-song", line: "Too hard? Pause, switch difficulty and carry on from the same spot." },
+      {
+        title: "Friends in the game",
+        line: "Signed in, FRIENDS on the main menu shows who's online, playing a song or in a room. JOIN THEIR ROOM takes one press, and opening a room is the only part that needs an account.",
+      },
       {
         title: "A stage that plays along",
         line: "A band on the deck plays the song with you while a low-poly crowd bounces to the beat, cheering in real recordings. Both erupt at your streaks, your Surge and a strong finish.",
@@ -104,6 +108,10 @@ export const featureChapters: FeatureChapter[] = [
       },
       { title: "Open in Riffover", line: "Find a song on riffover.com and send it straight to the game." },
       { title: "Any source you like", line: "Add any song source you like: the protocol is open." },
+      {
+        title: "Your friends' songs",
+        line: "SHARE MY SONGS puts your songs folders in your friends' Explore through Riffover, no port forwarding. Only share songs you have the rights to share.",
+      },
       { title: "On this PC", line: "Everything Riffover keeps, biggest first, so clearing space is one list." },
     ],
   },
@@ -162,7 +170,7 @@ export const featureChapters: FeatureChapter[] = [
         visual: "results",
         eyebrow: "Optional account",
         title: "Scores that count",
-        body: "Choose SIGN IN on the main menu, confirm the code in your browser, and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile with your stats, an avatar, badges and friends to follow.",
+        body: "Choose SIGN IN on the main menu, confirm the code in your browser, and each run uploads as a replay that our server judges again, so the leaderboards hold verified scores. You also get a profile with your stats, an avatar and badges, and friends you can see online and join in a room.",
       },
     ],
     more: [
@@ -192,10 +200,10 @@ export const steps = [
   {
     kicker: "Count-in",
     title: "Pick your part. Get counted in.",
-    body: "Choose PLAY IT, then guitar or drums and a difficulty. Friends grab a controller and join. Riffover pauses your music app, the crowd fires up, four clicks count you in, and your song comes back in on the downbeat.",
+    body: "Choose PLAY IT, then guitar or drums and a difficulty. Friends grab a controller and join, or join your room from their own PCs. Riffover pauses your music app, the crowd fires up, four clicks count you in, and your song comes back in on the downbeat.",
     points: [
       "Your music app is the backing track: the real song, at full sound",
-      "Up to four players, each on their own highway",
+      "Up to four players, on one PC or online, each on their own highway",
       "Four difficulties for each part, each with its own best scores",
     ],
   },
@@ -253,17 +261,17 @@ export const howChapters = [
     id: "band",
     screen: "parts",
     color: lanes.blue,
-    eyebrow: "Local multiplayer",
-    title: "Bring the band. Up to four on one PC.",
-    body: "On part select, another player presses Green or Start on their guitar (or Enter on the keyboard) and their panel opens. Each picks a part and a difficulty on their own controller, and the song starts when everyone is ready. On stage everyone gets their own highway, side by side.",
+    eyebrow: "Multiplayer · local and online",
+    title: "Bring the band. One PC or four.",
+    body: "On part select, another player presses Green or Start on their guitar (or Enter on the keyboard) and their panel opens. Friends somewhere else? PLAY ONLINE opens a room with a short code like K7Q-2MX: they type it in or open your invite link, and their players take the room's free places. Each picks a part and a difficulty, the song starts when everyone is ready, and everyone gets their own highway.",
     points: [
-      "Guitar and drums, two guitars and a bass, any mix you like",
-      "Each player has their own score, streak, multiplier, Surge and crowd meter",
-      "Drop out and the rest play on; the song only ends if everyone does",
-      "Paused, each player can switch their own difficulty and carry on",
+      "Up to four players across up to four PCs: guitar, bass, drums and vocals, any mix",
+      "The host picks the song; a friend who doesn't have it gets it while the room waits",
+      "Opening a room needs an account; joining with a code works as a guest",
+      "Each PC judges its own players against its own audio, so the network never touches your timing",
     ],
-    soon: "Online play is where it's headed: the lobby already knows a player on this PC from one joining from somewhere else.",
-    link: { href: "/docs/getting-started#local-multiplayer", label: "Local multiplayer" },
+    soon: "Signed in, FRIENDS on the main menu shows who's online and who's in a room. JOIN THEIR ROOM takes one press.",
+    link: { href: "/docs/getting-started#online-play", label: "Play online" },
   },
   {
     id: "explore",
@@ -289,7 +297,7 @@ export const howChapters = [
     title: "Prove your score. Rate the chart.",
     body: "Sign the game in with a code (an account is optional) and every run uploads as a replay that our server judges again, so the leaderboards hold verified scores. Finish a run and you can rate the chart: GOOD CHART or BAD CHART, so the next player picks the best one.",
     points: [
-      "A profile with your stats and badges, and friends to follow",
+      "A profile with your stats and badges, and friends you can see online",
       "Only players who finished a chart can rate it",
       "Ratings rank by confidence: a couple of votes can't beat hundreds",
       "Signed out, your scores stay on your PC as always",
@@ -355,7 +363,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "What are PLAY, EXPLORE and STUDIO?",
-    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go. EXPLORE is for finding and managing songs: free songs that play right in Riffover, charts from every source you've added (rated by the players who finished them), and ON THIS PC, everything Riffover keeps, biggest first, to clear space. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open CREATE and choose AUTO CHART, or GET CHART when a source already has one for that recording. Every chart you make is kept as a version, so charting again never loses the one you had: YOUR CHARTS lets you pick the version you play and delete the rest. STUDIO is also the only screen that shows what your music app is playing. RECORD lets you riff over any song: Riffover writes down everything you play, and the take you save becomes your own chart, with Hard, Medium and Easy made from it. EDIT IT opens a chart in the editor, right on the highway: step through the song, toggle notes with your keyboard or guitar, play it from any spot and test it, then save the edit as a version. It edits the chart, never the music. Signed in, PUBLISH puts a take or an edit on Explore (the chart only, never audio); publish a newer version and the same listing updates, and players who got it see UPDATE AVAILABLE.",
+    a: "The three ways into the game. PLAY is your setlist: every song Riffover knows, ready to pick a part and go, and PLAY ONLINE plays one with friends on their own PCs. EXPLORE is for finding and managing songs: free songs that play right in Riffover, charts from every source you've added (rated by the players who finished them), and ON THIS PC, everything Riffover keeps, biggest first, to clear space. STUDIO is where songs it doesn't know yet become charts: play one in your music app, open CREATE and choose AUTO CHART, or GET CHART when a source already has one for that recording. Every chart you make is kept as a version, so charting again never loses the one you had: YOUR CHARTS lets you pick the version you play and delete the rest. STUDIO is also the only screen that shows what your music app is playing. RECORD lets you riff over any song: Riffover writes down everything you play, and the take you save becomes your own chart, with Hard, Medium and Easy made from it. EDIT IT opens a chart in the editor, right on the highway: step through the song, toggle notes with your keyboard or guitar, play it from any spot and test it, then save the edit as a version. It edits the chart, never the music. Signed in, PUBLISH puts a take or an edit on Explore (the chart only, never audio); publish a newer version and the same listing updates, and players who got it see UPDATE AVAILABLE.",
   },
   {
     q: "Will it run on my PC?",
@@ -375,7 +383,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Do I need an account?",
-    a: "Not to play. Learning songs, playing them, getting songs and charts from Explore and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends to follow, verified scores on the leaderboards, and sharing songs and charts on Explore. To put your runs on the boards, choose SIGN IN on the game's main menu (or in Settings, under ACCOUNT) and confirm the code in your browser. It uploads a replay of each run, and our server judges it again. Playing with friends on one PC needs no account either.",
+    a: "Not to play. Learning songs, playing them, getting songs and charts from Explore and keeping your scores all work without signing in. An account on riffover.com is optional: it gives you a profile and an avatar, friends you can see online and join, verified scores on the leaderboards, opening online rooms, sharing your songs with friends, and sharing songs and charts on Explore. To put your runs on the boards, choose SIGN IN on the game's main menu (or in Settings, under ACCOUNT) and confirm the code in your browser. It uploads a replay of each run, and our server judges it again. Playing with friends on one PC needs no account, and neither does joining a friend's online room with its code.",
   },
   {
     q: "Why does it pause my song?",
@@ -391,7 +399,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Can I play with friends?",
-    a: "Yes, up to four of you on one PC. On part select, each extra player presses Green or Start on their guitar (or Enter on the keyboard, if player 1 is on a guitar) and picks their own part and difficulty: guitar and drums, two guitars and a bass, any mix. Everyone gets their own highway, score, Surge and crowd meter, and a player who drops out leaves the rest playing. Player 1's runs count for a signed-in account; everyone else's scores are kept on that PC. Online multiplayer isn't here yet. It's where Riffover is headed, and the lobby is already built for players joining from elsewhere.",
+    a: "Yes, up to four of you, on one PC or online. On one PC: on part select, each extra player presses Green or Start on their guitar (or Enter on the keyboard, if player 1 is on a guitar) and picks their own part and difficulty. Online: choose PLAY, then PLAY ONLINE, open a room (that needs a Riffover account) and send friends its code or invite link; they join from their own PCs, no account needed. Up to four players across up to four PCs, any mix of guitar, bass, drums and vocals, playing one song together as one band. The host picks the song, and a friend who doesn't have it gets it while the room waits: a free song from Explore, or the host's imported song with its own audio, sent from the host's PC. Signed in, FRIENDS on the main menu shows which friends are online or in a room, and JOIN THEIR ROOM takes one press. Rooms are for friends: there's no matchmaking, no public rooms and no chat. Everyone gets their own highway, score, Surge and crowd meter, and a player who drops out leaves the rest playing. Each signed-in player's run counts for their own account; on a shared PC that's player 1, and everyone else's scores are kept on that PC.",
   },
   {
     q: "The notes feel early or late. What do I do?",
@@ -418,8 +426,12 @@ export const faqs: Faq[] = [
     a: "Yes. Riffover's own listings are just one source. Add others in Settings, under Sources, or by opening a riffover://add-source link (the game asks first). Anyone can run a source with the open source protocol in our docs. Riffover doesn't vet or limit which sources you add; each one shows its name and license on every result, and openly licensed songs are marked free to download and keep.",
   },
   {
+    q: "Can I share my songs with friends?",
+    a: "Yes. Signed in, turn on Settings → SONGS & MUSIC → SHARE MY SONGS and your songs folders go to your friends through Riffover, with no port forwarding and nothing to set up on their side. People who follow you see your songs in their EXPLORE, and anyone you give YOUR SHARE CODE can add it as a source. The song server that does the sharing is a separate download, and the game asks before it gets it. Sharing runs only while Riffover is open. Only share songs you have the rights to share.",
+  },
+  {
     q: "What happens if Riffover's servers go down?",
-    a: "You keep playing. No account is needed to play and there's no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Replays for the leaderboards wait on your PC and upload later. Online parts like Explore say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
+    a: "You keep playing. No account is needed to play and there's no online check to launch, so learned charts, downloaded songs, imported charts and scores all keep working. Replays for the leaderboards wait on your PC and upload later. Online parts like Explore, online rooms, friends and shared songs say plainly that they can't reach Riffover instead of breaking, and you can add other sources. We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it.",
   },
   {
     q: "Can I fail a song?",
@@ -431,6 +443,6 @@ export const faqs: Faq[] = [
   },
   {
     q: "Mac? Linux? Phones?",
-    a: "Riffover has pre-alpha builds for Windows, macOS and Linux, and the aim is every system, phones and tablets included. Everything plays on all three: PLAY, EXPLORE's free songs and community charts, RECORD, the editor, multiplayer, drum kits and accounts. One part of STUDIO is Windows-only for now: following your music app (AUTO CHART, recording over what's playing, and PLAY IT along with your music app) needs each system's media controls and audio capture, and it's coming soon to macOS and Linux.",
+    a: "Riffover has pre-alpha builds for Windows, macOS and Linux, and the aim is every system, phones and tablets included. Everything plays on all three: PLAY, EXPLORE's free songs and community charts, RECORD, the editor, local and online multiplayer, friends, drum kits and accounts. One part of STUDIO is Windows-only for now: following your music app (AUTO CHART, recording over what's playing, and PLAY IT along with your music app) needs each system's media controls and audio capture, and it's coming soon to macOS and Linux.",
   },
 ];

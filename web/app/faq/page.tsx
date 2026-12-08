@@ -7,7 +7,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/faq",
   title: "FAQ",
-  description: "Which music apps work, playing with friends, what happens to your audio, accounts, guitars and drum kits, timing, and more.",
+  description: "Which music apps work, playing with friends on one PC or online, sharing songs, what happens to your audio, accounts, guitars and drum kits, timing, and more.",
 });
 
 export default function FaqPage() {

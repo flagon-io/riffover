@@ -4,7 +4,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 
 ## Guides
 
-- [Getting started](getting-started.md): start here. What Riffover is, installing it, your first song, and the basics of playing: parts, difficulties, controls, Surge, the crowd meter and timing.
+- [Getting started](getting-started.md): start here. What Riffover is, installing it, your first song, and the basics of playing: parts, difficulties, controls, local and online multiplayer, friends, Surge, the crowd meter and timing.
 - [Make songs and charts](creating-content.md): make a chart, package a song, license and credit it, and share it on Explore through Riffover's listings or a source of your own.
 - [Importing community charts](importing-charts.md): play `song.ini` + `notes.chart` / `notes.mid` folders and `.sng` files from a songs folder.
 - [Riffover keeps working without us](works-without-riffover.md): what's local, what's online, and what happens if Riffover's servers are down or gone.
@@ -25,7 +25,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 - [REST API](api.md): the API at api.riffover.com.
 - [Accounts and Explore uploads](explore-uploads.md): how the website's accounts, uploads (community song folders, .sng and zipped song folders), review, listings and Open in Riffover links work, and how to run them. Not published on the site.
 - [Supporting Riffover](payments.md): the optional tip under the free download, Stripe Checkout and its webhook, donations and the SUPPORTER badge, what happens with no key, and how to set Stripe up. Not published on the site.
-- [Online multiplayer: design](online-multiplayer.md): the plan for playing a song together from two to four PCs: rooms, agreeing on the song, starting together, the relay, and the build order. Not built yet; not published on the site.
+- [Online multiplayer: design](online-multiplayer.md): the plan for playing a song together from two to four PCs: rooms, agreeing on the song, starting together, the relay, and the build order. Live in the pre-release; not published on the site.
 - [Go-live checklist](go-live.md): the dashboard steps (Stripe, Vercel, email) still to do before features work in production, and the switches to flip when pre-alpha ends.
 
 ## Publishing a doc on the website

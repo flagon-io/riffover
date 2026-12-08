@@ -9,7 +9,7 @@ export const metadata = pageMetadata({
   path: "/features",
   title: "Features",
   description:
-    "Play any song on guitar or drums, up to four players on one PC, with electric Surge, CALIBRATE and real guitars and drum kits. Find free songs and community charts in Explore, AUTO CHART, RECORD, edit and publish your own, and post verified scores.",
+    "Play any song on guitar or drums, up to four players on one PC or online with friends, with electric Surge, CALIBRATE and real guitars and drum kits. Find free songs and community charts in Explore, AUTO CHART, RECORD, edit and publish your own, and post verified scores.",
 });
 
 export default function FeaturesPage() {

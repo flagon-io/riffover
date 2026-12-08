@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description: site.description,
   openGraph: {
     title: { default: site.title, template: `%s · ${site.name}` },
-    description: "Your library is the setlist. Chart any song in one listen, then play it with up to four friends on one computer.",
+    description: "Your library is the setlist. Chart any song in one listen, then play it with up to three friends, on one computer or online.",
     url: site.url,
     siteName: site.name,
     type: "website",
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: site.title,
-    description: "Your library is the setlist. Chart any song in one listen, then play it with up to four friends on one computer.",
+    description: "Your library is the setlist. Chart any song in one listen, then play it with up to three friends, on one computer or online.",
   },
 };
 

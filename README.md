@@ -2,13 +2,14 @@
 
 Play any song. Bring the band.
 
-Riffover is an open-source rhythm game that plays along with the music on your computer. Start a track in the music app you already use, let Riffover chart it in one listen, then play it on a guitar controller, a drum kit or your keyboard, with up to four players on one computer.
+Riffover is an open-source rhythm game that plays along with the music on your computer. Start a track in the music app you already use, let Riffover chart it in one listen, then play it on a guitar controller, a drum kit or your keyboard, with up to four players on one computer or online.
 
 - **AUTO CHART** any song your music app plays: guitar and drums at four difficulties, made on your computer. The audio is thrown away once the chart is built.
 - **EXPLORE** free, openly licensed songs and community charts, and import the song folders and `.sng` files you already have.
 - **STUDIO**: record a chart by playing it, edit it on the highway, and publish it to Explore.
-- **Local multiplayer:** guitar, bass and drums together, each player on their own highway and difficulty.
-- **Optional accounts:** verified scores from re-judged replays, leaderboards, profiles and friends. Nothing about playing needs one, and the game keeps working without our servers.
+- **Multiplayer, local or online:** guitar, bass, drums and vocals together, each player on their own highway and difficulty. PLAY ONLINE opens a room for up to four PCs; friends join with a code, no account needed.
+- **Friends:** see who's online or in a room and join them in one press, and share your songs folders with friends through Riffover (SHARE MY SONGS).
+- **Optional accounts:** verified scores from re-judged replays, leaderboards, profiles, friends and online rooms. Nothing about playing needs one, and the game keeps working without our servers.
 
 > **Pre-alpha.** Unstable dev builds for Windows, macOS and Linux, earlier than early access. Following your music app is Windows-only for now and coming to macOS and Linux. [Report what breaks.](https://github.com/flagon-io/riffover/issues)
 
@@ -22,7 +23,7 @@ Free, and the whole game: [riffover.com/download](https://www.riffover.com/downl
 
 The docs are in [`docs/`](docs/README.md) and at [riffover.com/docs](https://www.riffover.com/docs).
 
-- [Getting started](docs/getting-started.md): install, your first song, controls, multiplayer, timing.
+- [Getting started](docs/getting-started.md): install, your first song, controls, local and online multiplayer, timing.
 - [Make songs and charts](docs/creating-content.md) and [importing community charts](docs/importing-charts.md).
 - [Development](docs/development.md): build from source, the repository's layout, the website, CI and dev builds.
 - [Architecture](docs/architecture.md), the [chart format](docs/chart-format.md) and the [REST API](docs/api.md).
@@ -46,7 +47,7 @@ Then open `game/project.godot` in Godot and run it, or press F5 in VS Code. The 
 - [x] Crash reports, with a switch to turn them off
 - [x] Results with per-section accuracy
 - [x] Practice: slow a song down, loop a section, start from any section
-- [ ] Online multiplayer (the lobby already has seats for remote players)
+- [x] Online multiplayer: rooms for up to four PCs, with friends and online status
 - [x] Harmony vocals: sing the lead or any harmony line
 - [ ] Harmonies with more than one singer (online, since a PC has one microphone input)
 - [ ] Better notes from the charter, and tighter sync from the song's own audio

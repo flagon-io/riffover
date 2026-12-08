@@ -13,8 +13,8 @@ const modes = [
     color: lanes.green,
     name: "Play",
     title: "Songs Riffover knows",
-    body: "Your setlist: every song you've charted, downloaded or imported. Pick a part and a difficulty, get counted in, and play. Friends join right on part select.",
-    points: ["Guitar, bass and drums, up to four players at once", "Each part keeps its own best scores", "Verified leaderboards, if you sign in"],
+    body: "Your setlist: every song you've charted, downloaded or imported. Pick a part and a difficulty, get counted in, and play. Friends join on part select, or from their own PCs with PLAY ONLINE.",
+    points: ["Up to four players, on one PC or online", "Each part keeps its own best scores", "Verified leaderboards, if you sign in"],
     link: { href: "/how-it-works", label: "How it works" },
   },
   {

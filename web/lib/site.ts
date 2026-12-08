@@ -35,7 +35,7 @@ export const site = {
     builds: "https://github.com/flagon-io/riffover/releases/tag/dev",
   },
   description:
-    "Riffover is a free, open-source rhythm game for Windows, macOS and Linux. Chart any song your music app plays in one listen, or grab free songs and community charts in Explore. Play on guitar or drums with up to four players on one computer, on a keyboard, a guitar controller or a drum kit, with a band and a crowd on stage and verified leaderboards if you want them.",
+    "Riffover is a free, open-source rhythm game for Windows, macOS and Linux. Chart any song your music app plays in one listen, or grab free songs and community charts in Explore. Play guitar, bass, drums or vocals with up to four players, on one computer or online with friends, on a keyboard, a guitar controller or a drum kit, with a band and a crowd on stage and verified leaderboards if you want them.",
 };
 
 /** The main pages, for the top bar, the 404 page and the sitemap. (The footer groups its own links.) */

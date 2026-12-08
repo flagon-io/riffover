@@ -20,8 +20,35 @@ export const releases: Release[] = [
     status: "in development",
     title: "First playable",
     summary:
-      "The first build: learn any song your music app plays, then play it on guitar or drums. Not released yet. Pre-alpha dev builds are out: unstable, unsigned, straight from the work in progress, and before early access.",
+      "The first build: learn any song your music app plays, then play it on guitar or drums, alone, with friends on one PC, or online with friends on theirs. Not released yet. Pre-alpha dev builds are out: unstable, unsigned, straight from the work in progress, and before early access.",
     groups: [
+      {
+        area: "Online",
+        items: [
+          "PLAY → PLAY ONLINE: play one song together with friends on their own PCs. Up to four players across up to four PCs, any mix of guitar, bass, drums and vocals, in one band with the band's results at the end.",
+          "A room has a short code like K7Q-2MX. Friends type it in or open your invite link (riffover://room/K7Q2MX). Opening a room needs a Riffover account; joining works as a guest.",
+          "The host picks the song. A friend who doesn't have it gets it while the room waits: a free song from Explore, or the host's imported song with its own audio, sent from the host's PC. Only share songs you have the rights to share.",
+          "Every PC judges its own players against its own audio, so the network never touches your timing. Your friends' highways sit beside yours, and the room screen shows everyone's avatar and part.",
+          "A game that closes while in a room offers REJOIN the next time it starts.",
+          "Rooms are for friends: no matchmaking, no public rooms, no chat. Offline play is unchanged.",
+        ],
+      },
+      {
+        area: "Friends",
+        items: [
+          "FRIENDS on the main menu, signed in: add a friend by username, see who follows you and follow back, or remove a friend.",
+          "See which friends are online, playing a song or in a room, and JOIN THEIR ROOM in one press while it has a free place.",
+          "Only friends (people who follow each other) see your status. Settings → PRIVACY → SHOW FRIENDS I'M ONLINE turns it off.",
+          "Settings → Friends on riffover.com shows who's online too, with Follow back.",
+        ],
+      },
+      {
+        area: "Sharing songs",
+        items: [
+          "Settings → SONGS & MUSIC → SHARE MY SONGS, signed in: share your songs folders through Riffover's relay, no port forwarding. People who follow you see your songs in their EXPLORE, and anyone you give YOUR SHARE CODE can add it as a source.",
+          "The song server is a separate download, and the game asks before it gets it. Sharing runs only while Riffover is open. Only share songs you have the rights to share.",
+        ],
+      },
       {
         area: "Play",
         items: [
@@ -103,7 +130,7 @@ export const releases: Release[] = [
         area: "Builds",
         items: [
           "Pre-alpha dev builds for Windows, straight from the work in progress: an installer (per user, no admin) and a portable zip.",
-          "Pre-alpha dev builds for macOS (Apple silicon and Intel) and Linux too. Free songs, community charts with their music, RECORD, EDIT, publishing, multiplayer, drum kits and accounts all work there; STUDIO's music-app tools (AUTO CHART, playing along with your music app) say COMING SOON ON MACOS or ON LINUX.",
+          "Pre-alpha dev builds for macOS (Apple silicon and Intel) and Linux too. Free songs, community charts with their music, RECORD, EDIT, publishing, local and online multiplayer, friends, drum kits and accounts all work there; STUDIO's music-app tools (AUTO CHART, playing along with your music app) say COMING SOON ON MACOS or ON LINUX.",
           "The download page offers your system's build first, with the others listed. It suggests $10 to support Riffover right at the button, on through to the download, and Download free sits beside it: the file, straight away.",
           "The installed game updates itself: UPDATE shows up on the main menu when a newer build is out.",
           "The title screen says which development build you're on, and which controller it sees.",
@@ -150,7 +177,7 @@ export const releases: Release[] = [
         area: "Website",
         items: [
           "Report a bug in the footer opens a short form right on the page: what happened, your email if you'd like a reply, and a screenshot if it helps.",
-          "riffover.com tells the whole story: a Bring the band section for local multiplayer, drum kits, CALIBRATE and the timing windows, electric Surge and AUTO SURGE, RECORD, the editor and PUBLISH, Open in Riffover, and profiles with badges.",
+          "riffover.com tells the whole story: a Bring the band section for local and online multiplayer, drum kits, CALIBRATE and the timing windows, electric Surge and AUTO SURGE, RECORD, the editor and PUBLISH, Open in Riffover, and profiles with badges.",
         ],
       },
       {

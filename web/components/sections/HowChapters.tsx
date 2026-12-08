@@ -5,7 +5,7 @@ import { SectionHeading } from "@/components/ui";
 import { howChapters } from "@/lib/content";
 
 /*
- * How it works, past the first song: STUDIO's versions, RECORD and the chart editor, local multiplayer, EXPLORE, scores and ratings, and what stays yours. Each
+ * How it works, past the first song: STUDIO's versions, RECORD and the chart editor, local and online multiplayer, EXPLORE, scores and ratings, and what stays yours. Each
  * chapter sits beside a small mock of the game's own screen (the game's menus: Anton labels, an amber band on the
  * selected row, tracked-caps badges), so the page shows what the player will actually see. Copy: lib/content.ts.
  */
