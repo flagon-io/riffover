@@ -79,7 +79,10 @@ public sealed record RoomClosed(string Code, string Message) : RoomEvent;
 /// </summary>
 public sealed class RoomClient : ISeatFeed, IDisposable
 {
-    public const double SnapHz = 15;
+    public const double SnapHz = 30;
+
+    /// <summary>Snapshots a second from one PC, all its seats together, kept under the relay's 120 messages a second.</summary>
+    public const double SnapBudget = 90;
 
     /// <summary>Pings while the clock settles, then a slower beat that keeps it fresh.</summary>
     private const double FastPingMs = 150, SlowPingMs = 2000;
@@ -220,9 +223,10 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         }
 
         SendFilePieces(now);
-        if (You != 0 && now >= _nextSnap && _pendingSnap.Count > 0)
+        if (You != 0 && now >= _nextSnap - 1 && _pendingSnap.Count > 0) // a millisecond early is on time: frames don't land exactly
         {
-            _nextSnap = now + 1000 / SnapHz;
+            var interval = 1000 / Math.Min(SnapHz, SnapBudget / _pendingSnap.Count);
+            _nextSnap = _nextSnap + interval < now ? now + interval : _nextSnap + interval; // on the beat, unless it fell behind
             foreach (var snap in _pendingSnap.Values)
             {
                 SendSnap(snap);
@@ -518,7 +522,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         {
             ["type"] = "snap", ["seat"] = s.Seat, ["seq"] = s.Seq, ["notes"] = s.Marks.Count, ["score"] = s.Score, ["streak"] = s.Streak, ["mult"] = s.Multiplier,
             ["health"] = s.Health, ["surge"] = s.SurgeMeter, ["surgeOn"] = s.SurgeActive, ["acc"] = s.AccuracyPct, ["out"] = s.Out, ["hits"] = s.Hits,
-            ["misses"] = s.Misses, ["ready"] = s.Ready, ["first"] = Math.Max(0, from), ["marks"] = marks.ToString(),
+            ["misses"] = s.Misses, ["ready"] = s.Ready, ["first"] = Math.Max(0, from), ["marks"] = marks.ToString(), ["held"] = s.Held,
         });
     }
 
@@ -696,7 +700,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         var part = SeatsOf(pc).FirstOrDefault(s => s.Seat == seat)?.Part ?? new Part(Instrument.Guitar, Difficulty.Medium);
         r.Snapshot = new SeatSnapshot(seat, seq, part, (bool?)m["ready"] ?? false, (int?)m["score"] ?? 0, (int?)m["streak"] ?? 0, (int?)m["mult"] ?? 1,
             (float?)m["health"] ?? Health.Start, (float?)m["surge"] ?? 0, (bool?)m["surgeOn"] ?? false, (int?)m["acc"] ?? 0, (bool?)m["out"] ?? false,
-            (int?)m["hits"] ?? 0, (int?)m["misses"] ?? 0, (NoteMark[])r.Marks.Clone());
+            (int?)m["hits"] ?? 0, (int?)m["misses"] ?? 0, (NoteMark[])r.Marks.Clone(), ((int?)m["held"] ?? 0) & 0x3F);
     }
 
     private sealed class RemoteSeat

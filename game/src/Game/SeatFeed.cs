@@ -6,10 +6,11 @@ namespace Riffover.Game;
 /// <summary>
 /// A seat's state at one moment, as the PC that judges it shares it: the part, ready, the numbers
 /// the HUD shows, and how each note on its highway went. <see cref="Seq"/> only goes up, so an
-/// older snapshot arriving late is ignored.
+/// older snapshot arriving late is ignored. <see cref="Held"/> is the frets (lanes) held down, one bit per lane, so other PCs
+/// see the player's hands.
 /// </summary>
 public sealed record SeatSnapshot(int Seat, long Seq, Part Part, bool Ready, int Score, int Streak, int Multiplier, float Health, float SurgeMeter,
-    bool SurgeActive, int AccuracyPct, bool Out, int Hits, int Misses, IReadOnlyList<NoteMark> Marks) : ISeatState
+    bool SurgeActive, int AccuracyPct, bool Out, int Hits, int Misses, IReadOnlyList<NoteMark> Marks, int Held = 0) : ISeatState
 {
     /// <summary>A seat nothing has been heard from yet: its part, no score.</summary>
     public static SeatSnapshot Empty(int seat, Part part) =>

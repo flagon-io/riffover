@@ -67,6 +67,9 @@ public partial class Main
         /// <summary>Their highway on the stage (player 1's is the stage's own).</summary>
         public StageScene Highway = null!;
 
+        /// <summary>Another PC's note marks as this PC last drew them, so a hit that just arrived flares once.</summary>
+        public NoteMark[] RemoteSeen = System.Array.Empty<NoteMark>();
+
         public readonly List<GemView> Gems = new();
         public readonly List<StageZone> Zones = new(); // the part's marked stretches
         public readonly List<StageZone> ZoneViews = new();
@@ -226,7 +229,7 @@ public partial class Main
             _feedSeq++;
             foreach (var p in _plays.Where(p => p.Lobby.Owner.IsLocal))
             {
-                _feed.Publish(p.Seat.Snapshot(_feedSeq)); // never waits: the feed sends in the background
+                _feed.Publish(p.Seat.Snapshot(_feedSeq) with { Held = HeldBits(p) }); // never waits: the feed sends in the background
             }
         }
     }
@@ -586,7 +589,36 @@ public partial class Main
     }
 
     /// <summary>The frets a seat holds right now, across their devices.</summary>
-    private bool[] HeldNow(SeatPlay p) => p.Remote ? new bool[Seat.LaneCount] : _controls.HeldSnapshot(d => Router.SeatOf(d) == p.Index);
+    private bool[] HeldNow(SeatPlay p)
+    {
+        if (!p.Remote)
+        {
+            return _controls.HeldSnapshot(d => Router.SeatOf(d) == p.Index);
+        }
+
+        // Another PC's player: the frets their last snapshot said they held.
+        var bits = StateOf(p) is SeatSnapshot s ? s.Held : 0;
+        var held = new bool[Seat.LaneCount];
+        for (var i = 0; i < held.Length; i++)
+        {
+            held[i] = (bits & (1 << i)) != 0;
+        }
+
+        return held;
+    }
+
+    /// <summary>A local seat's held frets as bits, for its snapshot.</summary>
+    private int HeldBits(SeatPlay p)
+    {
+        var held = HeldNow(p);
+        var bits = 0;
+        for (var i = 0; i < held.Length && i < 6; i++)
+        {
+            bits |= held[i] ? 1 << i : 0;
+        }
+
+        return bits;
+    }
 
     /// <summary>The keyboard's keys are kick and pads when the seat it belongs to is on drums.</summary>
     private bool KeyboardOnDrums => SeatOfDevice(InputDevices.Keyboard) is var seat and >= 0 && _plays[seat].Seat.OnDrums;
@@ -732,6 +764,11 @@ public partial class Main
     /// <summary>Per frame while playing: whammy to each seat's judge, and tilting up starts their Surge.</summary>
     private void PollGuitarExtras()
     {
+        if (PadsIgnored)
+        {
+            return;
+        }
+
         var extrasSeat = ExtrasSeat;
         var share = _extras.SharePressedAt;
         if (share > _shareSeen)
@@ -852,7 +889,7 @@ public partial class Main
                 continue;
             }
 
-            var mark = p.Remote ? state.Mark(i) : NoteMark.Pending;
+            var mark = p.Remote ? RemoteMark(p, state, n, i, t) : NoteMark.Pending;
             var hit = p.Remote ? mark == NoteMark.Hit : n.Hit;
             var missed = p.Remote ? mark == NoteMark.Missed : n.Missed;
             var sustainActive = !p.Remote && n.SustainActive;
@@ -868,6 +905,45 @@ public partial class Main
                 Activation: n.Activation && surgeReady && !(hit || missed || n.Skipped)));
         }
     }
+
+    /// <summary>
+    /// How another PC's note shows here. Its hit or miss arrives a round trip after it crossed the strike line, so until then
+    /// a note past the line is taken as hit (it leaves the line on time, as it did for them); a miss shows when that PC says
+    /// so, or once nothing has come well past the round trip. A confirmed hit flares the lane, as a local one does.
+    /// </summary>
+    private NoteMark RemoteMark(SeatPlay p, ISeatState state, NoteState n, int i, double t)
+    {
+        var mark = state.Mark(i);
+        if (p.RemoteSeen.Length != p.Judge.Notes.Count)
+        {
+            p.RemoteSeen = new NoteMark[p.Judge.Notes.Count];
+        }
+
+        if (mark == NoteMark.Hit && p.RemoteSeen[i] != NoteMark.Hit && n.T > t - 0.6)
+        {
+            if (n.Open && !p.Seat.OnDrums)
+            {
+                p.Highway.HitOpen();
+            }
+            else
+            {
+                p.Highway.Hit(n.Lane);
+            }
+        }
+
+        p.RemoteSeen[i] = mark;
+        if (mark != NoteMark.Pending || _room?.IsQuiet(p.Index) == true)
+        {
+            return mark;
+        }
+
+        var late = t - n.T;
+        var trust = Math.Min(0.8, 0.15 + (_room?.Clock.RoundTripMs ?? 100) / 1000 + 1 / Riffover.Online.Rooms.RoomClient.SnapHz);
+        return late <= RemoteLineGrace ? NoteMark.Pending : late <= RemoteLineGrace + trust ? NoteMark.Hit : NoteMark.Missed;
+    }
+
+    /// <summary>How far past the strike line a remote note goes before it's taken as hit (about a hit window).</summary>
+    private const double RemoteLineGrace = 0.06;
 
     /// <summary>How well a seat's doing for the crowd and the band on stage.</summary>
     private static float CrowdPerfOf(ISeatState s)

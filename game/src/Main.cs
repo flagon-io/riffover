@@ -232,8 +232,23 @@ public partial class Main : Node
         _bridge?.Dispose();
     }
 
+    /// <summary>
+    /// Development builds in a room (<c>--room=</c>): a copy that isn't the focused window ignores controllers, so two copies
+    /// on one PC don't both play along to the one guitar. Players' builds always read them, focused or not.
+    /// </summary>
+    private static readonly bool PadsNeedFocus = !OS.HasFeature("template") && OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--room="));
+
+    private bool _hasFocus = true;
+
+    private bool PadsIgnored => PadsNeedFocus && !_hasFocus;
+
     public override void _Notification(int what)
     {
+        if (what is (int)NotificationApplicationFocusIn or (int)NotificationApplicationFocusOut)
+        {
+            _hasFocus = what == (int)NotificationApplicationFocusIn;
+        }
+
         // Alt-tabbing out mid-song pauses, like any game should; not in a room, where it would stop everyone's song.
         if (what == NotificationApplicationFocusOut && _phase is Phase.Playing && _shot == null && !InRoom)
         {
@@ -276,6 +291,11 @@ public partial class Main : Node
 
     private void HandleInput(InputEvent e, double now)
     {
+        if (PadsIgnored && e is InputEventJoypadButton or InputEventJoypadMotion)
+        {
+            return;
+        }
+
         TrackPadExtras(e);
         StampControllerInput(e);
 

@@ -175,26 +175,53 @@ public class RoomClientTests
     }
 
     [Fact]
-    public void Snapshots_go_out_at_most_fifteen_times_a_second()
+    public void Snapshots_go_out_about_thirty_times_a_second_with_the_frets_held()
     {
         var (host, guest) = Room();
         host.MapSeats(new() { [1] = (2, 1) });
         var heard = new HashSet<long>();
         for (var frame = 0; frame < 60; frame++) // one second at 60 fps
         {
-            guest.Publish(Snap(1, frame + 1, frame, new NoteMark[4]));
+            guest.Publish(Snap(1, frame + 1, frame, new NoteMark[4]) with { Held = 0b10101 });
             _t += 1000.0 / 60;
             Drain(guest);
             Drain(host);
             if (host.TryLatest(1, out var s))
             {
                 heard.Add(s.Seq);
+                Assert.Equal(0b10101, s.Held);
             }
         }
 
-        var sent = heard.Count;
+        Assert.InRange(heard.Count, 26, 31);
+    }
 
-        Assert.InRange(sent, 12, 16);
+    [Fact]
+    public void Four_seats_on_one_PC_stay_under_the_relays_rate()
+    {
+        var (host, guest) = Room();
+        host.MapSeats(new() { [0] = (2, 0), [1] = (2, 1), [2] = (2, 2), [3] = (2, 3) });
+        var heard = new HashSet<(int, long)>();
+        for (var frame = 0; frame < 60; frame++)
+        {
+            for (var seat = 0; seat < 4; seat++)
+            {
+                guest.Publish(Snap(seat, frame + 1, frame, new NoteMark[4]));
+            }
+
+            _t += 1000.0 / 60;
+            Drain(guest);
+            Drain(host);
+            for (var seat = 0; seat < 4; seat++)
+            {
+                if (host.TryLatest(seat, out var s))
+                {
+                    heard.Add((seat, s.Seq));
+                }
+            }
+        }
+
+        Assert.InRange(heard.Count, 60, RoomClient.SnapBudget + 4); // 22.5 a second each, not 30
     }
 
     [Fact]
