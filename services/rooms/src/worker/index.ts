@@ -51,6 +51,8 @@ const SHARE_HEADER = "X-Riffover-Share";
 
 const ROOM_HEADER = "X-Riffover-Room";
 const CREATE_HEADER = "X-Riffover-Create";
+/** Set by the Worker when the PC's address is over the limits: the room lets it in only to rejoin. */
+const REJOIN_ONLY_HEADER = "X-Riffover-Rejoin-Only";
 
 /** The relay's clock, also used for away PCs' times on waking. */
 const now = () => Date.now();
@@ -194,15 +196,20 @@ function bridge(pc: WebSocket, env: Env, ctx: ExecutionContext, client: string):
   /** The PC's slot with the limits (src/core/limit.ts) for this `hello`, taken before its room's object sees it. */
   const limits = env.LIMITS.get(env.LIMITS.idFromName(client));
   let attempt: Attempt = "open";
+  /** Where this hello's slot is held, to settle it: its address's LimitObject, this isolate's fallback, or none
+   * (an over-the-limit PC let through only to rejoin). */
+  let slot: "object" | "local" | null = null;
   /** The room's first answer to the PC settles its attempt: a join that got in, or failed otherwise, gives its slot back. */
   let answered = false;
   const settle = (data: string | ArrayBuffer) => {
     if (answered) return;
     answered = true;
-    if (attempt !== "join") return;
+    if (attempt !== "join" || slot === null) return;
     const message = parseMessage(data);
     const outcome = message?.type === "error" ? (message.code as ErrorCode) : null;
-    if (!countsAsFailedJoin(outcome)) ctx.waitUntil(limits.settle(attempt, outcome).catch(() => {}));
+    if (countsAsFailedJoin(outcome)) return;
+    if (slot === "local") localLimits.settle(client, attempt, outcome);
+    else ctx.waitUntil(limits.settle(attempt, outcome).catch(() => {}));
   };
 
   pc.addEventListener("message", (event) => {
@@ -229,16 +236,24 @@ function bridge(pc: WebSocket, env: Env, ctx: ExecutionContext, client: string):
     attempt = joining ? "join" : "open";
     const code = joining ? normalizeCode(hello.room!) : null;
     connecting = true;
-    // If the limiter can't be reached, let the PC in rather than keep everyone out.
-    const allowed = limits.take(attempt).catch(() => true);
+    // If the address's LimitObject can't be reached (or is overloaded, which one address can cause on purpose),
+    // this isolate counts on its own: looser, as each isolate counts apart, but never no limit at all.
+    const allowed = limits.take(attempt).then(
+      (ok) => ({ ok, where: "object" as const }),
+      () => ({ ok: localLimits.take(client, attempt), where: "local" as const }),
+    );
     allowed
-      .then(async (ok) => {
+      .then(async ({ ok, where }) => {
         if (closed) return;
-        if (!ok) return reject("slow-down");
+        slot = ok ? where : null;
+        // Over the limits, a PC coming back to its room with its secret still gets in: the room checks the
+        // secret and answers anything else with slow-down, the same answer as for a room that isn't there.
+        const rejoinOnly = !ok && joining && !!code && !!hello.rejoin;
+        if (!ok && !rejoinOnly) return reject("slow-down");
         if (joining && !code) return reject("not-found"); // not a code at all: still counts as a failed join
-        const socket = await connectRoom(env, code);
+        const socket = await connectRoom(env, code, rejoinOnly);
         connecting = false;
-        if (!socket) return reject(joining ? "not-found" : "full");
+        if (!socket) return reject(rejoinOnly ? "slow-down" : joining ? "not-found" : "full");
         if (closed) return socket.close(1000, "bye");
         room = socket;
         socket.accept();
@@ -268,6 +283,9 @@ function bridge(pc: WebSocket, env: Env, ctx: ExecutionContext, client: string):
   pc.addEventListener("close", end);
   pc.addEventListener("error", end);
 }
+
+/** The limits this isolate keeps for addresses whose `LimitObject` can't be reached (see `take` above). */
+const localLimits = new ClientLimits(now);
 
 /** The key a client's slots are kept under in its own `LimitObject`. */
 const LIMIT_KEY = "client";
@@ -317,12 +335,13 @@ export class LimitObject extends RpcDurableObject<Env> {
 }
 
 /** A socket to the room's object: a fresh code for a new room (retrying taken ones), or the given room. */
-async function connectRoom(env: Env, code: string | null): Promise<WebSocket | null> {
+async function connectRoom(env: Env, code: string | null, rejoinOnly = false): Promise<WebSocket | null> {
   for (let attempt = 0; attempt < 8; attempt++) {
     const name = code ?? newCode();
     const stub = env.ROOMS.get(env.ROOMS.idFromName(name));
     const headers: Record<string, string> = { Upgrade: "websocket", [ROOM_HEADER]: name };
     if (!code) headers[CREATE_HEADER] = "1";
+    if (rejoinOnly) headers[REJOIN_ONLY_HEADER] = "1";
     const response = await stub.fetch("https://room/rooms", { headers });
     if (response.webSocket) return response.webSocket;
     if (code || response.status !== 409) break;
@@ -331,7 +350,7 @@ async function connectRoom(env: Env, code: string | null): Promise<WebSocket | n
 }
 
 /** What's kept with each socket across hibernation: its room, and once it's in, its PC and rejoin secret. */
-type Attachment = { code: string; pc?: SavedPc };
+type Attachment = { code: string; pc?: SavedPc; rejoinOnly?: boolean };
 
 /** One room. */
 export class RoomObject implements DurableObject {
@@ -372,7 +391,7 @@ export class RoomObject implements DurableObject {
         const attachment = ws.deserializeAttachment() as Attachment | null;
         const conn = this.connFor(ws);
         if (attachment?.pc) inRoom.push({ conn, pc: attachment.pc });
-        else this.relay.open(conn);
+        else this.relay.open(conn, undefined, attachment?.rejoinOnly === true);
       }
       const at = now();
       if (this.meta && (inRoom.length > 0 || this.meta.away?.some((a) => a.until > at))) {
@@ -427,11 +446,14 @@ export class RoomObject implements DurableObject {
     if (request.headers.get(CREATE_HEADER) && (this.meta || this.state.getWebSockets().length > 0)) {
       return new Response(null, { status: 409 });
     }
+    // A PC let through only to rejoin can't open a room, and a room that isn't here has nobody to rejoin.
+    const rejoinOnly = request.headers.get(REJOIN_ONLY_HEADER) === "1";
+    if (rejoinOnly && !this.meta) return new Response(null, { status: 404 });
     const pair = new WebSocketPair();
     const server = pair[1];
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({ code } satisfies Attachment);
-    this.relay.open(this.connFor(server));
+    server.serializeAttachment({ code, ...(rejoinOnly ? { rejoinOnly } : {}) } satisfies Attachment);
+    this.relay.open(this.connFor(server), undefined, rejoinOnly);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 

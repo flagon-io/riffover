@@ -209,7 +209,11 @@ describe("Relay with limits", () => {
       expect(again.last).toMatchObject({ type: "room", you: 2 });
     }
     for (let i = 0; i < JOIN_FAILURES; i++) expect((await say("guest", { room: "222222" })).last).toMatchObject({ code: "not-found" });
-    expect((await say("guest", { room: code, rejoin })).last).toMatchObject({ code: "slow-down" });
+    expect((await say("guest", { room: code })).last).toMatchObject({ code: "slow-down" });
+    // Over the limit, a PC still comes back to its own room with its secret (others on a shared address can't
+    // keep it out), but a wrong secret is just another join.
+    expect((await say("guest", { room: code, rejoin })).last).toMatchObject({ type: "room", you: 2 });
+    expect((await say("guest", { room: code, rejoin: "0".repeat(32) })).last).toMatchObject({ code: "slow-down" });
   });
 
   it("other refusals (build) don't count", async () => {

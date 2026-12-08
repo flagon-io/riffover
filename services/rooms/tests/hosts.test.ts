@@ -286,6 +286,26 @@ for (const [label, start] of hosts) {
       expect(await joinError("222222", guest)).toMatchObject({ code: "not-found" });
     });
 
+    it("slow-down doesn't keep a PC out of its own room: over the limit, a rejoin with its secret still gets in", async () => {
+      const a = await open(address(1));
+      const shared = address(2); // a guest and someone mistyping codes behind the same address
+      const b = await join(a.code, "Bea", null, shared);
+      const rejoin = (await b.next("room")).rejoin as string;
+      for (let i = 0; i < JOIN_FAILURES; i++) expect(await joinError("222222", shared)).toMatchObject({ code: "not-found" });
+      expect(await joinError(a.code, shared)).toMatchObject({ code: "slow-down" });
+
+      const back = await connect(shared);
+      back.send({ type: "hello", name: "Bea", token: null, build: "0.9.0", room: a.code, rejoin });
+      expect(await back.next("room")).toMatchObject({ you: 2 });
+
+      // A wrong secret, or a room that isn't there, gets the same slow-down: trying tells nothing.
+      for (const room of [a.code, "222222"]) {
+        const guess = await connect(shared);
+        guess.send({ type: "hello", name: "x", token: null, build: "0.9.0", room, rejoin: "0".repeat(32) });
+        expect(await guess.next("error")).toMatchObject({ code: "slow-down" });
+      }
+    });
+
     it("slow-down: an address opens at most 20 rooms in ten minutes", async () => {
       for (let i = 0; i < ROOM_OPENS; i++) {
         const { client } = await open(address(1));

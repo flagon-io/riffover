@@ -113,6 +113,8 @@ interface Peer {
   client?: string;
   /** The attempt this PC's `hello` took a slot for, until its outcome is known. */
   attempt?: Attempt;
+  /** Its address is over the limits: only a rejoin with a member's secret gets in (see `open`). */
+  rejoinOnly?: boolean;
 }
 
 const acceptAnyBuild = () => true;
@@ -138,11 +140,16 @@ export class Relay {
     this.hooks = options.hooks ?? {};
   }
 
-  /** A socket opened. Its first message must be `hello`. `client` is its address's key for the limits. */
-  open(conn: Connection, client?: string): void {
+  /**
+   * A socket opened. Its first message must be `hello`. `client` is its address's key for the limits.
+   * `rejoinOnly`: the host found its address over the limits, so its `hello` gets in only as a rejoin with a
+   * member's secret and slows down otherwise (the Cloudflare Worker, which can't check the secret itself).
+   */
+  open(conn: Connection, client?: string, rejoinOnly = false): void {
     this.expire();
     const peer = this.newPeer(conn);
     if (client !== undefined) peer.client = client;
+    if (rejoinOnly) peer.rejoinOnly = true;
     this.peers.set(conn, peer);
   }
 
@@ -236,20 +243,29 @@ export class Relay {
     if (!hello) return this.fail(peer, "bad-message");
     if (!this.acceptBuild(hello.build ?? null)) return this.fail(peer, "build");
 
+    const joining = hello.room !== null && hello.room !== undefined;
+    const code = joining ? normalizeCode(hello.room!) : null;
+    let found = code ? this.rooms.get(code) : undefined;
+    if (found) {
+      this.expireRoom(found);
+      if (this.rooms.get(found.code) !== found) found = undefined;
+    }
+
+    // A PC coming back with its rejoin secret is never limited: on a shared address, others' wrong codes
+    // mustn't keep it out of its own room. Nothing is learned from trying, as the secret is 128 random bits.
+    const returning = found && hello.rejoin ? [...found.members.values()].find((m) => m.token === hello.rejoin) : undefined;
+    if (returning) return this.rejoin(peer, found!, returning);
+    // Let through an over-the-limit address only to rejoin (the Worker): anything else, room or not, slows down.
+    if (peer.rejoinOnly) return this.fail(peer, "slow-down");
+
     if (this.limits && peer.client !== undefined) {
-      const attempt: Attempt = hello.room !== null && hello.room !== undefined ? "join" : "open";
+      const attempt: Attempt = joining ? "join" : "open";
       if (!this.limits.take(peer.client, attempt)) return this.fail(peer, "slow-down");
       peer.attempt = attempt;
     }
 
-    let code: string | null = null;
-    if (hello.room !== null && hello.room !== undefined) {
-      code = normalizeCode(hello.room);
-      const found = code ? this.rooms.get(code) : undefined;
-      if (found) this.expireRoom(found);
-      if (!found || this.rooms.get(found.code) !== found) return this.fail(peer, "not-found");
-      const member = hello.rejoin ? [...found.members.values()].find((m) => m.token === hello.rejoin) : undefined;
-      if (member) return this.rejoin(peer, found, member);
+    if (joining) {
+      if (!found) return this.fail(peer, "not-found");
       if (found.members.size >= MAX_PCS) return this.fail(peer, "full");
     }
 
