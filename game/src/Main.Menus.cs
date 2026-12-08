@@ -177,10 +177,14 @@ public partial class Main
         // PLAY (and PLAY ONLINE), EXPLORE, STUDIO: songs Riffover knows, charts other people made, and songs it doesn't know yet.
         // The main menu never shows what the music app is playing: that's STUDIO's business, entered on purpose.
         var count = _library.Count;
+        // In a room, PLAY goes back to the room too, so nobody starts a song on their own by accident.
         list.Add(new MenuEntry("setlist", new MenuItem("PLAY", Badge: count == 0 ? "NO SONGS YET" : $"{count} SONG{(count == 1 ? "" : "S")}",
-            Hint: count == 0
+            Hint: InRoom
+                ? "You're in a room, so this goes back to it: songs are played with the room. LEAVE ROOM there to play on your own."
+                : count == 0
                 ? "No songs yet. Grab free songs from EXPLORE, or chart one in STUDIO."
-                : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
+                : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."),
+            () => { if (InRoom) { EnterRoomScreen(); } else { EnterSetlist(); } }));
         // PLAY ONLINE right under PLAY: playing, with friends on their own PCs.
         if (RoomsOffered)
         {
