@@ -42,7 +42,7 @@ const platformIcons: Record<BuildPlatform, () => ReactNode> = { windows: Windows
 const friendIdeas = [
   {
     title: "Pass out the controllers",
-    body: "Pick a song, and on part select each extra player presses Green or Start on their guitar, or Enter on the keyboard. Up to four on one PC, each on their own highway. No account needed.",
+    body: "Pick a song, and on part select each extra player presses Green or Start on their guitar, or Enter on the keyboard. Up to four on one PC, each on their own highway. Nobody has to sign in.",
   },
   {
     title: "Open a room",

@@ -14,7 +14,7 @@ const local = [
   "Each player picks a part and a difficulty on their own controller",
   "A drum kit is its own player, and starts on drums",
   "Drop out and the band plays on; the song only ends if everyone does",
-  "No account and no setup",
+  "Nobody has to sign in, and there's no setup",
 ];
 
 const online = [

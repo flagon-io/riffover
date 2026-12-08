@@ -143,7 +143,7 @@ export default function DownloadCard({ build, support: asking = false, plain = f
                 : `It's on ${listOf(downloadPlatforms.filter((p) => filesFor(build, p).length).map((p) => platformNames[p].short)) || name.short} today, and meant for every system. There's no date for this one yet. Want it on a computer?`
               : ask
                 ? "It's what we ask, if you can: it keeps Riffover going and unlocks nothing. The free download is the whole game."
-                : "No account needed to play, and no song packs to buy."}
+                : "You don't need to sign in to play, and there are no song packs to buy."}
           </p>
         </>
       )}

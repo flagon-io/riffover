@@ -32,7 +32,7 @@ const pillars = [
     href: "#yours",
     color: lanes.orange,
     label: "Yours to keep",
-    title: "No account, no online check",
+    title: "Accounts optional, no online check",
     body: "Plays offline, keeps working if our servers go away, and your files stay on your PC.",
   },
 ];

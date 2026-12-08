@@ -2,13 +2,13 @@ import Link from "next/link";
 import { laneColors } from "@/lib/site";
 
 /*
- * The home page's last pillar: Riffover stays yours. No account to play, no online check, and it keeps working if
+ * The home page's last pillar: Riffover stays yours. Play without signing in, no online check, and it keeps working if
  * our servers go away. Copy stays in step with the Features page's YOURS chapter (featureChapters in lib/content.ts)
  * and docs/works-without-riffover.md.
  */
 const promises = [
   {
-    title: "No account to play",
+    title: "Play without signing in",
     body: "Charting, playing, getting songs from EXPLORE and keeping your scores all work signed out. A free account adds online rooms, friends and verified scores.",
   },
   {
@@ -32,7 +32,7 @@ export default function Yours() {
         <header className="reveal max-w-4xl">
           <p className="text-xs font-bold uppercase tracking-[0.22em] text-neutral-600">Yours to keep</p>
           <h2 id="yours-title" className="mt-4 font-display text-[clamp(2.75rem,7vw,5rem)] uppercase leading-[0.92] text-balance">
-            No account. No online check. Nothing that expires.
+            Accounts optional. No online check. Nothing that expires.
           </h2>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-neutral-700">
             We agree with Stop Killing Games: a game you have should keep working after its makers stop supporting it. Riffover is built that

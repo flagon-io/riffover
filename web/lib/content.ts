@@ -86,13 +86,13 @@ export const featureChapters: FeatureChapter[] = [
         visual: "band",
         eyebrow: "On one PC · up to 4 players",
         title: "Pass out the controllers",
-        body: "On part select, another player presses Green or Start on their guitar, or Enter on the keyboard, and their panel opens. Each picks a part and a difficulty on their own controller, a drum kit starts on drums, and the song starts when everyone is ready. Drop out and the band plays on. No account, no setup.",
+        body: "On part select, another player presses Green or Start on their guitar, or Enter on the keyboard, and their panel opens. Each picks a part and a difficulty on their own controller, a drum kit starts on drums, and the song starts when everyone is ready. Drop out and the band plays on. Nobody has to sign in, and there's no setup.",
       },
       {
         visual: "room",
         eyebrow: "Online · up to 4 PCs",
         title: "Four PCs. One band.",
-        body: "PLAY ONLINE opens a room with a short code. Friends type it in, open your invite link or join from FRIENDS, and joining needs no account. The host picks the song, everyone picks a part and sees the others', and the host starts it. Play as one BAND, with the band's results at the end, or HEAD TO HEAD, with scores side by side and a winner.",
+        body: "PLAY ONLINE opens a room with a short code (opening one takes a free Riffover account). Friends type it in, open your invite link or join from FRIENDS, and can join as guests without signing in. The host picks the song, everyone picks a part and sees the others', and the host starts it. Play as one BAND, with the band's results at the end, or HEAD TO HEAD, with scores side by side and a winner.",
       },
     ],
     more: [
@@ -192,7 +192,7 @@ export const featureChapters: FeatureChapter[] = [
     color: lanes.orange,
     title: "Yours to keep.",
     pitch: "Your audio stays home, your files stay yours, scores count if you want.",
-    intro: "No account needed to play, and nothing that expires. What you make lives on your PC, and the game is open source.",
+    intro: "Accounts are optional: play without signing in, and nothing expires. What you make lives on your PC, and the game is open source.",
     stats: [
       { value: "Never", label: "is your audio saved or uploaded. It's gone the moment the chart is built." },
       { value: "0", label: "accounts or API keys needed to learn and play songs." },
@@ -367,8 +367,8 @@ export const howChapters = [
     screen: "files",
     color: lanes.green,
     eyebrow: "Yours either way",
-    title: "Plain files on your PC. No account needed.",
-    body: "Your charts, versions, songs and scores are plain files you can back up, move or open in other tools. Playing needs no account and no API keys, and your audio is analyzed on your PC and never uploaded. If Riffover's servers ever go away, the game keeps working and says plainly what it can't reach.",
+    title: "Plain files on your PC. Accounts optional.",
+    body: "Your charts, versions, songs and scores are plain files you can back up, move or open in other tools. Playing needs no sign-in and no API keys, and your audio is analyzed on your PC and never uploaded. If Riffover's servers ever go away, the game keeps working and says plainly what it can't reach.",
     points: ["The game is open source", "Point it at your own songs folder and those charts join your setlist"],
     soon: null,
     link: { href: "/docs/works-without-riffover", label: "Works without us" },
@@ -420,7 +420,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "How is Riffover different from other rhythm games?",
-    a: "Three ways. You play the music you already love: if your music app plays it, Riffover can chart it in one listen, so the setlist is your library, not one someone picked for you. You play it together: up to four players on one PC, or online in a room with friends on their own PCs. And you make charts, not just play them: RECORD a chart by playing along, fix any note in the editor, and PUBLISH it to EXPLORE. Underneath all of it, the game stays yours: no account needed to play, no online check to launch, and it keeps working if our servers go away.",
+    a: "Three ways. You play the music you already love: if your music app plays it, Riffover can chart it in one listen, so the setlist is your library, not one someone picked for you. You play it together: up to four players on one PC, or online in a room with friends on their own PCs. And you make charts, not just play them: RECORD a chart by playing along, fix any note in the editor, and PUBLISH it to EXPLORE. Underneath all of it, the game stays yours: accounts are optional, there's no online check to launch, and it keeps working if our servers go away.",
   },
   {
     q: "What are PLAY, EXPLORE and STUDIO?",
@@ -460,7 +460,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "Can I play with friends on one PC?",
-    a: "Yes, up to four of you. On part select, each extra player presses Green or Start on their guitar (or Enter on the keyboard, if player 1 is on a guitar) and picks their own part and difficulty: guitar, bass, drums and vocals, any mix. A drum kit is its own player. Everyone gets their own highway, score, Surge and crowd meter, and a player who drops out leaves the rest playing. No account needed. If player 1 is signed in, their run counts for their account; everyone else's scores are kept on that PC.",
+    a: "Yes, up to four of you. On part select, each extra player presses Green or Start on their guitar (or Enter on the keyboard, if player 1 is on a guitar) and picks their own part and difficulty: guitar, bass, drums and vocals, any mix. A drum kit is its own player. Everyone gets their own highway, score, Surge and crowd meter, and a player who drops out leaves the rest playing. Nobody has to sign in. If player 1 is signed in, their run counts for their account; everyone else's scores are kept on that PC.",
   },
   {
     q: "How does online play work?",
