@@ -29,7 +29,9 @@ export const releases: Release[] = [
           "A room has a short code like K7Q-2MX. Friends type it in or open your invite link (riffover://room/K7Q2MX). Opening a room needs a Riffover account; joining works as a guest.",
           "The host picks the song. A friend who doesn't have it gets it while the room waits: a free song from Explore, or the host's imported song with its own audio, sent from the host's PC. Only share songs you have the rights to share.",
           "Every PC judges its own players against its own audio, so the network never touches your timing. Your friends' highways sit beside yours, and the room screen shows everyone's avatar and part.",
-          "A game that closes while in a room offers REJOIN the next time it starts.",
+          "Once everyone has chosen a part, the host starts the song. Missed the start? JOIN THE SONG brings you in where it is. A game that closes while in a room offers REJOIN the next time it starts.",
+          "MODE: play as one BAND, or HEAD TO HEAD with everyone's scores side by side and a winner at the end.",
+          "WHO CAN JOIN MY ROOMS: friends and anyone with the code, or only people with the code. Rooms are never public.",
           "Rooms are for friends: no matchmaking, no public rooms, no chat. Offline play is unchanged.",
         ],
       },
@@ -38,6 +40,7 @@ export const releases: Release[] = [
         items: [
           "FRIENDS on the main menu, signed in: add a friend by username, see who follows you and follow back, or remove a friend.",
           "See which friends are online, playing a song or in a room, and JOIN THEIR ROOM in one press while it has a free place.",
+          "INVITE TO MY ROOM asks a friend in: their game asks them to join, for 10 minutes.",
           "Only friends (people who follow each other) see your status. Settings → PRIVACY → SHOW FRIENDS I'M ONLINE turns it off.",
           "Settings → Friends on riffover.com shows who's online too, with Follow back.",
         ],

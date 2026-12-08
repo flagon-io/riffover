@@ -195,13 +195,17 @@ Extra players stay in for restarts, PLAY AGAIN, CHANGE PART and BACK TO SONGS. T
 
 ## Online play
 
-Friends on their own PCs can play a song with you: up to four players across up to four PCs, any mix of guitar, bass, drums and vocals, in one band. Results come at the end, for the whole band.
+Friends on their own PCs can play a song with you: up to four players across up to four PCs, any mix of guitar, bass, drums and vocals. In **BAND** mode you play as one band and results come at the end for the whole band; in **HEAD TO HEAD** everyone's scores go side by side and the results name a winner. The host sets **MODE** on the room's page.
 
 - **Open a room:** choose **PLAY**, then **PLAY ONLINE** → **OPEN A ROOM**. It needs a Riffover account (**Settings → ACCOUNT → SIGN IN**). You get a short code like `K7Q-2MX`: send it, or the invite link (`riffover://room/K7Q2MX`), to your friends.
 - **Join a room:** choose **PLAY → PLAY ONLINE → JOIN A ROOM** and type the code, or open the invite link. No account needed: you join as a guest.
 - **Join a friend:** signed in, choose **FRIENDS** on the main menu, pick a friend who's in a room, and choose **JOIN THEIR ROOM**. **PLAY ONLINE → JOIN A FRIEND** lists the same rooms.
+- **Invite a friend:** in a room, choose **INVITE A FRIEND**, pick a friend and **INVITE TO MY ROOM**. Their game asks them to join; the invite lasts 10 minutes.
+- **Who can join:** **WHO CAN JOIN MY ROOMS** (on the room's page, and in **Settings → PRIVACY**) is **FRIENDS + CODE** (friends join from their list, anyone else needs the code) or **CODE ONLY**. Rooms are never public.
 
 The host picks the song. If a friend doesn't have it, they get it while the room waits: a free song from EXPLORE downloads from Explore, and an imported song with its own audio comes from the host's PC. Only share songs you have the rights to share. A song played over a music app is never sent: everyone needs it in their own music app. Each PC seats its own players the way local multiplayer does, so one PC can bring more than one player.
+
+Once the host picks a song, everyone chooses a part and sees the others' choices; **Esc** goes back to the room's page until the song starts. When everyone's ready, the host presses **START THE SONG**. Missed the start? **JOIN THE SONG** on the room's page brings you in where the song is.
 
 Each PC judges its own players against its own audio, so the network never touches your timing. Each signed-in player's run counts for their own account. If the game closes while you're in a room, it offers **REJOIN** the next time it starts.
 
