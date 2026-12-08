@@ -199,11 +199,11 @@ public partial class Main
         _chart = null;
     }
 
-    /// <summary>The room's lobby: four places from the host's roster in its order, then who's watching.</summary>
+    /// <summary>The room's lobby: the four places from the host's roster (the host's players first, then each PC's), then who's watching.</summary>
     private List<RoomPlace> RosterPlaces(RoomClient room, out string watching)
     {
         var places = new List<RoomPlace>();
-        foreach (var (place, i) in room.Roster.Players.Select((p, i) => (p, i)))
+        foreach (var place in room.Roster.Players.OrderBy(p => p.Pc != room.Host).ThenBy(p => p.Pc).ThenBy(p => p.Seat)) // the host first, then by PC
         {
             var pc = room.Pcs.FirstOrDefault(p => p.Id == place.Pc);
             if (pc == null)

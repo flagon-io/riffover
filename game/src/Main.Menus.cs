@@ -184,14 +184,14 @@ public partial class Main
                 ? "You're in a room, so this goes back to it: songs are played with the room. LEAVE ROOM there to play on your own."
                 : count == 0
                 ? "No songs yet. Grab free songs from EXPLORE, or chart one in STUDIO."
-                : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."),
-            () => { if (InRoom) { EnterRoomScreen(); } else { EnterSetlist(); } }));
+                : "Your band, then your setlist. Up to four players on this PC: each joins with Green, Start or Enter on their own controller."),
+            EnterRoomScreen));
         // PLAY ONLINE right under PLAY: playing, with friends on their own PCs.
         if (RoomsOffered)
         {
             list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "",
-                Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, or join theirs."),
-                EnterRoomScreen));
+                Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, join theirs, or play with PCs on this network."),
+                () => { EnterRoomScreen(); if (!InRoom) { _menuSel[Phase.Room] = "open"; } }));
         }
 
         if (_account.SignedIn)

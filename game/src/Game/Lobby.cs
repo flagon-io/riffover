@@ -157,9 +157,9 @@ public sealed class LobbySeat
 /// <para>
 /// With one local seat nothing changes from the classic game: every device on this PC (the keyboard,
 /// any guitar or pad) drives it, and the device used last is remembered as theirs. Another device
-/// joins on part select (Green or Start, Enter on the keyboard) and takes the lowest open seat; from
+/// joins on PLAY's band page or part select (Green or Start, Enter on the keyboard) and takes the lowest open seat; from
 /// then on each device drives only its own seat, and a device without one drives nobody. A local
-/// guest leaves with Red or Esc on their own device; guests go when the game returns to the main menu.
+/// guest leaves with Red or Esc on their own device. Guests stay from song to song until they leave.
 /// With <see cref="JoiningAllowed"/> off (Settings → LOCAL PLAYERS) nobody can join.
 /// </para>
 /// Remote seats are filled and freed by a network layer (<see cref="SeatRemote"/>, <see cref="Release"/>)

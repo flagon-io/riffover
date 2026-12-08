@@ -71,8 +71,8 @@ public partial class Main
         m.StudioLearn = _phase == Phase.Studio && _studioLearn;
         if (_phase == Phase.Room)
         {
-            m.StudioPage = "PLAY ONLINE";
-            m.StudioEyebrow = InRoom ? $"ROOM  ·  {RoomClient.Pretty(_room!.Code)}" : "ONE SONG, TOGETHER, ON YOUR OWN PCS";
+            m.StudioPage = _room == null ? "PLAY" : "PLAY ONLINE";
+            m.StudioEyebrow = InRoom ? (RoomOnLan ? "ROOM  ·  ON THIS NETWORK" : $"ROOM  ·  {RoomClient.Pretty(_room!.Code)}") : _room == null ? "YOUR BAND  ·  UP TO FOUR PLAYERS" : "ONE SONG, TOGETHER, ON YOUR OWN PCS";
             m.StudioCard = RoomCard();
             m.StudioMade = false;
         }

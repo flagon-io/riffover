@@ -1149,6 +1149,11 @@ public partial class Main
     /// <summary>The lobby beside the room's menu: the host's doings up top, then up to four places (open ones show the code).</summary>
     private RoomLobby? BuildRoomLobby()
     {
+        if (_room == null)
+        {
+            return BuildBandLobby(); // Main.Band.cs: this PC's band
+        }
+
         if (_room is not { InRoom: true } room)
         {
             return null;
@@ -1159,6 +1164,10 @@ public partial class Main
         while (seats.Count < Lobby.MaxSeats)
         {
             seats.Add(new RoomPlace("OPEN", "", "", RoomOnLan ? "PCS ON THIS NETWORK JOIN FROM PLAY ONLINE" : $"FRIENDS JOIN WITH {RoomClient.Pretty(room.Code)}", false, true, false));
+            if (seats.Count == Lobby.MaxSeats && !_lobby.Watching && seats[^1].Open && JoinLine() is var join && join.StartsWith("PRESS", System.StringComparison.Ordinal))
+            {
+                seats[^1] = seats[^1] with { Line = $"{join} ON THIS PC" }; // the last open place: how a player here joins
+            }
         }
 
         var host = room.NameOf(room.Host).ToUpperInvariant();
@@ -1197,6 +1206,7 @@ public partial class Main
         var list = new List<MenuEntry>();
         if (_room == null)
         {
+            BandEntries(list); // Main.Band.cs: PICK A SONG for this PC's band, and its guests
             list.Add(new MenuEntry("open", new MenuItem("OPEN A ROOM", Badge: _account.SignedIn ? "" : "SIGN IN",
                 Hint: _account.SignedIn
                     ? "Get a code to give friends: four play a song together, and up to eight PCs can hang out, watch and swap in."
@@ -1215,7 +1225,7 @@ public partial class Main
                     "Your friends, who's online, and the rooms they're in: Enter on one to join."), () => EnterFriends(Phase.Room)));
             }
 
-            list.Add(new MenuEntry("back", new MenuItem("BACK"), () => { _phase = Phase.Menu; _menuSel[Phase.Menu] = "online"; }));
+            list.Add(new MenuEntry("back", new MenuItem("BACK"), () => { _phase = Phase.Menu; _menuSel[Phase.Menu] = "setlist"; }));
             return list;
         }
 

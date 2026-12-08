@@ -173,7 +173,7 @@ If a kit doesn't work, or a pad plays the wrong lane even after BIND DRUMS, [ope
 | Whammy (Surge sustains) | | Whammy bar |
 | Audio offset | `[` `]` (hold `Shift` for ±25 ms) | |
 | Paused: DIFFICULTY down, up | `◀` `▶` | Yellow, blue |
-| Local players: join, leave (part select) | `Enter`, `Esc` (when player 1 is on a guitar) | Green or Start, red |
+| Local players: join, leave (PLAY's band page, part select) | `Enter`, `Esc` (when player 1 is on a guitar) | Green or Start, red |
 | Bind a guitar | `B` on the main menu, or Settings → BIND GUITAR | Follow the prompts |
 | Fullscreen, debug line | `F11`, `F3` | |
 
@@ -185,13 +185,13 @@ Xbox One and Series guitars only send tilt and whammy to the focused window, so 
 
 Up to four people can play together on one computer, each on their own part: guitar and drums, two guitars and a bass, and so on. With one player nothing changes: the keyboard and every guitar play as you.
 
-1. Pick a song as usual. On part select, each extra player presses **Green** or **Start** on their guitar (or **Enter** on the keyboard, if player 1 is on a guitar). PLAYER 2 JOINED, and their panel opens; the next one to join is player 3, then player 4.
+1. Choose **PLAY**: it opens your band, four places with yours first. Each extra player presses **Green** or **Start** on their guitar, drum kit or controller (or **Enter** on the keyboard, if player 1 is on a guitar) and takes the next place: PLAYER 2 JOINED, then player 3 and player 4. Then **PICK A SONG**. Players can still join on part select.
 2. Each player picks an instrument and a difficulty on their own controller. Anyone can pick any part; a controller only decides where its player starts (a drum kit starts on drums). The song starts when everyone is ready.
-3. From then on each controller plays only its own player. Either the keyboard or a guitar can be player 1: player 1 is whatever they used to get to part select.
+3. From then on each controller plays only its own player. Either the keyboard or a guitar can be player 1: player 1 is whatever they used before anyone joined.
 
 On stage everyone gets their own highway, side by side, with their own score, streak, multiplier, Surge and crowd meter. With fail on, a player whose crowd meter empties drops out and the rest play on; the song ends early only when everyone has dropped out. Anyone's Start or `Esc` pauses. Results show every player. Player 1's score counts for your account if you're signed in; everyone else's is kept on this computer only (SAVED ON THIS PC).
 
-Extra players stay in for restarts, PLAY AGAIN, CHANGE PART and BACK TO SONGS. To leave, press **Red** (or `Esc` on the keyboard) on their controller on part select; going back to the main menu makes it one player again. To keep other controllers from ever joining, turn off **Settings → LOCAL PLAYERS**.
+Extra players stay in the band from song to song, through the menus, until they leave: **Red** (or `Esc` on the keyboard) on their own controller on the band's page or part select, or **PLAYER 2 LEAVES** on the band's page. Take the whole band online from the same page: your players and friends on other PCs share the room's four places. To keep other controllers from ever joining, turn off **Settings → LOCAL PLAYERS**.
 
 ## Online play
 

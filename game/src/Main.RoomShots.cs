@@ -9,7 +9,8 @@ namespace Riffover;
 /// PLAY ONLINE screenshots (see Main.Shots.cs), with a room in memory (<see cref="LoopbackRelay"/>) and a friend's PC
 /// in it, so nothing goes over the network: room-join (typing a code), room (the host's room), room-guest (in a
 /// friend's room), room-part (the host's part select with the friend's player on drums, ready), room-full (the host's
-/// room with four players and two PCs watching), room-watching (a guest's PC watching a full room).
+/// room with four players and two PCs watching), room-watching (a guest's PC watching a full room), band (PLAY's lobby
+/// with a guest on a guitar).
 /// </summary>
 public partial class Main
 {
@@ -21,6 +22,10 @@ public partial class Main
     {
         switch (_shot)
         {
+            case "band":
+                _lobby.Join(InputDevices.FirstXboxOne); // a guest on a guitar beside player 1
+                EnterRoomScreen();
+                return true;
             case "room-join":
                 EnterRoomScreen();
                 AskRoomCode();

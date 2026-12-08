@@ -218,12 +218,6 @@ public partial class Main
             StopVoice(); // paused, results, menus: the microphone stops listening (Main.Vocals.cs)
         }
 
-        if (_phase == Phase.Menu && (InRoom ? _lobby.LocalCount > 1 : _lobby.Multiplayer))
-        {
-            GD.Print("[players] back on the main menu: one player again");
-            ResetGuests();
-        }
-
         if (_lobby.HasRemote && _phase is Phase.Part or Phase.Intro or Phase.Playing or Phase.Paused or Phase.Results)
         {
             _feedSeq++;
@@ -246,7 +240,7 @@ public partial class Main
 
     // --- Joining (part select) -----------------------------------------------
 
-    private bool CanJoinHere(int device) => _phase == Phase.Part && _rec == null && _edit == null && _partSong != null && _lobby.CanJoin(device);
+    private bool CanJoinHere(int device) => (_phase == Phase.Part && _partSong != null || BandLobbyOpen) && _rec == null && _edit == null && RoomHasPlace && _lobby.CanJoin(device);
 
     /// <summary>The devices on this PC besides the keyboard: joypads Godot sees, and Xbox One guitars.</summary>
     private IEnumerable<int> ConnectedDevices() =>
@@ -286,8 +280,12 @@ public partial class Main
         _crowd.MenuConfirm();
         _crowd.Cheer(0.4f);
         p.Picked = false;
-        EnterPartSelectFor(p);
-        Toast($"Player {seat + 1} joined", device == InputDevices.Keyboard ? "Esc on the keyboard leaves." : "Red on that guitar leaves.");
+        if (_phase == Phase.Part)
+        {
+            EnterPartSelectFor(p);
+        }
+
+        Toast($"Player {seat + 1} joined", device == InputDevices.Keyboard ? "Esc on the keyboard leaves." : "Red on their controller leaves.");
     }
 
     private void LeaveSeat(SeatPlay p)
@@ -341,6 +339,21 @@ public partial class Main
     private bool HandlePlayersKey(InputEventKey key)
     {
         _menuDevice = InputDevices.Keyboard;
+        if (BandLobbyOpen)
+        {
+            // The band's (or room's) page: Enter on a keyboard without a place joins, and a guest's keyboard only leaves.
+            if (!key.Echo && key.PhysicalKeycode is Key.Enter or Key.KpEnter && !key.AltPressed && CanJoinHere(InputDevices.Keyboard))
+            {
+                JoinSeat(InputDevices.Keyboard);
+                return true;
+            }
+
+            if (_lobby.Multiplayer && _lobby.SeatOf(InputDevices.Keyboard) is var guest and > 0)
+            {
+                return BandGuestKey(key, guest); // Main.Band.cs
+            }
+        }
+
         if (_phase != Phase.Part)
         {
             _lobby.Used(InputDevices.Keyboard);
@@ -396,6 +409,12 @@ public partial class Main
             _menuDevice = e.Device;
         }
 
+        if (BandLobbyOpen && e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start } start && CanJoinHere(start.Device))
+        {
+            JoinSeat(start.Device);
+            return true;
+        }
+
         if (_phase != Phase.Part || e is not InputEventJoypadButton { Pressed: true } b)
         {
             return false;
@@ -428,6 +447,26 @@ public partial class Main
     private bool HandlePlayersPad(PlayInput input)
     {
         _menuDevice = input.Device;
+        if (BandLobbyOpen)
+        {
+            // The band's (or room's) page: Green on a device without a place joins; a guest's Red leaves, and nothing else of theirs steers the menu.
+            if (input is { Kind: PlayInputKind.FretDown, Lane: 0 } && CanJoinHere(input.Device))
+            {
+                JoinSeat(input.Device);
+                return true;
+            }
+
+            if (_lobby.Multiplayer && _lobby.SeatOf(input.Device) is var guest and > 0)
+            {
+                if (input is { Kind: PlayInputKind.FretDown, Lane: 1 })
+                {
+                    LeaveSeat(_plays[guest]);
+                }
+
+                return true;
+            }
+        }
+
         if (_phase != Phase.Part)
         {
             _lobby.Used(input.Device);
