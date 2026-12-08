@@ -46,6 +46,7 @@ public partial class Main : Node
         Binding,
         Editor,
         Calibrate,
+        Room,
     }
 
     private enum IntroStage
@@ -427,7 +428,7 @@ public partial class Main : Node
     /// <summary>"0.1.0-dev.42" on development builds, "0.1.0 (local)" otherwise: recorded in charts.</summary>
     private static string GameVersion => ThisBuild.Label;
 
-    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results
+    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results
         || (_phase == Phase.Calibrate && !CalibrationRunning);
 
     private bool HandleGlobalKey(InputEventKey key)
@@ -546,6 +547,7 @@ public partial class Main : Node
         TickImport();
         TickDeepLinks();
         TickAccount();
+        TickRoom(); // Main.Room.cs: an online room's messages, before anything reads remote seats
         TickSonglists();
         TickGraphics(delta);
         TickCrashReports();
@@ -572,7 +574,7 @@ public partial class Main : Node
         TickMicMonitor(now); // Settings → MICROPHONE shows the microphone hearing you (Main.Voice.cs)
         switch (_phase)
         {
-            case Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Paused or Phase.Results:
+            case Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Paused or Phase.Results:
                 DrainMenuInputs();
                 TickPendingStart(snap);
                 break;
@@ -1123,7 +1125,7 @@ public partial class Main : Node
                     // pause lands, and some apps report a stale position on top of that, so the music
                     // came in ~0.4 s ahead of the notes and the highway jumped. Resuming starts where
                     // the highway stopped; a fresh start from the top (or where it's paused).
-                    var at = _resuming ? _clock.PositionAt(now) : _practice != null ? _practice.From : _introRestarted ? 0 : snap.PositionSec;
+                    var at = _resuming ? (_roomResumeFrom >= 0 ? _roomResumeFrom : _clock.PositionAt(now)) : _practice != null ? _practice.From : _introRestarted ? 0 : snap.PositionSec;
                     if (!_cueSeekSent && snap.CanSeek)
                     {
                         _cueSeekSent = true;
@@ -1196,8 +1198,11 @@ public partial class Main : Node
         _switch.Local.Rate = rate;
         _clock.Rate = rate;
         _beatLen = Math.Clamp(_chart!.BeatLengthAt(resumePos) / rate, 0.35, 1.0);
-        _countStartAt = now + (_resuming ? 0.4 : CountLeadSec);
-        _songStartAt = _countStartAt + 4 * _beatLen;
+        if (!RoomCountIn(now, ref resumePos)) // Main.Room.cs: an online room starts every PC at the same moment
+        {
+            _countStartAt = now + (_resuming ? 0.4 : CountLeadSec);
+            _songStartAt = _countStartAt + 4 * _beatLen;
+        }
 
         // Run the clock from before the song so notes scroll in during the count-in.
         _clock.Set(resumePos - (_songStartAt - now) * rate, now, running: true);
@@ -1317,7 +1322,7 @@ public partial class Main : Node
     }
 
     /// <param name="stoppedAt">When the music stopped, if before now (the app paused it), so the highway stops there too.</param>
-    private void EnterPause(bool sendPause, double? stoppedAt = null)
+    private void EnterPause(bool sendPause, double? stoppedAt = null, bool fromRoom = false)
     {
         if (_edit is { Testing: true })
         {
@@ -1333,6 +1338,11 @@ public partial class Main : Node
 
         var now = Now;
         _clock.Set(_clock.PositionAt(Math.Min(stoppedAt ?? now, now)), now, running: false);
+        if (!fromRoom)
+        {
+            RoomPaused(_clock.PositionAt(now)); // Main.Room.cs: everyone in the room pauses here too
+        }
+
         _controls.ClearQueue();
         _crowd.StopMurmur(0.2f);
         foreach (var p in _plays)

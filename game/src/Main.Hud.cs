@@ -4,6 +4,7 @@ using System.Linq;
 using Riffover.Bridge;
 using Riffover.Charts;
 using Riffover.Game;
+using Riffover.Online.Rooms;
 using Riffover.Stage;
 using Riffover.UI;
 
@@ -66,9 +67,16 @@ public partial class Main
             m.StudioPage = _versionsKey is { } vk && SongByKey(vk) is { } vs ? Short(vs.Title).ToUpperInvariant() : "YOUR CHARTS";
         }
         m.StudioLearn = _phase == Phase.Studio && _studioLearn;
+        if (_phase == Phase.Room)
+        {
+            m.StudioPage = "PLAY ONLINE";
+            m.StudioEyebrow = InRoom ? $"ROOM  ·  {RoomClient.Pretty(_room!.Code)}" : "ONE SONG, TOGETHER, ON YOUR OWN PCS";
+            m.StudioCard = RoomCard();
+            m.StudioMade = false;
+        }
         m.Screen = _phase switch
         {
-            Phase.Studio => Screen.Studio,
+            Phase.Studio or Phase.Room => Screen.Studio,
             Phase.Setlist => Screen.Setlist,
             Phase.Part => Screen.Part,
             Phase.Explore => Screen.Explore,

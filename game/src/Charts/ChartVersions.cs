@@ -16,12 +16,16 @@ public static class VersionHow
     public const string Take = "take";
     public const string Edit = "edit";
 
+    /// <summary>The host's chart, taken in an online room (its charter is the host's name).</summary>
+    public const string Room = "room";
+
     public static string Label(string how) => how switch
     {
         AutoChart => "AUTO CHART",
         HandMade => "HAND-MADE",
         Take => "RECORDED TAKE",
         Edit => "EDIT",
+        Room => "FROM A ROOM",
         _ => how.ToUpperInvariant(),
     };
 }

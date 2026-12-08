@@ -215,7 +215,7 @@ public partial class Main
             StopVoice(); // paused, results, menus: the microphone stops listening (Main.Vocals.cs)
         }
 
-        if (_phase == Phase.Menu && _lobby.Multiplayer)
+        if (_phase == Phase.Menu && (InRoom ? _lobby.LocalCount > 1 : _lobby.Multiplayer))
         {
             GD.Print("[players] back on the main menu: one player again");
             ResetGuests();

@@ -5,6 +5,7 @@ using Godot;
 using Riffover.Bridge;
 using Riffover.Charts;
 using Riffover.Game;
+using Riffover.Online.Rooms;
 using Riffover.Platform;
 using Riffover.UI;
 
@@ -88,6 +89,7 @@ public partial class Main
     private List<MenuEntry> BuildEntries(MediaSnapshot snap) => _phase switch
     {
         Phase.Menu => MainMenu(snap),
+        Phase.Room => RoomMenu(),
         Phase.Studio => StudioMenu(snap),
         Phase.Settings => _settingsPage switch
         {
@@ -189,6 +191,9 @@ public partial class Main
                 ? "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."
                 : $"Make your own charts: RECORD over a song with its own audio, EDIT it, keep versions and publish them. Charting songs from your music app is coming to {Capabilities.OsName}."),
             EnterStudioMenu));
+        list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "NEW",
+            Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, or join theirs."),
+            EnterRoomScreen));
 
         if (UpdateEntry() is { } update)
         {
@@ -609,7 +614,7 @@ public partial class Main
         return list;
     }
 
-    private List<MenuEntry> SongPauseMenu() => new()
+    private List<MenuEntry> SongPauseMenu() => InRoom ? RoomPauseMenu() : new()
     {
         new("resume", new MenuItem("RESUME", "", "Count back in from here."), BeginResume),
         new("restart", new MenuItem("RESTART", "", "From the top."), () => { LogJudge(); FinishReplay("quit", SongTimeAt(Now)); RestartSong(); }),
@@ -683,6 +688,11 @@ public partial class Main
 
     private List<MenuEntry> ResultsMenu()
     {
+        if (InRoom)
+        {
+            return RoomResultsMenu(); // Main.Room.cs
+        }
+
         var list = new List<MenuEntry>();
         if (_timingFixMs != 0)
         {
@@ -761,6 +771,11 @@ public partial class Main
 
     private bool HandleMenuKey(InputEventKey key)
     {
+        if (HandleRoomTyping(key))
+        {
+            return true;
+        }
+
         if (HandleSourceTyping(key))
         {
             return true;
@@ -1205,6 +1220,9 @@ public partial class Main
         {
             case Phase.Calibrate:
                 LeaveCalibration();
+                break;
+            case Phase.Room:
+                RoomBack();
                 break;
             case Phase.Setlist when _listsOpen && _listName.Length > 0:
                 _listName = "";

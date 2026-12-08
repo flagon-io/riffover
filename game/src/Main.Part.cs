@@ -59,6 +59,7 @@ public partial class Main
         _partChoices = Instruments.OfferedFor(song);
         LoadPartLines(song); // Main.Vocals.cs: harmonies a singer can pick
         _phase = Phase.Part;
+        RoomPickSong(song); // Main.Room.cs: the host's pick goes to the room
         foreach (var p in _plays.Where(p => p.Lobby.Owner.IsLocal))
         {
             EnterPartSelectFor(p);
@@ -215,7 +216,17 @@ public partial class Main
     /// <summary>Everyone has picked (remote seats say so through their feed): on with the song.</summary>
     private void TryStartAll()
     {
-        if (_partSong == null || !_lobby.Occupied.All(s => s.Owner.IsRemote ? StateOf(_plays[s.Index]).Ready : _plays[s.Index].Step == 2))
+        if (_room != null)
+        {
+            if (RoomCanStart)
+            {
+                StartRoomSong(); // Main.Room.cs: only the host starts, for everyone
+            }
+
+            return;
+        }
+
+        if (_partSong == null || !_lobby.Occupied.All(s => s.Owner.IsRemote ? RemoteReady(_plays[s.Index]) : _plays[s.Index].Step == 2))
         {
             return;
         }
@@ -225,6 +236,9 @@ public partial class Main
         _partSong = null;
         StartSong(song);
     }
+
+    /// <summary>A player on another PC is ready: their PC said so (a room's seat claims), or their snapshots do.</summary>
+    private bool RemoteReady(SeatPlay p) => p.Lobby.Ready || StateOf(p).Ready;
 
     /// <summary>Mouse on part select: hovering a choice selects it, clicking picks it.</summary>
     private void PartPointer(UiEvent e)
@@ -357,16 +371,16 @@ public partial class Main
 
         foreach (var p in _lobby.Occupied.Select(s => _plays[s.Index]))
         {
-            var focused = _partChoices[Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)].Instrument;
+            var focused = p.Remote ? p.Part.Instrument : _partChoices[Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)].Instrument;
             var notes = LineNoteCounts(p) ?? song?.NotesFor(focused) ?? new int[Chart.DifficultyCount];
             m.PartSeats.Add(new PartSeatHud
             {
                 Seat = p.Index,
                 Device = p.Remote ? p.Lobby.Owner.Name.ToUpperInvariant() : p.Lobby.Owner.Device == InputDevices.Keyboard ? "KEYBOARD" : "GUITAR",
                 Remote = p.Remote,
-                Step = p.Remote ? (StateOf(p).Ready ? 2 : 0) : p.Step,
-                Index = p.Instrument,
-                Difficulty = p.Difficulty,
+                Step = p.Remote ? (RemoteReady(p) ? 2 : 0) : p.Step,
+                Index = p.Remote ? Math.Max(0, _partChoices.FindIndex(i => i.Instrument == p.Part.Instrument)) : p.Instrument,
+                Difficulty = p.Remote ? (int)p.Part.Difficulty : p.Difficulty,
                 Line = PicksLine(p) ? $"◀ {Chart.VocalLineName(p.VocalLine)} ▶" : "",
                 Rows = PartDifficulties(p).Select(d => new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < notes.Length ? notes[(int)d] : 0, "", (int)d)).ToList(),
                 CanPlay = _partChoices.Select(i => SeatCanPlay(p, i.Instrument)).ToList(),

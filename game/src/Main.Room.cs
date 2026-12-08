@@ -1,0 +1,681 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using Godot;
+using Riffover.Charts;
+using Riffover.Charts.Import;
+using Riffover.Game;
+using Riffover.Online.Rooms;
+using Riffover.UI;
+
+namespace Riffover;
+
+/// <summary>
+/// PLAY ONLINE: a room with friends on other PCs (docs/online-multiplayer.md). The host opens a room (signed in) and gets a
+/// code; friends join with it. The host picks songs from their setlist; everyone else's PC finds the song in its own
+/// library (or takes the host's chart when theirs differs), and part select shows every PC's players. The host starts
+/// the song when everyone is ready, and every PC counts in to the same moment on the relay's clock. Each PC judges its
+/// own players and shares snapshots (<see cref="RoomClient"/> is the seat feed); pausing pauses everyone.
+/// </summary>
+public partial class Main
+{
+    /// <summary>The relay, unless --relay= or RIFFOVER_RELAY says otherwise (services/rooms runs one locally on 8787).</summary>
+    private const string DefaultRelay = "wss://rooms.riffover.com/rooms";
+
+    private RoomClient? _room;
+    private bool _roomTyping;
+    private string _roomCodeInput = "";
+    private string _roomSeatsSent = "";
+
+    /// <summary>The shared start (and resume) moment on this PC's clock (seconds), set by the room for the next count-in.</summary>
+    private double _roomStartAt = -1, _roomResumeAt = -1, _roomResumeFrom = -1;
+
+    /// <summary>Where each PC stopped when the song paused: the room resumes from the earliest.</summary>
+    private double _roomPausedAt = -1;
+
+    private string _roomStatus = "";
+
+    private bool InRoom => _room is { InRoom: true };
+
+    private static string RelayUrl =>
+        AllCmdlineArgs().FirstOrDefault(a => a.StartsWith("--relay=", StringComparison.Ordinal))?["--relay=".Length..]
+        ?? System.Environment.GetEnvironmentVariable("RIFFOVER_RELAY")
+        ?? DefaultRelay;
+
+    private void EnterRoomScreen()
+    {
+        _phase = Phase.Room;
+        _roomTyping = false;
+        _menuSel.Remove(Phase.Room);
+    }
+
+    // --- Opening and joining ----------------------------------------------------------------------------------
+
+    private void OpenRoom()
+    {
+        if (!_account.SignedIn)
+        {
+            Toast("Sign in to open a room", "Opening a room takes a riffover.com account; friends can join yours without one.");
+            SignInFromMenu();
+            return;
+        }
+
+        Connect(null);
+    }
+
+    private void JoinRoom(string code)
+    {
+        var clean = new string(code.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+        if (clean.Length != 6)
+        {
+            Toast("A room code has six letters and numbers", "Like K7Q-2MX: ask the host for theirs.");
+            return;
+        }
+
+        Connect(clean);
+    }
+
+    private async void Connect(string? code)
+    {
+        LeaveRoom(quiet: true);
+        _roomStatus = code == null ? "Opening a room…" : $"Joining {RoomClient.Pretty(code)}…";
+        string? token = null;
+        if (_account.SignedIn)
+        {
+            try
+            {
+                token = await _account.AccessTokenAsync(_accountCts.Token);
+            }
+            catch (Exception)
+            {
+                // offline: join as a guest
+            }
+        }
+
+        var name = _account.SignedIn && _account.DisplayName.Length > 0 ? _account.DisplayName : "";
+        _room = new RoomClient(new WebSocketRoomTransport(new Uri(RelayUrl)), () => Now * 1000, name, token, GameVersion, code);
+        _roomSeatsSent = "";
+        _feed = _room;
+        GD.Print($"[room] connecting to {RelayUrl} ({(code == null ? "open" : "join " + code)})");
+    }
+
+    private void LeaveRoom(bool quiet = false)
+    {
+        if (_room == null)
+        {
+            return;
+        }
+
+        GD.Print($"[room] leaving {_room.Code}");
+        _room.Leave();
+        _room = null;
+        _feed = new InMemorySeatFeed();
+        _roomStatus = "";
+        ClearRemoteSeats();
+        if (!quiet)
+        {
+            Toast("Left the room", "");
+        }
+    }
+
+    private void ClearRemoteSeats()
+    {
+        foreach (var s in _lobby.Seats.Where(s => s.Owner.IsRemote).ToList())
+        {
+            _lobby.Release(s.Index);
+        }
+    }
+
+    // --- Every frame --------------------------------------------------------------------------------------------
+
+    private void TickRoom()
+    {
+        if (_room == null)
+        {
+            return;
+        }
+
+        _room.Poll();
+        while (_room != null && _room.TryEvent(out var e))
+        {
+            OnRoomEvent(e);
+        }
+
+        if (_room is not { InRoom: true } room)
+        {
+            return;
+        }
+
+        // Other PCs' players into this PC's open seats, and this PC's own seats out to them when they change.
+        room.MapSeats(RoomSeating.Apply(_lobby, room.You, room.Pcs.ToDictionary(p => p.Id, p => room.SeatsOf(p.Id)), room.NameOf));
+        var mine = _lobby.Seats.Where(s => s.Owner.IsLocal).Select(s => new RoomSeat(s.Index, _plays[s.Index].Part,
+            _phase == Phase.Part ? _plays[s.Index].Step == 2 : s.Ready, s.Index == _lobby.AccountSeat ? "" : $"{room.NameOf(room.You)} {s.Index + 1}",
+            _plays[s.Index].VocalLine)).ToList();
+        var key = string.Join("|", mine.Select(s => $"{s.Seat},{s.Part},{s.Ready},{s.Name},{s.Line}"));
+        if (key != _roomSeatsSent)
+        {
+            _roomSeatsSent = key;
+            room.SendSeats(mine);
+        }
+
+        if (_phase == Phase.Part && room.IsHost)
+        {
+            TryStartAll(); // remote players' ready arrives any time
+        }
+    }
+
+    private void OnRoomEvent(RoomEvent e)
+    {
+        switch (e)
+        {
+            case RoomChanged when _room is { } room:
+                if (_roomStatus.Length > 0)
+                {
+                    _roomStatus = "";
+                    GD.Print($"[room] in {room.Code} as PC {room.You} (host PC {room.Host})");
+                    Toast(room.IsHost ? $"Room {RoomClient.Pretty(room.Code)} is open" : $"In {room.NameOf(room.Host)}'s room",
+                        room.IsHost ? "Give friends the code. Pick a song when everyone's here." : "The host picks the songs.");
+                }
+
+                break;
+            case RoomClosed closed:
+                OnRoomClosed(closed);
+                break;
+            case RoomSongPicked picked:
+                OnSongPicked(picked.Song);
+                break;
+            case RoomHaveChanged have when have.Answer == RoomHave.Cant && _room is { } room:
+                Toast($"{room.NameOf(have.Pc)} doesn't have this song", "Pick one everyone has (the room marks them), or wait for them to get it.");
+                break;
+            case RoomChartRequested request when _room is { IsHost: true } room:
+                SendChartTo(request.Pc, request.Key);
+                break;
+            case RoomChartReceived chart:
+                TakeHostsChart(chart.Key, chart.Zip);
+                break;
+            case RoomStart start:
+                OnRoomStart(start);
+                break;
+            case RoomPaused paused when _room is { } room:
+                _roomPausedAt = _roomPausedAt < 0 ? paused.AtSec : Math.Min(_roomPausedAt, paused.AtSec);
+                if (_phase is Phase.Intro or Phase.Playing)
+                {
+                    EnterPause(sendPause: true, stoppedAt: null, fromRoom: true);
+                    Toast($"{room.NameOf(paused.Pc)} paused", room.IsHost ? "RESUME counts everyone back in." : "RESUME asks the host to count everyone back in.");
+                }
+
+                break;
+            case RoomResumeRequested when _room is { IsHost: true } && _phase == Phase.Paused:
+                ResumeRoom();
+                break;
+            case RoomResumed resumed when _phase == Phase.Paused:
+                _roomResumeFrom = resumed.FromSec;
+                _roomResumeAt = resumed.AtLocalMs / 1000;
+                _roomPausedAt = -1;
+                BeginResume();
+                break;
+        }
+    }
+
+    private void OnRoomClosed(RoomClosed closed)
+    {
+        GD.Print($"[room] closed: {closed.Code} {closed.Message}");
+        var title = closed.Code switch
+        {
+            "host-left" => "The host left, so the room closed",
+            "removed" => "The host removed you from the room",
+            "not-found" => "No room with that code",
+            "full" => "That room is full",
+            "sign-in" => "Sign in to open a room",
+            "lost" => "Lost the room",
+            _ => "The room closed",
+        };
+        _room = null;
+        _feed = new InMemorySeatFeed();
+        _roomStatus = "";
+        ClearRemoteSeats();
+        Toast(title, closed.Message);
+        if (_phase is Phase.Part or Phase.Room)
+        {
+            _partSong = null;
+            EnterRoomScreen();
+        }
+    }
+
+    // --- The song ----------------------------------------------------------------------------------------------
+
+    /// <summary>The host's part select opened on a song: tell the room, with this chart's fingerprint.</summary>
+    private void RoomPickSong(SongEntry song)
+    {
+        if (_room is not { IsHost: true } room)
+        {
+            return;
+        }
+
+        var chart = SafeHash(song.Path);
+        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart));
+        GD.Print($"[room] picked {song.TrackKey} ({chart[..Math.Min(8, chart.Length)]})");
+    }
+
+    private static string SafeHash(string dir)
+    {
+        try
+        {
+            return ChartVersions.CurrentHash(dir);
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>A guest hears the host's pick: play it from this PC's library, offer the host's chart, or say it isn't here.</summary>
+    private void OnSongPicked(RoomSong pick)
+    {
+        if (_room is not { } room)
+        {
+            return;
+        }
+
+        var song = SongByKey(pick.Key);
+        if (song == null || !CanPlayHere(song))
+        {
+            room.Answer(pick.Key, RoomHave.Cant);
+            Toast($"{room.NameOf(room.Host)} picked “{Short(pick.Title)}”", song == null
+                ? "It isn't in your setlist, so you'll sit this one out. Riffover never sends audio between PCs."
+                : "It plays along with a music app, and this PC can't follow one yet.");
+            return;
+        }
+
+        if (pick.Chart.Length > 0 && SafeHash(song.Path) is var mine && mine.Length > 0 && mine != pick.Chart)
+        {
+            room.Answer(pick.Key, RoomHave.Different);
+            if (!CanVersion(song))
+            {
+                Toast("Your chart for this song is different from the host's", "It's an imported chart, which Riffover doesn't change. Ask the host to pick another song.");
+                return;
+            }
+
+            AskFirst(new ConfirmQuestion("YOUR CHART IS DIFFERENT",
+                    $"Your chart for “{Short(pick.Title)}” isn't the one {room.NameOf(room.Host)} has. Get theirs to play this song together? Yours stays as a version you can switch back to.",
+                    "GET CHART", "NOT NOW sits this song out.", "From the room"),
+                () =>
+                {
+                    if (_room is { } r)
+                    {
+                        r.Answer(pick.Key, RoomHave.Getting);
+                        r.RequestChart(pick.Key);
+                        Toast("Getting the host's chart…", "");
+                    }
+                });
+            return;
+        }
+
+        room.Answer(pick.Key, RoomHave.Have);
+        GoToRoomSong(song);
+    }
+
+    /// <summary>A guest's part select for the host's song, from wherever they are between songs.</summary>
+    private void GoToRoomSong(SongEntry song)
+    {
+        if (_phase is not (Phase.Room or Phase.Results or Phase.Menu or Phase.Setlist or Phase.Part))
+        {
+            Toast($"{_room?.NameOf(_room.Host)} picked “{Short(song.Title)}”", "Open PLAY ONLINE to play it with the room.");
+            return;
+        }
+
+        EnterPartSelect(song, Phase.Room);
+    }
+
+    /// <summary>The host sends its chart's note files to a PC that asked.</summary>
+    private void SendChartTo(int pc, string key)
+    {
+        if (_room is not { } room || SongByKey(key) is not { } song)
+        {
+            return;
+        }
+
+        try
+        {
+            using var mem = new MemoryStream();
+            using (var zip = new ZipArchive(mem, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (var name in new[] { ChartImporter.MidiFile, ChartImporter.ChartFile })
+                {
+                    var path = Path.Combine(song.Path, name);
+                    if (File.Exists(path))
+                    {
+                        zip.CreateEntryFromFile(path, name);
+                    }
+                }
+            }
+
+            room.SendChart(key, pc, mem.ToArray());
+            GD.Print($"[room] sent the chart of {key} to PC {pc} ({mem.Length} bytes)");
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[room] couldn't send the chart of {key}: {ex.Message}");
+        }
+    }
+
+    /// <summary>The host's chart arrived: keep this PC's chart as a version, use the host's (kept as a version too), and play.</summary>
+    private void TakeHostsChart(string key, byte[] bytes)
+    {
+        if (_room is not { } room || SongByKey(key) is not { } song || !CanVersion(song))
+        {
+            return;
+        }
+
+        try
+        {
+            KeepCurrentVersion(song);
+            using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+            var names = new[] { ChartImporter.MidiFile, ChartImporter.ChartFile };
+            var entries = zip.Entries.Where(e => names.Contains(e.FullName) && e.Length < 4_000_000).ToList();
+            if (entries.Count == 0)
+            {
+                throw new InvalidDataException("no chart in it");
+            }
+
+            foreach (var name in names)
+            {
+                var path = Path.Combine(song.Path, name);
+                if (File.Exists(path))
+                {
+                    File.Delete(path); // the host's note files only, so the fingerprints match
+                }
+            }
+
+            foreach (var entry in entries)
+            {
+                entry.ExtractToFile(Path.Combine(song.Path, entry.FullName), overwrite: true);
+            }
+
+            ChartVersions.SaveCurrent(song.Path, VersionHow.Room, room.NameOf(room.Host));
+            VersionsChanged();
+            RefreshLibrary();
+            GD.Print($"[room] took the host's chart of {key}");
+            if (room.Song?.Key == key && SongByKey(key) is { } fresh)
+            {
+                room.Answer(key, RoomHave.Have);
+                Toast("Got the host's chart", "Your own is kept as a version of the song.");
+                GoToRoomSong(fresh);
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[room] couldn't take the chart of {key}: {ex.Message}");
+            room.Answer(key, RoomHave.Cant);
+            Toast("Couldn't use the host's chart", ex.Message);
+        }
+    }
+
+    // --- Starting, pausing, resuming ---------------------------------------------------------------------------
+
+    /// <summary>Whether the host can start: everyone on every PC ready, and every PC has the song.</summary>
+    private bool RoomCanStart => _room is { IsHost: true } room && _partSong != null && room.Song?.Key == _partSong.TrackKey && room.EveryoneHas
+        && _lobby.Occupied.All(s => s.Owner.IsRemote ? s.Ready : _plays[s.Index].Step == 2);
+
+    /// <summary>The host starts the song for everyone: five seconds out, so every PC has paused, sought and can count in.</summary>
+    private void StartRoomSong()
+    {
+        var song = _partSong!;
+        _roomStartAt = _room!.StartIn(song.TrackKey, 5000) / 1000;
+        _room.NewRun();
+        _roomPausedAt = -1;
+        GD.Print($"[room] starting {song.TrackKey} for {_room.Pcs.Count} PCs");
+        _partSong = null;
+        StartSong(song);
+    }
+
+    private void OnRoomStart(RoomStart start)
+    {
+        if (_phase != Phase.Part || _partSong?.TrackKey != start.Key)
+        {
+            Toast("The room started a song without you", "You'll join the next one: be on part select, ready, when the host starts.");
+            return;
+        }
+
+        _roomStartAt = start.AtLocalMs / 1000;
+        _room!.NewRun();
+        _roomPausedAt = -1;
+        var song = _partSong;
+        _partSong = null;
+        StartSong(song);
+    }
+
+    /// <summary>This PC paused (Esc, Start, or the music app paused): everyone pauses at the same spot.</summary>
+    private void RoomPaused(double atSec)
+    {
+        if (_room is not { InRoom: true } room)
+        {
+            return;
+        }
+
+        _roomPausedAt = _roomPausedAt < 0 ? atSec : Math.Min(_roomPausedAt, atSec);
+        room.Pause(atSec);
+    }
+
+    /// <summary>RESUME in a room: the host counts everyone back in from where the first PC stopped; a guest asks the host to.</summary>
+    private void ResumeRoom()
+    {
+        if (_room is not { } room)
+        {
+            BeginResume();
+            return;
+        }
+
+        if (!room.IsHost)
+        {
+            room.RequestResume();
+            Toast("Asked the host to resume", "Everyone counts back in together.");
+            return;
+        }
+
+        var from = _roomPausedAt >= 0 ? _roomPausedAt : _clock.PositionAt(Now);
+        _roomResumeFrom = from;
+        _roomResumeAt = room.ResumeIn(from, 4000) / 1000;
+        _roomPausedAt = -1;
+        BeginResume();
+    }
+
+    /// <summary>The count-in lands on the room's moment: the song's start (or resume) falls when everyone's does.</summary>
+    private bool RoomCountIn(double now, ref double resumePos)
+    {
+        var at = _resuming ? _roomResumeAt : _roomStartAt;
+        if (at < 0)
+        {
+            return false;
+        }
+
+        if (_resuming && _roomResumeFrom >= 0)
+        {
+            resumePos = _roomResumeFrom;
+        }
+
+        _songStartAt = Math.Max(at, now + 0.05);
+        _countStartAt = _songStartAt - 4 * _beatLen;
+        _roomStartAt = _roomResumeAt = _roomResumeFrom = -1;
+        return true;
+    }
+
+    // --- The room screen ---------------------------------------------------------------------------------------
+
+    private List<MenuEntry> RoomMenu()
+    {
+        var list = new List<MenuEntry>();
+        if (_room == null)
+        {
+            list.Add(new MenuEntry("open", new MenuItem("OPEN A ROOM", Badge: _account.SignedIn ? "" : "SIGN IN",
+                Hint: _account.SignedIn
+                    ? "Get a code to give friends: up to four players across up to four PCs, playing one song together."
+                    : "Opening a room takes a riffover.com account (friends can join yours without one). Choose this to sign in."), OpenRoom));
+            var typed = _roomTyping ? $"{_roomCodeInput}{((int)(Now * 2) % 2 == 0 ? "_" : " ")}" : "";
+            list.Add(new MenuEntry("join", new MenuItem("JOIN A ROOM", typed,
+                _roomTyping ? "Type the host's code and press Enter (Ctrl+V pastes it). Esc stops." : "Type the code a friend gave you. No account needed."),
+                () =>
+                {
+                    if (_roomTyping)
+                    {
+                        JoinRoom(_roomCodeInput);
+                        _roomTyping = false;
+                    }
+                    else
+                    {
+                        _roomTyping = true;
+                        _roomCodeInput = "";
+                    }
+                }));
+            list.Add(new MenuEntry("back", new MenuItem("BACK"), () => { _phase = Phase.Menu; _menuSel[Phase.Menu] = "online"; }));
+            return list;
+        }
+
+        var room = _room;
+        if (!room.InRoom)
+        {
+            list.Add(new MenuEntry("leave", new MenuItem("CANCEL", Hint: $"{(_roomStatus.Length > 0 ? _roomStatus : "Connecting…")} Riffover's room service: {RelayUrl}"), () => LeaveRoom(quiet: true)));
+            return list;
+        }
+
+        if (room.IsHost)
+        {
+            list.Add(new MenuEntry("pick", new MenuItem("PICK A SONG", Hint: "Your setlist: everyone plays the song you pick. Songs they don't have can't be played together."),
+                () => { EnterSetlist(); }));
+        }
+
+        list.Add(new MenuEntry("copy", new MenuItem("COPY CODE", RoomClient.Pretty(room.Code), "Copies the room's code to give friends."),
+            () => { DisplayServer.ClipboardSet(RoomClient.Pretty(room.Code)); Toast("Copied the room code", RoomClient.Pretty(room.Code)); }));
+        if (room.IsHost)
+        {
+            foreach (var pc in room.Pcs.Where(p => p.Id != room.You))
+            {
+                var id = pc.Id;
+                list.Add(new MenuEntry($"remove{id}", new MenuItem($"REMOVE {pc.Name.ToUpperInvariant()}", Hint: "Takes this PC out of the room. They can rejoin with the code; open a new room for a fresh one."),
+                    () => AskFirst(new ConfirmQuestion($"REMOVE {pc.Name.ToUpperInvariant()}?", "Their PC leaves the room.", "REMOVE", "", "Room"), () => _room?.Remove(id))));
+            }
+        }
+
+        list.Add(new MenuEntry("leave", new MenuItem("LEAVE ROOM", Hint: room.IsHost ? "Closes the room for everyone." : "Back to playing on your own."),
+            () =>
+            {
+                if (_room is { IsHost: true, Pcs.Count: > 1 })
+                {
+                    AskFirst(new ConfirmQuestion("CLOSE THE ROOM?", "You're the host: leaving closes the room for everyone in it.", "LEAVE", "", "Room"), () => LeaveRoom());
+                }
+                else
+                {
+                    LeaveRoom();
+                }
+            }));
+        return list;
+    }
+
+    /// <summary>The room's card on the right: who's in it and what's happening.</summary>
+    private StudioCard RoomCard()
+    {
+        if (_room is not { InRoom: true } room)
+        {
+            return new StudioCard("PLAY ONLINE", "WITH FRIENDS", "Up to four players on up to four PCs",
+                _room != null ? "CONNECTING" : "NOT IN A ROOM", false,
+                "Each PC plays the song from its own copy and judges its own players, so the network never touches your timing. Pausing pauses everyone.");
+        }
+
+        var names = string.Join(" · ", room.Pcs.Select(p => p.Id == room.Host ? $"{p.Name} (host)" : p.Name));
+        var status = room.Song is { } song && _phase == Phase.Room ? $"PICKED: {Short(song.Title).ToUpperInvariant()}"
+            : room.IsHost ? "PICK A SONG" : $"WAITING FOR {room.NameOf(room.Host).ToUpperInvariant()}";
+        return new StudioCard("ROOM CODE", RoomClient.Pretty(room.Code), names, status, true,
+            $"{room.Pcs.Count} PC{(room.Pcs.Count == 1 ? "" : "s")} in the room. Friends join from PLAY ONLINE → JOIN A ROOM with the code.");
+    }
+
+    /// <summary>Typing a room code. True when the key was used.</summary>
+    private bool HandleRoomTyping(InputEventKey key)
+    {
+        if (_phase != Phase.Room || !_roomTyping)
+        {
+            return false;
+        }
+
+        switch (key.PhysicalKeycode)
+        {
+            case Key.Enter or Key.KpEnter when !key.Echo:
+                _roomTyping = false;
+                JoinRoom(_roomCodeInput);
+                return true;
+            case Key.Escape when !key.Echo:
+                _roomTyping = false;
+                return true;
+            case Key.Backspace:
+                _roomCodeInput = _roomCodeInput.Length > 0 ? _roomCodeInput[..^1] : "";
+                return true;
+            case Key.V when key.CtrlPressed || key.MetaPressed:
+                _roomCodeInput = new string((_roomCodeInput + DisplayServer.ClipboardGet()).ToUpperInvariant().Where(c => char.IsLetterOrDigit(c) || c == '-').Take(7).ToArray());
+                return true;
+        }
+
+        if (key.Unicode is >= 32 and < 127 && !key.CtrlPressed && !key.AltPressed && _roomCodeInput.Length < 7)
+        {
+            var c = char.ToUpperInvariant((char)key.Unicode);
+            if (char.IsLetterOrDigit(c) || c == '-')
+            {
+                _roomCodeInput += c;
+            }
+
+            return true;
+        }
+
+        return key.PhysicalKeycode is Key.Up or Key.Down or Key.Left or Key.Right;
+    }
+
+    private void RoomBack()
+    {
+        _crowd.MenuBack();
+        if (_roomTyping)
+        {
+            _roomTyping = false;
+            return;
+        }
+
+        _phase = Phase.Menu;
+        _menuSel[Phase.Menu] = "online";
+    }
+
+    // --- Pause and results in a room ---------------------------------------------------------------------------
+
+    private List<MenuEntry> RoomPauseMenu() => new()
+    {
+        new("resume", new MenuItem("RESUME", "", _room is { IsHost: true } ? "Counts everyone back in together." : "Asks the host to count everyone back in."), ResumeRoom),
+        new("leave", new MenuItem("LEAVE THE SONG", "", "Off the stage (no score) and back to the room. The others play on."), () =>
+        {
+            LogJudge();
+            FinishReplay("quit", SongTimeAt(Now));
+            EnterMenu("", "");
+            EnterRoomScreen();
+        }),
+    };
+
+    private List<MenuEntry> RoomResultsMenu()
+    {
+        var list = new List<MenuEntry>();
+        if (_room is { IsHost: true } && SongByKey(_songKey) is { } played)
+        {
+            list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", Hint: "The same song for the whole room: part select opens on every PC."),
+                () => EnterPartSelect(played, Phase.Room)));
+            list.Add(new MenuEntry("pick", new MenuItem("NEXT SONG", Hint: "Pick the room's next song from your setlist."), () =>
+            {
+                EnterMenu("", "");
+                EnterSetlist();
+            }));
+        }
+
+        list.AddRange(RatingEntries());
+        list.Add(new MenuEntry("room", new MenuItem("BACK TO THE ROOM", Hint: _room is { IsHost: true } ? "The room's page: its code and who's in it." : "Wait there for the host's next song."), () =>
+        {
+            EnterMenu("", "");
+            EnterRoomScreen();
+        }));
+        return list;
+    }
+}
