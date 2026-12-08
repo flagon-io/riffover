@@ -1,0 +1,121 @@
+/** The room service's wire format (docs/online-multiplayer.md, "Wire format"). Times are milliseconds. */
+
+/** A message is at most 64 kB. */
+export const MAX_MESSAGE_BYTES = 64 * 1024;
+/** A room holds four PCs. */
+export const MAX_PCS = 4;
+/** A PC may send 120 messages a second on average, in bursts of up to 240. */
+export const RATE_PER_SECOND = 120;
+export const RATE_BURST = 240;
+/** A guest's name is cut to this many characters. */
+export const MAX_NAME_LENGTH = 24;
+
+/** Only the host may send these; the relay drops them from anyone else. */
+export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set(["song", "start", "chart", "resume", "remove"]);
+
+export type ErrorCode = "not-found" | "full" | "build" | "bad-message" | "rate" | "removed" | "host-left" | "sign-in";
+
+const ERROR_TEXT: Record<ErrorCode, string> = {
+  "not-found": "There's no room with that code.",
+  full: "That room is full (four PCs).",
+  build: "This version of Riffover can't join online rooms. Update the game.",
+  "bad-message": "The relay couldn't read a message.",
+  rate: "Too many messages.",
+  removed: "The host removed this PC from the room.",
+  "host-left": "The host left, so the room closed.",
+  "sign-in": "Opening a room needs a signed-in Riffover account.",
+};
+
+export interface PcInfo {
+  id: number;
+  name: string;
+  signedIn: boolean;
+}
+
+export interface RoomMessage {
+  type: "room";
+  code: string;
+  you: number;
+  host: number;
+  pcs: PcInfo[];
+}
+
+export interface PongMessage {
+  type: "pong";
+  t: unknown;
+  relay: number;
+}
+
+export interface ErrorMessage {
+  type: "error";
+  code: ErrorCode;
+  message: string;
+}
+
+export interface HelloMessage {
+  type: "hello";
+  name?: string | null;
+  token?: string | null;
+  build?: string | null;
+  room?: string | null;
+}
+
+/** Any message a PC sends: a JSON object with a string `type`. */
+export interface IncomingMessage {
+  type: string;
+  [key: string]: unknown;
+}
+
+export function errorMessage(code: ErrorCode): ErrorMessage {
+  return { type: "error", code, message: ERROR_TEXT[code] };
+}
+
+const encoder = new TextEncoder();
+
+/** A text frame's size in bytes (UTF-8), without encoding it when the answer is obvious. */
+export function byteLength(text: string): number {
+  // A UTF-16 code unit is at most three UTF-8 bytes.
+  if (text.length * 3 <= MAX_MESSAGE_BYTES) return text.length;
+  if (text.length > MAX_MESSAGE_BYTES) return text.length;
+  return encoder.encode(text).length;
+}
+
+/**
+ * Reads one frame: a JSON object with a string `type`, at most 64 kB. Binary frames, anything else, and
+ * anything too big are null (`bad-message`).
+ */
+export function parseMessage(data: string | ArrayBuffer | ArrayBufferView): IncomingMessage | null {
+  if (typeof data !== "string") return null;
+  if (byteLength(data) > MAX_MESSAGE_BYTES) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const type = (value as { type?: unknown }).type;
+  if (typeof type !== "string" || type.length === 0) return null;
+  return value as IncomingMessage;
+}
+
+/** A `hello` with the right field types, or null. Missing fields read as null. */
+export function readHello(message: IncomingMessage): HelloMessage | null {
+  if (message.type !== "hello") return null;
+  const { name, token, build, room } = message;
+  const optionalString = (v: unknown) => v === undefined || v === null || typeof v === "string";
+  if (!optionalString(name) || !optionalString(token) || !optionalString(build) || !optionalString(room)) return null;
+  return {
+    type: "hello",
+    name: (name as string | undefined) ?? null,
+    token: (token as string | undefined) ?? null,
+    build: (build as string | undefined) ?? null,
+    room: (room as string | undefined) ?? null,
+  };
+}
+
+/** A guest's name: trimmed and cut to 24 characters; an empty one becomes "Player N". */
+export function guestName(name: string | null | undefined, id: number): string {
+  const trimmed = Array.from((name ?? "").trim()).slice(0, MAX_NAME_LENGTH).join("").trim();
+  return trimmed.length > 0 ? trimmed : `Player ${id}`;
+}

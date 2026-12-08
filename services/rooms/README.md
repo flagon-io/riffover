@@ -1,0 +1,51 @@
+# Riffover rooms
+
+The relay for online rooms: every PC in a room connects to it over a WebSocket at `/rooms`, and it forwards each message to the other PCs. It checks room codes, membership and limits, and holds no game logic and stores nothing once a room closes. The design and the wire format are in [docs/online-multiplayer.md](../../docs/online-multiplayer.md).
+
+## Layout
+
+- `src/core/`: the relay itself (codes, `hello`, membership, forwarding, limits, token checks), with no Node or Cloudflare APIs. A host turns its sockets into `Connection`s (`send`, `close`) and calls `open`, `message` and `close` on a `Relay`.
+- `src/node/`: the Node host, a `ws` server holding every room in memory.
+- `src/worker/`: the Cloudflare host, a Worker plus one Durable Object per room (named by its code, with WebSocket hibernation). The Worker reads the PC's `hello` to find the room, then passes frames between the PC and the room's object.
+- `tests/`: unit tests for the core with fake connections, and the same integration tests run against both hosts with real WebSocket clients (the Cloudflare one runs locally in workerd through wrangler, so no account is needed).
+
+## Run it locally
+
+Node 26:
+
+```sh
+npm ci
+npm run dev          # Node host on ws://localhost:8787/rooms, restarts on changes
+npm run dev:worker   # or the Cloudflare host, locally (wrangler dev)
+npm run typecheck
+npm test
+```
+
+Point the game at it with the relay URL `ws://localhost:8787/rooms`.
+
+## Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `8787` | The Node host's port. |
+| `RIFFOVER_API` | none | The Riffover API (`https://api.riffover.com`, or `http://localhost:3102/api` for a local website). With it set, a `hello` token is checked with `GET $RIFFOVER_API/me` and signed-in PCs show their display names, and opening a room needs a signed-in account. Without it every PC is a guest and anyone may open a room. |
+
+`fly.toml` and `wrangler.toml` set `RIFFOVER_API` to the production API. Neither host needs any secret.
+
+## Hosts
+
+Both hosts run the same core and pass the same tests. Which one ships is still open.
+
+**Fly.io (Node):** one always-on machine holds every room, built from the `Dockerfile`.
+
+```sh
+fly launch --no-deploy --copy-config   # once, to create the riffover-rooms app
+fly deploy
+```
+
+**Cloudflare (Worker + Durable Objects):** needs a Workers paid plan for Durable Objects.
+
+```sh
+npx wrangler login
+npx wrangler deploy
+```

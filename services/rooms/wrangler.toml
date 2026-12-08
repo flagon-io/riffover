@@ -1,0 +1,16 @@
+# The Cloudflare host for the room relay: a Worker in front of one Durable Object per room.
+# Local: npm run dev:worker. Deploy: npx wrangler deploy (needs a Cloudflare account; see README.md).
+name = "riffover-rooms"
+main = "src/worker/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+RIFFOVER_API = "https://api.riffover.com"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomObject"]

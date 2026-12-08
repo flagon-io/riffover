@@ -1,0 +1,257 @@
+/**
+ * The Cloudflare host. A room is one Durable Object named by its code (`idFromName(code)`), holding its
+ * sockets with WebSocket hibernation, so an idle room costs nothing.
+ *
+ * The room's code is only known from the PC's first message (`hello`), so the Worker accepts the PC's socket
+ * itself, reads `hello`, picks the room (a fresh code for a new one), opens a socket to that room's object and
+ * passes frames both ways from then on, `hello` first. The relay core in the object does everything else.
+ */
+import {
+  type Connection,
+  type PcInfo,
+  type RoomMeta,
+  MAX_MESSAGE_BYTES,
+  Relay,
+  authFromApi,
+  errorMessage,
+  newCode,
+  normalizeCode,
+  parseMessage,
+  readHello,
+} from "../core/index.ts";
+
+export interface Env {
+  ROOMS: DurableObjectNamespace;
+  RIFFOVER_API?: string;
+}
+
+const ROOM_HEADER = "X-Riffover-Room";
+const CREATE_HEADER = "X-Riffover-Create";
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === "/health") return new Response("ok");
+    if (url.pathname !== "/rooms") return new Response(null, { status: 404 });
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 426 });
+
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const pc = pair[1];
+    pc.accept();
+    bridge(pc, env);
+    return new Response(null, { status: 101, webSocket: client });
+  },
+} satisfies ExportedHandler<Env>;
+
+/** Waits for the PC's `hello`, connects it to its room's object, then passes frames both ways. */
+function bridge(pc: WebSocket, env: Env): void {
+  let room: WebSocket | null = null;
+  let connecting = false;
+  let closed = false;
+  const queued: (string | ArrayBuffer)[] = [];
+
+  const reject = (code: Parameters<typeof errorMessage>[0]) => {
+    closed = true;
+    try {
+      pc.send(JSON.stringify(errorMessage(code)));
+      pc.close(1000, code);
+    } catch {
+      // The PC already went.
+    }
+  };
+
+  pc.addEventListener("message", (event) => {
+    const data = event.data as string | ArrayBuffer;
+    if (room) {
+      try {
+        room.send(data);
+      } catch {
+        // The room closed this socket; its close reaches the PC.
+      }
+      return;
+    }
+    if (closed) return;
+    if (connecting) {
+      queued.push(data);
+      return;
+    }
+    // The first frame: everything but the room code is checked again by the room's relay.
+    if (typeof data !== "string" || data.length > MAX_MESSAGE_BYTES * 3) return reject("bad-message");
+    const message = parseMessage(data);
+    const hello = message && readHello(message);
+    if (!hello) return reject("bad-message");
+    let code: string | null = null;
+    if (hello.room !== null && hello.room !== undefined) {
+      code = normalizeCode(hello.room);
+      if (!code) return reject("not-found");
+    }
+    connecting = true;
+    connectRoom(env, code).then(
+      (socket) => {
+        connecting = false;
+        if (!socket) return reject("full");
+        if (closed) return socket.close(1000, "bye");
+        room = socket;
+        socket.accept();
+        socket.addEventListener("message", (e) => {
+          try {
+            pc.send(e.data as string | ArrayBuffer);
+          } catch {
+            // The PC is closing.
+          }
+        });
+        socket.addEventListener("close", (e) => closeQuietly(pc, e.code, e.reason));
+        socket.addEventListener("error", () => closeQuietly(pc, 1011, "room error"));
+        socket.send(data);
+        for (const next of queued.splice(0)) socket.send(next);
+      },
+      () => {
+        connecting = false;
+        reject("not-found");
+      },
+    );
+  });
+
+  const end = () => {
+    closed = true;
+    if (room) closeQuietly(room, 1000, "bye");
+  };
+  pc.addEventListener("close", end);
+  pc.addEventListener("error", end);
+}
+
+/** A socket to the room's object: a fresh code for a new room (retrying taken ones), or the given room. */
+async function connectRoom(env: Env, code: string | null): Promise<WebSocket | null> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const name = code ?? newCode();
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(name));
+    const headers: Record<string, string> = { Upgrade: "websocket", [ROOM_HEADER]: name };
+    if (!code) headers[CREATE_HEADER] = "1";
+    const response = await stub.fetch("https://room/rooms", { headers });
+    if (response.webSocket) return response.webSocket;
+    if (code || response.status !== 409) break;
+  }
+  return null;
+}
+
+/** What's kept with each socket across hibernation. */
+type Attachment = { code: string; pc?: PcInfo };
+
+/** One room. */
+export class RoomObject implements DurableObject {
+  private readonly state: DurableObjectState;
+  private readonly relay: Relay;
+  private readonly conns = new Map<WebSocket, Connection>();
+  private readonly sockets = new Map<Connection, WebSocket>();
+  private meta: RoomMeta | null = null;
+
+  constructor(state: DurableObjectState, env: Env) {
+    this.state = state;
+    this.relay = new Relay({
+      ...authFromApi(env.RIFFOVER_API),
+      // The object's own name is the only code a room here can have.
+      newCode: () => this.code() ?? newCode(),
+      hooks: {
+        joined: (conn, code, pc) => this.sockets.get(conn)?.serializeAttachment({ code, pc } satisfies Attachment),
+        roomSaved: (meta) => {
+          this.meta = meta;
+          void this.state.storage.put("room", meta);
+        },
+        roomDropped: () => {
+          this.meta = null;
+          void this.state.storage.deleteAll();
+        },
+      },
+    });
+
+    // Woken from hibernation (or first start): rebuild the room from storage and the sockets still open.
+    void state.blockConcurrencyWhile(async () => {
+      this.meta = (await state.storage.get<RoomMeta>("room")) ?? null;
+      const inRoom: { conn: Connection; pc: PcInfo }[] = [];
+      for (const ws of state.getWebSockets()) {
+        const attachment = ws.deserializeAttachment() as Attachment | null;
+        const conn = this.connFor(ws);
+        if (attachment?.pc) inRoom.push({ conn, pc: attachment.pc });
+        else this.relay.open(conn);
+      }
+      if (this.meta && inRoom.length > 0) this.relay.restore(this.meta, inRoom);
+      else if (this.meta) {
+        this.meta = null;
+        await state.storage.deleteAll();
+      }
+    });
+  }
+
+  /** The relay's connection for a socket, the same one each time. */
+  private connFor(ws: WebSocket): Connection {
+    let conn = this.conns.get(ws);
+    if (!conn) {
+      conn = {
+        send: (text) => ws.send(text),
+        close: (code, reason) => ws.close(code, reason),
+      };
+      this.conns.set(ws, conn);
+      this.sockets.set(conn, ws);
+    }
+    return conn;
+  }
+
+  /** This room's code: from storage, or from a socket that's waiting for its hello. */
+  private code(): string | null {
+    if (this.meta) return this.meta.code;
+    for (const ws of this.state.getWebSockets()) {
+      const attachment = ws.deserializeAttachment() as Attachment | null;
+      if (attachment?.code) return attachment.code;
+    }
+    return null;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const code = request.headers.get(ROOM_HEADER);
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket" || !code) {
+      return new Response(null, { status: 400 });
+    }
+    // A new room needs an unused code: this object must hold no room and no sockets.
+    if (request.headers.get(CREATE_HEADER) && (this.meta || this.state.getWebSockets().length > 0)) {
+      return new Response(null, { status: 409 });
+    }
+    const pair = new WebSocketPair();
+    const server = pair[1];
+    this.state.acceptWebSocket(server);
+    server.serializeAttachment({ code } satisfies Attachment);
+    this.relay.open(this.connFor(server));
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    await this.relay.message(this.connFor(ws), message);
+  }
+
+  async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    this.gone(ws);
+    closeQuietly(ws, code, "bye");
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    this.gone(ws);
+  }
+
+  private gone(ws: WebSocket): void {
+    const conn = this.conns.get(ws);
+    if (!conn) return;
+    this.conns.delete(ws);
+    this.sockets.delete(conn);
+    this.relay.close(conn);
+  }
+}
+
+/** Closes a socket, mapping codes that can't be sent (1005, 1006, …) to a normal close. */
+function closeQuietly(ws: WebSocket, code: number, reason: string): void {
+  const sendable = code === 1000 || (code >= 3000 && code <= 4999) || (code >= 1001 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006);
+  try {
+    ws.close(sendable ? code : 1000, reason);
+  } catch {
+    // Already closed.
+  }
+}
