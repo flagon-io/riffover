@@ -202,6 +202,14 @@ public sealed class WgiXboxOneGuitars : IXboxOneGuitars
                 Switches = new Windows.Gaming.Input.GameControllerSwitchPosition[raw.SwitchCount],
                 Axes = new double[raw.AxisCount],
             });
+            // Every button and its label, so a button that does nothing can be traced (labels vary by model).
+            var labels = new List<string>();
+            for (var i = 0; i < buttons.Length; i++)
+            {
+                labels.Add($"{i}:{raw.GetButtonLabel(i)}{(buttons[i] is { } jb ? "=" + jb : "")}");
+            }
+
+            GD.Print($"[guitars] {raw.DisplayName} {raw.HardwareVendorId:X4}:{raw.HardwareProductId:X4} buttons {string.Join(" ", labels)}");
             var drum = DrumPads.LooksLikeDrums(raw.DisplayName);
             drums.Add(drum);
             names.Add(drum ? raw.DisplayName.Trim() : XboxOneGuitarsFactory.FriendlyNameFor(raw.DisplayName, raw.HardwareVendorId, raw.HardwareProductId));
@@ -265,6 +273,10 @@ public sealed class WgiXboxOneGuitars : IXboxOneGuitars
                         if (pad.Buttons[i] is { } b)
                         {
                             _events.Enqueue(new GuitarButtonEvent(pad.Device, b, pad.Reading[i], t));
+                        }
+                        else if (pad.Reading[i])
+                        {
+                            GD.Print($"[guitars] unmapped button {i} ({pad.Raw.GetButtonLabel(i)}) pressed");
                         }
                     }
                 }

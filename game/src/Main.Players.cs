@@ -720,10 +720,22 @@ public partial class Main
         }
     }
 
+    private double _shareSeen;
+
     /// <summary>Per frame while playing: whammy to each seat's judge, and tilting up starts their Surge.</summary>
     private void PollGuitarExtras()
     {
         var extrasSeat = ExtrasSeat;
+        var share = _extras.SharePressedAt;
+        if (share > _shareSeen)
+        {
+            _shareSeen = share;
+            if (Now - share < 0.25) // a press just now, not one left over from a menu
+            {
+                TryActivateSurge(extrasSeat); // Share on a guitar read through GameInput: Surge, as View is
+            }
+        }
+
         foreach (var p in LocalOnStage)
         {
             var extras = extrasSeat == p.Index;

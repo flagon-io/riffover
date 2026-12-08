@@ -150,7 +150,7 @@ Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normaliz
 
 ## Controllers (`game/src/Main.Controllers.cs`, `game/src/Game/`)
 
-`Controls` turns keyboard and joypad input into timestamped play inputs. Xbox 360 guitars come through Godot as XInput joypads; Xbox One and Series guitars are read through Windows.Gaming.Input (`XboxOneGuitars`), with tilt and whammy from GameInput (`GuitarExtras`). Anything else is mapped once in the binding wizard.
+`Controls` turns keyboard and joypad input into timestamped play inputs. Xbox 360 guitars come through Godot as XInput joypads; Xbox One and Series guitars are read through Windows.Gaming.Input (`XboxOneGuitars`), with tilt, whammy and the Share button (Windows keeps it out of Windows.Gaming.Input; it works as Surge) from GameInput (`GuitarExtras`). Anything else is mapped once in the binding wizard.
 
 Drum kits (`Game/DrumPads.cs`, `Main.Drums.cs`): USB-MIDI kits are opened with `OS.OpenMidiInputs()` at startup, on the main menu (unless a guest is playing on one, since reopening renumbers them) and from Settings → DRUM KITS. Each MIDI input is its own device, `InputDevices.FirstMidi` (128) plus its index, clear of joypads (0+) and Xbox One guitars (64+). `Controls` reads `InputEventMidi` note-ons with velocity above 0, maps the note to a drum lane (the kit's own map from Settings.DrumKits, else `DrumPads.GmLane`, the General MIDI table, unit tested), drops a repeat on the same lane within 25 ms (`DrumPads.Debounce`), and queues a press and release at the event's time, marked `Pads`. Joypad kits are told apart by name (`DrumPads.LooksLikeDrums`) and read through `Settings.Drums` (default: kick on the left bumper, pads on B, Y, X, A); Xbox One and Series kits only when Windows' name for them says "drum" (`IXboxOneGuitars.IsDrums`, untested). Both advertise pads only, so they start part select on drums, but pads tap any part (`Seat.TapMode`). BIND DRUMS runs `DrumPads.PadWizard` (hit each drum) for a MIDI kit, or binds five buttons for a joypad kit. In menus a kit's pads become the guitar's: green picks, red backs out, yellow and blue strum up and down (`Main.MenuInputOf`).
 
@@ -254,7 +254,7 @@ One static class says what this OS can do, so nothing else checks the OS itself:
 | `MusicApp` | Follow and control the music app: now playing, position, play/pause/seek | yes (SMTC) | coming | coming |
 | `SystemAudio` | Hear the music app, for AUTO CHART | yes (WASAPI loopback) | coming | coming |
 | `XboxOneGuitars` | Read Xbox One and Series guitars Godot doesn't see | yes (Windows.Gaming.Input) | no | no |
-| `GuitarExtras` | Their tilt and whammy | yes (GameInput) | no | no |
+| `GuitarExtras` | Their tilt, whammy and Share button | yes (GameInput) | no | no |
 
 `Capabilities.For(os)` is the table; a feature is on when the OS supports it **and** the build has the code (`Capabilities.Built`, all on only in the Windows build). `MediaBridgeFactory`, `AudioRecorderFactory`, `XboxOneGuitarsFactory` and `GuitarExtrasFactory` pick the real implementation or the null one from it. Turning a feature on for an OS is its implementation behind the same interface plus one line in `For`.
 

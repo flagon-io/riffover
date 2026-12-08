@@ -141,8 +141,8 @@ Menus work with the mouse, the keyboard or a guitar.
 | Frets (green, red, yellow, blue, orange) | `A` `S` `D` `F` `G` | The five frets |
 | Strum | `Enter`, `Space`, `↑` or `↓` | Strum bar |
 | Drum pads, kick | `D` `F` `J` `K`, `Space` | |
-| Surge | `Shift` | Tilt the neck up, or Select |
-| Pause | `Esc` | Start |
+| Surge | `Shift` | Tilt the neck up, or Select (on newer Xbox guitars, View ⧉ or Share) |
+| Pause | `Esc` | Start (on newer Xbox guitars, Menu ≡) |
 
 On the keyboard, Riffover starts in **tap mode**: holding the right fret as the note crosses the line counts as a hit, with no strum. You can turn it off in Settings.
 

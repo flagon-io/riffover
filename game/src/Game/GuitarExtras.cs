@@ -9,9 +9,10 @@ namespace Riffover.Game;
 /// The parts of an Xbox One/Series guitar that Windows.Gaming.Input leaves out: the tilt sensor
 /// and the whammy bar. Windows only exposes those in the guitar's raw GIP input report, which
 /// GameInput (GameInputRedist.dll) hands over. Measured on a PDP Riffmaster: byte 2 is tilt
-/// (0 flat, about 240 neck up), byte 3 the whammy (0 or 255; this guitar sends no in-between).
+/// (0 flat, about 240 neck up), byte 3 the whammy (0 or 255; this guitar sends no in-between), and bit 0 of
+/// byte 14 the Share button, which Windows keeps out of Windows.Gaming.Input.
 ///
-/// Buttons still come from <see cref="XboxOneGuitars"/>; this only adds the analog extras.
+/// Other buttons still come from <see cref="XboxOneGuitars"/>; this only adds what that leaves out.
 /// </summary>
 public interface IGuitarExtras : IDisposable
 {
@@ -20,6 +21,9 @@ public interface IGuitarExtras : IDisposable
 
     /// <summary>0 released, 1 all the way down.</summary>
     float Whammy { get; }
+
+    /// <summary>When Share was last pressed (monotonic seconds, as Time.GetTicksUsec), or 0: a second Surge button, as View is.</summary>
+    double SharePressedAt { get; }
 
     bool Connected { get; }
 
@@ -45,6 +49,7 @@ public sealed class NullGuitarExtras : IGuitarExtras
 {
     public float Tilt => 0;
     public float Whammy => 0;
+    public double SharePressedAt => 0;
     public bool Connected => false;
     public void Start() { }
     public void Dispose() { }
@@ -83,6 +88,8 @@ public sealed unsafe class GameInputGuitarExtras : IGuitarExtras
     private volatile float _tilt;
     private volatile float _whammy;
     private volatile bool _connected;
+    private double _sharePressedAt;
+    private bool _shareHeld;
 
     public GameInputGuitarExtras(Func<ushort, ushort, bool> isGuitar)
     {
@@ -91,6 +98,7 @@ public sealed unsafe class GameInputGuitarExtras : IGuitarExtras
 
     public float Tilt => _tilt;
     public float Whammy => _whammy;
+    public double SharePressedAt => Volatile.Read(ref _sharePressedAt);
     public bool Connected => _connected;
 
     public void Start()
@@ -176,6 +184,13 @@ public sealed unsafe class GameInputGuitarExtras : IGuitarExtras
                     {
                         _tilt = Math.Clamp(buf[2] / 240f, 0f, 1f);
                         _whammy = buf[3] / 255f;
+                        var share = size > 14 && (buf[14] & 1) != 0;
+                        if (share && !_shareHeld)
+                        {
+                            Volatile.Write(ref _sharePressedAt, Time.GetTicksUsec() / 1_000_000.0);
+                        }
+
+                        _shareHeld = share;
                         _connected = true;
                         lastSeen = DateTime.UtcNow;
                     }
