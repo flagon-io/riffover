@@ -24,6 +24,9 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 - [ ] **Joining late.** A PC on another page when the song starts gets JOIN THE SONG and comes in where the song is.
 - [ ] **Crash and rejoin.** Kill the game mid-song on one PC and reopen it. It comes back to the room, including when others on the same network have just mistyped codes.
 - [ ] **Leaving.** LEAVE ROOM, the host leaving (the room closes and says so), and a removed PC.
+- [ ] **Two on one PC, two elsewhere.** Two players join the band on one PC (PLAY, then Green on the second guitar), take it online, and two more PCs join: all four play one song, every PC shows the same four.
+- [ ] **Watching and swapping.** Six PCs in one room: the fifth and sixth watch (WATCHING: under the places), see the song's highways, and Esc only takes them back to the room. WATCH INSTEAD on a player's PC, then PLAY on a watcher's: the place moves. A watching host starts a song from the room's page.
+- [ ] **Rooms on this network.** Two or three PCs on one home network with the internet unplugged: OPEN A ROOM ON THIS NETWORK, the others see JOIN …'S ROOM, and a song plays together. Note whether Windows asked about the firewall, and what happens if it's declined.
 - [ ] **Bad networks.** A slow or lossy connection (a phone hotspot). Note what timing feels like.
 - [ ] **Offline.** With no network, everything but online play works as before ([Riffover keeps working without us](works-without-riffover.md)).
 
@@ -51,6 +54,11 @@ Once there's a certificate profile:
 ## Known gaps
 
 Found in review and left on purpose for now. None of them blocks play.
+
+- **The relay on Cloudflare still holds four PCs** until it's deployed again (`npx wrangler deploy` from `services/rooms`): the game and the relay's code allow eight. The roster itself works on the deployed relay, which forwards any message type.
+- **Watching a song hasn't been played live.** The roster, the watching screens and the room's lobby are tested and checked in screenshots, but no one has watched a whole song from a watching PC yet (it uses the late-join path, so it should hold up; it's in the playtest above).
+- **A room on this network can't be rejoined** after the game closes (it lives in the host's game, and a guest isn't saved for REJOIN), and it's IPv4 only. If the firewall prompt is declined, nothing on the host says the others can't see it.
+- **The host's REMOVE rows** grow to seven with eight PCs; they'd read better folded into one REMOVE A PC row.
 
 - **The updater checks the signer by name.** An update must be signed with a certificate Windows trusts that names Flagon, Inc. Another company with the same name could, in principle, get such a certificate. Pin the issuer (the Artifact Signing CA) when signing goes live.
 - **Room-code limits group IPv6 by /64.** One home connection is usually a /64, but some get a /56 and cloud servers a /48, which would allow more guesses per address. Grouping wider would also limit more innocent neighbours together, so this is a trade-off, not a bug.
