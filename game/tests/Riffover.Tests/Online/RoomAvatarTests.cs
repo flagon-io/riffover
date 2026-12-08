@@ -18,11 +18,12 @@ public class RoomAvatarTests
     [Fact]
     public void Every_avatar_is_mirrored_and_neither_empty_nor_solid()
     {
-        for (var i = 0; i < 500; i++)
+        // Fixed seeds, so a failure always shows up the same way (guest seeds are random).
+        for (var i = 0; i < 20_000; i++)
         {
-            var (hue, cells) = RoomAvatar.Pattern(i % 2 == 0 ? RoomAvatar.NewGuest() : RoomAvatar.ForAccount($"player{i}"));
+            var (hue, cells) = RoomAvatar.Pattern(i % 2 == 0 ? $"g:{i:x12}" : RoomAvatar.ForAccount($"player{i}"));
             Assert.InRange(hue, 0f, 1f);
-            Assert.InRange(cells.Count(c => c), 6, 19);
+            Assert.InRange(cells.Count(c => c), RoomAvatar.MinCells, RoomAvatar.MaxCells);
             for (var row = 0; row < RoomAvatar.Size; row++)
             {
                 for (var col = 0; col < RoomAvatar.Size; col++)

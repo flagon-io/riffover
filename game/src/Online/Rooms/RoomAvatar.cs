@@ -10,6 +10,8 @@ namespace Riffover.Online.Rooms;
 public static class RoomAvatar
 {
     public const int Size = 5;
+    public const int MinCells = 6;
+    public const int MaxCells = 19;
 
     /// <summary>The seed for a signed-in player: their username.</summary>
     public static string ForAccount(string username) => "u:" + username.Trim().ToLowerInvariant();
@@ -28,9 +30,10 @@ public static class RoomAvatar
         var hue = (float)(h % 360) / 360f;
         var cells = new bool[Size * Size];
         var bits = h >> 9;
-        for (var round = 0; round < 4; round++)
+        var filled = 0;
+        for (var round = 0; round < 16; round++)
         {
-            var filled = 0;
+            filled = 0;
             for (var row = 0; row < Size; row++)
             {
                 for (var col = 0; col < (Size + 1) / 2; col++)
@@ -42,12 +45,27 @@ public static class RoomAvatar
                 }
             }
 
-            if (filled is >= 6 and <= 19)
+            if (filled is >= MinCells and <= MaxCells)
             {
-                break;
+                return (hue, cells);
             }
 
             bits = Fnv(seed + round) >> 9; // too empty or too full: draw again
+        }
+
+        // Every draw missed (rare): fill or clear mirrored pairs, in a fixed order, until it's in range.
+        for (var i = 0; i < Size * ((Size + 1) / 2) && filled is < MinCells or > MaxCells; i++)
+        {
+            var row = (i * 3 + (int)(h % Size)) % Size;
+            var col = i / Size;
+            var want = filled < MinCells;
+            if (cells[row * Size + col] == want)
+            {
+                continue;
+            }
+
+            cells[row * Size + col] = cells[row * Size + Size - 1 - col] = want;
+            filled += (want ? 1 : -1) * (col == Size / 2 ? 1 : 2);
         }
 
         return (hue, cells);
