@@ -45,14 +45,14 @@ Every PC needs the same chart and its own way to hear the song. When the host pi
 |---|---|---|
 | **Have it** | Same chart (fingerprints match) and audio this PC can play | Ready to go |
 | **Can get it** | A free catalog song not downloaded yet | GET SONG, then ready |
-| **Different chart** | Audio this PC can play, but another version of the chart or none | The host's chart is sent (see below), then ready |
+| **Different chart** | Audio this PC can play, but another version of the chart or none | "Your chart is different from the host's. Get theirs?" YES downloads it (see below), then ready |
 | **Can't play it** | Not in their library, or a music-app song with no music app on this PC | "This song isn't on your PC" |
 
 In practice the catalog's free songs are the reliable choice: everyone can download the same chart and audio. Imported and AUTO CHART songs work when the charts match, which mostly means friends who imported the same pack. Songs heard through a music app work too: each PC plays from its own app, as it does offline, so every player needs the song in their own app. Riffover never sends audio between PCs.
 
 The song picker in a room marks songs everyone has, and the host can filter to just those.
 
-**Sending the chart.** When a PC has the song's audio but not the host's chart (a different version, or an AUTO CHART of their own), the host's PC sends the chart through the room: its `song.ini` and `notes.mid`, a few hundred kB at most, never any audio. The receiving PC checks the fingerprints, keeps it in the library as another version of the song (marked as from the room and who sent it, like any chart's provenance), and plays it. A chart is sent only to PCs in the room, only for the song being played, and the receiving player sees whose chart it is. A song that's only a chart, with no audio on that PC, is still "Can't play it": audio never travels.
+**Sending the chart.** When a PC has the song's audio but not the host's chart (a different version, or an AUTO CHART of their own), that player is asked first: "Your chart for this song is different from the host's. Get the host's chart?" (GET CHART / NOT NOW). Their own chart is never replaced without asking. NOT NOW leaves them not ready, and the host sees why and can pick another song. On GET CHART, the host's PC sends the chart through the room: its `song.ini` and `notes.mid`, a few hundred kB at most, never any audio. The receiving PC checks the fingerprints, keeps it in the library as another version of the song (marked as from the room and who sent it, like any chart's provenance), and plays it. A chart is sent only to PCs in the room, only for the song being played, and the receiving player sees whose chart it is. A song that's only a chart, with no audio on that PC, is still "Can't play it": audio never travels.
 
 ## Starting together
 
@@ -138,4 +138,4 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 
 - **Host:** both a Cloudflare Durable Object and a Node server (Fly.io), built and tested; the choice is made before online play ships.
 - **Guests:** allowed. A room code is enough; only signed-in players' scores upload.
-- **Different charts:** the room sends the host's chart (above).
+- **Different charts:** the player is told their chart differs from the host's and asked whether to get the host's; on yes, the room sends it (above).
