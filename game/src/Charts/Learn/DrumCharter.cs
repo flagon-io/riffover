@@ -120,7 +120,7 @@ public static class DrumCharter
                 flux[f] = Math.Min(1, flux[f] / top);
             }
 
-            foreach (var f in Spectral.PeakPickGreedy(flux, 2, 2, avg, avg, band.Delta, wait))
+            foreach (var f in Spectral.PeakPickGreedy(flux, 2, 2, avg, avg, band.Kind == DrumKind.Snare ? SnareDelta : band.Delta, wait))
             {
                 // The rise is measured over `lag` frames ending at f: the hit began about halfway in.
                 var t = (f - lag / 2.0) * frameSec;
@@ -138,8 +138,11 @@ public static class DrumCharter
         return hits; // every rise: Build keeps the kicks and toms that stand out (KeepLocalPeaks), so tools/eval can tune that without listening again
     }
 
-    // Spectral flatness (0 tonal .. 1 white noise) a snare or hat must reach.
-    internal const double MinFlatness = 0.2;
+    /// <summary>Spectral flatness (0 tonal .. 1 white noise) a snare or hat must reach. Analysis-time; settable for tools/eval.</summary>
+    public static double MinFlatness { get; set; } = 0.2;
+
+    /// <summary>How far a snare band rise must stand above its neighbourhood to be picked. Analysis-time; settable for tools/eval.</summary>
+    public static double SnareDelta { get; set; } = 0.14;
 
     /// <summary>How strong a kick or tom must be against the strongest of its kind nearby (<see cref="PeakWindowSec"/>) to count. Settable for tools/eval.</summary>
     public static double KickPeakRatio { get; set; } = 0.85;
@@ -347,7 +350,9 @@ public static class DrumCharter
 
     private static List<ChartRules.NoteOut> Chart(SortedDictionary<int, Dictionary<DrumKind, double>> slots, double[] grid, int[] levels, Spec spec)
     {
-        // Per-kind strength floors, so each part keeps its own share whatever its loudness.
+        // Per-kind strength floors, so each part keeps its own share whatever its loudness. A snare on the backbeat
+        // skips its floor: easy and medium had cut real backbeat snares with the noise (84 songs, tools/eval: easy
+        // snare F1 0.38 -> 0.43, drum F1 0.661 -> 0.672).
         var floors = new Dictionary<DrumKind, double>();
         foreach (var kind in Enum.GetValues<DrumKind>())
         {
@@ -390,9 +395,10 @@ public static class DrumCharter
             var bar = level == 0 && i / 4 % 4 == 0;
             var pads = new List<(int Lane, double Strength)>();
             var kick = false;
+            var onBackbeat = level == 0 && i / 4 % 2 == backbeat;
             foreach (var (kind, strength) in kinds)
             {
-                if (strength < floors[kind])
+                if (strength < floors[kind] && !(kind == DrumKind.Snare && onBackbeat))
                 {
                     continue;
                 }
@@ -402,7 +408,7 @@ public static class DrumCharter
                     case DrumKind.Kick when level <= spec.KickMaxLevel:
                         kick = true;
                         break;
-                    case DrumKind.Snare when (level == 0 && i / 4 % 2 == backbeat) || strength >= offFloor:
+                    case DrumKind.Snare when onBackbeat || strength >= offFloor:
                         pads.Add((Red, strength + 0.3)); // the backbeat outranks other pads
                         break;
                     case DrumKind.HiHat when spec.Cymbals && strength >= crash && level == 0:

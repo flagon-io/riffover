@@ -72,6 +72,34 @@ public sealed class DrumCharterTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Every_backbeat_snare_counts_on_easy_however_soft_and_soft_ones_elsewhere_dont()
+    {
+        // 64 beats at 120 BPM: kick on the even beats, a snare on every odd one (the backbeat), half of them soft
+        // (under easy's strength floor), and a softer rise in the snare band on every even beat (guitar noise).
+        var beats = Enumerable.Range(0, 64).Select(b => 1 + b * 0.5).ToArray();
+        var hits = new List<DrumHit>();
+        for (var b = 0; b < beats.Length; b++)
+        {
+            if (b % 2 == 0)
+            {
+                hits.Add(new DrumHit(beats[b], DrumKind.Kick, 0.9, 10));
+                hits.Add(new DrumHit(beats[b], DrumKind.Snare, 0.1));
+            }
+            else
+            {
+                hits.Add(new DrumHit(beats[b], DrumKind.Snare, b % 4 == 1 ? 0.05 : 0.9));
+            }
+        }
+
+        var easy = DrumCharter.Build(hits, beats, beats[^1] + 1)["easy"];
+        var snares = easy.Where(n => n.Lane == DrumCharter.Red).Select(n => n.T).ToArray();
+        var backbeat = beats.Where((_, b) => b % 2 == 1).ToArray();
+        output.WriteLine($"{snares.Length} snares, {backbeat.Length} on the backbeat");
+        Assert.Equal(backbeat.Length, Matched(backbeat, snares, 0.001));
+        Assert.Equal(backbeat.Length, snares.Length);
+    }
+
+    [Fact]
     public void Easier_difficulties_have_fewer_notes_and_no_more_than_one_pad_at_once_on_easy()
     {
         var spec = SyntheticSongs.Fixtures.Single(f => f.Name == "pop120");

@@ -44,7 +44,7 @@ foreach (var a in args)
         var kv = a[6..].Split('=');
         var prop = typeof(ChartRules).GetProperty(kv[0]) ?? typeof(ChartGenerator).GetProperty(kv[0]) ?? typeof(DrumCharter).GetProperty(kv[0])
             ?? throw new ArgumentException($"no ChartRules, ChartGenerator or DrumCharter setting {kv[0]}");
-        if (prop.DeclaringType == typeof(ChartGenerator)) { fresh = true; experiment = true; } // analysis-time setting
+        if (prop.DeclaringType == typeof(ChartGenerator) || prop.Name is nameof(DrumCharter.MinFlatness) or nameof(DrumCharter.SnareDelta)) { fresh = true; experiment = true; } // analysis-time setting
         var num = double.Parse(kv[1], CultureInfo.InvariantCulture);
         prop.SetValue(null, prop.PropertyType == typeof(int) ? (object)(int)num : prop.PropertyType == typeof(bool) ? (object)(num != 0) : num);
     }
@@ -56,6 +56,23 @@ bool pitchDiag = args.Contains("--pitch");
 bool stats = args.Contains("--stats");
 // --drums also scores the drum part against the hand-made one, where the chart has one (PART DRUMS).
 bool drumsEval = args.Contains("--drums");
+// --snarediag (with --drums): where the hand-made expert snares went, summed over songs.
+bool snareDiag = args.Contains("--snarediag");
+var snareWhy = new Dictionary<string, int>();
+void SnareDiagnostic(List<RefNote> refDrums, List<ChartJsonNote> ours, IReadOnlyList<DrumHit> hits)
+{
+    const double w = 0.06;
+    foreach (var n in refDrums.Where(n => n.Lane == 1))
+    {
+        var near = hits.Where(h => Math.Abs(h.T - n.T) <= w).ToList();
+        var ourNear = ours.Where(o => Math.Abs(o.T - n.T) <= w).ToList();
+        string why = ourNear.Any(o => o.Lane == 1) ? "charted red"
+            : near.Any(h => h.Kind == DrumKind.Snare) ? (ourNear.Count > 0 ? $"heard snare, charted lane {string.Join("+", ourNear.Select(o => o.Lane).Distinct().OrderBy(x => x))}" : "heard snare, dropped")
+            : near.Count > 0 ? $"heard only {string.Join("+", near.Select(h => h.Kind).Distinct().OrderBy(k => k))}"
+            : "heard nothing";
+        snareWhy[why] = snareWhy.GetValueOrDefault(why) + 1;
+    }
+}
 string? only = args.FirstOrDefault(a => a.StartsWith("--song="))?[7..];
 string? onlyDiff = args.FirstOrDefault(a => a.StartsWith("--diff="))?[7..];
 // --stem=guitar analyzes one stem alone (an upper bound: what a perfectly separated part would give).
@@ -164,8 +181,23 @@ foreach (var dir in songs)
             var ourDrums = chart.Drums.TryGetValue(diff, out var od) ? od : new List<ChartJsonNote>();
             var d = DrumScore.Compute(diff, refDrums, ourDrums);
             drumScores.Add(d);
+            if (snareDiag && diff == "expert")
+            {
+                SnareDiagnostic(refDrums, ourDrums, analysis.DrumHits);
+            }
             Console.WriteLine($"   {diff,-7}{d.RefCount,6}{d.OurCount,6}{d.Density,6:0.00}{d.Precision,6:0.00}{d.Recall,6:0.00}{d.F1,6:0.00}{d.MedianOffsetMs,8:0}{d.KickF1,6:0.00}{d.SnareF1,7:0.00}{d.PadF1,6:0.00}{d.RefKick,5:0.00}/{d.OurKick,-4:0.00}");
         }
+    }
+}
+
+if (snareWhy.Count > 0)
+{
+    var total = snareWhy.Values.Sum();
+    Console.WriteLine();
+    Console.WriteLine($"== Hand-made expert snares ({total}): what we did with each");
+    foreach (var (why, n) in snareWhy.OrderByDescending(kv => kv.Value).Take(14))
+    {
+        Console.WriteLine($"   {n,7} {(double)n / total,6:P1}  {why}");
     }
 }
 

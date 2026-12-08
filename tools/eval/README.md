@@ -39,6 +39,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--song=name` | Only songs whose folder name contains this |
 | `--diff=expert` | Only one difficulty |
 | `--drums` | Also score the drum part against the hand-made one (`PART DRUMS`): hit F1, kick and snare F1 (snare precision, recall and share), kick share |
+| `--snarediag` | With `--drums`: what we did with each hand-made expert snare, summed over the songs (charted red, heard as a snare but charted on another lane or dropped, or never heard as a snare) |
 | `--stats` | Note spacing in beats, notes per second, sustain share and lane spread: hand-made vs ours |
 | `--detail` | Timeline of the first 40 s, hand-made vs ours, lanes as GRYBO |
 | `--pitch` | Whether the analysis' pitch moves with the hand-made lanes: up/same/down agreement and the full confusion |
@@ -47,7 +48,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--part=guitar` | Analyze the full mix with that stem as the separated charted part: tempo from the mix, notes and pitch from the part. What a perfect source-separation model would give |
 | `--fresh` | Ignore the analysis cache. The cache knows the audio, not the code: use it after changing the analysis |
 | `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
-| `--set=SameRiff=0.8` | Set a numeric `ChartRules`, `ChartGenerator` or `DrumCharter` setting (`KickPeakRatio`, `DecayingKickRatio`, `KickDecayDb`, `PeakWindowSec`, `OffBackbeatSnarePct`, `SameRiff`, `RiffRhythm`, `RiffNoteMatch`, `SameSound`, `LaneWrongWay`, `LaneMissedMove`, `LaneSameMove`, `LaneStepError`, `LaneRangePull`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings re-analyze and aren't cached |
+| `--set=SameRiff=0.8` | Set a numeric `ChartRules`, `ChartGenerator` or `DrumCharter` setting (`KickPeakRatio`, `DecayingKickRatio`, `KickDecayDb`, `PeakWindowSec`, `OffBackbeatSnarePct`, `MinFlatness`, `SnareDelta`, `SameRiff`, `RiffRhythm`, `RiffNoteMatch`, `SameSound`, `LaneWrongWay`, `LaneMissedMove`, `LaneSameMove`, `LaneStepError`, `LaneRangePull`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings (`ChartGenerator`'s, `MinFlatness`, `SnareDelta`) re-analyze and aren't cached |
 | `--spec=easy:0:0:0.9:0.26:3` | Override one difficulty: `name:maxLevel:minStrengthPct:minGapBeats:minGapSec:lanes` |
 
 ## The numbers
@@ -205,8 +206,10 @@ The two free packs have eight songs and no drum charts. A larger private set (84
 
 **Guitar settings checked on the bigger set.** Tuned on the eight free songs, they hold up on the 84: the lane planner's weights move contour by under 0.005 either way, and denser or sparser difficulties (each difficulty's strength percentile and minimum gap, up and down) score 0.520-0.547 against 0.544 now. Our charts have 1.24-1.42 times the hand-made notes, but cutting them loses more right notes than wrong ones: guitar F1 is limited by what the analysis hears, not by these settings.
 
+**Backbeat snares on every difficulty.** Each difficulty drops its weakest hits per drum (easy keeps the top 60%), and that cut real backbeat snares on easy and medium along with the noise. A snare on the backbeat now skips it: easy snare F1 0.38 → 0.43, medium 0.37 → 0.39, drum F1 0.661 → 0.672, snare F1 0.393 → 0.414. Expert, which keeps everything, is unchanged.
+
 Still weak:
 
-- **Snare recall is under half.** A snare the band doesn't rise for, under loud guitars, is never found.
+- **Snare recall is under half.** `--snarediag` breaks down the 30,385 hand-made expert snares: 42% charted red, 13% heard as a snare and dropped (off the backbeat and not loud enough), 21% heard as a snare but charted on another lane (mostly yellow), and about 21% never heard as a snare at all, only as kick, hat or tom. Loosening detection trades evenly: `MinFlatness` 0.2 → 0.1 takes expert snare recall 0.44 → 0.49 and precision 0.42 → 0.39, F1 unchanged; `SnareDelta` 0.14 → 0.08 is worse (0.40). Letting off-backbeat snares through when the low mids rise with them (the drum's body) was no better. What's left needs a better signal than band energy, such as a separated drum stem.
 - **Easy and medium have more kicks than hand-made** (0.38 / 0.35 of hits, hand-made 0.07 / 0.18). See above: they're right hits on another drum.
 - **Easy and medium hold more than hand-made** (0.75 / 0.50 of notes, hand-made 0.25 / 0.21 here; the eight free songs hold far more, 0.67 / 0.59). The two sets disagree, so this is a style choice and stays as it is.
