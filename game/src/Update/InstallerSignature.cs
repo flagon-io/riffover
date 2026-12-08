@@ -42,6 +42,13 @@ public static class InstallerSignature
         return SignedBy(subject, signer) ? null : $"it's signed by someone else ({subject})";
     }
 
+    /// <summary>
+    /// Whose signature an update must carry: always <paramref name="ours"/>, when the manifest names any signer or
+    /// this copy is itself signed; else none. The manifest can ask for the check but never name someone else.
+    /// </summary>
+    public static string? Required(string? manifestSigner, bool selfSigned, string ours) =>
+        !string.IsNullOrEmpty(manifestSigner) || selfSigned ? ours : null;
+
     /// <summary>The certificate's subject names this signer as its organization or common name.</summary>
     public static bool SignedBy(string subject, string signer)
     {

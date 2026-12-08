@@ -222,10 +222,9 @@ public sealed class Updater : IDisposable
             throw new InvalidDataException(asset.Sha256.Length == 0 ? "the new build came without a checksum" : "the download didn't match its checksum");
         }
 
-        // A signed build is run only when Windows trusts its signature and it's the signer CI named. Once this copy is
-        // itself signed by Flagon, every update must be too, whatever the manifest says (a manifest can't opt out).
-        var signer = asset.Signer.Length > 0 ? asset.Signer : SelfSigned ? Signer : "";
-        if (signer.Length > 0 && InstallerSignature.Check(file, signer) is { } why)
+        // A signed build is run only when Windows trusts its signature and it's Flagon's. The manifest can only ask
+        // for the check, never name someone else; once this copy is itself signed, every update must be too.
+        if (InstallerSignature.Required(asset.Signer, SelfSigned, Signer) is { } signer && InstallerSignature.Check(file, signer) is { } why)
         {
             File.Delete(file);
             throw new InvalidDataException($"the new build's signature didn't check out: {why}");

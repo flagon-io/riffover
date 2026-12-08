@@ -75,8 +75,9 @@ public partial class Main
     }
 
     /// <summary>The first line or two of the build's notes, short enough for the dialog.</summary>
-    private static string NotesLine(string notes)
+    private static string NotesLine(string? notes)
     {
+        notes ??= ""; // "notes": null in a hand-edited manifest
         var text = string.Join(" ", notes.Split('\n').Select(l => l.Trim().TrimStart('-', '*', '#', ' ')).Where(l => l.Length > 0));
         return text.Length <= 160 ? text : text[..157].TrimEnd() + "…";
     }
@@ -106,7 +107,9 @@ public partial class Main
     {
         var notice = ServerSupport.Notice; // set on HTTP threads; only read here, on the main thread
         var fromManifest = _updater.MinimumBuild > ThisBuild.Build && ThisBuild.IsDev;
-        if (notice == _supportSeen && (_minimumSeen || !fromManifest))
+        // Deprecation's date can differ between responses (riffover.com sends "now" when it has none set, and cached
+        // answers are older); only a new build to get to, or a new sunset, is worth saying again.
+        if ((notice == null ? _supportSeen == null : notice.SaysTheSameAs(_supportSeen)) && (_minimumSeen || !fromManifest))
         {
             return;
         }

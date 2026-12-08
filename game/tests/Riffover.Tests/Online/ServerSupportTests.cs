@@ -98,6 +98,47 @@ public class ServerSupportTests
     public void SignerMatchesExactly(string subject, bool expected) =>
         Assert.Equal(expected, InstallerSignature.SignedBy(subject, "Flagon, Inc."));
 
+    [Theory]
+    [InlineData("Flagon, Inc.", false, "Flagon, Inc.")]
+    [InlineData("Evil Co", false, "Flagon, Inc.")] // the manifest can ask for the check, never rename the signer
+    [InlineData("Evil Co", true, "Flagon, Inc.")]
+    [InlineData("", true, "Flagon, Inc.")] // a signed copy demands a signed update, whatever the manifest says
+    [InlineData(null, true, "Flagon, Inc.")]
+    [InlineData("", false, null)]
+    [InlineData(null, false, null)]
+    public void UpdatesAreOnlyEverCheckedForFlagon(string? manifest, bool selfSigned, string? expected) =>
+        Assert.Equal(expected, InstallerSignature.Required(manifest, selfSigned, "Flagon, Inc."));
+
+    [Theory]
+    [InlineData("@99999999999999")] // past year 9999
+    [InlineData("@-99999999999999")]
+    public void OutOfRangeDeprecationIsIgnored(string value) => Assert.Null(ServerSupport.ParseDeprecation(value));
+
+    [Fact]
+    public void AnUnreadableHeaderNeverThrows()
+    {
+        ServerSupport.Reset();
+        try
+        {
+            ServerSupport.Observe(Response(("Deprecation", "@99999999999999"), ("Sunset", "+20000-01-01")));
+            Assert.Null(ServerSupport.Notice);
+        }
+        finally
+        {
+            ServerSupport.Reset();
+        }
+    }
+
+    [Fact]
+    public void ANewDeprecationDateAloneSaysNothingNew()
+    {
+        var a = new SupportNotice(DateTimeOffset.FromUnixTimeSeconds(1), null, 14, "");
+        Assert.True(a with { DeprecatedAt = DateTimeOffset.FromUnixTimeSeconds(2) } is var b && b.SaysTheSameAs(a));
+        Assert.False((a with { MinimumBuild = 15 }).SaysTheSameAs(a));
+        Assert.False((a with { Sunset = DateTimeOffset.FromUnixTimeSeconds(9) }).SaysTheSameAs(a));
+        Assert.False(a.SaysTheSameAs(null));
+    }
+
     [Fact]
     public void NoSignerNeverMatches() => Assert.False(InstallerSignature.SignedBy("CN=\"\"", ""));
 }

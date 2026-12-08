@@ -282,7 +282,7 @@ The site sends these from three environment variables (`web/lib/game-support.ts`
 | Variable | Meaning |
 | --- | --- |
 | `RIFFOVER_GAME_MIN_BUILD` | The oldest supported build. Unset or `0` sends nothing. |
-| `RIFFOVER_GAME_DEPRECATED_AT` | An ISO date for `Deprecation`. If it's unset, the time of the request is used. |
+| `RIFFOVER_GAME_DEPRECATED_AT` | An ISO date for `Deprecation`. If it's unset, the time of the request is used. The game tells the player again only when the build to get to or the sunset changes, never for a new `Deprecation` date. |
 | `RIFFOVER_GAME_SUNSET` | An ISO date for `Sunset`. Optional. |
 
 The game reads these headers on every call it makes to riffover.com (`game/src/Online/ServerSupport.cs`). Once per launch it shows a toast saying which build it needs. The main menu's UPDATE entry is marked NEEDED. After the sunset date the wording gets firmer ("online features on this build may stop working"). Play is never blocked.

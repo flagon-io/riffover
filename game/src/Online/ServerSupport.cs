@@ -17,6 +17,9 @@ namespace Riffover.Online;
 public sealed record SupportNotice(DateTimeOffset? DeprecatedAt, DateTimeOffset? Sunset, int MinimumBuild, string Successor)
 {
     public bool PastSunset(DateTimeOffset now) => Sunset is { } s && now >= s;
+
+    /// <summary>Whether a player would be told something different: the build to get to or the sunset (not when it was deprecated).</summary>
+    public bool SaysTheSameAs(SupportNotice? other) => other is not null && other.MinimumBuild == MinimumBuild && other.Sunset == Sunset;
 }
 
 /// <summary>Reads support headers from Riffover's API responses and keeps the latest notice. Engine-free, thread-safe.</summary>
@@ -32,7 +35,17 @@ public static class ServerSupport
 
     public static void Observe(HttpResponseMessage res)
     {
-        if (Read(res) is not { } notice || notice == Notice)
+        SupportNotice? notice;
+        try
+        {
+            notice = Read(res);
+        }
+        catch (Exception e) when (e is ArgumentException or FormatException or OverflowException)
+        {
+            return; // a header we can't read never breaks the call it came with
+        }
+
+        if (notice is null || notice == Notice)
         {
             return;
         }
@@ -63,7 +76,8 @@ public static class ServerSupport
     public static DateTimeOffset? ParseDeprecation(string value)
     {
         var v = value.Trim();
-        if (v.StartsWith('@') && long.TryParse(v[1..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var secs))
+        if (v.StartsWith('@') && long.TryParse(v[1..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var secs)
+            && secs >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && secs <= DateTimeOffset.MaxValue.ToUnixTimeSeconds())
         {
             return DateTimeOffset.FromUnixTimeSeconds(secs);
         }
