@@ -45,6 +45,9 @@ public partial class Main
         _feed = _room;
         _roomStatus = "";
         TickRoom();
+        _shotFriend.Poll();
+        _shotFriend.SetDoing(_shot == "room-guest" ? "CHOOSING A SONG" : "IN THE ROOM", _shot == "room-guest" ? "Metal Madness · Sectoid" : "", RoomAvatar.ForAccount("sam"));
+        _shotFriend.Poll();
         if (_shot == "room-part" && song != null)
         {
             EnterPartSelect(song, Phase.Room);

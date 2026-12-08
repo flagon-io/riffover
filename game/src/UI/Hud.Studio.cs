@@ -47,6 +47,8 @@ public partial class Hud
         _npHint = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), ColumnWidth, 4);
         npCol.AddChild(_npHint);
         Place(_studio, np, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);
+        _npBox = np;
+        BuildLobby(_studio); // in an online room, the lobby takes the card's place (Hud.Room.cs)
     }
 
     private const string StudioEyebrow = "CHARTS FOR SONGS RIFFOVER DOESN'T KNOW";
@@ -63,6 +65,14 @@ public partial class Hud
         _studioEyebrow.Text = m.StudioEyebrow.Length > 0 ? m.StudioEyebrow : m.StudioCard != null ? "STUDIO  ·  YOUR CHARTS" : m.StudioMade ? "STUDIO  ·  CREATE  ·  READY"
             : m.StudioLearn ? "STUDIO" : Riffover.Platform.Capabilities.MusicApp ? StudioEyebrow : StudioEyebrowOwnAudio;
         var selected = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
+        _npBox.Visible = m.RoomLobby == null;
+        _lobbyBox.Visible = m.RoomLobby != null;
+        if (m.RoomLobby is { } lobby)
+        {
+            ApplyLobby(lobby, selected?.Hint ?? "");
+            return;
+        }
+
         if (m.StudioCard is { } card)
         {
             // YOUR CHARTS' pages: the card as Main spelled it out; the selected row's hint when it has one.

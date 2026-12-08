@@ -255,6 +255,8 @@ public partial class Main
         TickRoomGetting(room);
         TickRoomSharing(room);
         TickRoomCatchUp(room);
+        var (what, detail) = RoomDoingNow();
+        room.SetDoing(what, detail, RoomAvatarSeed);
         if (room.RejoinToken.Length > 0 && Now - _roomSavedAt > 30)
         {
             _roomSavedAt = Now;
@@ -1045,6 +1047,96 @@ public partial class Main
         _roomPausedAt = -1;
         _partSong = null;
         StartSong(song);
+    }
+
+    // --- The lobby: who's here and what the host is up to --------------------------------------------------------
+
+    private string? _guestAvatar;
+
+    /// <summary>This PC's avatar seed: the account when signed in (the same look in every room), else one made up per launch.</summary>
+    private string RoomAvatarSeed => _account.SignedIn && _account.Username.Length > 0 ? RoomAvatar.ForAccount(_account.Username) : _guestAvatar ??= RoomAvatar.NewGuest();
+
+    /// <summary>What this PC is up to, for the others' lobby: the screen it's on, and the song it's looking at.</summary>
+    private (string What, string Detail) RoomDoingNow()
+    {
+        string SongLine(SongEntry s) => $"{Short(s.Title)} · {Short(s.Artist)}";
+        return _phase switch
+        {
+            Phase.Room => ("IN THE ROOM", ""),
+            Phase.Setlist => ("CHOOSING A SONG", _setIndex >= 0 && _setIndex < _filtered.Count ? SongLine(_filtered[_setIndex]) : ""),
+            Phase.Part => ("PICKING PARTS", _partSong != null ? SongLine(_partSong) : ""),
+            Phase.Intro or Phase.Playing => ("PLAYING", _room?.Song is { } s ? $"{Short(s.Title)} · {Short(s.Artist)}" : ""),
+            Phase.Paused => ("PAUSED", ""),
+            Phase.Results => ("ON THE RESULTS", ""),
+            Phase.Settings => ("IN SETTINGS", ""),
+            Phase.Explore => ("BROWSING EXPLORE", ""),
+            Phase.Studio => ("IN STUDIO", ""),
+            _ => ("IN THE MENUS", ""),
+        };
+    }
+
+    /// <summary>The lobby beside the room's menu: the host's doings up top, then up to four places (open ones show the code).</summary>
+    private RoomLobby? BuildRoomLobby()
+    {
+        if (_room is not { InRoom: true } room)
+        {
+            return null;
+        }
+
+        var seats = new List<RoomPlace>();
+        foreach (var pc in room.Pcs.OrderBy(p => p.Id != room.Host).ThenBy(p => p.Id))
+        {
+            var doing = room.DoingOf(pc.Id);
+            var avatar = doing.Avatar.Length > 0 ? doing.Avatar : $"pc:{room.Code}:{pc.Id}";
+            var tag = string.Join(" · ", new[] { pc.Id == room.Host ? "HOST" : "", pc.Id == room.You ? "YOU" : "", pc.SignedIn ? "" : "GUEST" }.Where(t => t.Length > 0));
+            var line = pc.Away ? "DROPPED OUT · CAN REJOIN" : doing.What.Length > 0 ? doing.What : "IN THE ROOM";
+            var players = room.SeatsOf(pc.Id);
+            if (players.Count == 0)
+            {
+                seats.Add(new RoomPlace(pc.Name, avatar, tag, line, false, false, pc.Away));
+                continue;
+            }
+
+            foreach (var (s, i) in players.Select((s, i) => (s, i)))
+            {
+                var picking = !pc.Away && doing.What == "PICKING PARTS";
+                var seatLine = picking ? $"{PartLabel(s.Part)}{(s.Ready ? " · READY" : "")}" : line;
+                seats.Add(new RoomPlace(s.Name.Length > 0 ? s.Name : pc.Name, i == 0 ? avatar : $"{avatar}#{s.Seat}", i == 0 ? tag : "", seatLine, picking && s.Ready, false, pc.Away));
+            }
+        }
+
+        while (seats.Count < Lobby.MaxSeats)
+        {
+            seats.Add(new RoomPlace("OPEN", "", "", $"FRIENDS JOIN WITH {RoomClient.Pretty(room.Code)}", false, true, false));
+        }
+
+        var host = room.NameOf(room.Host).ToUpperInvariant();
+        var hostDoing = room.DoingOf(room.Host);
+        string head, detail;
+        if (room.IsHost)
+        {
+            head = room.Song is { } picked ? $"YOU PICKED {Short(picked.Title).ToUpperInvariant()}" : "YOU'RE THE HOST";
+            detail = room.Song != null ? "Part select opens for everyone who has it." : "Pick a song: everyone plays it together.";
+        }
+        else if (room.Pcs.FirstOrDefault(p => p.Id == room.Host)?.Away == true)
+        {
+            head = $"{host} DROPPED OUT";
+            detail = "Their place is kept a few minutes while they come back.";
+        }
+        else if (hostDoing.What.Length > 0)
+        {
+            head = $"{host} IS {hostDoing.What}";
+            detail = hostDoing.Detail.Length == 0 ? "" : hostDoing.What == "CHOOSING A SONG" ? $"Looking at {hostDoing.Detail}" : hostDoing.Detail;
+        }
+        else
+        {
+            head = $"WAITING FOR {host}";
+            detail = "The host picks the songs.";
+        }
+
+        return new RoomLobby(head, detail, seats.Take(Lobby.MaxSeats).ToList(),
+            room.IsHost ? "Everyone plays the song you pick, on their own PC. Friends who don't have it can get it while the room waits."
+                : "Each PC plays the song from its own copy and judges its own players, so the network never touches your timing.");
     }
 
     // --- The room screen ---------------------------------------------------------------------------------------

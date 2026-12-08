@@ -74,6 +74,8 @@ public partial class Main
             m.StudioCard = RoomCard();
             m.StudioMade = false;
         }
+
+        m.RoomLobby = _phase == Phase.Room ? BuildRoomLobby() : null;
         m.Screen = _phase switch
         {
             Phase.Studio or Phase.Room => Screen.Studio,

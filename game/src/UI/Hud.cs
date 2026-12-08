@@ -126,6 +126,12 @@ public sealed record ResultsInfo(
 /// <summary>STUDIO's side card: eyebrow, title, the line under it, a status (green when <paramref name="Good"/>), and the hint shown when the selected row has none.</summary>
 public sealed record StudioCard(string Eyebrow, string Title, string Sub, string Status, bool Good, string Hint);
 
+/// <summary>A place in an online room's lobby: a player (with their avatar's seed), or an open place.</summary>
+public sealed record RoomPlace(string Name, string Avatar, string Tag, string Line, bool Ready, bool Open, bool Away);
+
+/// <summary>An online room's lobby: what the host is up to (so nobody stares at an empty room), and its four places.</summary>
+public sealed record RoomLobby(string Headline, string Detail, IReadOnlyList<RoomPlace> Seats, string Hint);
+
 public sealed class HudModel
 {
     public Screen Screen;
@@ -163,6 +169,9 @@ public sealed class HudModel
 
     /// <summary>STUDIO's side card spelled out (YOUR CHARTS' pages), or null for the screen's own logic.</summary>
     public StudioCard? StudioCard;
+
+    /// <summary>In an online room: the lobby in place of the side card.</summary>
+    public RoomLobby? RoomLobby;
 
     /// <summary>The settings page open below the main one (EXPLORE SOURCES, a source's name, ACCOUNT, GRAPHICS), or empty.</summary>
     public string SettingsPage = "";
