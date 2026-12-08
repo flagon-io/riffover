@@ -15,7 +15,7 @@ export const AWAY_MS = 180_000;
 /** Only the host may send these; the relay drops them from anyone else. */
 export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set(["song", "start", "chart", "resume", "remove"]);
 
-export type ErrorCode = "not-found" | "full" | "build" | "bad-message" | "rate" | "removed" | "host-left" | "sign-in";
+export type ErrorCode = "not-found" | "full" | "build" | "bad-message" | "rate" | "removed" | "host-left" | "sign-in" | "slow-down";
 
 const ERROR_TEXT: Record<ErrorCode, string> = {
   "not-found": "There's no room with that code.",
@@ -26,6 +26,7 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
   removed: "The host removed this PC from the room.",
   "host-left": "The host left, so the room closed.",
   "sign-in": "Opening a room needs a signed-in Riffover account.",
+  "slow-down": "Too many room codes tried. Wait a few minutes.",
 };
 
 export interface PcInfo {

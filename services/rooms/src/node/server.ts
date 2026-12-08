@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import type { AddressInfo } from "node:net";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import {
+  ClientLimits,
   type Connection,
   MAX_MESSAGE_BYTES,
   Relay,
@@ -14,6 +15,7 @@ import {
   type ShareVerify,
   apiShareVerify,
   bearer,
+  clientKey,
   normalizeShareCode,
   shareError,
   shareJson,
@@ -28,10 +30,22 @@ export interface RoomServer {
   close(): Promise<void>;
 }
 
-export type ServerOptions = { port?: number; host?: string; shareVerify?: ShareVerify; sharesUrl?: string } & RelayOptions;
+export type ServerOptions = {
+  port?: number;
+  host?: string;
+  shareVerify?: ShareVerify;
+  sharesUrl?: string;
+  /**
+   * Whether the proxy in front (Fly.io's) says who the client is: then the client's address is `Fly-Client-IP`,
+   * else the last `X-Forwarded-For` entry (the one the proxy added). Off, both are ignored and the socket's
+   * address is used, since anyone can send them. RIFFOVER_TRUST_PROXY=1.
+   */
+  trustProxy?: boolean;
+} & RelayOptions;
 
 export async function startServer(options: ServerOptions = {}): Promise<RoomServer> {
-  const relay = new Relay(options);
+  // Room-code limits per client address (src/core/limit.ts), on unless the caller brings its own.
+  const relay = new Relay({ ...options, limits: options.limits ?? new ClientLimits(options.now ?? Date.now) });
   const shares = new Map<string, ShareHub>();
   const shareVerify = options.shareVerify ?? apiShareVerify(undefined);
   const hub = (code: string) => {
@@ -81,15 +95,15 @@ export async function startServer(options: ServerOptions = {}): Promise<RoomServ
       socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
       return;
     }
-    wss.handleUpgrade(request, socket, head, (ws) => wss.emit("connection", ws));
+    wss.handleUpgrade(request, socket, head, (ws) => wss.emit("connection", ws, request));
   });
 
-  wss.on("connection", (ws: WebSocket) => {
+  wss.on("connection", (ws: WebSocket, request: IncomingMessage) => {
     const conn: Connection = {
       send: (text) => ws.send(text),
       close: (code, reason) => ws.close(code, reason),
     };
-    relay.open(conn);
+    relay.open(conn, clientKey(clientAddress(request, options.trustProxy ?? false)));
     ws.on("message", (data: RawData, isBinary: boolean) => {
       void relay.message(conn, isBinary ? new ArrayBuffer(0) : rawText(data));
     });
@@ -115,6 +129,18 @@ export async function startServer(options: ServerOptions = {}): Promise<RoomServ
         http.close(() => resolve());
       }),
   };
+}
+
+/** The client's address: from the trusted proxy's headers when there is one, else the socket's. */
+export function clientAddress(request: IncomingMessage, trustProxy: boolean): string {
+  if (trustProxy) {
+    const fly = request.headers["fly-client-ip"];
+    if (typeof fly === "string" && fly.trim()) return fly.trim();
+    const forwarded = request.headers["x-forwarded-for"];
+    const last = (Array.isArray(forwarded) ? forwarded.join(",") : (forwarded ?? "")).split(",").at(-1)?.trim();
+    if (last) return last;
+  }
+  return request.socket.remoteAddress ?? "";
 }
 
 function rawText(data: RawData): string {

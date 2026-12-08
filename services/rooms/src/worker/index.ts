@@ -5,9 +5,19 @@
  * The room's code is only known from the PC's first message (`hello`), so the Worker accepts the PC's socket
  * itself, reads `hello`, picks the room (a fresh code for a new one), opens a socket to that room's object and
  * passes frames both ways from then on, `hello` first. The relay core in the object does everything else.
+ *
+ * Trying room codes is limited per client address (src/core/limit.ts). A room's object only sees its own
+ * room, so the counts live in one more Durable Object per address (`LimitObject`, `idFromName(address)`):
+ * the Worker takes a slot there before it routes a `hello`, and gives a join's slot back once the room's first
+ * answer shows it didn't fail with `not-found` or `full`.
  */
+import { DurableObject as RpcDurableObject } from "cloudflare:workers";
 import {
+  type Attempt,
+  ClientLimits,
+  type ClientLimitsSnapshot,
   type Connection,
+  type ErrorCode,
   type RoomMeta,
   type SavedPc,
   MAX_MESSAGE_BYTES,
@@ -24,6 +34,8 @@ import {
   ShareHub,
   apiShareVerify,
   bearer,
+  clientKey,
+  countsAsFailedJoin,
   shareError,
   shareJson,
 } from "../core/index.ts";
@@ -31,6 +43,7 @@ import {
 export interface Env {
   ROOMS: DurableObjectNamespace;
   SHARES: DurableObjectNamespace;
+  LIMITS: DurableObjectNamespace<LimitObject>;
   RIFFOVER_API?: string;
 }
 
@@ -43,7 +56,7 @@ const CREATE_HEADER = "X-Riffover-Create";
 const now = () => Date.now();
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return new Response("ok");
     if (url.pathname === "/shares" || url.pathname.startsWith("/shares/")) return shares(request, url, env);
@@ -54,7 +67,8 @@ export default {
     const client = pair[0];
     const pc = pair[1];
     pc.accept();
-    bridge(pc, env);
+    // Cloudflare sets CF-Connecting-IP to the client's address; a client can't set it itself.
+    bridge(pc, env, ctx, clientKey(request.headers.get("CF-Connecting-IP")));
     return new Response(null, { status: 101, webSocket: client });
   },
 } satisfies ExportedHandler<Env>;
@@ -157,8 +171,11 @@ export class ShareObject implements DurableObject {
   }
 }
 
-/** Waits for the PC's `hello`, connects it to its room's object, then passes frames both ways. */
-function bridge(pc: WebSocket, env: Env): void {
+/**
+ * Waits for the PC's `hello`, takes a slot with its client's limiter, connects it to its room's object, then
+ * passes frames both ways.
+ */
+function bridge(pc: WebSocket, env: Env, ctx: ExecutionContext, client: string): void {
   let room: WebSocket | null = null;
   let connecting = false;
   let closed = false;
@@ -172,6 +189,20 @@ function bridge(pc: WebSocket, env: Env): void {
     } catch {
       // The PC already went.
     }
+  };
+
+  /** The PC's slot with the limits (src/core/limit.ts) for this `hello`, taken before its room's object sees it. */
+  const limits = env.LIMITS.get(env.LIMITS.idFromName(client));
+  let attempt: Attempt = "open";
+  /** The room's first answer to the PC settles its attempt: a join that got in, or failed otherwise, gives its slot back. */
+  let answered = false;
+  const settle = (data: string | ArrayBuffer) => {
+    if (answered) return;
+    answered = true;
+    if (attempt !== "join") return;
+    const message = parseMessage(data);
+    const outcome = message?.type === "error" ? (message.code as ErrorCode) : null;
+    if (!countsAsFailedJoin(outcome)) ctx.waitUntil(limits.settle(attempt, outcome).catch(() => {}));
   };
 
   pc.addEventListener("message", (event) => {
@@ -194,20 +225,25 @@ function bridge(pc: WebSocket, env: Env): void {
     const message = parseMessage(data);
     const hello = message && readHello(message);
     if (!hello) return reject("bad-message");
-    let code: string | null = null;
-    if (hello.room !== null && hello.room !== undefined) {
-      code = normalizeCode(hello.room);
-      if (!code) return reject("not-found");
-    }
+    const joining = hello.room !== null && hello.room !== undefined;
+    attempt = joining ? "join" : "open";
+    const code = joining ? normalizeCode(hello.room!) : null;
     connecting = true;
-    connectRoom(env, code).then(
-      (socket) => {
+    // If the limiter can't be reached, let the PC in rather than keep everyone out.
+    const allowed = limits.take(attempt).catch(() => true);
+    allowed
+      .then(async (ok) => {
+        if (closed) return;
+        if (!ok) return reject("slow-down");
+        if (joining && !code) return reject("not-found"); // not a code at all: still counts as a failed join
+        const socket = await connectRoom(env, code);
         connecting = false;
-        if (!socket) return reject("full");
+        if (!socket) return reject(joining ? "not-found" : "full");
         if (closed) return socket.close(1000, "bye");
         room = socket;
         socket.accept();
         socket.addEventListener("message", (e) => {
+          settle(e.data as string | ArrayBuffer);
           try {
             pc.send(e.data as string | ArrayBuffer);
           } catch {
@@ -218,12 +254,11 @@ function bridge(pc: WebSocket, env: Env): void {
         socket.addEventListener("error", () => closeQuietly(pc, 1011, "room error"));
         socket.send(data);
         for (const next of queued.splice(0)) socket.send(next);
-      },
-      () => {
+      })
+      .catch(() => {
         connecting = false;
-        reject("not-found");
-      },
-    );
+        reject(joining ? "not-found" : "full");
+      });
   });
 
   const end = () => {
@@ -232,6 +267,53 @@ function bridge(pc: WebSocket, env: Env): void {
   };
   pc.addEventListener("close", end);
   pc.addEventListener("error", end);
+}
+
+/** The key a client's slots are kept under in its own `LimitObject`. */
+const LIMIT_KEY = "client";
+
+/**
+ * One client address's room-code limits. Its slot times are stored (so they survive the object being put
+ * away), and an alarm clears them once the last has left the window.
+ */
+export class LimitObject extends RpcDurableObject<Env> {
+  private readonly limits = new ClientLimits(now);
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    void ctx.blockConcurrencyWhile(async () => {
+      const saved = await ctx.storage.get<ClientLimitsSnapshot>("limits");
+      if (saved) this.limits.restore(saved);
+    });
+  }
+
+  /** Takes a slot for an attempt; false when the client must slow down. */
+  async take(attempt: Attempt): Promise<boolean> {
+    if (!this.limits.take(LIMIT_KEY, attempt)) return false;
+    await this.save();
+    return true;
+  }
+
+  /** A join's outcome: one that got in, or failed other than `not-found`/`full`, gives its slot back. */
+  async settle(attempt: Attempt, outcome: ErrorCode | null): Promise<void> {
+    this.limits.settle(LIMIT_KEY, attempt, outcome);
+    await this.save();
+  }
+
+  async alarm(): Promise<void> {
+    await this.save();
+  }
+
+  private async save(): Promise<void> {
+    const snapshot = this.limits.snapshot(); // forgets slots out of the window, so clearAt is right
+    const clearAt = this.limits.clearAt;
+    if (clearAt === null) {
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    await this.ctx.storage.put("limits", snapshot);
+    await this.ctx.storage.setAlarm(clearAt);
+  }
 }
 
 /** A socket to the room's object: a fresh code for a new room (retrying taken ones), or the given room. */

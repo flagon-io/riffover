@@ -18,6 +18,11 @@ class_name = "RoomObject"
 name = "SHARES"
 class_name = "ShareObject"
 
+# Room-code limits: one object per client address, counting failed joins and room opens (src/core/limit.ts).
+[[durable_objects.bindings]]
+name = "LIMITS"
+class_name = "LimitObject"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RoomObject"]
@@ -25,3 +30,7 @@ new_sqlite_classes = ["RoomObject"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["ShareObject"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["LimitObject"]

@@ -9,6 +9,7 @@
  */
 import { TokenBucket } from "./bucket.ts";
 import { newCode as randomCode, normalizeCode } from "./codes.ts";
+import type { Attempt, ClientLimits } from "./limit.ts";
 import {
   type ErrorCode,
   type IncomingMessage,
@@ -73,6 +74,11 @@ export interface RelayOptions {
   now?: () => number;
   /** A candidate code for a new room; the relay retries when it's taken. */
   newCode?: () => string;
+  /**
+   * Limits on trying room codes per client (limit.ts), for the client given to `open`: a `hello` past them
+   * gets `slow-down`. Default: none (the Cloudflare Worker checks them before a room's object sees the PC).
+   */
+  limits?: ClientLimits;
   hooks?: RelayHooks;
 }
 
@@ -103,6 +109,10 @@ interface Peer {
   pending: IncomingMessage[];
   room?: Room;
   id?: number;
+  /** Who the PC is to the limits (its address's key), when the host gave one. */
+  client?: string;
+  /** The attempt this PC's `hello` took a slot for, until its outcome is known. */
+  attempt?: Attempt;
 }
 
 const acceptAnyBuild = () => true;
@@ -115,6 +125,7 @@ export class Relay {
   private readonly requireAccountToOpen: boolean;
   private readonly now: () => number;
   private readonly newCode: () => string;
+  private readonly limits: ClientLimits | undefined;
   private readonly hooks: RelayHooks;
 
   constructor(options: RelayOptions = {}) {
@@ -123,13 +134,16 @@ export class Relay {
     this.requireAccountToOpen = options.requireAccountToOpen ?? false;
     this.now = options.now ?? Date.now;
     this.newCode = options.newCode ?? (() => randomCode());
+    this.limits = options.limits;
     this.hooks = options.hooks ?? {};
   }
 
-  /** A socket opened. Its first message must be `hello`. */
-  open(conn: Connection): void {
+  /** A socket opened. Its first message must be `hello`. `client` is its address's key for the limits. */
+  open(conn: Connection, client?: string): void {
     this.expire();
-    this.peers.set(conn, this.newPeer(conn));
+    const peer = this.newPeer(conn);
+    if (client !== undefined) peer.client = client;
+    this.peers.set(conn, peer);
   }
 
   /** Removes the away PCs whose time is up, in every room. */
@@ -222,6 +236,12 @@ export class Relay {
     if (!hello) return this.fail(peer, "bad-message");
     if (!this.acceptBuild(hello.build ?? null)) return this.fail(peer, "build");
 
+    if (this.limits && peer.client !== undefined) {
+      const attempt: Attempt = hello.room !== null && hello.room !== undefined ? "join" : "open";
+      if (!this.limits.take(peer.client, attempt)) return this.fail(peer, "slow-down");
+      peer.attempt = attempt;
+    }
+
     let code: string | null = null;
     if (hello.room !== null && hello.room !== undefined) {
       code = normalizeCode(hello.room);
@@ -274,6 +294,7 @@ export class Relay {
 
   /** Puts a peer in its room as `member`, tells everyone, and handles what it sent meanwhile. */
   private enter(peer: Peer, room: Room, member: Member): void {
+    this.settle(peer, null);
     peer.phase = "in";
     peer.room = room;
     peer.id = member.id;
@@ -349,8 +370,16 @@ export class Relay {
 
   /** Sends an error and closes the socket. */
   private fail(peer: Peer, code: ErrorCode): void {
+    this.settle(peer, code);
     send(peer.conn, JSON.stringify(errorMessage(code)));
     this.drop(peer, code);
+  }
+
+  /** A `hello`'s outcome, for the limits: a join that got in or failed for another reason gives its slot back. */
+  private settle(peer: Peer, outcome: ErrorCode | null): void {
+    if (!peer.attempt) return;
+    this.limits?.settle(peer.client!, peer.attempt, outcome);
+    peer.attempt = undefined;
   }
 
   /** Closes a PC's socket from the relay's side and takes it out of its room. */

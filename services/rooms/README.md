@@ -31,8 +31,11 @@ Point the game at it with the relay URL `ws://localhost:8787/rooms`.
 |---|---|---|
 | `PORT` | `8787` | The Node host's port. |
 | `RIFFOVER_API` | none | The Riffover API (`https://api.riffover.com`, or `http://localhost:3102/api` for a local website). With it set, a `hello` token is checked with `GET $RIFFOVER_API/me` and signed-in PCs show their display names, and opening a room needs a signed-in account. Without it every PC is a guest and anyone may open a room. |
+| `RIFFOVER_TRUST_PROXY` | off | `1` when the Node host is behind a proxy that says who the client is (Fly.io): room-code limits then count per `Fly-Client-IP` (else the last `X-Forwarded-For` entry). Off, they count per socket address and those headers are ignored. `fly.toml` sets it. |
 
 `fly.toml` and `wrangler.toml` set `RIFFOVER_API` to the production API. Neither host needs any secret.
+
+Trying room codes is limited per client address (`src/core/limit.ts`): 10 failed joins and 20 room opens in ten minutes, then `slow-down`. On Cloudflare the counts live in a `LimitObject` Durable Object per address, added by migration `v3` in `wrangler.toml`.
 
 ## Hosts
 

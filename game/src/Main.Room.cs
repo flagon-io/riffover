@@ -358,6 +358,7 @@ public partial class Main
             "removed" => ("The host removed you from the room", ""),
             "not-found" => ("No room with that code", "Check the code with the host: it's six letters and numbers, like K7Q-2MX."),
             "full" => ("That room is full", "A room holds four PCs."),
+            "slow-down" => ("Too many codes tried", "Wait a few minutes, then try again."),
             "sign-in" => ("Sign in to open a room", "Opening a room takes a riffover.com account; joining one doesn't."),
             "lost" => ("Lost the room", closed.Message),
             _ => ("The room closed", closed.Message),

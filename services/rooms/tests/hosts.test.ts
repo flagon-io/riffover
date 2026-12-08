@@ -2,14 +2,16 @@
  * The same tests against both hosts, with real WebSocket clients: the Node server, and the Worker with its
  * Durable Objects run locally by wrangler (workerd, no Cloudflare account).
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { unstable_dev } from "wrangler";
-import { authFromApi } from "../src/core/index.ts";
+import { JOIN_FAILURES, ROOM_OPENS, authFromApi } from "../src/core/index.ts";
 import { startServer } from "../src/node/server.ts";
 import { TestClient, startFakeApi } from "./client.ts";
 
 interface Host {
   url: string;
+  /** The header the host takes the client's address from (Fly's proxy, or Cloudflare's edge, sets it in production). */
+  ipHeader: string;
   stop(): Promise<void>;
 }
 
@@ -17,8 +19,8 @@ const hosts: [string, (api: string) => Promise<Host>][] = [
   [
     "Node",
     async (api) => {
-      const server = await startServer({ port: 0, host: "127.0.0.1", ...authFromApi(api) });
-      return { url: `ws://127.0.0.1:${server.port}/rooms`, stop: () => server.close() };
+      const server = await startServer({ port: 0, host: "127.0.0.1", trustProxy: true, ...authFromApi(api) });
+      return { url: `ws://127.0.0.1:${server.port}/rooms`, ipHeader: "Fly-Client-IP", stop: () => server.close() };
     },
   ],
   [
@@ -32,7 +34,8 @@ const hosts: [string, (api: string) => Promise<Host>][] = [
         logLevel: "none",
         experimental: { disableExperimentalWarning: true, disableDevRegistry: true },
       });
-      return { url: `ws://127.0.0.1:${worker.port}/rooms`, stop: () => worker.stop() };
+      // Locally, a CF-Connecting-IP the client sends is kept (on Cloudflare, the edge sets it).
+      return { url: `ws://127.0.0.1:${worker.port}/rooms`, ipHeader: "CF-Connecting-IP", stop: () => worker.stop() };
     },
   ],
 ];
@@ -54,24 +57,40 @@ for (const [label, start] of hosts) {
       await api?.close();
     });
 
-    const connect = async () => {
-      const client = await TestClient.connect(host.url);
+    // Each test's PCs come from their own address, so the room-code limits of one test don't reach the next.
+    let test = 0;
+    beforeEach(() => {
+      test++;
+    });
+    const address = (n = 1) => `10.${test}.0.${n}`;
+
+    const connect = async (from = address()) => {
+      const client = await TestClient.connect(host.url, { [host.ipHeader]: from });
       clients.push(client);
       return client;
     };
 
     /** Opens a room as Chase (signed in). */
-    const open = async () => {
-      const client = await connect();
+    const open = async (from = address()) => {
+      const client = await connect(from);
       client.send({ type: "hello", name: "ignored", token: "good", build: "0.9.0", room: null });
       const room = await client.next("room");
       return { client, room, code: room.code as string };
     };
 
-    const join = async (code: string, name = "Guest", token: string | null = null) => {
-      const client = await connect();
+    const join = async (code: string, name = "Guest", token: string | null = null, from = address()) => {
+      const client = await connect(from);
       client.send({ type: "hello", name, token, build: "0.9.0", room: code });
       return client;
+    };
+
+    /** The error a join gets, once its socket has closed. */
+    const joinError = async (code: string, from: string, rejoin?: string) => {
+      const client = await connect(from);
+      client.send({ type: "hello", name: "G", token: null, build: "0.9.0", room: code, rejoin });
+      const error = await client.next("error");
+      await client.closed;
+      return error;
     };
 
     it("creates a room: the signed-in opener is PC 1 and hosts", async () => {
@@ -241,6 +260,44 @@ for (const [label, start] of hosts) {
       await a.client.closed;
     });
 
+    it("slow-down: after 10 failed joins (full or not-found) an address is refused, whatever code it tries", async () => {
+      const a = await open(address(1));
+      for (let i = 0; i < 3; i++) await (await join(a.code, "Friend", null, address(2))).next("room");
+      const attacker = address(3);
+      for (let i = 0; i < 4; i++) expect(await joinError(a.code, attacker)).toMatchObject({ code: "full" });
+      for (let i = 0; i < JOIN_FAILURES - 4; i++) expect(await joinError("222222", attacker)).toMatchObject({ code: "not-found" });
+      // The same shape as every other error.
+      expect(await joinError(a.code, attacker)).toEqual({ type: "error", code: "slow-down", message: "Too many room codes tried. Wait a few minutes." });
+      expect(await joinError("K7Q2M0", attacker)).toMatchObject({ code: "slow-down" });
+      // Someone else is unaffected.
+      expect(await joinError("222222", address(4))).toMatchObject({ code: "not-found" });
+    });
+
+    it("joins that get in and rejoins don't count", async () => {
+      const a = await open(address(1));
+      const guest = address(2);
+      const b = await join(a.code, "Bea", null, guest);
+      const rejoin = (await b.next("room")).rejoin as string;
+      for (let i = 0; i < JOIN_FAILURES + 2; i++) {
+        const again = await connect(guest);
+        again.send({ type: "hello", name: "Bea", token: null, build: "0.9.0", room: a.code, rejoin });
+        expect(await again.next("room")).toMatchObject({ you: 2 });
+      }
+      expect(await joinError("222222", guest)).toMatchObject({ code: "not-found" });
+    });
+
+    it("slow-down: an address opens at most 20 rooms in ten minutes", async () => {
+      for (let i = 0; i < ROOM_OPENS; i++) {
+        const { client } = await open(address(1));
+        client.send({ type: "bye" });
+        await client.closed;
+      }
+      const refused = await connect(address(1));
+      refused.send({ type: "hello", name: "x", token: "good", build: "0.9.0", room: null });
+      expect(await refused.next("error")).toMatchObject({ code: "slow-down" });
+      await open(address(2));
+    });
+
     it("ping/pong: echoes t with the relay's clock", async () => {
       const a = await open();
       const before = Date.now();
@@ -252,6 +309,23 @@ for (const [label, start] of hosts) {
     });
   });
 }
+
+describe("Node, not behind a trusted proxy", () => {
+  it("ignores Fly-Client-IP and X-Forwarded-For: the socket's address is what's limited", async () => {
+    const server = await startServer({ port: 0, host: "127.0.0.1", ...authFromApi(undefined) });
+    try {
+      for (let i = 0; i <= JOIN_FAILURES; i++) {
+        const headers = { "Fly-Client-IP": `10.9.9.${i}`, "X-Forwarded-For": `10.8.8.${i}` };
+        const c = await TestClient.connect(`ws://127.0.0.1:${server.port}/rooms`, headers);
+        c.send({ type: "hello", name: "", token: null, build: "0.9.0", room: "222222" });
+        expect(await c.next("error")).toMatchObject({ code: i < JOIN_FAILURES ? "not-found" : "slow-down" });
+        await c.closed;
+      }
+    } finally {
+      await server.close();
+    }
+  });
+});
 
 describe("Node, no RIFFOVER_API (local development)", () => {
   it("lets a guest open a room", async () => {

@@ -9,6 +9,7 @@ primary_region = "iad"
 [env]
   PORT = "8787"
   RIFFOVER_API = "https://api.riffover.com"
+  RIFFOVER_TRUST_PROXY = "1" # Fly's proxy sets Fly-Client-IP, so room-code limits count per player
 
 [http_service]
   internal_port = 8787
