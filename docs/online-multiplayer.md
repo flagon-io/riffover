@@ -34,7 +34,7 @@ The cost is trust: a PC could lie about its players' scores. That's fine for fri
 
 - **The host** is the PC that opened the room. It picks the song, starts it, and decides who sits where. If the host leaves between songs, the room closes and everyone gets a clear message; there's no migration in v1.
 - **Seats:** the room holds the lobby's four seats. Each PC claims seats for its players (one per guitar, drum kit or microphone, as locally) and picks their parts. Every PC holds the whole lobby: its own seats as local, the others as remote with the owner's display name.
-- **Names:** an account's display name, or "Player 3" for a guest. Guests can join without an account (a room code is enough), so a friend can try it before signing up. Only signed-in players' replays upload.
+- **Names:** an account's display name, or "Player 3" for a guest. Guests can join without an account (a room code is enough), so a friend can try it before signing up. Only signed-in players' replays upload. Removing a guest from a room lasts only until they rejoin with the code; the host can open a new room for a fresh code.
 - **Ready:** the part select screen works as it does locally, with remote seats shown with their owner's name. The host can start when every seat is ready.
 
 ## Agreeing on the song
@@ -45,12 +45,14 @@ Every PC needs the same chart and its own way to hear the song. When the host pi
 |---|---|---|
 | **Have it** | Same chart (fingerprints match) and audio this PC can play | Ready to go |
 | **Can get it** | A free catalog song not downloaded yet | GET SONG, then ready |
-| **Different chart** | Same song, another version of the chart | "Your chart for this song is different": pick it from Explore, or the host picks another song |
+| **Different chart** | Audio this PC can play, but another version of the chart or none | The host's chart is sent (see below), then ready |
 | **Can't play it** | Not in their library, or a music-app song with no music app on this PC | "This song isn't on your PC" |
 
 In practice the catalog's free songs are the reliable choice: everyone can download the same chart and audio. Imported and AUTO CHART songs work when the charts match, which mostly means friends who imported the same pack. Songs heard through a music app work too: each PC plays from its own app, as it does offline, so every player needs the song in their own app. Riffover never sends audio between PCs.
 
 The song picker in a room marks songs everyone has, and the host can filter to just those.
+
+**Sending the chart.** When a PC has the song's audio but not the host's chart (a different version, or an AUTO CHART of their own), the host's PC sends the chart through the room: its `song.ini` and `notes.mid`, a few hundred kB at most, never any audio. The receiving PC checks the fingerprints, keeps it in the library as another version of the song (marked as from the room and who sent it, like any chart's provenance), and plays it. A chart is sent only to PCs in the room, only for the song being played, and the receiving player sees whose chart it is. A song that's only a chart, with no audio on that PC, is still "Can't play it": audio never travels.
 
 ## Starting together
 
@@ -81,7 +83,12 @@ Snapshots are small, frequent and fine to lose (the next one supersedes it), and
 - **It keeps players' IP addresses private.** Peer to peer would hand every friend's address to everyone in the room.
 - **It's tiny.** The service holds no game logic: it checks the room code, forwards messages, and drops a room when its last PC leaves.
 
-**Where it runs.** The website runs on Vercel, which doesn't hold WebSocket connections open. The recommendation is **Cloudflare Workers with a Durable Object per room**: a room is one object that holds its sockets, WebSocket hibernation means an idle room costs nothing, and rooms start close to their first player. It deploys with the repository (`services/rooms/`) and checks game sign-in tokens with the same keys as the API, so signed-in players show their names. The alternatives were a small always-on server (Fly.io; more to run and patch) and a hosted realtime service (PartyKit and similar; less to write, one more vendor). A Durable Object is the smallest thing that does the job.
+**Where it runs.** The website runs on Vercel, which doesn't hold WebSocket connections open, so the relay runs elsewhere. Two hosts are on the table, and the choice is made before online play ships, not before it's built:
+
+- **Cloudflare Workers with a Durable Object per room:** a room is one object that holds its sockets, WebSocket hibernation means an idle room costs nothing, and rooms start close to their first player. Needs a Cloudflare account for Flagon (Workers paid plan, $5 a month).
+- **A small always-on Node server (Fly.io):** one process holds every room. Simple to reason about and to run locally, but it's ours to run and patch, and it costs the same idle or busy.
+
+So the relay is written once and hosted either way. `services/rooms/` holds the room logic (codes, membership, forwarding, limits) with no host in it, plus two thin adapters: a Durable Object and a Node WebSocket server. Both pass the same tests, the Node one is what `npm run dev` and the game's tests connect to, and both check game sign-in tokens with the same keys as the API, so signed-in players show their names.
 
 **In the game:** Godot's `WebSocketPeer` needs no new dependencies. A `RoomClient` (Godot-free apart from the socket, unit tested over an in-memory transport) implements `ISeatFeed` and the room's control messages, and does its sending and receiving on its own thread so the game loop never waits on it, as `ISeatFeed` already promises.
 
@@ -94,6 +101,7 @@ Snapshots are small, frequent and fine to lose (the next one supersedes it), and
 | `seat` | PC | Claim or release a seat; its part and ready |
 | `song` | Host | Song id or key, part fingerprints, difficulty per seat |
 | `have` | PC | Have it / can get it / different chart / can't play it |
+| `chart` | Host | The chart's files, to the PCs that answered "different chart" (in pieces under the size cap) |
 | `ping` / `pong` | Any | Timestamps for the shared clock |
 | `start` | Host | Start time on the host's clock |
 | `snap` | PC | A seat's snapshot, with marks as a delta |
@@ -126,8 +134,8 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 - **Joining between songs, setlists played as a room, and the host passing the room on.**
 - **Rooms from a friends list** once friends are in the game (accounts already have them on the website).
 
-## Open questions
+## Decided
 
-- **Cloudflare:** the room service needs a Cloudflare account for Flagon (Workers paid plan, $5 a month, covers Durable Objects with plenty of headroom).
-- **Guests:** should a room allow players without an account, or does online play need one? The design allows guests; requiring accounts would make removing someone stick.
-- **Different charts:** should a room offer to send the host's chart to a PC with a different version (charts are small and the player's library already keeps versions), or leave it to Explore? v1 leaves it.
+- **Host:** both a Cloudflare Durable Object and a Node server (Fly.io), built and tested; the choice is made before online play ships.
+- **Guests:** allowed. A room code is enough; only signed-in players' scores upload.
+- **Different charts:** the room sends the host's chart (above).
