@@ -110,7 +110,7 @@ public partial class Main
     /// <summary>A friend's page: INVITE TO MY ROOM, while this PC is in a room with a free place.</summary>
     private MenuEntry? InviteEntry(Person p)
     {
-        if (!p.Friend || _room is not { InRoom: true } room || room.Pcs.Count >= LoopbackRelay.MaxPcs)
+        if (!p.Friend || _room is not { InRoom: true } room || room.Pcs.Count >= LoopbackRelay.MaxPcs || RoomOnLan)
         {
             return null;
         }

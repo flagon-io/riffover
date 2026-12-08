@@ -61,7 +61,7 @@ public partial class Main
         if (_room is { InRoom: true } room)
         {
             // The code goes to friends only while the host lets friends join (WHO CAN JOIN) and there's a place free.
-            return new Activity("room", room.DoingOf(room.Host).Friends && room.Pcs.Count < LoopbackRelay.MaxPcs ? room.Code : null);
+            return new Activity("room", room.DoingOf(room.Host).Friends && !RoomOnLan && room.Pcs.Count < LoopbackRelay.MaxPcs ? room.Code : null);
         }
 
         return new Activity("menu");

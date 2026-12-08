@@ -92,11 +92,18 @@ public partial class Main
             GD.Print($"[link] community songs from {_site}");
         }
 
-        // Two copies on one PC in a room (testing): --room=open or --room=CODE, past the one-copy handoff (not in exported builds).
+        // Two copies on one PC in a room (testing): --room=open, --room=CODE, --room=lan (host on this network) or --room=lan-join, past the one-copy handoff (not in exported builds).
         if (!OS.HasFeature("template") && args.FirstOrDefault(a => a.StartsWith("--room=", StringComparison.Ordinal)) is { } room)
         {
             var code = room["--room=".Length..];
-            _pendingLink = new DeepLink(DeepLinkKind.Room, code == "open" ? "" : new string(code.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray()));
+            if (code is "lan" or "lan-join")
+            {
+                _devLan = code; // Main.Lan.cs: host a room on this network, or join the first one found
+            }
+            else
+            {
+                _pendingLink = new DeepLink(DeepLinkKind.Room, code == "open" ? "" : new string(code.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray()));
+            }
         }
 
         _catalog.RefetchLinked = RefetchCommunityAsync;

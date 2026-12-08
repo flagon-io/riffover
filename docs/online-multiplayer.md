@@ -6,6 +6,7 @@ Playing one song together from several PCs (four players at a time, up to eight 
 
 ## What we're building
 
+- **Rooms on Riffover's relay, or on this network.** A relay room works between any PCs with the internet; a room on this network is hosted by one PC's game and needs no internet or account (see [Rooms on this network](#rooms-on-this-network)).
 - **Friends, not strangers.** One player opens a room and gets a short code (`K7Q-2MX`). The others type it in, or open an invite link (`riffover://room/K7Q2MX`), or join from FRIENDS. No matchmaking, no public rooms, no voice or text chat, and no way to find a room you weren't given: the code is the only way in.
 - **Who can join** (WHO CAN JOIN MY ROOMS, on the room screen and in Settings → PRIVACY, remembered): FRIENDS + CODE (the default: friends see the room on their FRIENDS list and join in one press; anyone else needs the code) or CODE ONLY (friends see you're in a room, not which one). The host's choice goes to the room's PCs in its `doing` message, and a PC shares the code with its friends only while the host allows it and a place is free. Rooms are never public.
 - **Four players at a time, up to eight PCs**, any mix of guitar, bass, drums and vocals: the same four seats as local multiplayer. One PC can bring more than one player (two on one PC and one each on two more, say). Everyone else in the room watches, and anyone can swap between playing and watching between songs (see [Who plays](#who-plays)).
@@ -51,6 +52,16 @@ A room holds up to eight PCs, so friends can hang out in one, but a song has fou
 - **A watching host** still picks songs (part select is skipped: the pick goes straight to the room) and starts them with START on the room's page once every player is ready and has the song.
 
 The room's page lists the four places in the roster's order and, under them, who's watching.
+
+## Rooms on this network
+
+PCs on the same network can play with no internet, no account and none of Riffover's servers: the way to play together when they're out of reach ([Riffover keeps working without us](works-without-riffover.md)). PLAY ONLINE → OPEN A ROOM ON THIS NETWORK makes this PC's game the relay: `LanRoomHost` serves a `LoopbackRelay` (the relay's rules in memory) over WebSockets on TCP 47821 (any free port if that's taken), and the host's own game talks to it in memory. Other PCs on the network see the room on their PLAY ONLINE page (JOIN SAM'S ROOM) and join with one press: `LanFinder` broadcasts `{"riffover":"find"}` to UDP 47820 every 1.5 s, and the host's `LanBeacon` answers with the room's code, name, port, players and PCs. Everything in the room is the same `RoomClient` as online: seats, who plays, watching, agreeing on the song (a guest still downloads free songs from Explore when it has the internet, or gets imported songs from the host's PC), starting together on the host's clock, pausing.
+
+- **Only the network.** Internet players can't reach a room hosted on a PC; that's what relay rooms are for, and they work for PCs on the same network too. A room on this network never goes to friends lists or invites, has no code to copy, and isn't saved for REJOIN (the room lives in the host's game). A PC only looks for rooms while PLAY ONLINE is open outside a room.
+- **Not private.** Anyone on the network who asks gets the room's code and can join, as with any game on a home network. Guest Wi-Fi and networks that keep PCs apart block both finding and joining.
+- **Firewalls.** The first time a game hosts or looks, Windows may ask whether Riffover may use the network; the others can't find or join the room unless it's allowed (for the kind of network the PC is on).
+- **Limits** as the relay's for each network socket: 256 kB a message, 120 messages a second (bursts of 240), text only, 16 sockets at once; a network PC may only join the room the host opened. The host closing the room closes it for everyone.
+- **Trying it on one PC:** `--room=lan` hosts and `--room=lan-join` joins the first room found, in builds run from source (each copy with its own `APPDATA`, as below).
 
 ## Agreeing on the song
 

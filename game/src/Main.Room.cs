@@ -171,7 +171,6 @@ public partial class Main
             }
         }
 
-        var name = _account.SignedIn && _account.DisplayName.Length > 0 ? _account.DisplayName : "";
         IRoomTransport transport = new WebSocketRoomTransport(new Uri(RelayUrl));
         if (NetDelay is var (rtt, jitter))
         {
@@ -179,9 +178,7 @@ public partial class Main
             GD.Print($"[room] simulating {rtt:0} ms round trips, up to {jitter:0} ms jitter");
         }
 
-        _room = new RoomClient(transport, () => Now * 1000, name, token, GameVersion, code, rejoin);
-        _roomSeatsSent = "";
-        _feed = _room;
+        StartRoom(transport, token, code, rejoin); // Main.Lan.cs
         GD.Print($"[room] connecting to {RelayUrl} ({(code == null ? "open" : "join " + code)})");
     }
 
@@ -196,6 +193,7 @@ public partial class Main
         ForgetRoomPlace();
         _room.Leave();
         _room = null;
+        StopLan(); // Main.Lan.cs: a room hosted here closes
         _feed = new InMemorySeatFeed();
         _roomStatus = "";
         ClearRemoteSeats();
@@ -228,6 +226,7 @@ public partial class Main
             OfferRejoin();
         }
 
+        TickLan(); // Main.Lan.cs
         if (_room == null)
         {
             return;
@@ -263,7 +262,7 @@ public partial class Main
         TickRoomCatchUp(room);
         var (what, detail) = RoomDoingNow();
         room.SetDoing(what, detail, RoomAvatarSeed, _account.SignedIn ? _account.Picture : "", room.IsHost && _settings.RoomFriendsJoin);
-        if (room.RejoinToken.Length > 0 && Now - _roomSavedAt > 30)
+        if (room.RejoinToken.Length > 0 && !RoomOnLan && Now - _roomSavedAt > 30)
         {
             _roomSavedAt = Now;
             SaveRoomPlace(room);
@@ -290,7 +289,7 @@ public partial class Main
                     _menuSel.Remove(Phase.Room); // from CANCEL to the room's first row
                     GD.Print($"[room] in {room.Code} as PC {room.You} (host PC {room.Host})");
                     Toast(room.IsHost ? $"Room {RoomClient.Pretty(room.Code)} is open" : $"In {room.NameOf(room.Host)}'s room",
-                        room.IsHost ? "Give friends the code. Pick a song when everyone's here." : "The host picks the songs.");
+                        room.IsHost ? RoomOnLan ? "PCs on this network see it on PLAY ONLINE. Pick a song when everyone's here." : "Give friends the code. Pick a song when everyone's here." : "The host picks the songs.");
                 }
 
                 break;
@@ -371,6 +370,7 @@ public partial class Main
             _ => ("The room closed", closed.Message),
         };
         _room = null;
+        StopLan();
         _feed = new InMemorySeatFeed();
         _roomStatus = "";
         ClearRemoteSeats();
@@ -1158,7 +1158,7 @@ public partial class Main
 
         while (seats.Count < Lobby.MaxSeats)
         {
-            seats.Add(new RoomPlace("OPEN", "", "", $"FRIENDS JOIN WITH {RoomClient.Pretty(room.Code)}", false, true, false));
+            seats.Add(new RoomPlace("OPEN", "", "", RoomOnLan ? "PCS ON THIS NETWORK JOIN FROM PLAY ONLINE" : $"FRIENDS JOIN WITH {RoomClient.Pretty(room.Code)}", false, true, false));
         }
 
         var host = room.NameOf(room.Host).ToUpperInvariant();
@@ -1207,6 +1207,7 @@ public partial class Main
             }
 
             list.Add(new MenuEntry("join", new MenuItem("JOIN A ROOM", Hint: "Type the code a friend gave you. No account needed."), AskRoomCode));
+            LanRoomEntries(list); // Main.Lan.cs: rooms on this network
             if (_account.SignedIn)
             {
                 var rooms = _people.Count(p => p.Friend && p.Room != null);
@@ -1221,7 +1222,7 @@ public partial class Main
         var room = _room;
         if (!room.InRoom)
         {
-            list.Add(new MenuEntry("cancel", new MenuItem("CANCEL", Hint: $"{(_roomStatus.Length > 0 ? _roomStatus : "Connecting…")} Riffover's room service: {RelayUrl}"), () => LeaveRoom(quiet: true)));
+            list.Add(new MenuEntry("cancel", new MenuItem("CANCEL", Hint: $"{(_roomStatus.Length > 0 ? _roomStatus : "Connecting…")} {(_roomOnLan ? "On this network." : $"Riffover's room service: {RelayUrl}")}"), () => LeaveRoom(quiet: true)));
             return list;
         }
 
@@ -1256,18 +1257,26 @@ public partial class Main
                 () => WatchInRoom(full: false)));
         }
 
-        if (_account.SignedIn && room.Pcs.Count < LoopbackRelay.MaxPcs)
+        if (_account.SignedIn && !RoomOnLan && room.Pcs.Count < LoopbackRelay.MaxPcs)
         {
             list.Add(new MenuEntry("invite", new MenuItem("INVITE A FRIEND", Hint: "Your friends: choose one and INVITE TO MY ROOM. It shows in their game."),
                 () => EnterFriends(Phase.Room)));
         }
 
-        list.Add(new MenuEntry("copy", new MenuItem("COPY CODE", RoomClient.Pretty(room.Code), "Copies the room's code to give friends."),
-            () => { DisplayServer.ClipboardSet(RoomClient.Pretty(room.Code)); Toast("Copied the room code", RoomClient.Pretty(room.Code)); }));
+        if (!RoomOnLan)
+        {
+            list.Add(new MenuEntry("copy", new MenuItem("COPY CODE", RoomClient.Pretty(room.Code), "Copies the room's code to give friends."),
+                () => { DisplayServer.ClipboardSet(RoomClient.Pretty(room.Code)); Toast("Copied the room code", RoomClient.Pretty(room.Code)); }));
+        }
+
         if (room.IsHost)
         {
             list.Add(RoomModeEntry());
-            list.Add(RoomPrivacyEntry());
+            if (!RoomOnLan)
+            {
+                list.Add(RoomPrivacyEntry());
+            }
+
             foreach (var pc in room.Pcs.Where(p => p.Id != room.You))
             {
                 var id = pc.Id;
@@ -1322,7 +1331,7 @@ public partial class Main
         var names = string.Join(" · ", room.Pcs.Select(p => p.Id == room.Host ? $"{p.Name} (host)" : p.Name));
         var status = room.Song is { } song && _phase == Phase.Room ? $"PICKED: {Short(song.Title).ToUpperInvariant()}"
             : room.IsHost ? "PICK A SONG" : $"WAITING FOR {room.NameOf(room.Host).ToUpperInvariant()}";
-        return new StudioCard("ROOM CODE", RoomClient.Pretty(room.Code), names, status, true,
+        return new StudioCard(RoomOnLan ? "ON THIS NETWORK" : "ROOM CODE", RoomOnLan ? room.NameOf(room.Host).ToUpperInvariant() : RoomClient.Pretty(room.Code), names, status, true,
             $"{room.Pcs.Count} PC{(room.Pcs.Count == 1 ? "" : "s")} in the room. Friends join from PLAY ONLINE → JOIN A ROOM with the code.");
     }
 
