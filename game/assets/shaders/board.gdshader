@@ -180,7 +180,9 @@ vec3 surge_layers(vec3 col, float x, float z, float s, float half_w, float aa) {
 	}
 
 	// 7. The strike line flashes white as Surge goes on.
-	c += vec3(1.2, 1.4, 1.6) * exp(-pow((z - strike_z) / 0.09, 2.0)) * surge_flash * in_lanes * (surge_quality == 0 ? 0.35 : 1.0);
+	// Squared by hand: pow() of a negative base is undefined, and NaN on phone GPUs (a flashing strike line).
+	float sz = (z - strike_z) / 0.09;
+	c += vec3(1.2, 1.4, 1.6) * exp(-sz * sz) * surge_flash * in_lanes * (surge_quality == 0 ? 0.35 : 1.0);
 	return c;
 }
 

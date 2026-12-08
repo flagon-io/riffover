@@ -165,7 +165,9 @@ ${surgeFns}
     }
 
     // 7. The strike line flashes white as Surge goes on.
-    c += vec3(1.2, 1.4, 1.6) * exp(-pow((z - uStrikeZ) / 0.09, 2.0)) * uSurgeFlash * inLanes;
+    // Squared by hand: pow() of a negative base is undefined, and NaN on phone GPUs (a flashing strike line).
+    float sz = (z - uStrikeZ) / 0.09;
+    c += vec3(1.2, 1.4, 1.6) * exp(-sz * sz) * uSurgeFlash * inLanes;
     return c;
   }
 
@@ -576,7 +578,7 @@ ${surgeFns}
     float along = smoothstep(-1.0, 1.0, d) * (1.0 - smoothstep(uSize.x * 0.35, uSize.x * 0.8, d));
     float flow = 0.8 + 0.2 * sin(d * 1.3 + t * 7.0);
     vec3 c = mix(GLOW, DEEP, 0.4) * fall * along * flow * 0.22;
-    if (uWave >= 0.0) c += GLOW * exp(-pow(d - uWave, 2.0) / 0.6) * fall * uWaveK * 0.9;
+    if (uWave >= 0.0) c += GLOW * exp(-(d - uWave) * (d - uWave) / 0.6) * fall * uWaveK * 0.9;
     return c;
   }
 

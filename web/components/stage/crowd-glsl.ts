@@ -81,7 +81,9 @@ float bounce_stretch(float p, float dip) {
 
 // Off the ground: a jump launched by the push, a hang at the top, down before the next dip. 0..1.
 float bounce_air(float p) {
-	return pow(sin(3.14159265 * clamp((p - 0.06) / 0.62, 0.0, 1.0)), 0.7);
+	// max: sin(pi) in float comes out a hair below 0, and pow of a negative is NaN on many GPUs (phones),
+	// which dropped the jumpers out of the picture for the last third of every beat.
+	return pow(max(0.0, sin(3.14159265 * clamp((p - 0.06) / 0.62, 0.0, 1.0))), 0.7);
 }
 
 
@@ -357,7 +359,9 @@ float bounce_stretch(float p, float dip) {
 
 // Off the ground: a jump launched by the push, a hang at the top, down before the next dip. 0..1.
 float bounce_air(float p) {
-	return pow(sin(3.14159265 * clamp((p - 0.06) / 0.62, 0.0, 1.0)), 0.7);
+	// max: sin(pi) in float comes out a hair below 0, and pow of a negative is NaN on many GPUs (phones),
+	// which dropped the jumpers out of the picture for the last third of every beat.
+	return pow(max(0.0, sin(3.14159265 * clamp((p - 0.06) / 0.62, 0.0, 1.0))), 0.7);
 }
 
 

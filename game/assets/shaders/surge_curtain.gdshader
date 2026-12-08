@@ -53,7 +53,7 @@ vec3 spill(float t) {
 	float flow = quality == 0 ? 1.0 : 0.8 + 0.2 * sin(d * 1.3 + t * 7.0);
 	vec3 c = mix(GLOW, DEEP, 0.4) * fall * along * flow * 0.22;
 	if (wave >= 0.0) {
-		c += GLOW * exp(-pow(d - wave, 2.0) / 0.6) * fall * wave_k * 0.9;
+		c += GLOW * exp(-(d - wave) * (d - wave) / 0.6) * fall * wave_k * 0.9;
 	}
 	return c;
 }
