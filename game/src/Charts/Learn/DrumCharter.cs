@@ -14,8 +14,12 @@ public enum DrumKind
     Cymbal,
 }
 
-/// <summary>A detected drum hit in recording time. Strength is 0..1 within its band.</summary>
-public readonly record struct DrumHit(double T, DrumKind Kind, double Strength);
+/// <summary>
+/// A detected drum hit in recording time. Strength is 0..1 within its band. Decay is how far its band's energy
+/// falls in the <see cref="DrumCharter.DecaySec"/> after it, in dB (a kick dies away; a bass note in the same
+/// band holds on); 0 when not measured.
+/// </summary>
+public readonly record struct DrumHit(double T, DrumKind Kind, double Strength, double Decay = 0);
 
 /// <summary>
 /// Drum charts from the mixed recording. There's no separated drum stem, so this listens to
@@ -49,8 +53,8 @@ public static class DrumCharter
     {
         new("easy", MaxLevel: 0, HatMaxLevel: -1, KickMaxLevel: 0, MinPct: 40, MinGap: 0.4, MaxPads: 1, Toms: false, Cymbals: true),
         new("medium", MaxLevel: 1, HatMaxLevel: 0, KickMaxLevel: 1, MinPct: 25, MinGap: 0.2, MaxPads: 1, Toms: false, Cymbals: true),
-        new("hard", MaxLevel: 2, HatMaxLevel: 1, KickMaxLevel: 1, MinPct: 12, MinGap: 0.11, MaxPads: 2, Toms: true, Cymbals: true),
-        new("expert", MaxLevel: 2, HatMaxLevel: 2, KickMaxLevel: 2, MinPct: 0, MinGap: 0.07, MaxPads: 2, Toms: true, Cymbals: true),
+        new("hard", MaxLevel: 2, HatMaxLevel: 1, KickMaxLevel: 1, MinPct: 12, MinGap: 0.15, MaxPads: 2, Toms: true, Cymbals: true),
+        new("expert", MaxLevel: 2, HatMaxLevel: 1, KickMaxLevel: 2, MinPct: 0, MinGap: 0.1, MaxPads: 2, Toms: true, Cymbals: true),
     };
 
     // Grid snapping tolerance: hits further than this from any grid point are dropped.
@@ -126,31 +130,50 @@ public static class DrumCharter
                     continue;
                 }
 
-                hits.Add(new DrumHit(t, band.Kind, flux[f]));
+                hits.Add(new DrumHit(t, band.Kind, flux[f], band.Kind == DrumKind.Kick ? DecayDb(energy, f, (int)Math.Round(DecaySec / frameSec)) : 0));
             }
         }
 
         hits.Sort((a, b) => a.T.CompareTo(b.T));
-        return KeepLocalPeaks(hits);
+        return hits; // every rise: Build keeps the kicks and toms that stand out (KeepLocalPeaks), so tools/eval can tune that without listening again
     }
 
     // Spectral flatness (0 tonal .. 1 white noise) a snare or hat must reach.
     internal const double MinFlatness = 0.2;
 
+    /// <summary>How strong a kick or tom must be against the strongest of its kind nearby (<see cref="PeakWindowSec"/>) to count. Settable for tools/eval.</summary>
+    public static double KickPeakRatio { get; set; } = 0.85;
+
+    /// <summary>
+    /// The ratio for a kick that dies away like one (<see cref="KickDecayDb"/>): bass notes rise in the kick band
+    /// too, but they hold on. 0.85 for every kick kept one under 11% of expert hits; hand-made charts have one
+    /// under 47% (tools/eval, 84 songs).
+    /// </summary>
+    public static double DecayingKickRatio { get; set; } = 0.4;
+
+    /// <summary>How far a kick's band must fall after it to count as dying away, in dB.</summary>
+    public static double KickDecayDb { get; set; } = 6;
+
+    /// <summary>How long after a hit its decay is measured.</summary>
+    internal const double DecaySec = 0.15;
+
+    /// <summary>How far either side "nearby" reaches, in seconds.</summary>
+    public static double PeakWindowSec { get; set; } = 1.5;
+
     /// <summary>
     /// Bass notes rise in the kick band too, a little softer than the kick. Within a couple of
     /// seconds a kick or tom has to be close to the strongest of its kind to count.
     /// </summary>
-    private static List<DrumHit> KeepLocalPeaks(List<DrumHit> hits)
+    private static List<DrumHit> KeepLocalPeaks(IReadOnlyList<DrumHit> hits)
     {
-        const double window = 1.5, ratio = 0.85;
+        double window = PeakWindowSec, ratio = KickPeakRatio;
         var kept = new List<DrumHit>(hits.Count);
         foreach (var h in hits)
         {
             if (h.Kind is DrumKind.Kick or DrumKind.Tom)
             {
                 var max = hits.Where(o => o.Kind == h.Kind && Math.Abs(o.T - h.T) <= window).Max(o => o.Strength);
-                if (h.Strength < max * ratio)
+                if (h.Strength < max * (h.Kind == DrumKind.Kick && h.Decay >= KickDecayDb ? DecayingKickRatio : ratio))
                 {
                     continue;
                 }
@@ -160,6 +183,18 @@ public static class DrumCharter
         }
 
         return kept;
+    }
+
+    /// <summary>How far log energy falls from its peak just after frame f to <paramref name="after"/> frames later, in dB.</summary>
+    private static double DecayDb(double[] energy, int f, int after)
+    {
+        var peak = energy[f];
+        for (var k = f; k < Math.Min(energy.Length, f + 3); k++)
+        {
+            peak = Math.Max(peak, energy[k]);
+        }
+
+        return 10 * (peak - energy[Math.Min(energy.Length - 1, f + after)]);
     }
 
     /// <summary>Spectral flatness of the band in a short window starting at t (geometric over arithmetic mean power).</summary>
@@ -261,7 +296,7 @@ public static class DrumCharter
     public static Dictionary<string, List<ChartRules.NoteOut>> Build(IReadOnlyList<DrumHit> hits, IReadOnlyList<double> beats, double duration)
     {
         var (grid, levels) = ChartRules.BuildGrid(beats, duration);
-        var slots = Snap(hits, grid);
+        var slots = Snap(KeepLocalPeaks(hits), grid);
         var result = new Dictionary<string, List<ChartRules.NoteOut>>();
         foreach (var spec in Specs)
         {

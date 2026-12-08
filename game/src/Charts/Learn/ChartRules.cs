@@ -696,9 +696,9 @@ public static class ChartRules
     public static IReadOnlyDictionary<string, double> ChordShare { get; set; } = new Dictionary<string, double>
     {
         ["easy"] = 0.04,
-        ["medium"] = 0.05,
-        ["hard"] = 0.08,
-        ["expert"] = 0.15,
+        ["medium"] = 0.15,
+        ["hard"] = 0.22,
+        ["expert"] = 0.25,
     };
 
     /// <summary>How many notes sound together: 2 on the strongest on-beat hits, else 1.</summary>

@@ -47,7 +47,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--part=guitar` | Analyze the full mix with that stem as the separated charted part: tempo from the mix, notes and pitch from the part. What a perfect source-separation model would give |
 | `--fresh` | Ignore the analysis cache. The cache knows the audio, not the code: use it after changing the analysis |
 | `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
-| `--set=SameRiff=0.8` | Set a numeric `ChartRules` or `ChartGenerator` setting (`SameRiff`, `RiffRhythm`, `RiffNoteMatch`, `SameSound`, `LaneWrongWay`, `LaneMissedMove`, `LaneSameMove`, `LaneStepError`, `LaneRangePull`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings re-analyze and aren't cached |
+| `--set=SameRiff=0.8` | Set a numeric `ChartRules`, `ChartGenerator` or `DrumCharter` setting (`KickPeakRatio`, `DecayingKickRatio`, `KickDecayDb`, `PeakWindowSec`, `SameRiff`, `RiffRhythm`, `RiffNoteMatch`, `SameSound`, `LaneWrongWay`, `LaneMissedMove`, `LaneSameMove`, `LaneStepError`, `LaneRangePull`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings re-analyze and aren't cached |
 | `--spec=easy:0:0:0.9:0.26:3` | Override one difficulty: `name:maxLevel:minStrengthPct:minGapBeats:minGapSec:lanes` |
 
 ## The numbers
@@ -162,7 +162,7 @@ Still weak:
 - **Lanes still agree with the hand-made ones under half the time.** Contour 0.47, with 0.33 for chance. Better pitch won't close that; matching a charter's taste (patterns, how often to move) might, but that's overfitting one person's charts.
 - **Too many same-fret repeats on hard and expert** (0.62-0.69, hand-made 0.47-0.49). The root really doesn't move under a chugging riff; hand-made charts move anyway.
 - **Holds.** 1.4.0's beat alignment cut easy holds from 0.46 to 0.20 (hand-made 0.67); see the next section.
-- **Drums aren't scored.** The eval reads guitar notes only, and these packs have no drum charts.
+- **Drums aren't scored.** The eval reads guitar notes only, and these packs have no drum charts. (Now scored with `--drums`; see [Drums and chords on a bigger set](#drums-and-chords-on-a-bigger-set).)
 
 ## Holds back
 
@@ -182,3 +182,25 @@ Still weak:
 - **Hard and expert hold half as often as hand-made.** Our hard has 1.25× the hand-made note count, so gaps are short. That's note selection, not the hold rule.
 - **Which notes ring is mostly guessed.** The loudness of the harmonic part doesn't separate held notes from short ones well; on easy, holding everything with room would match the hand-made holds better (hold F1 0.81), but every note becoming a sustain plays badly.
 
+## Drums and chords on a bigger set
+
+The two free packs have eight songs and no drum charts. A larger private set (84 songs in the Guitar Hero layout, hand-charted with separate guitar, bass, drums and vocals parts; not distributed) scores the guitar part from its own MIDI track and, with `--drums`, the drum part. Its baseline: guitar F1 0.544, drum F1 0.629, kick F1 0.210, snare F1 0.335.
+
+**Kicks.** We found a kick on 11% of expert hits; the hand-made charts have one on 47%. Bass notes rise in the kick band too, so a kick had to reach 85% of the strongest kick within 1.5 s, and most real kicks didn't. Lowering that bar alone let the synthetic songs' bass notes through as kicks (twice the kicks, precision 50%). A kick dies away and a bass note rings, so each kick now records how far its band falls in the 0.15 s after it: one that falls 6 dB or more needs only 40% of the strongest (`DecayingKickRatio`, `KickDecayDb`), the rest still 85%. Detection now keeps every rise and the charting step filters, so these settings tune from the cache.
+
+**Expert hats and spacing.** Expert dropped hats off the 8th-note grid (`HatMaxLevel` 2 → 1) and both hard and expert space notes on a lane further apart (`MinGap` 0.11 → 0.15 and 0.07 → 0.1): our hard and expert parts had many more hits than the hand-made ones, mostly fast hats. Expert still has about 1.5 times the hand-made hits.
+
+| | Before | After |
+| --- | --- | --- |
+| Drum F1 (mean of difficulties) | 0.629 | 0.652 |
+| Kick F1 | 0.210 | 0.317 |
+| Expert kick share, hand-made 0.47 | 0.11 | 0.35 |
+| Snare F1 | 0.335 | 0.335 |
+
+**Chords.** Ours had chords on 0.05 / 0.08 / 0.15 of medium / hard / expert notes, against the hand-made 0.25 / 0.36 / 0.38. `ChordShare` goes to 0.15 / 0.22 / 0.25, giving 0.19 / 0.23 / 0.22; note F1 and lanes are unchanged. Easy stays at 0.04.
+
+Still weak:
+
+- **Snare F1 is stuck near 0.33.** The snare band and the noise test catch guitar and cymbal noise as well as the snare.
+- **Easy and medium have too many kicks** (0.32 / 0.29 of hits, hand-made 0.07 / 0.18). Hand-made easy parts barely use the kick.
+- **Easy and medium hold more than hand-made** (0.75 / 0.50 of notes, hand-made 0.25 / 0.21 here; the eight free songs hold far more, 0.67 / 0.59). The two sets disagree, so this is a style choice and stays as it is.

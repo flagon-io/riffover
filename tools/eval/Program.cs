@@ -42,8 +42,8 @@ foreach (var a in args)
     if (a.StartsWith("--set="))
     {
         var kv = a[6..].Split('=');
-        var prop = typeof(ChartRules).GetProperty(kv[0]) ?? typeof(ChartGenerator).GetProperty(kv[0])
-            ?? throw new ArgumentException($"no ChartRules.{kv[0]} or ChartGenerator.{kv[0]}");
+        var prop = typeof(ChartRules).GetProperty(kv[0]) ?? typeof(ChartGenerator).GetProperty(kv[0]) ?? typeof(DrumCharter).GetProperty(kv[0])
+            ?? throw new ArgumentException($"no ChartRules, ChartGenerator or DrumCharter setting {kv[0]}");
         if (prop.DeclaringType == typeof(ChartGenerator)) { fresh = true; experiment = true; } // analysis-time setting
         var num = double.Parse(kv[1], CultureInfo.InvariantCulture);
         prop.SetValue(null, prop.PropertyType == typeof(int) ? (object)(int)num : prop.PropertyType == typeof(bool) ? (object)(num != 0) : num);
