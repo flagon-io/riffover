@@ -58,8 +58,8 @@ The song picker in a room marks songs everyone has, and the host can filter to j
 
 Every PC plays its own audio, so starting together means every PC's song time 0 falls at the same moment.
 
-1. **A shared clock.** Each guest estimates the offset between its monotonic clock and the host's with timestamped pings through the relay (NTP-style: the offset from the round trip with the shortest delay, out of the last eight). Over a relay a ping takes tens of milliseconds, and the shortest-round-trip estimate is good to a few milliseconds, which is all a shared start needs.
-2. **The host announces a start time** a little ahead, on the host's clock: now plus 3 s, so the message reaches everyone with time to spare.
+1. **A shared clock.** Each PC estimates the offset between its monotonic clock and the relay's with timestamped pings (NTP-style: the offset from the round trip with the shortest delay, out of the last eight). Over a relay a ping takes tens of milliseconds, and the shortest-round-trip estimate is good to a few milliseconds, which is all a shared start needs.
+2. **The host announces a start time** a little ahead, on the relay's clock: now plus 3 s, so the message reaches everyone with time to spare.
 3. **Each PC converts it to its own clock** and runs the intro it already has (pause, seek, count-in, play), timed so the song starts at that moment. The count-in already lands the song at a chosen local time (`StartCountIn`), and each PC's own START DELAY (`PlayLatencyFor`) and audio offset still apply, so a slow music app on one PC doesn't put it behind.
 4. **After that, each PC follows its own audio.** There's no correction between PCs mid-song. Each PC's clock tracks its own playback, which is what judging needs, and remote gems are marked by note index from snapshots, so a few milliseconds between PCs never shows.
 
@@ -102,13 +102,54 @@ So the relay is written once and hosted either way. `services/rooms/` holds the 
 | `song` | Host | Song id or key, part fingerprints, difficulty per seat |
 | `have` | PC | Have it / can get it / different chart / can't play it |
 | `chart` | Host | The chart's files, to the PCs that answered "different chart" (in pieces under the size cap) |
-| `ping` / `pong` | Any | Timestamps for the shared clock |
+| `ping` / `pong` | PC / relay | Timestamps for the shared clock (the relay's) |
 | `start` | Host | Start time on the host's clock |
 | `snap` | PC | A seat's snapshot, with marks as a delta |
 | `pause` / `resume` | Any / host | Stopped position; resume start time |
 | `bye` | PC | Leaving |
 
-The service forwards everything but `hello` and `room`. It enforces a message rate per PC and a size cap, and rejects a room that's full or a game build it doesn't speak to.
+The service answers `hello` and `ping` itself and forwards the rest. It enforces a message rate per PC and a size cap, and rejects a room that's full or a game build it doesn't speak to.
+
+## Wire format
+
+Every message is one JSON object in a WebSocket text frame, with a `type`. Times are milliseconds.
+
+**Connecting.** A PC opens `wss://<relay>/rooms` and sends `hello` first; anything else first is an error.
+
+```json
+{ "type": "hello", "name": "Chase", "token": "rva_…", "build": "0.9.0", "room": "K7Q2MX" }
+```
+
+`room` is null to open a new room. `token` is null for a guest. With a token, the relay asks the API who it is (`GET /me` with the bearer token) and uses the account's display name; a token the API refuses is treated as a guest, not an error. A guest's `name` is trimmed to 24 characters, and an empty one becomes "Player N".
+
+**From the relay:**
+
+| Type | Carries |
+|---|---|
+| `room` | `{ code, you, host, pcs: [{ id, name, signedIn }] }`: sent to everyone on joining and whenever the PCs change. `you` is this PC's id (1, 2, … in join order, never reused in a room) |
+| `pong` | `{ t, relay }`: the `t` of the PC's `ping`, and the relay's clock (ms since the Unix epoch) when it answered |
+| `error` | `{ code, message }` then the socket closes. Codes: `not-found` (no such room), `full` (four PCs), `build` (a build the relay doesn't accept), `bad-message` (not JSON, no type, `hello` twice, too big), `rate` (too many messages), `removed` (the host removed this PC), `host-left` (the room closed) |
+
+**The shared clock** is the relay's. A PC sends `{ "type": "ping", "t": <its clock> }`, and from each `pong` takes the round trip and the offset (`relay - (t + rtt / 2)`), keeping the offset from the shortest round trip of its last eight. The host's `start` and `resume` give times on the relay's clock, so every PC converts them with its own offset. A relay is one hop from every PC, so this is more even than syncing through the host.
+
+**Between PCs.** Every other message is forwarded: the relay adds `"from": <id>` and sends it to every other PC, or only to `to` when the message has one. Only the host may send `song`, `start`, `chart`, `resume` and `remove`; the relay drops those from anyone else. `remove` (`{ "type": "remove", "pc": 3 }`) is handled by the relay: that PC gets `error` `removed` and leaves.
+
+| Type | Carries |
+|---|---|
+| `seat` | `{ seats: [{ seat, part, difficulty, ready, name, line }] }`: this PC's seats, all of them, whenever one changes |
+| `song` | `{ key, title, artist, parts: [{ seat, part, difficulty, line, fingerprint }] }` |
+| `have` | `{ key, answer: "have" \| "get" \| "different" \| "cant" }`; then `"getting"` while a catalog song downloads or a chart is sent, and `"have"` when ready |
+| `chart-request` | `{ key }`: this PC said yes to the host's chart |
+| `chart` | `{ key, to, part: n, of: m, data }`: the host's chart (song.ini and notes.mid as a zip, base64), in pieces of at most 48 kB |
+| `start` | `{ key, at }`: the song's time 0 on the relay's clock |
+| `snap` | `{ seat, seq, score, streak, mult, health, surge, surgeOn, acc, out, hits, misses, from, marks }`: `marks` is a string, one letter per note from note `from` on (`H` hit, `M` missed), the notes resolved since this PC's last snap for that seat |
+| `pause` | `{ at }`: the song position (seconds) this PC stopped at |
+| `resume` | `{ from, at }`: play from song position `from`, counted in to start at `at` on the relay's clock |
+| `bye` | Leaving (the socket closing does the same) |
+
+When the host leaves, every PC gets `error` `host-left` and the room is gone. A PC that comes back joins as a new PC.
+
+**Limits.** A message is at most 64 kB. A PC may send 120 messages a second on average (bursts of 240). A room holds four PCs, and the relay keeps no room once its last PC leaves. Room codes are six characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0/O, 1/I/L), shown as `K7Q-2MX`.
 
 ## Privacy and safety
 
