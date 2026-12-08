@@ -316,7 +316,7 @@ public partial class Hud
             return;
         }
 
-        _partDiffEyebrow.Text = PartColumnWidth < 300 ? "DIFFICULTY" : $"{m.PartPlayer}  ·  DIFFICULTY".ToUpperInvariant();
+        _partDiffEyebrow.Text = (PartColumnWidth < 300 ? "DIFFICULTY" : $"{m.PartPlayer}  ·  DIFFICULTY".ToUpperInvariant()) + (m.PartLine.Length > 0 ? $"  ·  {m.PartLine}" : "");
         var rowHeight = PartRowHeight;
         for (var i = 0; i < _partRows.Count; i++)
         {

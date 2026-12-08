@@ -264,6 +264,21 @@ public partial class Hud
 
         var nowX = X(v.NowX);
         var left = _m.VocalSeat != null ? VocalMeterRoom : 0; // past notes slide under the meters
+
+        // The other vocal lines (harmonies), thin and faint behind the one being sung.
+        foreach (var g in v.Guides)
+        {
+            var x0 = Math.Max(left, X(g.X0));
+            var x1 = Math.Min(w, X(g.X1));
+            if (x1 > x0)
+            {
+                var gh = VocalNoteThick / 4;
+                var gy0 = Y(g.FromY);
+                var gy1 = Y(g.Y);
+                d.DrawColoredPolygon(new[] { new Vector2(x0, gy0 - gh), new Vector2(x1, gy1 - gh), new Vector2(x1, gy1 + gh), new Vector2(x0, gy0 + gh) }, new Color(Brand.Amber, 0.22f));
+            }
+        }
+
         foreach (var n in v.Notes)
         {
             var x0 = Math.Max(left, X(n.X0));

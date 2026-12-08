@@ -1168,7 +1168,7 @@ public partial class Main
 
         if (_phase == Phase.Part)
         {
-            PartNav(P1, dir);
+            PartSide(P1, dir); // ◀ ▶: the vocal line on a song with harmonies
             return;
         }
 

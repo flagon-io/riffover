@@ -1417,11 +1417,12 @@ public partial class Main : Node
         _ = _bridge.PauseAsync(); // stop at the end instead of letting autoplay start the next track
         _crowd.SongEnded();
         var pct = (int)Math.Round(judge.Accuracy * 100);
-        var previousBest = _scores.Get(_songKey, part.Instrument, part.Difficulty);
+        var scoreKey = ScoreKeyFor(a, _songKey); // a harmony line keeps its own bests (Main.Vocals.cs)
+        var previousBest = _scores.Get(scoreKey, part.Instrument, part.Difficulty);
         var version = _playingVersion;
-        var previousOnVersion = version is { } pv ? _scores.GetVersion(_songKey, pv, part.Instrument, part.Difficulty) : null;
+        var previousOnVersion = version is { } pv ? _scores.GetVersion(scoreKey, pv, part.Instrument, part.Difficulty) : null;
         var record = _run.SavesBest(_lobby, a.Index, finished: !abandoned && judge.Playable > 0)
-            ? _scores.Record(_songKey, part, judge.Score, pct, judge.MaxStreak, version)
+            ? _scores.Record(scoreKey, part, judge.Score, pct, judge.MaxStreak, version)
             : default;
         var newBest = record.SongBest || record.VersionBest;
         var failed = failedAt >= 0;

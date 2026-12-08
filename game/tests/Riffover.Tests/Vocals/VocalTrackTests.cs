@@ -131,4 +131,59 @@ public class VocalTrackTests
         Assert.True(view.Notes.Single(n => n.Index == 0).Fill > 0.9);
         Assert.NotNull(view.PhraseFill);
     }
+
+    /// <summary>A harmony a third above "Hel- lo" (1 s), resting while the lead sings "Low notes" (6 s).</summary>
+    private static VocalPart Harmony()
+    {
+        var part = new VocalPart();
+        part.Notes.Add(new VocalNote { T = 1.0, Len = 0.4, Pitch = 64, Lyric = "Hel-" });
+        part.Notes.Add(new VocalNote { T = 1.5, Len = 0.4, Pitch = 67, Lyric = "lo" });
+        part.Phrases.Add(new Phrase { T = 1.0, Len = 1.0 });
+        return part;
+    }
+
+    [Fact]
+    public void The_other_lines_show_as_guides_and_frame_the_track_while_this_one_rests()
+    {
+        var lead = Part();
+        var harmony = Harmony();
+
+        var together = VocalTrack.At(harmony, 1.0, guides: new[] { lead, harmony });
+        Assert.Equal(2, together.Notes.Count);
+        Assert.Contains(together.Guides, g => g.Index == 0); // the lead's "Hel-" under it
+        Assert.All(together.Guides, g => Assert.False(g.Spoken)); // spoken lead notes aren't guides
+
+        var resting = VocalTrack.At(harmony, 6.2, guides: new[] { lead, harmony });
+        Assert.Empty(resting.Notes);
+        Assert.InRange(resting.Low, 30, 48); // framed on the lead's low line, not a default range
+        Assert.Contains(resting.Guides, g => g.Index == 4);
+    }
 }
+
+/// <summary>Which vocal lines a chart offers a singer.</summary>
+public class VocalLineTests
+{
+    private static VocalPart Line(int notes)
+    {
+        var part = new VocalPart();
+        for (var i = 0; i < notes; i++)
+        {
+            part.Notes.Add(new VocalNote { T = i, Len = 0.5, Pitch = 60, Lyric = "la" });
+        }
+
+        return part;
+    }
+
+    [Fact]
+    public void The_lead_then_each_harmony_with_notes()
+    {
+        var chart = new Chart { Vocals = new() { [Chart.LeadVocals] = Line(10), ["harm1"] = Line(10), ["harm2"] = Line(0), ["harm3"] = Line(4) } };
+
+        Assert.Equal(new[] { 0, 1, 3 }, chart.VocalLines());
+        Assert.Equal(4, chart.VocalLine(3)!.Notes.Count);
+        Assert.Same(chart.LeadVocalPart, chart.VocalLine(2)); // an empty harmony falls back to the lead
+        Assert.Equal("HARMONY 3", Chart.VocalLineName(3));
+        Assert.Empty(new Chart().VocalLines());
+    }
+}
+

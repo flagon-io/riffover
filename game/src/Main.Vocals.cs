@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Riffover.Charts;
@@ -36,11 +37,11 @@ public partial class Main
         _plays.FirstOrDefault(o => o != except && o.Lobby.Occupied && o.Step >= 1 && _partChoices.Count > 0
             && _partChoices[System.Math.Clamp(o.Instrument, 0, _partChoices.Count - 1)].Instrument == Instrument.Vocals);
 
-    /// <summary>A vocal seat's part into its judge: the chart's lead vocal line, scored as strictly as the difficulty says.</summary>
+    /// <summary>A vocal seat's part into its judge: the line it picked (the lead, or a harmony), scored as strictly as the difficulty says.</summary>
     private void LoadVocalSeat(SeatPlay p, Chart chart)
     {
         p.Judge.Load(System.Array.Empty<Note>(), 0); // nothing to strike
-        p.Vocal.Load(chart.LeadVocalPart ?? new VocalPart(), p.Part.Difficulty, chart.BeatLengthAt);
+        p.Vocal.Load(chart.VocalLine(p.VocalLine) ?? new VocalPart(), p.Part.Difficulty, chart.BeatLengthAt);
         p.Vocal.Health = p.Health;
         p.Zones.Clear();
         p.InSolo = p.InEnding = false;
@@ -55,7 +56,7 @@ public partial class Main
             return;
         }
 
-        var part = _chart!.LeadVocalPart;
+        var part = _chart!.VocalLine(p.VocalLine);
         if (part == null || _shot != null)
         {
             return; // screenshots sing into the judge themselves, never on the microphone
@@ -151,7 +152,7 @@ public partial class Main
     private void BuildVocalHud(HudModel m)
     {
         if (_phase is not (Phase.Intro or Phase.Playing or Phase.Paused) || (Singer ?? OnStage.FirstOrDefault(Sings)) is not { } singer
-            || _chart?.LeadVocalPart is not { } part)
+            || _chart?.VocalLine(singer.VocalLine) is not { } part)
         {
             m.Vocals = null;
             m.VocalSeat = null;
@@ -159,7 +160,9 @@ public partial class Main
         }
 
         var s = StateOf(singer);
-        m.Vocals = VocalTrack.At(part, m.SongTime, singer.Remote ? null : singer.Vocal);
+        // The song's other lines show faintly around the one being sung.
+        var guides = _chart.VocalLines().Count > 1 ? _chart.VocalLines().Select(_chart.VocalLine).OfType<VocalPart>().ToList() : null;
+        m.Vocals = VocalTrack.At(part, m.SongTime, singer.Remote ? null : singer.Vocal, guides);
         m.VocalSeat = new VocalSeatHud
         {
             Health = s.Health,
@@ -175,4 +178,65 @@ public partial class Main
             Listening = _voice is MicVoice && _voiceOn ? _voice.LevelDb : null,
         };
     }
+
+    // --- Harmonies: which line a singer sings ------------------------------------------------
+
+    /// <summary>The vocal lines the song on part select has (Chart.VocalLines), read from its chart when part select opens.</summary>
+    private List<int> _partLines = new();
+
+    /// <summary>How many notes each of those lines has (a harmony can have far fewer than the lead).</summary>
+    private Dictionary<int, int> _partLineNotes = new();
+
+    /// <summary>A vocal part's note counts by difficulty as part select shows them: the picked line's, when the song has harmonies.</summary>
+    private int[]? LineNoteCounts(SeatPlay p) =>
+        PicksLine(p) && _partLineNotes.TryGetValue(p.VocalLine, out var n) ? Enumerable.Repeat(n, Chart.DifficultyCount).ToArray() : null;
+
+    /// <summary>Part select opened on a song: which vocal lines it has, so a singer can pick one.</summary>
+    private void LoadPartLines(SongEntry song)
+    {
+        _partLines = new List<int>();
+        _partLineNotes = new Dictionary<int, int>();
+        if (Instruments.StateOf(song, Instrument.Vocals) != PartState.Ready)
+        {
+            return;
+        }
+
+        if (ChartLibrary.TryLoad(song.Path, out _) is { } chart)
+        {
+            _partLines = chart.VocalLines();
+            _partLineNotes = _partLines.ToDictionary(l => l, l => chart.VocalLine(l)?.Notes.Count ?? 0);
+        }
+
+        foreach (var p in _plays)
+        {
+            if (!_partLines.Contains(p.VocalLine))
+            {
+                p.VocalLine = 0;
+            }
+        }
+    }
+
+    /// <summary>Whether a seat on part select is choosing a vocal difficulty for a song with harmonies (◀ ▶ picks the line).</summary>
+    private bool PicksLine(SeatPlay p) =>
+        p.Step == 1 && _partLines.Count > 1 && _partChoices[System.Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)].Instrument == Instrument.Vocals;
+
+    /// <summary>◀ ▶ on part select: the vocal line while choosing a vocal difficulty on a song with harmonies; otherwise as up and down.</summary>
+    private void PartSide(SeatPlay p, int dir)
+    {
+        if (!PicksLine(p))
+        {
+            PartNav(p, dir);
+            return;
+        }
+
+        var i = System.Math.Clamp(_partLines.IndexOf(p.VocalLine) + System.Math.Sign(dir), 0, _partLines.Count - 1);
+        if (_partLines[i] != p.VocalLine)
+        {
+            p.VocalLine = _partLines[i];
+            _crowd.MenuMove();
+        }
+    }
+
+    /// <summary>Where a seat's bests live: the song's, or the song's for a harmony line, so a harmony never beats the lead's best.</summary>
+    private string ScoreKeyFor(SeatPlay p, string songKey) => p.Seat.OnVocals && p.VocalLine > 0 ? $"{songKey}#harm{p.VocalLine}" : songKey;
 }

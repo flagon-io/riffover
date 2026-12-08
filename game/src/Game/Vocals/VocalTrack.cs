@@ -35,6 +35,9 @@ public sealed class VocalTrackView
 
     public List<VocalTrackNote> Notes { get; } = new();
 
+    /// <summary>The song's other vocal lines in view (harmonies around the line being sung), drawn faintly as a guide.</summary>
+    public List<VocalTrackNote> Guides { get; } = new();
+
     /// <summary>Phrase ends in view, across the track (a faint line marks each).</summary>
     public List<double> PhraseEnds { get; } = new();
 
@@ -68,7 +71,8 @@ public static class VocalTrack
 
     public static double NowX => Behind / (Ahead + Behind);
 
-    public static VocalTrackView At(VocalPart part, double now, VocalJudge? judge = null)
+    /// <param name="guides">The song's other vocal lines, shown faintly around this one; they don't move the pitch range.</param>
+    public static VocalTrackView At(VocalPart part, double now, VocalJudge? judge = null, IReadOnlyList<VocalPart>? guides = null)
     {
         var notes = part.Notes;
         var from = now - Behind;
@@ -86,6 +90,13 @@ public static class VocalTrack
         if (ranged.Count == 0)
         {
             ranged = notes.Where(n => !n.Spoken && n.T + n.Len >= from && n.T <= to).Select(n => (double)n.Pitch).ToList();
+        }
+
+        if (ranged.Count == 0 && guides != null)
+        {
+            // A harmony resting while the others sing: frame the lines around it, so the guides sit where they belong.
+            ranged = guides.Where(g => !ReferenceEquals(g, part)).SelectMany(g => g.Notes)
+                .Where(n => !n.Spoken && n.T + n.Len >= from && n.T <= to).Select(n => (double)n.Pitch).ToList();
         }
 
         var lo = ranged.Count > 0 ? ranged.Min() : 55;
@@ -119,6 +130,32 @@ public static class VocalTrack
             var fromY = n.Slide && i > 0 && !notes[i - 1].Spoken ? Y(notes[i - 1].Pitch) : y;
             view.Notes.Add(new VocalTrackNote(i, (n.T - from) / span, (n.T + n.Len - from) / span, y, fromY, n.Spoken, n.Slide,
                 judge?.NoteFill(i) ?? 0, judge?.Mark(i) ?? NoteMark.Pending));
+        }
+
+        foreach (var g in guides ?? Array.Empty<VocalPart>())
+        {
+            if (ReferenceEquals(g, part))
+            {
+                continue;
+            }
+
+            for (var i = 0; i < g.Notes.Count; i++)
+            {
+                var n = g.Notes[i];
+                if (n.Spoken || n.T + n.Len < from || n.T > to)
+                {
+                    continue;
+                }
+
+                var y = (n.Pitch - low) / (high - low);
+                if (y < -0.05 || y > 1.05)
+                {
+                    continue; // off the strip: a guide doesn't stretch the range to fit
+                }
+
+                var fromY = n.Slide && i > 0 && !g.Notes[i - 1].Spoken ? Y(g.Notes[i - 1].Pitch) : Y(n.Pitch);
+                view.Guides.Add(new VocalTrackNote(i, (n.T - from) / span, (n.T + n.Len - from) / span, Y(n.Pitch), fromY, false, n.Slide, 0, NoteMark.Pending));
+            }
         }
 
         foreach (var ph in phrases)

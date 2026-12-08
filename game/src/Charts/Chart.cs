@@ -377,6 +377,37 @@ public sealed class Chart
     /// <summary>The lead vocal part, when the chart has one with notes.</summary>
     public VocalPart? LeadVocalPart => Vocals?.GetValueOrDefault(LeadVocals) is { Notes.Count: > 0 } v ? v : null;
 
+    /// <summary>
+    /// The lines a singer can pick: 0 the lead, then 1-3 for each harmony with notes (<c>harm1</c> is 1). Just the lead
+    /// when there are no harmonies; empty with no lead.
+    /// </summary>
+    public List<int> VocalLines()
+    {
+        var lines = new List<int>();
+        if (LeadVocalPart == null)
+        {
+            return lines;
+        }
+
+        lines.Add(0);
+        for (var i = 0; i < HarmonyVocals.Length; i++)
+        {
+            if (Vocals?.GetValueOrDefault(HarmonyVocals[i]) is { Notes.Count: > 0 })
+            {
+                lines.Add(i + 1);
+            }
+        }
+
+        return lines;
+    }
+
+    /// <summary>A line to sing (see <see cref="VocalLines"/>): the lead for 0, else that harmony; the lead when the harmony isn't there.</summary>
+    public VocalPart? VocalLine(int line) =>
+        line >= 1 && line <= HarmonyVocals.Length && Vocals?.GetValueOrDefault(HarmonyVocals[line - 1]) is { Notes.Count: > 0 } h ? h : LeadVocalPart;
+
+    /// <summary>"LEAD", "HARMONY 2".</summary>
+    public static string VocalLineName(int line) => line <= 0 ? "LEAD" : $"HARMONY {line}";
+
     /// <summary>The harmony lines that have notes, in order.</summary>
     public List<VocalPart> Harmonies => HarmonyVocals.Select(k => Vocals?.GetValueOrDefault(k)).OfType<VocalPart>().Where(v => v.Notes.Count > 0).ToList();
 

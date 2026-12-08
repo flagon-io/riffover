@@ -40,6 +40,9 @@ public partial class Main
 
         public Game.Vocals.VocalJudge Vocal => Seat.Vocal;
 
+        /// <summary>The vocal line this seat sings: 0 the lead, 1-3 a harmony (Chart.VocalLines). Kept between songs.</summary>
+        public int VocalLine;
+
         /// <summary>Nothing to play: both judges emptied, so no score from the last song shows.</summary>
         public void Clear()
         {
@@ -353,7 +356,10 @@ public partial class Main
             var p = _plays[seat];
             switch (key.PhysicalKeycode)
             {
-                case Key.Up or Key.Left:
+                case Key.Left:
+                    PartSide(p, -1);
+                    return true;
+                case Key.Up:
                     PartNav(p, -1);
                     return true;
                 case Key.Down or Key.Right:
@@ -402,7 +408,7 @@ public partial class Main
         {
             if (b.ButtonIndex is JoyButton.DpadLeft or JoyButton.DpadRight && !FretOrStrumButton(b.ButtonIndex))
             {
-                PartNav(_plays[seat], b.ButtonIndex == JoyButton.DpadLeft ? -1 : 1);
+                PartSide(_plays[seat], b.ButtonIndex == JoyButton.DpadLeft ? -1 : 1);
                 return true;
             }
 
@@ -903,9 +909,10 @@ public partial class Main
         }
 
         var outNow = p.Seat.Out;
-        var previousBest = _scores.Get(_songKey, p.Part.Instrument, p.Part.Difficulty);
+        var scoreKey = ScoreKeyFor(p, _songKey);
+        var previousBest = _scores.Get(scoreKey, p.Part.Instrument, p.Part.Difficulty);
         var record = _run.SavesBest(_lobby, p.Index, finished: !abandoned && !outNow && judge.Playable > 0)
-            ? _scores.Record(_songKey, p.Part, judge.Score, pct, judge.MaxStreak, _playingVersion)
+            ? _scores.Record(scoreKey, p.Part, judge.Score, pct, judge.MaxStreak, _playingVersion)
             : default;
         var stars = judge.Hits == 0 || outNow || abandoned ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
         var bestLine = outNow ? $"Failed at {FormatTime(p.Seat.OutAt)}"

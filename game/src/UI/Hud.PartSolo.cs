@@ -104,7 +104,7 @@ public partial class Hud
         _soloBlurb.Text = card?.Blurb ?? "";
         _soloIcon.QueueRedraw();
         _soloCardBand.Show(new Rect2(0, 0, SoloCardWidth - 24, PartHeight));
-        _soloEyebrow.Text = $"{m.PartPlayer}  ·  DIFFICULTY".ToUpperInvariant();
+        _soloEyebrow.Text = $"{m.PartPlayer}  ·  DIFFICULTY".ToUpperInvariant() + (m.PartLine.Length > 0 ? $"  ·  {m.PartLine}" : "");
 
         var height = SoloRowHeightNow;
         for (var i = 0; i < _soloRows.Count; i++)

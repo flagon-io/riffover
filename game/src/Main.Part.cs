@@ -57,6 +57,7 @@ public partial class Main
         _partSong = song;
         _partReturn = from;
         _partChoices = Instruments.OfferedFor(song);
+        LoadPartLines(song); // Main.Vocals.cs: harmonies a singer can pick
         _phase = Phase.Part;
         foreach (var p in _plays.Where(p => p.Lobby.Owner.IsLocal))
         {
@@ -313,8 +314,9 @@ public partial class Main
 
     /// <summary>A part's line on its card: vocals say what they're sung with.</summary>
     private string BlurbOf(InstrumentInfo info) => info.Instrument != Instrument.Vocals ? info.Blurb
-        : _settings.VoiceInput == "virtual" ? "The virtual singer sings the lead line for you (Settings → Microphone)."
-        : "Sing the lead line on your microphone, scored on pitch. Microphones are untested so far.";
+        : (_settings.VoiceInput == "virtual" ? "The virtual singer sings the lead line for you (Settings → Microphone)."
+            : "Sing the lead line on your microphone, scored on pitch. Microphones are untested so far.")
+          + (_partLines.Count > 1 ? $" Harmonies too: pick a line with ◀ ▶." : "");
 
     private void BuildPart(HudModel m)
     {
@@ -337,10 +339,11 @@ public partial class Main
         }).ToList();
 
         var instrument = _partChoices[Math.Clamp(P1.Instrument, 0, _partChoices.Count - 1)].Instrument;
-        var counts = song?.NotesFor(instrument) ?? new int[Chart.DifficultyCount];
+        var counts = LineNoteCounts(P1) ?? song?.NotesFor(instrument) ?? new int[Chart.DifficultyCount];
+        m.PartLine = PicksLine(P1) ? $"◀ {Chart.VocalLineName(P1.VocalLine)} ▶" : "";
         m.PartRows = PartDifficulties(P1).Select(d =>
         {
-            var b = song == null ? null : _scores.Get(song.TrackKey, instrument, d);
+            var b = song == null ? null : _scores.Get(ScoreKeyFor(P1, song.TrackKey), instrument, d);
             return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "" : $"{b.Score:N0} · {b.AccuracyPct}%", (int)d); // no line at all until there's a best
         }).ToList();
 
@@ -355,7 +358,7 @@ public partial class Main
         foreach (var p in _lobby.Occupied.Select(s => _plays[s.Index]))
         {
             var focused = _partChoices[Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)].Instrument;
-            var notes = song?.NotesFor(focused) ?? new int[Chart.DifficultyCount];
+            var notes = LineNoteCounts(p) ?? song?.NotesFor(focused) ?? new int[Chart.DifficultyCount];
             m.PartSeats.Add(new PartSeatHud
             {
                 Seat = p.Index,
@@ -364,6 +367,7 @@ public partial class Main
                 Step = p.Remote ? (StateOf(p).Ready ? 2 : 0) : p.Step,
                 Index = p.Instrument,
                 Difficulty = p.Difficulty,
+                Line = PicksLine(p) ? $"◀ {Chart.VocalLineName(p.VocalLine)} ▶" : "",
                 Rows = PartDifficulties(p).Select(d => new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < notes.Length ? notes[(int)d] : 0, "", (int)d)).ToList(),
                 CanPlay = _partChoices.Select(i => SeatCanPlay(p, i.Instrument)).ToList(),
             });

@@ -47,7 +47,8 @@ Then open `game/project.godot` in Godot and run it, or press F5 in VS Code. The 
 - [x] Results with per-section accuracy
 - [x] Practice: slow a song down, loop a section, start from any section
 - [ ] Online multiplayer (the lobby already has seats for remote players)
-- [ ] Harmony vocals (the lead line plays today)
+- [x] Harmony vocals: sing the lead or any harmony line
+- [ ] Harmonies with more than one singer (online, since a PC has one microphone input)
 - [ ] Better notes from the charter, and tighter sync from the song's own audio
 - [ ] Tested microphones and drum kits, and Xbox One/Series guitars off Windows
 - [ ] Signed builds and a stable release channel

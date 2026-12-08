@@ -249,6 +249,9 @@ public sealed class HudModel
     public IReadOnlyList<PartRow> PartRows = Array.Empty<PartRow>();
     public int PartDifficulty;
 
+    /// <summary>The vocal line being picked ("◀ HARMONY 2 ▶") on a song with harmonies, else empty.</summary>
+    public string PartLine = "";
+
     // A band on part select (Hud.Players.cs).
     /// <summary>"PLAYER 2: PRESS GREEN TO JOIN" while a seat is open and a device without one could take it; else "".</summary>
     public string JoinHint = "";
@@ -411,6 +414,9 @@ public sealed class VocalSeatHud
 public sealed class PartSeatHud
 {
     public int Seat;
+
+    /// <summary>The vocal line this seat is picking, on a song with harmonies; else empty.</summary>
+    public string Line = "";
 
     /// <summary>"KEYBOARD", "GUITAR", or a remote player's name.</summary>
     public string Device = "";

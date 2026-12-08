@@ -292,6 +292,9 @@ public partial class Main
             Phase.Part when P1.Step == 0 => guitar
                 ? new[] { P("yellow/blue", "Instrument"), P("green", "Pick"), P("red", "Back") }
                 : new[] { P("◀▶", "Instrument"), P("Enter", "Pick"), P("Esc", "Back") },
+            Phase.Part when PicksLine(P1) => guitar // a song with harmonies: the singer picks a line too
+                ? new[] { P("strum", "Difficulty"), P("yellow/blue", "Line"), P("green", "Start"), P("red", "Instrument") }
+                : new[] { P("↑↓", "Difficulty"), P("◀▶", "Line"), P("Enter", "Start"), P("Esc", "Instrument") },
             Phase.Part => guitar
                 ? new[] { P("strum", "Difficulty"), P("green", "Start"), P("red", "Instrument") }
                 : new[] { P("↑↓", "Difficulty"), P("Enter", "Start"), P("Esc", "Instrument") },
