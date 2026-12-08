@@ -5,8 +5,18 @@ import { useState } from "react";
 import { Button } from "@/components/shadcn/button";
 import { cn } from "@/lib/utils";
 
-/** Copies text (the attribution line) to the clipboard, and says so for screen readers too. */
-export default function CopyButton({ text, label = "Copy", className }: { text: string; label?: string; className?: string }) {
+/** Copies text (the attribution line, a share code) to the clipboard, and says so for screen readers too. */
+export default function CopyButton({
+  text,
+  label = "Copy",
+  announce = "Attribution copied to the clipboard",
+  className,
+}: {
+  text: string;
+  label?: string;
+  announce?: string;
+  className?: string;
+}) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -31,7 +41,7 @@ export default function CopyButton({ text, label = "Copy", className }: { text: 
       {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       {copied ? "Copied" : label}
       <span className="sr-only" aria-live="polite">
-        {copied ? "Attribution copied to the clipboard" : ""}
+        {copied ? announce : ""}
       </span>
     </Button>
   );

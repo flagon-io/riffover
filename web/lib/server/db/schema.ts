@@ -539,6 +539,24 @@ export const donation = pgTable(
   (t) => [index("donation_user_id_idx").on(t.userId), index("donation_email_idx").on(t.email)],
 );
 
+/**
+ * A player's shared songs (lib/server/shares.ts): the song server they run reaches friends through the rooms
+ * relay at <RIFFOVER_SHARES_URL>/<code>. One per player, made the first time it's asked for. `code` is what
+ * friends type in EXPLORE (8 characters, no 0/O/1/I/L); a new one retires the old. `followers`: people who
+ * follow the player see it without typing the code.
+ */
+export const songShare = pgTable("song_share", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  code: text("code").notNull().unique(),
+  /** What friends see the source as, 1 to 40 characters. */
+  name: text("name").notNull(),
+  followers: boolean("followers").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const schema = {
   user,
   session,
@@ -562,4 +580,5 @@ export const schema = {
   songlistItem,
   userBadge,
   donation,
+  songShare,
 };

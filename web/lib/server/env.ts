@@ -97,4 +97,9 @@ export const env = {
    * Unset (today): the bucket is private and every download goes through a short-lived presigned URL.
    */
   publicContentBaseUrl: () => optional("PUBLIC_CONTENT_BASE_URL")?.replace(/\/+$/, ""),
+  /**
+   * Where friends reach a player's shared songs through the rooms relay: <this>/<share code>. No trailing slash.
+   * Unset: https://rooms.riffover.com/shares.
+   */
+  sharesUrl: () => (optional("RIFFOVER_SHARES_URL") ?? "https://rooms.riffover.com/shares").replace(/\/+$/, ""),
 };

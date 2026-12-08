@@ -23,7 +23,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
   - Timestamps end in `_at` and use RFC 3339.
   - Booleans start with `is_`, `has_` or `can_`.
   - IDs are UUID v7 strings.
-- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `explore_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `replays_url`, `player_url`, `leaderboards_url` and `leaderboard_url` (the last few as URI templates).
+- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `explore_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `share_url`, `following_shares_url`, `replays_url`, `player_url`, `leaderboards_url` and `leaderboard_url` (the last few as URI templates).
 - **No version in the path.** Clients pin a dated version with the `Api-Version` request header, and the response echoes it. A request without the header is served by the oldest supported version. An unknown version gets a `400` that lists the supported ones. A breaking change ships as a new dated version, never in place.
   - Supported versions: `2026-12-04`.
 - **Errors** are always the same shape, and the status code carries the outcome:
@@ -61,6 +61,9 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 | `GET` | `/me` | The signed-in player's profile and stats (bearer) |
 | `GET` | `/me/following`, `/me/friends` | Who they follow; who follows back (bearer) |
 | `PUT`, `DELETE` | `/me/following/{username}` | Follow, unfollow (bearer) |
+| `GET` | `/me/following/shares` | People they follow who share their songs with followers (bearer, `friends:read`) |
+| `GET`, `PATCH` | `/me/share` | Their shared songs: code, address, name, followers; rename or switch followers (bearer, `profile:read`) |
+| `POST` | `/me/share/code` | A new share code; the old one stops working (bearer, `profile:read`) |
 | `GET` | `/me/songlists` | Every favorite and songlist (bearer, `library:write` or `profile:read`) |
 | `POST` | `/me/songlists/sync` | Send what changed, get what changed since `since` (bearer, `library:write`) |
 | `GET`, `POST` | `/me/charts` | Charts you published from STUDIO; publish a version, or update the one you published (bearer, `charts:write`) |
@@ -146,6 +149,41 @@ It answers `200` with every row written after `since`, with the same fields as t
 `rev` is the player's highest rev now (or `since` when they have nothing); store it and send it as the next `since`. Every write, from any device or the website, takes the next number from one sequence shared by lists and items, so rows the client wrote itself come back too: apply them by the same rule. A `since` ahead of anything the server has (another server, a restored database) answers everything. Edits on the website (Settings → Songlists) are writes with the server's time, a millisecond past the stored one at least, so they win against what they changed.
 
 **`GET /me/songlists`** (bearer, `library:write` or `profile:read`) answers the same shape as a sync from 0 that sends nothing. Both share a limit of 600 calls an hour per player.
+
+## Sharing songs
+
+A signed-in player can share the songs on their PC with friends: Riffover's song server runs on their PC and connects out to the rooms relay, which serves it as an ordinary [source](search-protocol.md) at `https://rooms.riffover.com/shares/<code>` (the base is `RIFFOVER_SHARES_URL` on the website). Friends add the code in EXPLORE; people who follow the player see the share without it, unless the player turns that off. The player manages it in the game or at Settings → Sharing on the website.
+
+- **`GET /me/share`** (bearer, `profile:read`) answers the caller's share, made on the first call. The relay calls it with the sharer's token to learn which code it serves.
+
+  ```json
+  { "code": "K7Q2MXW4", "display_code": "K7Q2-MXW4", "url": "https://rooms.riffover.com/shares/K7Q2MXW4", "name": "Sam's songs", "followers": true }
+  ```
+
+  - `code` is 8 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0, O, 1, I or L), random, and unique; `display_code` is how to show it.
+  - `name` is what friends see the source as: 1 to 40 characters, `<display name>'s songs` to start with.
+  - `followers`: people who follow the player see the share automatically (`true` to start with).
+- **`PATCH /me/share`** (bearer, `profile:read`) takes `{ "name": "Late night set", "followers": false }`, either field optional, and answers the same shape. The name is trimmed first. An empty or too-long name, a `followers` that isn't a boolean, or any other field is a `422` with `errors`.
+- **`POST /me/share/code`** (bearer, `profile:read`) replaces the code and answers the same shape. The old code stops working at once, so friends who added it need the new one. 10 an hour per player (shared with the website's "Get a new code").
+- **`GET /me/following/shares`** (bearer, `friends:read`) answers the people the caller follows whose share has `followers` on, by display name, never the caller. Each has the fields of `/me/following` and the share:
+
+  ```json
+  {
+    "items": [
+      {
+        "username": "sam",
+        "display_name": "Sam",
+        "avatar_url": null,
+        "friend": true,
+        "since": "2026-12-05T18:00:00.000Z",
+        "url": "https://api.riffover.com/players/sam",
+        "share": { "name": "Sam's songs", "url": "https://rooms.riffover.com/shares/K7Q2MXW4", "code": "K7Q2MXW4", "display_code": "K7Q2-MXW4" }
+      }
+    ]
+  }
+  ```
+
+  A listed share is only an address: whether the player's PC is on and sharing right now is for the relay to answer.
 
 ## Publishing charts
 

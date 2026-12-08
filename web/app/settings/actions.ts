@@ -7,7 +7,9 @@ import { setUseGravatar } from "@/lib/server/avatars";
 import { revokeBrowserSession } from "@/lib/server/browser-sessions";
 import { revokeAllDeviceSessions, revokeDeviceSession } from "@/lib/server/devices";
 import { changeUsername, unfollowUser, updateProfile } from "@/lib/server/profiles";
+import { hit } from "@/lib/server/rate-limit";
 import { getCurrentUser } from "@/lib/server/session";
+import { replaceShareCode, sharePatchSchema, updateShare } from "@/lib/server/shares";
 import { deleteSonglist as deleteList, removeSong, renameSonglist as renameList } from "@/lib/server/songlists";
 
 /**
@@ -117,4 +119,32 @@ export async function removeFromSonglist(listId: string, key: string): Promise<A
   const r = await removeSong(user.id, String(listId), String(key));
   revalidatePath("/settings/songlists");
   return r.ok ? { ok: true, message: "Removed." } : r;
+}
+
+/* Sharing: the same rules as PATCH /me/share and POST /me/share/code, which the game uses. */
+
+export async function saveShare(input: { name?: string; followers?: boolean }): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const parsed = sharePatchSchema.safeParse(input);
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) errors[String(issue.path[0] ?? "name")] ??= issue.message;
+    return { ok: false, message: Object.values(errors)[0] ?? "Something needs fixing.", errors };
+  }
+  await updateShare(user.id, parsed.data);
+  revalidatePath("/settings/sharing");
+  if (parsed.data.followers === undefined) return { ok: true, message: "Name saved." };
+  return { ok: true, message: parsed.data.followers ? "People who follow you see your songs." : "Only people with your code see your songs." };
+}
+
+export async function newShareCode(): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  // Shares its limit with POST /me/share/code.
+  const limit = await hit(`api:share-code:${user.id}`, 10, 60 * 60);
+  if (!limit.ok) return { ok: false, message: `Too many new codes. Try again in ${Math.ceil(limit.retryAfterSec / 60)} minutes.` };
+  await replaceShareCode(user.id);
+  revalidatePath("/settings/sharing");
+  return { ok: true, message: "New code ready. The old one no longer works." };
 }

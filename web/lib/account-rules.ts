@@ -27,6 +27,8 @@ export function passwordChecks(password: string) {
 const RESERVED = new Set([
   "admin", "administrator", "riffover", "flagon", "moderator", "mod", "staff", "support", "help", "root", "system",
   "official", "marketplace", "discover", "explore", "account", "settings", "sign-in", "sign-up", "auth", "api", "uploads", "terms", "privacy",
+  // /me/following/shares is a route, so nobody can be followed by that name.
+  "shares",
 ]);
 
 const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9]))*$/i;

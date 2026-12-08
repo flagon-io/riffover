@@ -22,6 +22,7 @@ export const SETTINGS_GROUPS = [
       { href: "/settings/uploads", label: "Uploads" },
       { href: "/settings/songlists", label: "Songlists" },
       { href: "/settings/friends", label: "Friends" },
+      { href: "/settings/sharing", label: "Sharing" },
       { href: "/settings/scores", label: "Scores" },
     ],
   },
