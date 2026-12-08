@@ -30,6 +30,7 @@ public sealed class ConfirmQuestion
         var q = new ConfirmQuestion(title, body, action, "", eyebrow)
         {
             IsTyping = true,
+            Danger = false,
             Placeholder = placeholder,
             MaxLength = maxLength,
             _accept = accept,
@@ -39,6 +40,9 @@ public sealed class ConfirmQuestion
     }
 
     private Func<char, char?> _accept = c => c;
+
+    /// <summary>A warning, in danger red (the start); false for a question that isn't one (an invite, asking for text).</summary>
+    public bool Danger { get; init; } = true;
 
     /// <summary>It asks for text (<see cref="Typing"/>).</summary>
     public bool IsTyping { get; private init; }

@@ -328,7 +328,7 @@ public partial class Main
             return;
         }
 
-        m.Confirm = new ConfirmView(q.Eyebrow, q.Title, q.Body, q.Note, q.Action, q.OnAction);
+        m.Confirm = new ConfirmView(q.Eyebrow, q.Title, q.Body, q.Note, q.Action, q.OnAction, Danger: q.Danger);
         var press = q.OnAction ? q.Action[0] + q.Action[1..].ToLowerInvariant() : "Cancel";
         m.Prompts = guitar
             ? new[] { new Prompt("strum", "Choose"), new Prompt("green", press), new Prompt("red", "Cancel") }

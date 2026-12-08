@@ -1248,6 +1248,12 @@ public partial class Main
                 () => { EnterSetlist(); }));
         }
 
+        if (_account.SignedIn && room.Pcs.Count < 4)
+        {
+            list.Add(new MenuEntry("invite", new MenuItem("INVITE A FRIEND", Hint: "Your friends: choose one and INVITE TO MY ROOM. It shows in their game."),
+                () => EnterFriends(Phase.Room)));
+        }
+
         list.Add(new MenuEntry("copy", new MenuItem("COPY CODE", RoomClient.Pretty(room.Code), "Copies the room's code to give friends."),
             () => { DisplayServer.ClipboardSet(RoomClient.Pretty(room.Code)); Toast("Copied the room code", RoomClient.Pretty(room.Code)); }));
         if (room.IsHost)

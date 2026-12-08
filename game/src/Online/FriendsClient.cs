@@ -26,6 +26,9 @@ public sealed record Person(string Username, string DisplayName, bool Friend, bo
     public string? Room => Presence is { Online: true, Activity: "room", RoomCode: { Length: 6 } code } ? code : null;
 }
 
+/// <summary>A friend asking the player into their room (docs/api.md, invites): live for 10 minutes.</summary>
+public sealed record RoomInvite(string Id, string Username, string DisplayName, string RoomCode, DateTime ExpiresAt);
+
 /// <summary>What the player is doing, for friends: "menu", "playing" or "room" (with the room's code while it has a free place).</summary>
 public readonly record struct Activity(string Kind, string? Room = null);
 
@@ -166,6 +169,69 @@ public sealed class FriendsClient
         var body = JsonSerializer.Serialize(new Dictionary<string, string?> { ["activity"] = activity.Kind, ["room"] = activity.Kind == "room" ? activity.Room : null });
         using var res = await _account.SendAuthorized(() => new HttpRequestMessage(HttpMethod.Put, Url("/me/presence")) { Content = new StringContent(body, Encoding.UTF8, "application/json") }, ct);
         return res is { IsSuccessStatusCode: true };
+    }
+
+    /// <summary>Invites a friend into the player's room. The message is the website's reason when it can't.</summary>
+    public async Task<(bool Ok, string Message)> InviteAsync(string username, string roomCode, CancellationToken ct)
+    {
+        var body = JsonSerializer.Serialize(new Dictionary<string, string> { ["to"] = username, ["room"] = roomCode });
+        using var res = await _account.SendAuthorized(() => new HttpRequestMessage(HttpMethod.Post, Url("/me/invites")) { Content = new StringContent(body, Encoding.UTF8, "application/json") }, ct);
+        if (res == null)
+        {
+            return (false, "Sign in first.");
+        }
+
+        return res.IsSuccessStatusCode ? (true, "") : (false, await MessageOf(res, ct) ?? $"Riffover answered {(int)res.StatusCode}.");
+    }
+
+    /// <summary>Invites to the player that are still live. Null when signed out or unreachable.</summary>
+    public async Task<IReadOnlyList<RoomInvite>?> InvitesAsync(CancellationToken ct)
+    {
+        using var res = await _account.SendAuthorized(() => new HttpRequestMessage(HttpMethod.Get, Url("/me/invites")), ct);
+        if (res is not { IsSuccessStatusCode: true })
+        {
+            return null;
+        }
+
+        return ParseInvites(await res.Content.ReadAsStringAsync(ct));
+    }
+
+    public static IReadOnlyList<RoomInvite> ParseInvites(string json)
+    {
+        var list = new List<RoomInvite>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+            {
+                return list;
+            }
+
+            foreach (var it in items.EnumerateArray())
+            {
+                var from = it.TryGetProperty("from", out var f) ? f : default;
+                if (Str(it, "id") is not { Length: > 0 } id || Str(from, "username") is not { Length: > 0 } username
+                    || Str(it, "room_code") is not { Length: 6 } code)
+                {
+                    continue;
+                }
+
+                var expires = DateTime.TryParse(Str(it, "expires_at"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : DateTime.UtcNow.AddMinutes(10);
+                list.Add(new RoomInvite(id, username, Str(from, "display_name") is { Length: > 0 } d ? d : username, code, expires));
+            }
+        }
+        catch (JsonException)
+        {
+            // Nothing usable.
+        }
+
+        return list;
+    }
+
+    /// <summary>Done with an invite (joined, or not now): it stops showing.</summary>
+    public async Task DismissAsync(string id, CancellationToken ct)
+    {
+        using var res = await _account.SendAuthorized(() => new HttpRequestMessage(HttpMethod.Delete, Url($"/me/invites/{Uri.EscapeDataString(id)}")), ct);
     }
 
     /// <summary>The game is closing, or the player stopped showing they're online.</summary>

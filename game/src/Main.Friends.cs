@@ -138,6 +138,7 @@ public partial class Main
     {
         TickFriendsDev();
         TickFollow();
+        TickInvites();
         // A new sign-in (or signing out) makes a new client.
         if (!ReferenceEquals(_friendsAccount, _account))
         {
@@ -327,6 +328,7 @@ public partial class Main
             return PersonPage(open);
         }
 
+        list.AddRange(InviteEntries());
         list.Add(new MenuEntry("add", new MenuItem("ADD A FRIEND", "",
             "Follow someone by their riffover.com username. When they follow you back, you're friends: you see when each other is online and can join each other's rooms."),
             AskAddFriend));
@@ -382,6 +384,11 @@ public partial class Main
             list.Add(new MenuEntry("join", new MenuItem("JOIN THEIR ROOM", RoomClient.Pretty(code),
                 RoomsOffered ? "Joins their room: you play the songs the host picks, together." : "This build can't join online rooms yet."),
                 () => JoinFriendRoom(p, code)));
+        }
+
+        if (InviteEntry(p) is { } invite)
+        {
+            list.Add(invite);
         }
 
         if (p.Friend)

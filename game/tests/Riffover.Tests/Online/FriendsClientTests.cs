@@ -88,4 +88,20 @@ public sealed class FriendsClientTests
         Assert.Empty(FriendsClient.Parse("nope"));
         Assert.Single(FriendsClient.Parse("""{"items":[{"username":"a"},{"display_name":"no name"}]}"""));
     }
+
+    [Fact]
+    public void Invites_are_read_as_the_api_sends_them()
+    {
+        var invites = FriendsClient.ParseInvites("""
+            {"items":[
+              {"id":"a1","from":{"username":"sam","display_name":"Sam","avatar_url":null,"url":"x"},"room_code":"K7Q2MX","created_at":"2026-12-07T18:00:00.000Z","expires_at":"2026-12-07T18:10:00.000Z"},
+              {"id":"","from":{"username":"lee"},"room_code":"K7Q2MX"},
+              {"id":"b2","from":{"username":"alex"},"room_code":"SHORT"}
+            ]}
+            """);
+        var only = Assert.Single(invites);
+        Assert.Equal(("a1", "sam", "Sam", "K7Q2MX"), (only.Id, only.Username, only.DisplayName, only.RoomCode));
+        Assert.Equal(new DateTime(2026, 12, 7, 18, 10, 0, DateTimeKind.Utc), only.ExpiresAt);
+        Assert.Empty(FriendsClient.ParseInvites("not json"));
+    }
 }
