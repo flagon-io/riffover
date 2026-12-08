@@ -91,7 +91,7 @@ public partial class Hud
     private static string Who(int seat) => $"PLAYER {seat + 1}";
 
     /// <summary>A result card's player name from its label ("1ST  ·  SAM  ·  GUITAR EXPERT" → "SAM").</summary>
-    private static string Name(string label)
+    private static string CardName(string label)
     {
         var parts = label.Split("  ·  ");
         return (parts.Length >= 3 ? parts[1] : parts[0]).ToUpperInvariant();
@@ -885,7 +885,7 @@ public partial class Hud
         var all = seats.All(s => s.Results.Abandoned);
         var pct = (int)seats.Average(s => s.Results.AccuracyPct);
         _resBanner.Text = _m.ResultsVersus
-            ? Riffover.Game.HeadToHead.Verdict(seats.Select(s => (Name(s.Label), s.Results.Score, s.Results.Abandoned)).ToList())
+            ? Riffover.Game.HeadToHead.Verdict(seats.Select(s => (CardName(s.Label), s.Results.Score, s.Results.Abandoned)).ToList())
             : all ? "SHOW'S OVER" : pct >= 95 ? "LEGENDARY!" : pct >= 85 ? "ENCORE!" : pct >= 70 ? "NICE SET" : pct >= 40 ? "KEEP ROCKING" : "KEEP PRACTICING";
         var account = seats.FirstOrDefault(s => ReferenceEquals(s.Results, p1));
         var whose = account != null ? $"{Who(account.Seat)}: " : "";
