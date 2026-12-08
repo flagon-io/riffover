@@ -23,7 +23,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
   - Timestamps end in `_at` and use RFC 3339.
   - Booleans start with `is_`, `has_` or `can_`.
   - IDs are UUID v7 strings.
-- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `explore_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `share_url`, `following_shares_url`, `friends_url`, `presence_url`, `replays_url`, `player_url`, `leaderboards_url` and `leaderboard_url` (the last few as URI templates).
+- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `explore_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `share_url`, `following_shares_url`, `friends_url`, `presence_url`, `invites_url`, `replays_url`, `player_url`, `leaderboards_url` and `leaderboard_url` (the last few as URI templates).
 - **No version in the path.** Clients pin a dated version with the `Api-Version` request header, and the response echoes it. A request without the header is served by the oldest supported version. An unknown version gets a `400` that lists the supported ones. A breaking change ships as a new dated version, never in place.
   - Supported versions: `2026-12-04`.
 - **Errors** are always the same shape, and the status code carries the outcome:
@@ -62,6 +62,8 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 | `GET` | `/me/following`, `/me/followers`, `/me/friends` | Who they follow; who follows them; who both (bearer), with friends' presence |
 | `PUT`, `DELETE` | `/me/following/{username}` | Follow, unfollow (bearer) |
 | `GET`, `PUT`, `DELETE` | `/me/presence` | What the player is doing, for friends; say it; sign off (bearer, `friends:read`) |
+| `GET`, `POST` | `/me/invites` | Room invites from friends; invite a friend into your room (bearer, `friends:read`) |
+| `DELETE` | `/me/invites/{id}` | Dismiss or accept an invite you got; take back one you sent (bearer, `friends:read`) |
 | `GET` | `/me/following/shares` | People they follow who share their songs with followers (bearer, `friends:read`) |
 | `GET`, `PATCH` | `/me/share` | Their shared songs: code, address, name, followers; rename or switch followers (bearer, `profile:read`) |
 | `POST` | `/me/share/code` | A new share code; the old one stops working (bearer, `profile:read`) |
@@ -203,6 +205,16 @@ Friends' presence comes in each friend's entry in the three lists; someone who i
 ```
 
 A player is online for 150 s after the game last said something, unless it signed off. Offline, `activity` and `room_code` are `null` and `last_seen_at` says when they were last on (`null`: never).
+
+**Invites.** A player in an online room can invite a friend into it; the friend's game shows the invite for 10 minutes (bearer, `friends:read` for all three):
+
+- **`POST /me/invites`** takes `{ "to": "<username>", "room": "K7Q2MX" }` and answers `201` with the invite. `room` is normalized like presence's (dashes and case don't matter); anything else is a `422` with `errors`. Only to a friend: a player who doesn't exist or isn't a friend is a `404` ("No friend by that name."), yourself a `422`. There's one live invite per sender and friend: inviting again replaces it (a new `id`, new times, shown again even if dismissed). 20 a minute per player.
+- **`GET /me/invites`** answers `{ "items": [...] }`: invites to the caller that haven't expired or been dismissed, from people who are still friends, newest first.
+- **`DELETE /me/invites/{id}`** answers `204`: the recipient dismisses it (also when they accept and join), the sender takes it back. Anyone else, or an `id` that doesn't exist, gets a `404`.
+
+```json
+{ "id": "0193f2c4-…", "from": { "username": "amy", "display_name": "Amy", "avatar_url": null, "url": "https://api.riffover.com/players/amy" }, "room_code": "K7Q2MX", "created_at": "2026-12-07T18:00:00.000Z", "expires_at": "2026-12-07T18:10:00.000Z" }
+```
 
 ## Publishing charts
 

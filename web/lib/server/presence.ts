@@ -16,7 +16,7 @@ export const ACTIVITIES = ["menu", "playing", "room"] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 
 /** A room code as the relay makes them (services/rooms/src/core/codes.ts): 6 characters, no look-alikes. */
-const ROOM_CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;
+export const ROOM_CODE = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/;
 
 export const presenceSchema = z.strictObject({
   activity: z.enum(ACTIVITIES, { error: `Activity must be one of ${ACTIVITIES.join(", ")}.` }),

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, index, integer, jsonb, pgSequence, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, integer, jsonb, pgSequence, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 /*
  * Tables for accounts (Better Auth core + username, two-factor and database rate limiting) and the
@@ -572,6 +572,29 @@ export const presence = pgTable("presence", {
   seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * A friend's invite into their online room (lib/server/invites.ts): the recipient's game shows it for 10 minutes.
+ * One live invite per sender and recipient; a new one replaces the old.
+ */
+export const roomInvite = pgTable(
+  "room_invite",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fromUserId: text("from_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    toUserId: text("to_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    roomCode: text("room_code").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** The recipient accepted or dismissed it: no longer listed. */
+    dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("room_invite_from_to_idx").on(t.fromUserId, t.toUserId), index("room_invite_to_idx").on(t.toUserId)],
+);
+
 export const schema = {
   user,
   session,
@@ -597,4 +620,5 @@ export const schema = {
   donation,
   songShare,
   presence,
+  roomInvite,
 };

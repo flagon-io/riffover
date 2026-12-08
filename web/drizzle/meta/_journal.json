@@ -92,6 +92,13 @@
       "when": 1796706494109,
       "tag": "0012_presence",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796709975026,
+      "tag": "0013_room_invites",
+      "breakpoints": true
     }
   ]
 }

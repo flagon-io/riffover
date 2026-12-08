@@ -2,6 +2,7 @@ import { error, json, methodNotAllowed, preflight, route } from "@/lib/api";
 import { authenticate, type DeviceCaller } from "./devices";
 import { hit } from "./rate-limit";
 import type { BoardEntry, PlayView, ProfileStats } from "./scores";
+import type { Invite } from "./invites";
 import { presenceJson } from "./presence";
 import type { Person, Profile } from "./profiles";
 
@@ -133,6 +134,15 @@ export const personJson = (p: Person, url: (path?: string) => string) => ({
   url: url(`/players/${p.username}`),
   // Friends only: whether they're online, what they're doing, and a room to join (lib/server/presence.ts).
   ...(p.presence ? { presence: presenceJson(p.presence) } : {}),
+});
+
+/** A room invite from a friend (lib/server/invites.ts). */
+export const inviteJson = (i: Invite, url: (path?: string) => string) => ({
+  id: i.id,
+  from: { username: i.from.username, display_name: i.from.displayName, avatar_url: avatarJson(i.from.avatarUrl, url), url: url(`/players/${i.from.username}`) },
+  room_code: i.roomCode,
+  created_at: i.createdAt.toISOString(),
+  expires_at: i.expiresAt.toISOString(),
 });
 
 export { error, json };
