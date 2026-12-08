@@ -162,6 +162,12 @@ public partial class Main
 
         if (p.Step == 2)
         {
+            if (p == P1 && RoomCanStart)
+            {
+                _crowd.MenuConfirm();
+                StartRoomSong(); // the host starts the room's song once everyone's ready (Main.Room.cs)
+            }
+
             return; // ready, waiting for the others
         }
 
@@ -210,7 +216,8 @@ public partial class Main
 
         _crowd.MenuBack();
         _partSong = null;
-        _phase = _partReturn;
+        _phase = InRoom ? Phase.Room : _partReturn; // in a room, back to its page: the song stays picked until the host picks another
+        _roomAllReady = false;
     }
 
     /// <summary>Everyone has picked (remote seats say so through their feed): on with the song.</summary>
@@ -218,11 +225,15 @@ public partial class Main
     {
         if (_room != null)
         {
-            if (RoomCanStart)
+            // In a room the host starts the song (Green or Enter once everyone's ready), so players can change their
+            // minds, and go back to the room, until then. Say so once each time everyone becomes ready.
+            var ready = RoomCanStart;
+            if (ready && !_roomAllReady)
             {
-                StartRoomSong(); // Main.Room.cs: only the host starts, for everyone
+                Toast("Everyone's ready", "Press Green or Enter to start the song for the room.");
             }
 
+            _roomAllReady = ready;
             return;
         }
 

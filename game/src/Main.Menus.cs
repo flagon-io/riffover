@@ -618,6 +618,12 @@ public partial class Main
             return PracticePauseMenu(); // Main.Practice.cs
         }
 
+        if (InRoom)
+        {
+            // A room's song is the room's: RESUME and LEAVE THE SONG only (no practice, no restart, no switching mid-song).
+            return RoomPauseMenu();
+        }
+
         var list = SongPauseMenu();
         if (DifficultyEntry() is { } difficulty)
         {
@@ -626,7 +632,7 @@ public partial class Main
 
         if (PracticeEntry() is { } practice)
         {
-            list.Insert(list.FindIndex(e => e.Id == "restart"), practice);
+            list.Insert(Math.Max(0, list.FindIndex(e => e.Id == "restart")), practice);
         }
 
         return list;
@@ -1295,6 +1301,10 @@ public partial class Main
                 break;
             case Phase.Part:
                 PartBack(P1);
+                break;
+            case Phase.Setlist when InRoom:
+                _crowd.MenuBack();
+                EnterRoomScreen(); // the host picking a song goes back to the room's page, not the main menu
                 break;
             case Phase.Setlist or Phase.Settings or Phase.Explore:
                 _crowd.MenuBack();

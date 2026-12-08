@@ -385,6 +385,11 @@ public partial class Main
         }
 
         var chart = SafeHash(song.Path);
+        if (room.Song is { } already && already.Key == song.TrackKey && already.Chart == chart)
+        {
+            return; // back on part select for the song already picked: nothing new for the room
+        }
+
         var catalog = CatalogSongFor(song.TrackKey)?.Id ?? "";
         // A song folder with its own audio can go to a PC that hasn't got it; a chart over the music app never does.
         var send = catalog.Length == 0 && HasOwnAudioFiles(song) ? SharedSong.SizeOf(song.Provenance!.ImportedFrom!) : 0;
@@ -729,6 +734,7 @@ public partial class Main
     /// <summary>A guest's part select for the host's song, from wherever they are between songs.</summary>
     private void GoToRoomSong(SongEntry song)
     {
+        _roomReadyKey = song.TrackKey; // this PC can play the room's pick: the room page offers it again after Back
         if (_phase is not (Phase.Room or Phase.Results or Phase.Menu or Phase.Setlist or Phase.Part))
         {
             Toast($"{_room?.NameOf(_room.Host)} picked “{Short(song.Title)}”", "Open PLAY ONLINE to play it with the room.");
@@ -1052,6 +1058,12 @@ public partial class Main
 
     private string? _guestAvatar;
 
+    /// <summary>Everyone in the room was ready last time it was looked at (so "Everyone's ready" shows once).</summary>
+    private bool _roomAllReady;
+
+    /// <summary>The room's pick this PC has, ready to play (its own copy, or one it got for the room).</summary>
+    private string _roomReadyKey = "";
+
     /// <summary>Players' riffover.com pictures for the lobby.</summary>
     private readonly PictureCache _pictures = new();
 
@@ -1177,9 +1189,17 @@ public partial class Main
             return list;
         }
 
+        if (room.Song is { } picked && SongByKey(picked.Key) is { } pickedSong && (room.IsHost || _roomReadyKey == picked.Key))
+        {
+            // Back to part select for the song that's picked: everyone chooses a part there, sees the others', and the host starts it.
+            list.Add(new MenuEntry("parts", new MenuItem($"PLAY “{Short(picked.Title).ToUpperInvariant()}”", "CHOOSE PART",
+                room.IsHost ? "Choose your part and see everyone's. Once everyone's ready, you start the song." : "Choose your part and see everyone's. The host starts the song once everyone's ready."),
+                () => EnterPartSelect(pickedSong, Phase.Room)));
+        }
+
         if (room.IsHost)
         {
-            list.Add(new MenuEntry("pick", new MenuItem("PICK A SONG", Hint: "Your setlist: everyone plays the song you pick. Songs they don't have can't be played together."),
+            list.Add(new MenuEntry("pick", new MenuItem(room.Song != null ? "PICK ANOTHER SONG" : "PICK A SONG", Hint: "Your setlist: everyone plays the song you pick. Songs they don't have can't be played together."),
                 () => { EnterSetlist(); }));
         }
 
