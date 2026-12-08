@@ -5,5 +5,5 @@ export const size = ogSize;
 export const contentType = ogContentType;
 
 export default function Image() {
-  return ogImage({ title: "FAQ", line: "Music apps, your audio, accounts, guitars and latency, answered." });
+  return ogImage({ title: "FAQ", line: "Music apps, playing online with friends, your audio, accounts and guitars, answered." });
 }

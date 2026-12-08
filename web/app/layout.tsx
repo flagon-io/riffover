@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   description: site.description,
   openGraph: {
     title: { default: site.title, template: `%s · ${site.name}` },
-    description: "Your library is the setlist. Chart any song in one listen, then play it with up to three friends, on one computer or online.",
+    description: "Play the songs you love: if your music app plays it, Riffover can chart it. Bring up to three friends, on one PC or online, and make charts of your own.",
     url: site.url,
     siteName: site.name,
     type: "website",
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: site.title,
-    description: "Your library is the setlist. Chart any song in one listen, then play it with up to three friends, on one computer or online.",
+    description: "Play the songs you love: if your music app plays it, Riffover can chart it. Bring up to three friends, on one PC or online, and make charts of your own.",
   },
 };
 

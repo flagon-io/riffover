@@ -221,3 +221,82 @@ export function PartsScreen() {
     </Screen>
   );
 }
+
+/** RECORD's TAKE page, after the song ends: save the take as a version, line it up, or go again. */
+export function TakeScreen() {
+  return (
+    <Screen eyebrow="Studio · Record" title="Take 2" footer="↑↓ Choose · Enter Select">
+      <Row label="Save as a version" on />
+      <Row label="Line up notes" value="Gently" />
+      <Row label="Try again" />
+      <Row label="Take 1" dim />
+      <p className="mt-4 text-sm leading-snug text-white/60">Hard, Medium and Easy are made from your Expert.</p>
+    </Screen>
+  );
+}
+
+/**
+ * A room avatar as the game draws one: a 5 by 5 pixel face, mirrored left to right, on a dark square tinted with
+ * the player's color. `rows` is the left three columns of each row as bits (the right two mirror them).
+ */
+function PixelAvatar({ rows, color }: { rows: string[]; color: string }) {
+  const cells = rows.flatMap((r) => [...r, r[1], r[0]]);
+  return (
+    <span
+      className="grid size-11 shrink-0 grid-cols-5 gap-0 border border-white/12 p-1.5 sm:size-12"
+      style={{ background: `color-mix(in srgb, ${color}, #0b0812 82%)` }}
+    >
+      {cells.map((on, i) => (
+        <span key={i} className="block aspect-square" style={{ background: on === "1" ? color : "transparent" }} />
+      ))}
+    </span>
+  );
+}
+
+/** The room's places: who's in, their tags and what they picked, then the open places with the room's code. */
+const roomCode = "4FX-HPW";
+const places: { name: string; tags: string; status: string; ready: boolean; color: string; face: string[] }[] = [
+  { name: "Sam", tags: "Host", status: "Guitar · Expert · Ready", ready: true, color: lanes.orange, face: ["010", "111", "101", "111", "010"] },
+  { name: "Jo", tags: "You", status: "Drums · Hard · Ready", ready: true, color: "#ff2e88", face: ["111", "010", "011", "000", "111"] },
+  { name: "Player 3", tags: "Guest", status: "In the room", ready: false, color: lanes.blue, face: ["001", "110", "100", "010", "101"] },
+];
+
+/** PLAY ONLINE's room page, the lobby: the room code, the four places, and the host's mode. */
+export function RoomScreen() {
+  return (
+    <Screen eyebrow={`Room · ${roomCode}`} title="Play online" footer="Host starts the song · Esc Room page">
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Pill on>Band</Pill>
+        <Pill>Head to head</Pill>
+        <Pill>Friends + code</Pill>
+      </div>
+      <ul className="space-y-2.5">
+        {places.map((p) => (
+          <li key={p.name} className="flex min-w-0 items-center gap-3">
+            <PixelAvatar rows={p.face} color={p.color} />
+            <div className="min-w-0">
+              <p className="flex min-w-0 items-baseline gap-2.5">
+                <span className="truncate text-lg font-bold leading-tight text-white">{p.name}</span>
+                <span className="shrink-0 text-[9px] font-bold uppercase tracking-[0.24em] text-amber">{p.tags}</span>
+              </p>
+              <p className="mt-0.5 flex items-center gap-2 truncate text-[10px] font-bold uppercase tracking-[0.2em] text-white/60">
+                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${p.ready ? "bg-amber" : "bg-white/35"}`} />
+                <span className="truncate">{p.status}</span>
+              </p>
+            </div>
+          </li>
+        ))}
+        <li className="flex min-w-0 items-center gap-3 opacity-60">
+          <span className="grid size-11 shrink-0 place-items-center border border-white/25 text-2xl font-light leading-none text-white/70 sm:size-12">+</span>
+          <div className="min-w-0">
+            <p className="text-lg font-bold leading-tight text-white/80">Open</p>
+            <p className="mt-0.5 flex items-center gap-2 truncate text-[10px] font-bold uppercase tracking-[0.2em] text-white/60">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-white/35" />
+              <span className="truncate">Friends join with {roomCode}</span>
+            </p>
+          </div>
+        </li>
+      </ul>
+    </Screen>
+  );
+}

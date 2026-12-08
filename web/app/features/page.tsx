@@ -9,7 +9,7 @@ export const metadata = pageMetadata({
   path: "/features",
   title: "Features",
   description:
-    "Play any song on guitar or drums, up to four players on one PC or online with friends, with electric Surge, CALIBRATE and real guitars and drum kits. Find free songs and community charts in Explore, AUTO CHART, RECORD, edit and publish your own, and post verified scores.",
+    "Chart any song your music app plays and play it on guitar, bass, drums or vocals. Up to four players on one PC, or online in a room with friends: BAND or HEAD TO HEAD. RECORD, edit and publish your own charts, find free songs in Explore, and keep everything on your PC.",
 });
 
 export default function FeaturesPage() {
@@ -19,7 +19,7 @@ export default function FeaturesPage() {
       <Related
         links={[
           { href: "/how-it-works", title: "How it works", line: "From a song in your music app to the stage in three steps." },
-          { href: "/explore", title: "Free songs", line: "Openly licensed songs with charts, ready to play with no music app at all." },
+          { href: "/docs/getting-started#online-play", title: "Play online", line: "Open a room, send the code, and play one song together from up to four PCs." },
           { href: "/docs/importing-charts", title: "Bring your charts", line: "Play the community song folders and .sng files you already have." },
         ]}
       />

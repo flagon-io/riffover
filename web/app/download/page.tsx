@@ -8,7 +8,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/download",
   title: "Download",
-  description: `Download Riffover: pre-alpha dev builds, unstable, untested, straight from the work in progress, and not even early access yet. Open source and free to download, with $10 suggested as optional support.`,
+  description: `Download Riffover free for Windows, macOS and Linux: pre-alpha dev builds, unstable and straight from the work in progress. Then call in the band: up to four players on one PC, or online with friends.`,
 });
 
 export default function DownloadPage() {

@@ -12,12 +12,12 @@ export const metadata = pageMetadata({
   path: "/how-it-works",
   title: "How it works",
   description:
-    "Play a song in your music app, AUTO CHART it in STUDIO and play it on stage, with up to four players on one PC or online. RECORD your own take, fix any chart in the editor, publish it to Explore, find rated charts and free songs, and prove your scores.",
+    "Play a song in your music app, AUTO CHART it in STUDIO, and play it on stage. Call in up to three friends on one PC, or open a room online and send the code. RECORD your own take, fix any chart in the editor, publish it to Explore, and prove your scores.",
 });
 
 /*
- * In the order a player meets things: the first song (three steps), the three modes, then STUDIO's versions,
- * RECORD and the editor, local and online multiplayer, EXPLORE, scores and ratings, and what stays theirs. What it works with and where to go next close it.
+ * In the order a player meets things: the first song (three steps), the three modes, then local and online
+ * multiplayer, STUDIO's versions, RECORD and the editor, EXPLORE, scores and ratings, and what stays theirs. What it works with and where to go next close it.
  */
 export default function HowItWorks() {
   return (

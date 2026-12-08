@@ -7,7 +7,7 @@ export const ensureStatic = "navigation";
 export const metadata = pageMetadata({
   path: "/faq",
   title: "FAQ",
-  description: "Which music apps work, playing with friends on one PC or online, sharing songs, what happens to your audio, accounts, guitars and drum kits, timing, and more.",
+  description: "What makes Riffover different, playing with friends on one PC or online, who can join your room, which music apps work, what happens to your audio, accounts, guitars and drum kits, and timing.",
 });
 
 export default function FaqPage() {

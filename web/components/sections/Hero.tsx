@@ -26,10 +26,13 @@ export default function Hero() {
             Play any song. Bring the band.
           </span>
         </h1>
+        <p className="logo-in mt-5 max-w-xl text-balance text-base leading-relaxed text-white/85 [animation-delay:400ms] [text-shadow:0_2px_8px_rgb(0_0_0/0.9)] sm:text-lg">
+          If your music app plays it, Riffover can chart it for guitar and drums. Then bring up to three friends, on one PC or online.
+        </p>
 
         <div className="mt-auto mb-[13vh] flex w-full max-w-xs flex-col items-stretch gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
           <Button href="/download" size="lg">
-            Get Riffover
+            Download free
           </Button>
           <Button href="/how-it-works" variant="ghost" size="lg">
             See how it works

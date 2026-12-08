@@ -38,6 +38,26 @@ const availableNote: Record<BuildPlatform, string | null> = {
 
 const platformIcons: Record<BuildPlatform, () => ReactNode> = { windows: WindowsIcon, macos: LaptopIcon, linux: TerminalIcon };
 
+/** What to try with friends once it's installed: on one PC, online, head to head, and sharing songs. */
+const friendIdeas = [
+  {
+    title: "Pass out the controllers",
+    body: "Pick a song, and on part select each extra player presses Green or Start on their guitar, or Enter on the keyboard. Up to four on one PC, each on their own highway. No account needed.",
+  },
+  {
+    title: "Open a room",
+    body: "PLAY → PLAY ONLINE → OPEN A ROOM (signed in), then send the code or invite link. Friends join from their own PCs with this same free download, as guests if they like. A free song from EXPLORE is the easiest first pick: friends without it get it while the room waits.",
+  },
+  {
+    title: "Go head to head",
+    body: "On the room's page, set MODE to HEAD TO HEAD: everyone's scores side by side, and a winner at the end. Or stay a BAND and see how the band did.",
+  },
+  {
+    title: "Share your songs",
+    body: "Signed in, turn on Settings → SONGS & MUSIC → SHARE MY SONGS and your songs folders show up in your friends' EXPLORE, no port forwarding. Only share songs you have the rights to share.",
+  },
+];
+
 /**
  * The download page: a hero with the download card for your system (with Stripe set up, $10 is the amount we
  * ask, at the button, and "Download free" sits right beside it; nothing stands in front of the free file), then
@@ -58,7 +78,10 @@ export default async function Download() {
         <div className="mx-auto max-w-3xl text-center">
           <p className="eyebrow text-[11px] text-amber">Pre-alpha dev build</p>
           <h1 className="mt-4 font-display text-6xl uppercase leading-[0.95] text-balance sm:text-8xl">Download Riffover</h1>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-white/70">{site.tagline} On your keyboard, a guitar controller or a drum kit.</p>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-white/70">
+            Free, and it&apos;s the whole game. Play the songs you love on a keyboard, a guitar controller or a drum kit, alone or with up to
+            three friends, on one PC or online.
+          </p>
         </div>
 
         <div id="get" className="mx-auto mt-8 max-w-3xl scroll-mt-24 cut-xl border border-white/12 bg-panel/85 px-4 py-8 sm:px-10 sm:py-10">
@@ -119,8 +142,37 @@ export default async function Download() {
         </div>
       </section>
 
+      <section id="friends" aria-labelledby="friends-title" className="scroll-mt-20 bg-night px-5 py-20 sm:py-24">
+        <div className="mx-auto max-w-5xl">
+          <p className="eyebrow text-center text-[11px] text-amber">Then call in the band</p>
+          <h2 id="friends-title" className="mt-3 text-center text-3xl font-bold uppercase tracking-tight sm:text-4xl">
+            Try it with friends
+          </h2>
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2">
+            {friendIdeas.map((f, i) => (
+              <li key={f.title} className="cut-xl border border-white/12 bg-panel/70 p-6">
+                <span aria-hidden="true" className="block h-1 w-10" style={{ background: laneColors[i % laneColors.length] }} />
+                <h3 className="mt-4 text-xl font-bold uppercase tracking-tight">{f.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-white/70">{f.body}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 text-center text-sm text-white/60">
+            The details are in{" "}
+            <Link href="/docs/getting-started#online-play" className={link}>
+              Play online
+            </Link>{" "}
+            and{" "}
+            <Link href="/docs/getting-started#local-multiplayer" className={link}>
+              Local multiplayer
+            </Link>
+            .
+          </p>
+        </div>
+      </section>
+
       {pay && (
-        <section id="support" aria-labelledby="support-title" className="scroll-mt-20 bg-night px-5 py-20 sm:py-24">
+        <section id="support" aria-labelledby="support-title" className="scroll-mt-20 bg-ink px-5 py-20 sm:py-24">
           <div className="mx-auto grid max-w-5xl gap-10 md:grid-cols-2 md:gap-16">
             <div>
               <p className="eyebrow text-[11px] text-amber">Why we ask {amount}</p>
@@ -165,7 +217,7 @@ export default async function Download() {
         </section>
       )}
 
-      <section aria-labelledby="needs-title" className={`px-5 py-20 sm:py-24 ${pay ? "bg-ink" : "bg-night"}`}>
+      <section aria-labelledby="needs-title" className={`px-5 py-20 sm:py-24 ${pay ? "bg-night" : "bg-ink"}`}>
         <div className="mx-auto max-w-5xl">
           <h2 id="needs-title" className="text-center text-3xl font-bold uppercase tracking-tight sm:text-4xl">
             What you need
@@ -184,7 +236,7 @@ export default async function Download() {
         </div>
       </section>
 
-      <section id="platforms" aria-labelledby="platforms-title" className={`scroll-mt-20 px-5 py-20 sm:py-24 ${pay ? "bg-night" : "bg-ink"}`}>
+      <section id="platforms" aria-labelledby="platforms-title" className={`scroll-mt-20 px-5 py-20 sm:py-24 ${pay ? "bg-ink" : "bg-night"}`}>
         <div className="mx-auto max-w-3xl">
           <h2 id="platforms-title" className="text-center text-3xl font-bold uppercase tracking-tight sm:text-4xl">
             Every system

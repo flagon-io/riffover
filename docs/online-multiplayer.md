@@ -190,9 +190,9 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 
 ## Later
 
-- **Head to head:** two players on the same part, scores side by side, a winner at the end.
-- **Joining between songs, setlists played as a room, and the host passing the room on.**
-- **Invites:** asking a friend into your room from FRIENDS, with a notice on their side, rather than them joining from your status.
+- **Setlists played as a room, and the host passing the room on.**
+
+Built since this was written: head to head (the room's MODE), invites (INVITE TO MY ROOM, and JOIN SAM'S ROOM? on the friend's side) and joining a song under way (JOIN THE SONG).
 
 ## Decided
 

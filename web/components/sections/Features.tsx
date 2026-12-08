@@ -6,8 +6,10 @@ import {
   PartsScreen,
   Pill,
   ResultsScreen,
+  RoomScreen,
   Row,
   Screen,
+  TakeScreen,
   fretColors,
 } from "@/components/sections/GameScreen";
 import Stage from "@/components/stage/Stage";
@@ -18,7 +20,7 @@ import { lanes } from "@/lib/site";
 import { HeroBackdrop } from "@/components/PageHero";
 
 /*
- * The Features page: a title with an index of four chapters (PLAY, FIND, MAKE, YOURS), then each chapter with a
+ * The Features page: a title with an index of five chapters (PLAY, TOGETHER, FIND, MAKE, YOURS), then each chapter with a
  * big headline, its hero features beside mocks of the game's screens, and the rest as a light list. The chapters
  * switch between night and paper like the home page, and each lays its heroes out differently, so the page has a
  * rhythm instead of a wall of equal cards. Copy: featureChapters in lib/content.ts.
@@ -41,13 +43,13 @@ function FeaturesTop() {
       <div className="reveal mx-auto max-w-6xl">
         <Eyebrow className="text-amber">Features</Eyebrow>
         <h1 id="features-title" className="mt-5 max-w-5xl font-display text-[clamp(3.25rem,9vw,8rem)] uppercase leading-[0.92] text-white">
-          Built for the {"living-⁠room"} <span className="gold">headliner</span>
+          Play any song. <span className="gold">Play together.</span> Make it yours.
         </h1>
         <p className="mt-7 max-w-2xl text-lg leading-relaxed text-white/75 sm:text-xl">{featuresIntro}</p>
         <GemRow className="mt-9" size={14} />
       </div>
       <nav aria-label="Chapters" className="reveal mx-auto mt-14 max-w-6xl sm:mt-20">
-        <ol className="grid grid-cols-2 border-t border-white/10 lg:grid-cols-4">
+        <ol className="grid grid-cols-2 border-t border-white/10 lg:grid-cols-5">
           {featureChapters.map((c, i) => (
             <li key={c.id} className={`border-b border-white/10 lg:border-b-0 ${i % 2 === 1 ? "border-l pl-5" : "pr-5"} lg:border-l lg:px-6 lg:first:border-l-0 lg:first:pl-0`}>
               <a href={`#${c.id}`} className="group block py-6">
@@ -87,7 +89,7 @@ function Chapter({ chapter: c, number, light }: { chapter: FeatureChapter; numbe
       <div className="mx-auto max-w-6xl">
         <ChapterHeader chapter={c} number={number} light={light} centered={c.id === "find"} />
 
-        {c.id === "play" && (
+        {(c.id === "play" || c.id === "together") && (
           <div className="mt-16 space-y-20 sm:mt-20 sm:space-y-28">
             {c.heroes.map((h, i) => (
               <Split key={h.title} hero={h} light={light} visual={visuals[h.visual]} flip={i % 2 === 1} />
@@ -115,7 +117,7 @@ function Chapter({ chapter: c, number, light }: { chapter: FeatureChapter; numbe
 
         {c.id === "yours" && (
           <>
-            {c.stats && <Stats stats={c.stats} />}
+            {c.stats && <Stats stats={c.stats} light={light} />}
             <div className="mt-20 space-y-20 sm:mt-28 sm:space-y-28">
               <Split hero={first} light={light} visual={visuals[first.visual]} />
               <Split hero={second} light={light} visual={visuals[second.visual]} flip />
@@ -197,13 +199,13 @@ function Slab({ hero }: { hero: Hero }) {
 }
 
 /** The big-number strip in YOURS: each stat under a lane-colored bar. */
-function Stats({ stats }: { stats: NonNullable<FeatureChapter["stats"]> }) {
+function Stats({ stats, light }: { stats: NonNullable<FeatureChapter["stats"]>; light: boolean }) {
   return (
     <ul className="reveal mt-16 grid grid-cols-2 gap-x-5 gap-y-10 sm:mt-20 sm:gap-x-8 lg:grid-cols-4">
       {stats.map((s, i) => (
         <li key={s.value} className="border-t-4 pt-5" style={{ borderColor: fretColors[i % fretColors.length] }}>
-          <p className="font-display text-5xl uppercase leading-none text-neutral-950 sm:text-7xl">{s.value}</p>
-          <p className="mt-3 max-w-64 text-sm leading-snug text-neutral-700">{s.label}</p>
+          <p className={`font-display text-5xl uppercase leading-none sm:text-7xl ${light ? "text-neutral-950" : "text-white"}`}>{s.value}</p>
+          <p className={`mt-3 max-w-64 text-sm leading-snug ${light ? "text-neutral-700" : "text-white/70"}`}>{s.label}</p>
         </li>
       ))}
     </ul>
@@ -268,19 +270,6 @@ function LearnScreen() {
   );
 }
 
-/** RECORD's TAKE page, after the song ends: save the take as a version, line it up, or go again. */
-function TakeScreen() {
-  return (
-    <Screen eyebrow="Studio · Record" title="Take 2" footer="↑↓ Choose · Enter Select">
-      <Row label="Save as a version" on />
-      <Row label="Line up notes" value="Gently" />
-      <Row label="Try again" />
-      <Row label="Take 1" dim />
-      <p className="mt-4 text-sm leading-snug text-white/60">Hard, Medium and Easy are made from your Expert.</p>
-    </Screen>
-  );
-}
-
 /** EXPLORE's free catalog: openly licensed songs, each with a hand-made chart. */
 function CatalogScreen() {
   const songs = [
@@ -314,6 +303,7 @@ const visuals: Record<FeatureVisual, ReactNode> = {
   stage: <StageFrame />,
   surge: <SurgeVisual />,
   band: <PartsScreen />,
+  room: <RoomScreen />,
   learn: <LearnScreen />,
   record: <EditorScreen />,
   catalog: <CatalogScreen />,

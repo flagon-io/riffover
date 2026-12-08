@@ -49,7 +49,7 @@ const wall = Array.from({ length: COLUMNS }, (_, ci) => {
 
 export default function Setlist() {
   return (
-    <section className="relative isolate overflow-hidden bg-ink py-36 sm:py-48" aria-labelledby="setlist-title">
+    <section id="your-music" className="relative isolate scroll-mt-16 overflow-hidden bg-ink py-36 sm:py-48" aria-labelledby="setlist-title">
       <div
         className="absolute inset-0 -z-10 flex -rotate-6 scale-125 justify-center gap-4 opacity-55"
         aria-hidden="true"
@@ -78,7 +78,12 @@ export default function Setlist() {
         </h2>
         <p className="mx-auto mt-8 max-w-xl text-lg text-white/75">
           Deep cuts, new releases, that one song you&apos;ve had on repeat since 2009. If your music app can play it, Riffover
-          can chart it.
+          can chart it. Play a song, open STUDIO and choose AUTO CHART: one listen later it&apos;s in your setlist, and PLAY IT
+          plays along with your music app.
+        </p>
+        <p className="mx-auto mt-6 max-w-xl text-sm leading-relaxed text-white/75">
+          No music app needed for the free songs in EXPLORE or the song folders you already have. Following your music app works on
+          Windows today, and it&apos;s coming soon to macOS and Linux.
         </p>
       </div>
     </section>

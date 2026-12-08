@@ -37,7 +37,7 @@ export default function Closer() {
         </h2>
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button href="/download" size="lg">
-            Get Riffover
+            Download free
           </Button>
         </div>
       </div>

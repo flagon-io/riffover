@@ -1,27 +1,81 @@
 import { Button } from "@/components/ui";
 import { worksWith } from "@/lib/content";
+import { lanes } from "@/lib/site";
+
+/*
+ * The home page's promise, right under the hero: what makes Riffover more than another rhythm game, as four pillars
+ * (your music, your band, your charts, yours to keep). Each links down to the section that shows it.
+ */
+const pillars = [
+  {
+    href: "#your-music",
+    color: lanes.green,
+    label: "Your music",
+    title: "Play the songs you love",
+    body: "If your music app plays it, Riffover can chart it in one listen. No setlist someone else picked.",
+  },
+  {
+    href: "#band",
+    color: lanes.blue,
+    label: "Your band",
+    title: "Four players, one PC or four",
+    body: "Pass out controllers on the couch, or open a room and send the code to friends on their own PCs.",
+  },
+  {
+    href: "#make",
+    color: "#ff2e88",
+    label: "Your charts",
+    title: "Make charts, not just play them",
+    body: "RECORD a chart by playing along, fix any note in the editor, and PUBLISH it to EXPLORE.",
+  },
+  {
+    href: "#yours",
+    color: lanes.orange,
+    label: "Yours to keep",
+    title: "No account, no online check",
+    body: "Plays offline, keeps working if our servers go away, and your files stay on your PC.",
+  },
+];
 
 export function Statement() {
   const facts = ["Free", "Open source", "Up to 4 players", "Online with friends", "Plays offline", "Windows, macOS & Linux"];
   return (
-    <section id="statement" className="bg-ink px-5 pt-20 pb-24 text-center sm:pt-24">
-      <div className="reveal mx-auto max-w-3xl">
-        <h2 className="text-3xl font-bold uppercase leading-[1.08] tracking-tight sm:text-5xl">
-          Pick any song.
+    <section id="statement" className="bg-ink px-5 pt-20 pb-24 sm:pt-24" aria-labelledby="statement-title">
+      <div className="reveal mx-auto max-w-3xl text-center">
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber">Why Riffover</p>
+        <h2 id="statement-title" className="mt-4 text-3xl font-bold uppercase leading-[1.08] tracking-tight sm:text-5xl">
+          Your songs.
           <br />
-          Chart it in one listen.
+          Your band.
           <br />
-          <span className="gold inline-block text-balance">Play it like a headliner.</span>
+          <span className="gold inline-block text-balance">Your charts.</span>
         </h2>
         <p className="mx-auto mt-8 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">
-          Riffover is a rhythm game that plays along with <strong className="text-white">the music app you already use</strong>.
-          If your app plays it, Riffover charts it in one listen for <strong className="text-white">guitar and drums</strong>, at
-          four difficulties. Grab free songs and community charts in Explore, call in{" "}
-          <strong className="text-white">up to three friends</strong> on the same computer or online, and play on a keyboard, a guitar
-          controller or a drum kit.
+          Riffover is a rhythm game built around <strong className="text-white">the music you already listen to</strong> and{" "}
+          <strong className="text-white">the people you play it with</strong>. Chart a song from your music app, play it on a keyboard, a
+          guitar controller or a drum kit, and call in friends, in the same room or on their own PCs.
         </p>
+      </div>
+      <ul className="reveal mx-auto mt-14 grid max-w-6xl gap-px overflow-hidden border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
+        {pillars.map((p) => (
+          <li key={p.label} className="bg-ink">
+            <a href={p.href} className="group flex h-full flex-col gap-3 p-6 transition-colors hover:bg-white/4 sm:p-7">
+              <span className="flex items-center gap-2.5 text-xs font-bold uppercase tracking-[0.22em]" style={{ color: p.color }}>
+                <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: p.color, boxShadow: `0 0 12px ${p.color}` }} />
+                {p.label}
+              </span>
+              <span className="font-display text-3xl uppercase leading-[1.02] text-balance text-white">{p.title}</span>
+              <span className="text-sm leading-relaxed text-white/70">{p.body}</span>
+              <span aria-hidden="true" className="mt-auto pt-2 font-mono text-[11px] uppercase tracking-[0.24em] text-white/50 transition-colors group-hover:text-amber">
+                See it ↓
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="reveal mx-auto max-w-3xl text-center">
         {/* Each fact stays whole and keeps its dot, so a narrow screen breaks between facts, never mid-fact or before a dot. */}
-        <p className="mt-8 text-sm font-bold uppercase tracking-[0.2em] text-balance text-white">
+        <p className="mt-12 text-sm font-bold uppercase tracking-[0.2em] text-balance text-white">
           {facts.map((f, i) => (
             <span key={f}>
               <span className="whitespace-nowrap">
@@ -32,7 +86,7 @@ export function Statement() {
           ))}
         </p>
         <Button href="/download" className="mt-6">
-          Get Riffover
+          Download free
         </Button>
       </div>
     </section>

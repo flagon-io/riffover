@@ -1,18 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { EditorScreen, ExploreScreen, FilesScreen, PartsScreen, ResultsScreen, Row, Screen } from "@/components/sections/GameScreen";
+import { EditorScreen, ExploreScreen, FilesScreen, PartsScreen, ResultsScreen, RoomScreen, Row, Screen } from "@/components/sections/GameScreen";
 import { SectionHeading } from "@/components/ui";
 import { howChapters } from "@/lib/content";
 
 /*
- * How it works, past the first song: STUDIO's versions, RECORD and the chart editor, local and online multiplayer, EXPLORE, scores and ratings, and what stays yours. Each
+ * How it works, past the first song: local and online multiplayer, STUDIO's versions, RECORD and the chart editor, EXPLORE, scores and ratings, and what stays yours. Each
  * chapter sits beside a small mock of the game's own screen (the game's menus: Anton labels, an amber band on the
  * selected row, tracked-caps badges), so the page shows what the player will actually see. Copy: lib/content.ts.
  */
 export default function HowChapters() {
   return (
     <section className="bg-night px-5 py-24 sm:py-32" aria-labelledby="chapters-title">
-      <SectionHeading id="chapters-title" eyebrow="Past the first song" title="Make it yours. Bring the band. Prove it." />
+      <SectionHeading id="chapters-title" eyebrow="Past the first song" title="Bring the band. Make it yours. Prove it." />
       <div className="mx-auto mt-16 max-w-6xl space-y-20 sm:mt-20 sm:space-y-28">
         {howChapters.map((c, i) => (
           <article key={c.id} id={c.id} className="reveal grid scroll-mt-24 items-center gap-10 lg:grid-cols-2 lg:gap-16">
@@ -58,6 +58,7 @@ const screens: Record<(typeof howChapters)[number]["screen"], ReactNode> = {
   ),
   editor: <EditorScreen />,
   parts: <PartsScreen />,
+  room: <RoomScreen />,
   explore: <ExploreScreen />,
   results: <ResultsScreen />,
   files: <FilesScreen />,

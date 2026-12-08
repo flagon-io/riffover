@@ -38,7 +38,7 @@ export function website(): Thing {
 }
 
 /**
- * The game: free and open source. operatingSystem says where it runs today (Windows), not what it is. A VideoGame is also a SoftwareApplication, so it carries the
+ * The game: free and open source. operatingSystem says where it runs today (pre-alpha builds for all three), not what it is. A VideoGame is also a SoftwareApplication, so it carries the
  * application fields search engines read (operatingSystem, applicationCategory, offers).
  */
 export function videoGame({ downloadUrl }: { downloadUrl?: string } = {}): Thing {
@@ -51,9 +51,9 @@ export function videoGame({ downloadUrl }: { downloadUrl?: string } = {}): Thing
     image: `${site.url}/opengraph-image`,
     genre: ["Rhythm game", "Music game"],
     gamePlatform: "PC",
-    operatingSystem: "Windows 10, Windows 11",
+    operatingSystem: "Windows 10, Windows 11, macOS 11 or later, Linux",
     applicationCategory: "GameApplication",
-    playMode: "SinglePlayer",
+    playMode: ["SinglePlayer", "MultiPlayer", "CoOp"],
     license: "https://opensource.org/license/mit",
     isAccessibleForFree: true,
     sameAs: [site.repo],
