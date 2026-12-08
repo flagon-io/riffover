@@ -165,8 +165,11 @@ jobs:
       - name: Export with Godot
         run: |
           New-Item -ItemType Directory -Force build/Riffover | Out-Null
-          # Import assets first (the .godot cache isn't in git), then export the release build.
+          # Import assets first (the .godot cache isn't in git), then export the release build. Headless Godot with
+          # Sentry's extension loaded can crash on its way out after importing; the export and the file checks below
+          # are what count.
           & $env:GODOT --headless --path game --import
+          if ($LASTEXITCODE -ne 0) { Write-Warning "Godot's import exited with $LASTEXITCODE; carrying on to the export" }
           # The export finishes in well under a minute, but headless Godot can hang on the way out after
           # writing everything; give it five minutes, then stop it and check the files are all there.
           $p = Start-Process -FilePath $env:GODOT -NoNewWindow -PassThru `
@@ -189,6 +192,7 @@ jobs:
           if ($vi.CompanyName -ne "Flagon, Inc." -or $vi.FileVersion -notlike "$expected*") {
             throw "Riffover.exe resources weren't set (company '$($vi.CompanyName)', version '$($vi.FileVersion)')"
           }
+          exit 0 # every check passed; Godot's own exit code (a crash on the way out) doesn't decide the step
 
       - name: Portable zip
         run: Compress-Archive -Path build/Riffover/* -DestinationPath build/Riffover-windows-portable.zip
@@ -297,7 +301,7 @@ jobs:
       - name: Export with Godot
         run: |
           mkdir -p build/macos
-          "$GODOT" --headless --path game --import
+          "$GODOT" --headless --path game --import || echo "::warning::Godot's import exited with $?; carrying on to the export"
           # Headless Godot can hang on the way out after writing everything: five minutes, then stop it.
           "$GODOT" --headless --path game --export-release "macOS" ../build/macos/godot.zip &
           pid=$!
@@ -419,7 +423,9 @@ jobs:
       - name: Export with Godot
         run: |
           mkdir -p build/linux/Riffover
-          "$GODOT" --headless --path game --import
+          # Headless Godot with Sentry's extension loaded can crash on its way out after importing: the export and the
+          # file checks below are what count.
+          "$GODOT" --headless --path game --import || echo "::warning::Godot's import exited with $?; carrying on to the export"
           # Headless Godot can hang on the way out after writing everything: five minutes, then stop it.
           timeout -s KILL 300 "$GODOT" --headless --path game --export-release "Linux" ../build/linux/Riffover/Riffover.x86_64 \
             || echo "::warning::Godot exited with $? (stopped after five minutes, or failed); checking the files"
