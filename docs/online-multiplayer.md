@@ -1,6 +1,8 @@
 # Online multiplayer: design
 
-A plan, not a description of something built. It covers playing one song together from two to four PCs: what's shared, how the song starts on every PC together, how the PCs talk, and the order to build it in. Repository only (no frontmatter); it moves into [Architecture](architecture.md) as each part lands.
+Playing one song together from two to four PCs: what's shared, how the song starts on every PC together, how the PCs talk, and the order it was built in. Repository only (no frontmatter).
+
+**Where it stands:** built, not live. The relay (`services/rooms`) runs on Node (Fly.io) and on Cloudflare, tested on both and deployed on neither until the host is picked. The game's side is `game/src/Online/Rooms/` and `Main.Room.cs`. PLAY ONLINE only shows when a relay is given (`--relay=` or `RIFFOVER_RELAY`) until `RoomsLive` is switched on in `Main.Room.cs`. To try it, see [Development](development.md#online-rooms).
 
 ## What we're building
 
@@ -165,10 +167,10 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 
 ## Build order
 
-1. **Two games on one PC over an in-memory transport.** A `--room` launch flag starts a second game sharing a room through a loopback transport, so the whole flow runs on one machine: seats, song agreement, starting together, snapshots, pause and resume, a dropped PC. Most of the work is here, and none of it needs a server.
-2. **The room service:** the Durable Object, room codes, forwarding and limits, run locally with `wrangler dev` and deployed from CI.
-3. **Rooms in the game:** PLAY → PLAY ONLINE (open a room, or join with a code), the room on part select, and invite links. With a latency simulator in development builds (`--net-delay=120,30` adds delay and jitter) to test what friends far apart see.
-4. **Docs, the privacy page and the site's Play chapter**, then a pre-alpha build with online play marked as new.
+1. ~~**The room protocol in memory.**~~ Done: `RoomClient` over `LoopbackRelay` (the relay's rules in memory) is tested for seats, song agreement, the shared clock, snapshots, charts, pause and resume, and leaving.
+2. ~~**The room service.**~~ Done: `services/rooms`, a core with Node and Cloudflare hosts, tested over real sockets in CI. Not deployed.
+3. ~~**Rooms in the game.**~~ Done: PLAY → PLAY ONLINE (open a room, or join with a code), other PCs' players on part select, the host's chart on request, starting and pausing together, and `riffover://room/CODE` links. Checked with two games on one PC against the local Node relay (`--room=open` and `--room=CODE`). Still to do: a latency simulator (`--net-delay=120,30`), and showing a remote seat as OFFLINE when its snapshots stop.
+4. **Pick the host and deploy it**, switch on `RoomsLive`, then docs (getting started, the privacy page's "Online rooms" section, the site's Play chapter) and a pre-alpha build with online play marked as new.
 
 ## Later
 

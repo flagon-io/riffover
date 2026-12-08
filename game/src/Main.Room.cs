@@ -39,10 +39,19 @@ public partial class Main
 
     private bool InRoom => _room is { InRoom: true };
 
-    private static string RelayUrl =>
+    /// <summary>
+    /// Whether the room service is live. Until its host is picked and it's deployed, PLAY ONLINE (and riffover://room links)
+    /// only show when a relay is given with --relay= or RIFFOVER_RELAY.
+    /// </summary>
+    private const bool RoomsLive = false;
+
+    private static string? RelayOverride =>
         AllCmdlineArgs().FirstOrDefault(a => a.StartsWith("--relay=", StringComparison.Ordinal))?["--relay=".Length..]
-        ?? System.Environment.GetEnvironmentVariable("RIFFOVER_RELAY")
-        ?? DefaultRelay;
+        ?? (System.Environment.GetEnvironmentVariable("RIFFOVER_RELAY") is { Length: > 0 } env ? env : null);
+
+    private static string RelayUrl => RelayOverride ?? DefaultRelay;
+
+    private static bool RoomsOffered => RoomsLive || RelayOverride != null;
 
     private void EnterRoomScreen()
     {
@@ -80,6 +89,12 @@ public partial class Main
     /// <summary>A riffover://room link: the room page, joining that room (asking first when it means leaving another).</summary>
     private void OpenRoomLink(string code)
     {
+        if (!RoomsOffered)
+        {
+            Toast("Online rooms aren't open yet", "This build of Riffover can't join rooms. Play together on one PC in the meantime.");
+            return;
+        }
+
         if (_phase == Phase.Part)
         {
             _partSong = null;
@@ -688,6 +703,20 @@ public partial class Main
         new("resume", new MenuItem("RESUME", "", _room is { IsHost: true } ? "Counts everyone back in together." : "Asks the host to count everyone back in."), ResumeRoom),
         new("leave", new MenuItem("LEAVE THE SONG", "", "Off the stage (no score) and back to the room. The others play on."), () =>
         {
+            // The others are paused with this PC: count them back in without it.
+            if (_room is { InRoom: true } room)
+            {
+                if (room.IsHost)
+                {
+                    room.ResumeIn(_roomPausedAt >= 0 ? _roomPausedAt : _clock.PositionAt(Now), 4000);
+                }
+                else
+                {
+                    room.RequestResume();
+                }
+            }
+
+            _roomPausedAt = -1;
             LogJudge();
             FinishReplay("quit", SongTimeAt(Now));
             EnterMenu("", "");

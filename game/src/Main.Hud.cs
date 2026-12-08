@@ -320,8 +320,8 @@ public partial class Main
                 ? guitar ? new[] { P("green", "Use any app"), P("red", "Cancel") } : new[] { P("Enter", "Use any app"), P("Esc", "Cancel") }
                 : guitar ? new[] { P("red", "Cancel") } : new[] { P("Esc", "Cancel") },
             Phase.Results => guitar
-                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Main menu") }
-                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Main menu") },
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", InRoom ? "Room" : "Main menu") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", InRoom ? "Room" : "Main menu") },
             Phase.Paused => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Resume") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Resume") },

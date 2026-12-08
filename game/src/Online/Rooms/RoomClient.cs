@@ -286,7 +286,24 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         foreach (var r in _remote.Values)
         {
             r.Reset();
+            r.HeardAt = _nowMs();
         }
+
+        _runStartedAt = _nowMs();
+    }
+
+    private double _runStartedAt;
+
+    /// <summary>A remote player in this lobby seat hasn't been heard from for a while: their PC dropped, or they left the song.</summary>
+    public bool IsQuiet(int seat, double quietMs = 3000)
+    {
+        if (!_lobbyMap.TryGetValue(seat, out var who))
+        {
+            return false;
+        }
+
+        var heard = _remote.TryGetValue(who, out var r) ? Math.Max(r.HeardAt, _runStartedAt) : _runStartedAt;
+        return _nowMs() - heard > quietMs;
     }
 
     public void Leave()
@@ -499,6 +516,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         }
 
         r.Seq = seq;
+        r.HeardAt = _nowMs();
         var notes = Math.Clamp((int?)m["notes"] ?? 0, 0, 100_000);
         if (r.Marks.Length != notes)
         {
@@ -526,6 +544,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         public long Seq = -1;
         public NoteMark[] Marks = Array.Empty<NoteMark>();
         public SeatSnapshot? Snapshot;
+        public double HeardAt; // this PC's clock (ms): the last snapshot, or the run's start
 
         public void Reset()
         {

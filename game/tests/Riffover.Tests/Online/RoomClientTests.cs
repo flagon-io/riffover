@@ -198,6 +198,27 @@ public class RoomClientTests
     }
 
     [Fact]
+    public void A_remote_seat_goes_quiet_when_its_snapshots_stop()
+    {
+        var (host, guest) = Room();
+        host.MapSeats(new() { [1] = (2, 0) });
+        host.NewRun();
+        guest.NewRun();
+        Assert.False(host.IsQuiet(1));
+
+        guest.Publish(Snap(0, 1, 10, new NoteMark[4]));
+        _t += 100;
+        Drain(guest);
+        Drain(host);
+        _t += 2_500;
+        Assert.False(host.IsQuiet(1));
+
+        _t += 1_000; // 3.5 s since the last one
+        Assert.True(host.IsQuiet(1));
+        Assert.False(host.IsQuiet(2)); // nobody there
+    }
+
+    [Fact]
     public void The_hosts_chart_arrives_whole_in_pieces_when_asked_for()
     {
         var (host, guest) = Room();

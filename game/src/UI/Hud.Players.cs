@@ -479,6 +479,17 @@ public partial class Hud
         _scoreCol.Alignment = BoxContainer.AlignmentMode.End;
     }
 
+    private void HideSeatHuds()
+    {
+        foreach (var w in _seatW)
+        {
+            if (w != null)
+            {
+                w.Hud.Visible = false;
+            }
+        }
+    }
+
     private void ApplyPlaySeats()
     {
         var m = _m;

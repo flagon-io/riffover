@@ -92,6 +92,22 @@ What's most likely to need a look the first time the game meets a new PC or musi
 4. **Timing.** Run CALIBRATE once, and set the app's start delay in Settings if the song comes in late. The debug line shows the media position, the clock position and the last drift correction.
 5. **Charts look right.** If charting fails, Godot's output panel shows why. To debug the charter on a real song, set `"keepRecordings": true` in `settings.json` (it isn't in the settings menu): each pass's audio is also saved to `%TEMP%\Riffover\recordings\`.
 
+### Online rooms
+
+PLAY ONLINE is hidden until the room service is live, unless the game is given a relay. To try a room on one PC, run the relay locally and start two copies of the game, each with its own data folder so they don't share settings:
+
+```sh
+cd services/rooms && npm install && npm start   # ws://localhost:8787/rooms, no account needed to open a room
+```
+
+```powershell
+$env:APPDATA = "$env:TEMP\riffover-a"; & $env:GODOT4 --path game -- --room=open --relay=ws://localhost:8787/rooms
+# its output says "[room] in K7Q2MX"; then, in another terminal:
+$env:APPDATA = "$env:TEMP\riffover-b"; & $env:GODOT4 --path game -- --room=K7Q2MX --relay=ws://localhost:8787/rooms
+```
+
+Put a song with its own audio in each folder's `Riffover/songs` (or download the same free song in both). `--room=` only works in builds you run from source; players join with the code or a `riffover://room/CODE` link. `RIFFOVER_TEST_RELAY=ws://localhost:8787/rooms` also runs the game's `RoomRelayTests` against it.
+
 ## The website
 
 The site, its accounts and the API are a Next.js App Router app in `web/`. Locally it needs no configuration: it uses a PGlite database in `.data/pglite`, files in `.data/storage`, and prints emails to the console.

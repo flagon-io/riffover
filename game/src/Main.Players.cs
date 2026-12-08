@@ -882,7 +882,7 @@ public partial class Main
             {
                 Seat = p.Index,
                 Lane = sings ? -1 : lane++,
-                Label = s.Out ? $"{p.Label}  ·  FAILED" : $"{p.Label}  ·  {PartLabel(p.Part)}",
+                Label = s.Out ? $"{p.Label}  ·  FAILED" : p.Remote && _room?.IsQuiet(p.Index) == true ? $"{p.Label}  ·  OFFLINE" : $"{p.Label}  ·  {PartLabel(p.Part)}",
                 Score = s.Score,
                 Streak = s.Streak,
                 Multiplier = s.Multiplier,

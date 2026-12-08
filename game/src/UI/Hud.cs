@@ -1795,6 +1795,10 @@ public partial class Hud : CanvasLayer
         _intro.Visible = s == Screen.Intro;
         _play.Visible = s is Screen.Playing or Screen.Paused;
         _scoreHud.Visible = s is Screen.Playing or Screen.Paused or Screen.Intro;
+        if (!_scoreHud.Visible)
+        {
+            HideSeatHuds(); // the band's other scores live on the root: off with the song (Hud.Players.cs)
+        }
         _pause.Visible = s == Screen.Paused;
         _results.Visible = s == Screen.Results;
         _bind.Visible = s == Screen.Binding;

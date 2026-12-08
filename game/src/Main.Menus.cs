@@ -191,9 +191,12 @@ public partial class Main
                 ? "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."
                 : $"Make your own charts: RECORD over a song with its own audio, EDIT it, keep versions and publish them. Charting songs from your music app is coming to {Capabilities.OsName}."),
             EnterStudioMenu));
-        list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "NEW",
-            Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, or join theirs."),
-            EnterRoomScreen));
+        if (RoomsOffered)
+        {
+            list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "NEW",
+                Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, or join theirs."),
+                EnterRoomScreen));
+        }
 
         if (UpdateEntry() is { } update)
         {
@@ -760,7 +763,7 @@ public partial class Main
 
         if (_phase == Phase.Results)
         {
-            first = Math.Max(0, entries.FindIndex(e => e.Id == "again"));
+            first = Math.Max(0, entries.FindIndex(e => e.Id == "again") is >= 0 and var again ? again : entries.FindIndex(e => e.Id == "room")); // a room's guest: back to it
         }
 
         _menuSel[_phase] = entries[first].Id;
@@ -1320,6 +1323,11 @@ public partial class Main
             case Phase.Results:
                 _crowd.MenuBack();
                 EnterMenu("", "");
+                if (InRoom)
+                {
+                    EnterRoomScreen(); // between songs, a room's players wait on its page
+                }
+
                 break;
         }
     }
