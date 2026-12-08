@@ -1307,7 +1307,15 @@ public partial class Main
                 break;
             case Phase.Paused:
                 _crowd.MenuConfirm();
-                BeginResume();
+                if (InRoom)
+                {
+                    ResumeRoom(); // the host counts everyone in; a guest asks the host
+                }
+                else
+                {
+                    BeginResume();
+                }
+
                 break;
             case Phase.Results:
                 _crowd.MenuBack();

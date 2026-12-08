@@ -16,6 +16,7 @@ namespace Riffover;
 /// "Open in Riffover" links from Riffover Explore on the website:
 ///   riffover://song/&lt;catalog id&gt;         a free catalog song
 ///   riffover://community/&lt;submission id&gt; an approved community upload
+///   riffover://room/&lt;code&gt;                a friend's online room (PLAY ONLINE, joined straight away)
 ///
 /// Windows starts the game with the link as an argument (the installer registers riffover:// for the
 /// user, and an exported game re-registers itself at startup if the keys are missing or point at another
@@ -91,6 +92,13 @@ public partial class Main
             GD.Print($"[link] community songs from {_site}");
         }
 
+        // Two copies on one PC in a room (testing): --room=open or --room=CODE, past the one-copy handoff (not in exported builds).
+        if (!OS.HasFeature("template") && args.FirstOrDefault(a => a.StartsWith("--room=", StringComparison.Ordinal)) is { } room)
+        {
+            var code = room["--room=".Length..];
+            _pendingLink = new DeepLink(DeepLinkKind.Room, code == "open" ? "" : new string(code.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray()));
+        }
+
         _catalog.RefetchLinked = RefetchCommunityAsync;
         _linkServer = SingleInstance.Listen(log: msg => GD.Print(msg));
 
@@ -129,14 +137,21 @@ public partial class Main
         }
 
         // Never interrupt a song (or a learn): the link waits for the menus.
-        if (_phase is not (Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Results))
+        if (_phase is not (Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Results or Phase.Room))
         {
             if (!_linkWaitToasted && _phase is Phase.Playing or Phase.Intro or Phase.Paused)
             {
                 _linkWaitToasted = true;
-                Toast("Link received", "It opens in EXPLORE after this song.");
+                Toast("Link received", link.Kind == DeepLinkKind.Room ? "It opens the room after this song." : "It opens in EXPLORE after this song.");
             }
 
+            return;
+        }
+
+        if (link.Kind == DeepLinkKind.Room)
+        {
+            _pendingLink = null;
+            OpenRoomLink(link.Id);
             return;
         }
 

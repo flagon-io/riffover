@@ -19,15 +19,19 @@ public enum DeepLinkKind
     /// holds the normalized URL. It only ever opens a confirm screen.
     /// </summary>
     AddSource,
+
+    /// <summary>Join a friend's online room: riffover://room/K7Q-2MX (the dash is optional). <see cref="DeepLink.Id"/> holds the six characters.</summary>
+    Room,
 }
 
 /// <summary>
 /// A riffover:// link, as the website's "Open in Riffover" button makes them. Links arrive from the
 /// browser on the command line (or from a second copy of the game, see <see cref="SingleInstance"/>),
-/// so they're untrusted: <see cref="TryParse"/> accepts exactly the two shapes below and nothing else.
+/// so they're untrusted: <see cref="TryParse"/> accepts exactly the shapes below and nothing else.
 ///
 ///   riffover://song/muldjord-armygeddon
 ///   riffover://community/3f1c2a4e-9b8d-4c7e-a1f2-0d9e8c7b6a51
+///   riffover://room/K7Q-2MX
 ///
 /// A single trailing slash is tolerated (some browsers add one); a query, fragment, user info, port,
 /// percent-escapes, whitespace inside or anything non-ASCII is not.
@@ -51,6 +55,9 @@ public sealed record DeepLink(DeepLinkKind Kind, string Id)
     /// <summary>Catalog ids, as catalog.json allows them (CatalogIndex's SafeId).</summary>
     private static readonly Regex SongId = new("^[a-z0-9][a-z0-9-]{0,63}$", RegexOptions.CultureInvariant);
 
+    /// <summary>Room codes: six of the relay's characters (no 0, 1, I, L or O), with an optional dash after the third.</summary>
+    private static readonly Regex RoomCode = new("^[2-9A-HJKMNP-Z]{3}-?[2-9A-HJKMNP-Z]{3}$", RegexOptions.CultureInvariant);
+
     /// <summary>Submission ids are UUIDs.</summary>
     private static readonly Regex Uuid = new("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOptions.CultureInvariant);
 
@@ -59,9 +66,13 @@ public sealed record DeepLink(DeepLinkKind Kind, string Id)
 
     public const string CommunityPrefix = "community-";
 
-    public override string ToString() => Kind == DeepLinkKind.AddSource
-        ? AddSourcePrefix + Uri.EscapeDataString(Id)
-        : $"{Scheme}://{(Kind == DeepLinkKind.Song ? "song" : "community")}/{Id}";
+    public override string ToString() => Kind switch
+    {
+        DeepLinkKind.AddSource => AddSourcePrefix + Uri.EscapeDataString(Id),
+        DeepLinkKind.Room => $"{Scheme}://room/{Id}",
+        DeepLinkKind.Song => $"{Scheme}://song/{Id}",
+        _ => $"{Scheme}://community/{Id}",
+    };
 
     public static bool TryParse(string? text, out DeepLink link)
     {
@@ -118,6 +129,9 @@ public sealed record DeepLink(DeepLinkKind Kind, string Id)
                 return true;
             case "community" when Uuid.IsMatch(id.ToLowerInvariant()):
                 link = new DeepLink(DeepLinkKind.Community, id.ToLowerInvariant());
+                return true;
+            case "room" when RoomCode.IsMatch(id.ToUpperInvariant()):
+                link = new DeepLink(DeepLinkKind.Room, id.ToUpperInvariant().Replace("-", ""));
                 return true;
             default:
                 return false;

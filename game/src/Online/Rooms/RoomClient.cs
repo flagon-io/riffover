@@ -87,6 +87,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     private readonly string? _joinCode;
     private readonly Queue<RoomEvent> _events = new();
     private readonly Dictionary<int, List<RoomSeat>> _seats = new();
+
+    /// <summary>The other PCs this one has seen join (a new one is sent what it missed).</summary>
+    private readonly HashSet<int> _known = new();
     private readonly Dictionary<int, RoomHave> _have = new();
     private readonly Dictionary<double, double> _pings = new();
     private readonly Dictionary<(int Pc, int Seat), RemoteSeat> _remote = new();
@@ -219,7 +222,18 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     {
         Song = song;
         _have.Clear();
-        Send(new JsonObject { ["type"] = "song", ["key"] = song.Key, ["title"] = song.Title, ["artist"] = song.Artist, ["chart"] = song.Chart });
+        Send(SongMessage(song, null));
+    }
+
+    private static JsonObject SongMessage(RoomSong song, int? to)
+    {
+        var msg = new JsonObject { ["type"] = "song", ["key"] = song.Key, ["title"] = song.Title, ["artist"] = song.Artist, ["chart"] = song.Chart };
+        if (to != null)
+        {
+            msg["to"] = to;
+        }
+
+        return msg;
     }
 
     public void Answer(string key, RoomHave answer) =>
@@ -369,6 +383,22 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                     _events.Enqueue(new RoomSeatsChanged(gone));
                 }
 
+                // A PC that just joined heard nothing sent before it: this PC's seats again, and the host's pick.
+                var joined = Pcs.Select(p => p.Id).Where(id => id != You && _known.Add(id)).ToList();
+                if (joined.Count > 0 && _seats.TryGetValue(You, out var mine))
+                {
+                    SendSeats(mine);
+                }
+
+                if (IsHost && Song is { } picked)
+                {
+                    foreach (var pc in joined)
+                    {
+                        Send(SongMessage(picked, pc));
+                    }
+                }
+
+                _known.IntersectWith(Pcs.Select(p => p.Id));
                 _events.Enqueue(new RoomChanged());
                 break;
             case "pong":

@@ -24,7 +24,7 @@ public partial class Main
     /// <summary>The difficulties a seat's focused instrument has in the song, easiest first (all four standard ones when it isn't known).</summary>
     private List<Difficulty> PartDifficulties(SeatPlay p)
     {
-        var instrument = _partChoices[Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)].Instrument;
+        var instrument = p.Remote ? p.Part.Instrument : _partChoices[Math.Clamp(p.Instrument, 0, _partChoices.Count - 1)].Instrument;
         var have = _partSong?.Difficulties(instrument) ?? new List<Difficulty>();
         return have.Count > 0 ? have : new List<Difficulty> { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert };
     }
@@ -380,7 +380,7 @@ public partial class Main
                 Remote = p.Remote,
                 Step = p.Remote ? (RemoteReady(p) ? 2 : 0) : p.Step,
                 Index = p.Remote ? Math.Max(0, _partChoices.FindIndex(i => i.Instrument == p.Part.Instrument)) : p.Instrument,
-                Difficulty = p.Remote ? (int)p.Part.Difficulty : p.Difficulty,
+                Difficulty = p.Remote ? Math.Max(0, PartDifficulties(p).IndexOf(p.Part.Difficulty)) : p.Difficulty,
                 Line = PicksLine(p) ? $"◀ {Chart.VocalLineName(p.VocalLine)} ▶" : "",
                 Rows = PartDifficulties(p).Select(d => new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < notes.Length ? notes[(int)d] : 0, "", (int)d)).ToList(),
                 CanPlay = _partChoices.Select(i => SeatCanPlay(p, i.Instrument)).ToList(),

@@ -114,6 +114,23 @@ public class RoomClientTests
     }
 
     [Fact]
+    public void A_pc_that_joins_late_hears_the_seats_and_the_pick_sent_before_it_came()
+    {
+        var host = Pc("Chase", 500);
+        Drain(host);
+        host.SendSeats(new[] { new RoomSeat(0, new Part(Instrument.Guitar, Difficulty.Hard), false, "") });
+        host.PickSong(new RoomSong("bug-eyes", "Bug Eyes", "Dredg", "abc"));
+
+        var guest = Pc("Sam", 0, host.Code);
+        Drain(guest);
+        Drain(host); // the host hears the guest arrive and fills them in
+        var events = Drain(guest);
+
+        Assert.Equal(Instrument.Guitar, guest.SeatsOf(host.You).Single().Part.Instrument);
+        Assert.Equal("bug-eyes", events.OfType<RoomSongPicked>().Single().Song.Key);
+    }
+
+    [Fact]
     public void Only_the_host_can_start_and_the_start_falls_at_the_same_moment_on_every_pc()
     {
         var (host, guest) = Room();

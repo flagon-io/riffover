@@ -234,8 +234,8 @@ public partial class Main : Node
 
     public override void _Notification(int what)
     {
-        // Alt-tabbing out mid-song pauses, like any game should.
-        if (what == NotificationApplicationFocusOut && _phase is Phase.Playing && _shot == null)
+        // Alt-tabbing out mid-song pauses, like any game should; not in a room, where it would stop everyone's song.
+        if (what == NotificationApplicationFocusOut && _phase is Phase.Playing && _shot == null && !InRoom)
         {
             EnterPause(sendPause: true);
         }

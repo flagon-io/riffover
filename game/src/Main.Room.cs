@@ -77,6 +77,44 @@ public partial class Main
         Connect(clean);
     }
 
+    /// <summary>A riffover://room link: the room page, joining that room (asking first when it means leaving another).</summary>
+    private void OpenRoomLink(string code)
+    {
+        if (_phase == Phase.Part)
+        {
+            _partSong = null;
+        }
+
+        EnterRoomScreen();
+        if (_room is { } current && current.Code == code)
+        {
+            return;
+        }
+
+        if (code.Length == 0)
+        {
+            // --room=open: a local relay (services/rooms run without the API) needs no account, so neither does a dev build here.
+            var local = !OS.HasFeature("template") && Uri.TryCreate(RelayUrl, UriKind.Absolute, out var relay) && relay.IsLoopback;
+            if (local)
+            {
+                Connect(null);
+            }
+            else
+            {
+                OpenRoom();
+            }
+        }
+        else if (InRoom)
+        {
+            AskFirst(new ConfirmQuestion("JOIN ANOTHER ROOM?", $"You're in room {RoomClient.Pretty(_room!.Code)}. Leave it for {RoomClient.Pretty(code)}?", "JOIN", "", "Room link"),
+                () => JoinRoom(code));
+        }
+        else
+        {
+            JoinRoom(code);
+        }
+    }
+
     private async void Connect(string? code)
     {
         LeaveRoom(quiet: true);
@@ -174,6 +212,7 @@ public partial class Main
                 if (_roomStatus.Length > 0)
                 {
                     _roomStatus = "";
+                    _menuSel.Remove(Phase.Room); // from CANCEL to the room's first row
                     GD.Print($"[room] in {room.Code} as PC {room.You} (host PC {room.Host})");
                     Toast(room.IsHost ? $"Room {RoomClient.Pretty(room.Code)} is open" : $"In {room.NameOf(room.Host)}'s room",
                         room.IsHost ? "Give friends the code. Pick a song when everyone's here." : "The host picks the songs.");
@@ -536,7 +575,7 @@ public partial class Main
         var room = _room;
         if (!room.InRoom)
         {
-            list.Add(new MenuEntry("leave", new MenuItem("CANCEL", Hint: $"{(_roomStatus.Length > 0 ? _roomStatus : "Connecting…")} Riffover's room service: {RelayUrl}"), () => LeaveRoom(quiet: true)));
+            list.Add(new MenuEntry("cancel", new MenuItem("CANCEL", Hint: $"{(_roomStatus.Length > 0 ? _roomStatus : "Connecting…")} Riffover's room service: {RelayUrl}"), () => LeaveRoom(quiet: true)));
             return list;
         }
 

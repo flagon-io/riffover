@@ -15,6 +15,8 @@ public class DeepLinkTests
     [InlineData("  riffover://song/x  ", DeepLinkKind.Song, "x")]
     [InlineData("riffover://community/" + Uuid, DeepLinkKind.Community, Uuid)]
     [InlineData("riffover://community/3F1C2A4E-9B8D-4C7E-A1F2-0D9E8C7B6A51", DeepLinkKind.Community, Uuid)]
+    [InlineData("riffover://room/K7Q-2MX", DeepLinkKind.Room, "K7Q2MX")]
+    [InlineData("riffover://room/k7q2mx/", DeepLinkKind.Room, "K7Q2MX")]
     public void Parses_valid_links(string text, DeepLinkKind kind, string id)
     {
         Assert.True(DeepLink.TryParse(text, out var link));
@@ -52,6 +54,11 @@ public class DeepLinkTests
     [InlineData("riffover://community/" + Uuid + "0")]
     [InlineData("riffover://community/3f1c2a4e9b8d4c7ea1f20d9e8c7b6a51")]
     [InlineData("riffover://community/{3f1c2a4e-9b8d-4c7e-a1f2-0d9e8c7b6a51}")]
+    [InlineData("riffover://room/K7Q-2M")]
+    [InlineData("riffover://room/K7Q-2MXX")]
+    [InlineData("riffover://room/K7QO2M")]
+    [InlineData("riffover://room/K7-Q2MX")]
+    [InlineData("riffover://room/")]
     [InlineData("--path")]
     public void Rejects_anything_else(string? text) =>
         Assert.False(DeepLink.TryParse(text, out _));
