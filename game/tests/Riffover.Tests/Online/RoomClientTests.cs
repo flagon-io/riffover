@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Riffover.Charts;
+using Riffover.Game;
+using Riffover.Online.Rooms;
+
+namespace Riffover.Tests.Online;
+
+/// <summary>Rooms over the in-memory relay: joining, seats, the song pick, the shared clock, snapshots, charts, leaving.</summary>
+public class RoomClientTests
+{
+    private double _t = 1_000;
+
+    private readonly LoopbackRelay _relay;
+
+    public RoomClientTests() => _relay = new LoopbackRelay(() => _t + 1_700_000_000_000, seed: 7);
+
+    // Every PC's monotonic clock reads differently; the relay's clock is what they share.
+    private RoomClient Pc(string name, double clockOffset, string? code = null) =>
+        new(_relay.Connect(), () => _t + clockOffset, name, null, "test", code);
+
+    private static List<RoomEvent> Drain(RoomClient c)
+    {
+        c.Poll();
+        var events = new List<RoomEvent>();
+        while (c.TryEvent(out var e))
+        {
+            events.Add(e);
+        }
+
+        return events;
+    }
+
+    private (RoomClient Host, RoomClient Guest) Room()
+    {
+        var host = Pc("Chase", 500);
+        Drain(host);
+        var guest = Pc("Sam", 9_000_000, RoomClient.Pretty(host.Code));
+        Drain(guest);
+        Drain(host);
+        return (host, guest);
+    }
+
+    /// <summary>Lets the clocks settle: a few ping rounds with time moving on.</summary>
+    private void Settle(params RoomClient[] pcs)
+    {
+        for (var i = 0; i < 20; i++)
+        {
+            _t += 200;
+            foreach (var pc in pcs)
+            {
+                Drain(pc);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_guest_joins_the_hosts_room_by_its_code()
+    {
+        var (host, guest) = Room();
+
+        Assert.Matches("^[2-9A-HJKMNP-Z]{6}$", host.Code);
+        Assert.Equal(host.Code, guest.Code);
+        Assert.True(host.IsHost);
+        Assert.False(guest.IsHost);
+        Assert.Equal(new[] { "Chase", "Sam" }, guest.Pcs.Select(p => p.Name));
+        Assert.Equal((1, 2), (host.You, guest.You));
+    }
+
+    [Fact]
+    public void A_wrong_code_or_a_full_room_says_so()
+    {
+        var lost = Pc("Lost", 0, "ZZZ-ZZZ");
+        Assert.Contains(Drain(lost), e => e is RoomClosed { Code: "not-found" });
+
+        var (host, _) = Room();
+        Drain(Pc("C", 0, host.Code));
+        Drain(Pc("D", 0, host.Code));
+        var fifth = Pc("E", 0, host.Code);
+        Assert.Contains(Drain(fifth), e => e is RoomClosed { Code: "full" });
+    }
+
+    [Fact]
+    public void Seats_and_the_song_pick_reach_the_other_pc_and_answers_come_back()
+    {
+        var (host, guest) = Room();
+        guest.SendSeats(new[] { new RoomSeat(1, new Part(Instrument.Drums, Difficulty.Hard), true, "Sam") });
+        Assert.Contains(Drain(host), e => e is RoomSeatsChanged { Pc: 2 });
+        Assert.Equal(Instrument.Drums, host.SeatsOf(2).Single().Part.Instrument);
+
+        host.PickSong(new RoomSong("bug-eyes", "Bug Eyes", "Dredg", new[] { new RoomSongPart(1, new Part(Instrument.Drums, Difficulty.Hard), 0, "abc") }));
+        var picked = Drain(guest).OfType<RoomSongPicked>().Single();
+        Assert.Equal("abc", picked.Song.Parts.Single().Fingerprint);
+        Assert.False(host.EveryoneHas);
+
+        guest.Answer("bug-eyes", RoomHave.Have);
+        Assert.Contains(Drain(host), e => e is RoomHaveChanged { Pc: 2, Answer: RoomHave.Have });
+        Assert.True(host.EveryoneHas);
+    }
+
+    [Fact]
+    public void Only_the_host_can_start_and_the_start_falls_at_the_same_moment_on_every_pc()
+    {
+        var (host, guest) = Room();
+        Settle(host, guest);
+        Assert.True(host.Clock.Synced && guest.Clock.Synced);
+
+        guest.StartIn("x", 3000); // not the host's to send: dropped
+        Assert.DoesNotContain(Drain(host), e => e is RoomStart);
+
+        var hostAt = host.StartIn("x", 3000);
+        var start = Drain(guest).OfType<RoomStart>().Single();
+        // The same instant, read on each PC's own clock: the host's reads 500 past _t, the guest's 9,000,000.
+        Assert.Equal(hostAt - 500, start.AtLocalMs - 9_000_000, 3);
+    }
+
+    [Fact]
+    public void Snapshots_carry_only_the_marks_that_changed_and_rebuild_the_seat_elsewhere()
+    {
+        var (host, guest) = Room();
+        guest.SendSeats(new[] { new RoomSeat(1, new Part(Instrument.Bass, Difficulty.Expert), true, "Sam") });
+        Drain(host);
+
+        NoteMark[] marks = { NoteMark.Hit, NoteMark.Missed, NoteMark.Pending, NoteMark.Pending };
+        guest.Publish(Snap(1, 1, 120, marks));
+        _t += 100;
+        Drain(guest);
+        Drain(host);
+        Assert.True(host.TryLatest(1, out var first));
+        Assert.Equal((120, NoteMark.Hit, NoteMark.Missed, NoteMark.Pending), (first.Score, first.Mark(0), first.Mark(1), first.Mark(2)));
+        Assert.Equal(Instrument.Bass, first.Part.Instrument);
+
+        marks[3] = NoteMark.Hit; // note 2 still pending: a gap in the middle stays as it was
+        guest.Publish(Snap(1, 2, 300, marks));
+        _t += 100;
+        Drain(guest);
+        Drain(host);
+        Assert.True(host.TryLatest(1, out var second));
+        Assert.Equal(new[] { NoteMark.Hit, NoteMark.Missed, NoteMark.Pending, NoteMark.Hit }, Enumerable.Range(0, 4).Select(second.Mark));
+        Assert.Equal(300, second.Score);
+        Assert.False(guest.TryLatest(1, out _)); // a PC doesn't hear its own seats back
+    }
+
+    [Fact]
+    public void Snapshots_go_out_at_most_fifteen_times_a_second()
+    {
+        var (host, guest) = Room();
+        var heard = new HashSet<long>();
+        for (var frame = 0; frame < 60; frame++) // one second at 60 fps
+        {
+            guest.Publish(Snap(1, frame + 1, frame, new NoteMark[4]));
+            _t += 1000.0 / 60;
+            Drain(guest);
+            Drain(host);
+            if (host.TryLatest(1, out var s))
+            {
+                heard.Add(s.Seq);
+            }
+        }
+
+        var sent = heard.Count;
+
+        Assert.InRange(sent, 12, 16);
+    }
+
+    [Fact]
+    public void The_hosts_chart_arrives_whole_in_pieces_when_asked_for()
+    {
+        var (host, guest) = Room();
+        guest.RequestChart("bug-eyes");
+        Assert.Contains(Drain(host), e => e is RoomChartRequested { Pc: 2, Key: "bug-eyes" });
+
+        var zip = new byte[150_000];
+        new Random(3).NextBytes(zip);
+        host.SendChart("bug-eyes", 2, zip);
+        var got = Drain(guest).OfType<RoomChartReceived>().Single();
+        Assert.Equal(zip, got.Zip);
+    }
+
+    [Fact]
+    public void Pause_and_resume_reach_everyone()
+    {
+        var (host, guest) = Room();
+        Settle(host, guest);
+
+        guest.Pause(42.5);
+        Assert.Contains(Drain(host), e => e is RoomPaused { Pc: 2, AtSec: 42.5 });
+
+        host.ResumeIn(42.5, 3000);
+        Assert.Contains(Drain(guest), e => e is RoomResumed { FromSec: 42.5 });
+    }
+
+    [Fact]
+    public void The_room_closes_when_the_host_leaves_and_a_removed_pc_is_told()
+    {
+        var (host, guest) = Room();
+        var third = Pc("Alex", 0, host.Code);
+        Drain(third);
+
+        host.Remove(third.You);
+        Assert.Contains(Drain(third), e => e is RoomClosed { Code: "removed" });
+        Assert.Equal(2, Drain(guest).OfType<RoomChanged>().Any() ? guest.Pcs.Count : -1);
+
+        host.Leave();
+        Assert.Contains(Drain(guest), e => e is RoomClosed { Code: "host-left" });
+        Assert.Equal(0, _relay.RoomCount);
+    }
+
+    private static SeatSnapshot Snap(int seat, long seq, int score, NoteMark[] marks) =>
+        new(seat, seq, new Part(Instrument.Bass, Difficulty.Expert), true, score, 3, 2, 0.6f, 0.25f, false, 90, false, 10, 1, (NoteMark[])marks.Clone());
+}

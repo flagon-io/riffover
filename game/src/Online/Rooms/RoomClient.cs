@@ -1,0 +1,557 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Text.Json.Nodes;
+using Riffover.Charts;
+using Riffover.Game;
+
+namespace Riffover.Online.Rooms;
+
+/// <summary>A PC in the room, as the relay names it.</summary>
+public sealed record RoomPc(int Id, string Name, bool SignedIn);
+
+/// <summary>One seat a PC's player holds: the room-wide seat number, the part, and whether they're ready.</summary>
+public sealed record RoomSeat(int Seat, Part Part, bool Ready, string Name, int Line = 0);
+
+/// <summary>A part in the host's song pick: who plays it and the fingerprint of its notes at that difficulty.</summary>
+public sealed record RoomSongPart(int Seat, Part Part, int Line, string Fingerprint);
+
+/// <summary>The host's song pick.</summary>
+public sealed record RoomSong(string Key, string Title, string Artist, IReadOnlyList<RoomSongPart> Parts);
+
+/// <summary>A PC's answer to the song pick (docs/online-multiplayer.md, "Agreeing on the song").</summary>
+public enum RoomHave
+{
+    Unknown,
+    Have,
+    Get,
+    Different,
+    Cant,
+    Getting,
+}
+
+public abstract record RoomEvent;
+
+/// <summary>In the room (or the PCs in it changed): <see cref="RoomClient.Pcs"/>, <see cref="RoomClient.Host"/>.</summary>
+public sealed record RoomChanged : RoomEvent;
+
+/// <summary>A PC's seats changed: <see cref="RoomClient.SeatsOf"/>.</summary>
+public sealed record RoomSeatsChanged(int Pc) : RoomEvent;
+
+public sealed record RoomSongPicked(RoomSong Song) : RoomEvent;
+
+public sealed record RoomHaveChanged(int Pc, string Key, RoomHave Answer) : RoomEvent;
+
+/// <summary>A PC said yes to the host's chart (only the host hears it).</summary>
+public sealed record RoomChartRequested(int Pc, string Key) : RoomEvent;
+
+/// <summary>The host's chart arrived whole (a zip of song.ini and notes.mid).</summary>
+public sealed record RoomChartReceived(string Key, byte[] Zip) : RoomEvent;
+
+/// <summary>Start the song: its time 0 falls at this local time (ms, the clock the client was given).</summary>
+public sealed record RoomStart(string Key, double AtLocalMs) : RoomEvent;
+
+public sealed record RoomPaused(int Pc, double AtSec) : RoomEvent;
+
+/// <summary>Play on from song time <see cref="FromSec"/>, counted in so it starts at this local time.</summary>
+public sealed record RoomResumed(double FromSec, double AtLocalMs) : RoomEvent;
+
+/// <summary>Out of the room: the relay's reason (host-left, removed, full, not-found…) or a lost connection.</summary>
+public sealed record RoomClosed(string Code, string Message) : RoomEvent;
+
+/// <summary>
+/// This PC in an online room: it speaks the wire format (docs/online-multiplayer.md) over an
+/// <see cref="IRoomTransport"/>, keeps the room's state (the PCs, everyone's seats, the song pick and the
+/// answers, the shared clock), and turns what arrives into <see cref="RoomEvent"/>s for the game. It's
+/// also the game's <see cref="ISeatFeed"/>: local seats' snapshots go out as <c>snap</c> messages at
+/// <see cref="SnapHz"/>, with only the note marks that changed, and remote seats' snapshots are rebuilt
+/// from them. Nothing here waits: the game calls <see cref="Poll"/> once a frame. No Godot: unit tested
+/// against a <see cref="LoopbackRelay"/>.
+/// </summary>
+public sealed class RoomClient : ISeatFeed, IDisposable
+{
+    public const double SnapHz = 15;
+
+    /// <summary>Pings while the clock settles, then a slower beat that keeps it fresh.</summary>
+    private const double FastPingMs = 150, SlowPingMs = 2000;
+
+    /// <summary>How big a piece of a chart one message carries (base64 text), under the relay's 64 kB.</summary>
+    public const int ChartPiece = 48 * 1024;
+
+    private readonly IRoomTransport _transport;
+    private readonly Func<double> _nowMs;
+    private readonly string _name;
+    private readonly string? _token;
+    private readonly string _build;
+    private readonly string? _joinCode;
+    private readonly Queue<RoomEvent> _events = new();
+    private readonly Dictionary<int, List<RoomSeat>> _seats = new();
+    private readonly Dictionary<int, RoomHave> _have = new();
+    private readonly Dictionary<double, double> _pings = new();
+    private readonly Dictionary<int, RemoteSeat> _remote = new();
+    private readonly Dictionary<int, SeatSnapshot> _pendingSnap = new();
+    private readonly Dictionary<int, NoteMark[]> _sentMarks = new();
+    private readonly Dictionary<string, string?[]> _chartPieces = new();
+    private bool _helloSent;
+    private bool _closed;
+    private double _nextPing;
+    private double _nextSnap;
+
+    public RoomClient(IRoomTransport transport, Func<double> nowMs, string name, string? token, string build, string? joinCode)
+    {
+        _transport = transport;
+        _nowMs = nowMs;
+        _name = name;
+        _token = token;
+        _build = build;
+        _joinCode = joinCode;
+    }
+
+    public RelayClock Clock { get; } = new();
+
+    /// <summary>The room code once in a room ("K7Q2MX"); show it with <see cref="Pretty"/>.</summary>
+    public string Code { get; private set; } = "";
+
+    /// <summary>This PC's id in the room (0 until the relay has answered).</summary>
+    public int You { get; private set; }
+
+    public int Host { get; private set; }
+
+    public bool IsHost => You != 0 && You == Host;
+
+    public bool InRoom => You != 0 && !_closed;
+
+    public bool Closed => _closed;
+
+    public IReadOnlyList<RoomPc> Pcs { get; private set; } = Array.Empty<RoomPc>();
+
+    /// <summary>The song the host picked, if any.</summary>
+    public RoomSong? Song { get; private set; }
+
+    /// <summary>"K7Q2MX" as "K7Q-2MX".</summary>
+    public static string Pretty(string code) => code.Length == 6 ? $"{code[..3]}-{code[3..]}" : code;
+
+    public string NameOf(int pc) => Pcs.FirstOrDefault(p => p.Id == pc)?.Name ?? $"Player {pc}";
+
+    /// <summary>A PC's seats as it last announced them.</summary>
+    public IReadOnlyList<RoomSeat> SeatsOf(int pc) => _seats.TryGetValue(pc, out var s) ? s : Array.Empty<RoomSeat>();
+
+    /// <summary>Every other PC's answer to the current song pick.</summary>
+    public RoomHave HaveOf(int pc) => _have.GetValueOrDefault(pc);
+
+    /// <summary>Whether every other PC can play the current pick (answered "have").</summary>
+    public bool EveryoneHas => Pcs.Where(p => p.Id != You).All(p => HaveOf(p.Id) == RoomHave.Have);
+
+    public bool TryEvent(out RoomEvent e) => _events.TryDequeue(out e!);
+
+    /// <summary>Once a frame: say hello, read what arrived, ping the clock, send the latest snapshots.</summary>
+    public void Poll()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        var now = _nowMs();
+        if (!_helloSent && _transport.State == RoomTransportState.Open)
+        {
+            _helloSent = true;
+            Send(new JsonObject { ["type"] = "hello", ["name"] = _name, ["token"] = _token, ["build"] = _build, ["room"] = _joinCode });
+        }
+
+        while (_transport.TryReceive(out var text))
+        {
+            Handle(text, now);
+        }
+
+        if (_closed)
+        {
+            return;
+        }
+
+        if (_transport.State == RoomTransportState.Closed)
+        {
+            Close("lost", _transport.CloseReason ?? "Lost the connection to the room.");
+            return;
+        }
+
+        if (You != 0 && now >= _nextPing)
+        {
+            _nextPing = now + (Clock.Samples < RelayClock.Keep ? FastPingMs : SlowPingMs);
+            _pings[now] = now;
+            Send(new JsonObject { ["type"] = "ping", ["t"] = now });
+        }
+
+        if (You != 0 && now >= _nextSnap && _pendingSnap.Count > 0)
+        {
+            _nextSnap = now + 1000 / SnapHz;
+            foreach (var snap in _pendingSnap.Values)
+            {
+                SendSnap(snap);
+            }
+
+            _pendingSnap.Clear();
+        }
+    }
+
+    // ---- Sending -------------------------------------------------------------------------------------------
+
+    /// <summary>This PC's seats, all of them (send whenever one changes).</summary>
+    public void SendSeats(IEnumerable<RoomSeat> seats)
+    {
+        var list = seats.ToList();
+        _seats[You] = list;
+        Send(new JsonObject
+        {
+            ["type"] = "seat",
+            ["seats"] = new JsonArray(list.Select(s => (JsonNode)new JsonObject
+            {
+                ["seat"] = s.Seat, ["part"] = PartName(s.Part.Instrument), ["difficulty"] = DifficultyName(s.Part.Difficulty), ["ready"] = s.Ready,
+                ["name"] = s.Name, ["line"] = s.Line,
+            }).ToArray()),
+        });
+    }
+
+    /// <summary>The host picks a song: every other PC answers with <see cref="Answer"/>.</summary>
+    public void PickSong(RoomSong song)
+    {
+        Song = song;
+        _have.Clear();
+        Send(new JsonObject
+        {
+            ["type"] = "song", ["key"] = song.Key, ["title"] = song.Title, ["artist"] = song.Artist,
+            ["parts"] = new JsonArray(song.Parts.Select(p => (JsonNode)new JsonObject
+            {
+                ["seat"] = p.Seat, ["part"] = PartName(p.Part.Instrument), ["difficulty"] = DifficultyName(p.Part.Difficulty), ["line"] = p.Line,
+                ["fingerprint"] = p.Fingerprint,
+            }).ToArray()),
+        });
+    }
+
+    public void Answer(string key, RoomHave answer) =>
+        Send(new JsonObject { ["type"] = "have", ["key"] = key, ["answer"] = HaveName(answer) });
+
+    /// <summary>Yes to the host's chart for this song.</summary>
+    public void RequestChart(string key) => Send(new JsonObject { ["type"] = "chart-request", ["key"] = key, ["to"] = Host });
+
+    /// <summary>The host sends its chart (a zip of song.ini and notes.mid) to one PC, in pieces.</summary>
+    public void SendChart(string key, int to, byte[] zip)
+    {
+        var data = Convert.ToBase64String(zip);
+        var of = Math.Max(1, (data.Length + ChartPiece - 1) / ChartPiece);
+        for (var i = 0; i < of; i++)
+        {
+            var piece = data.Substring(i * ChartPiece, Math.Min(ChartPiece, data.Length - i * ChartPiece));
+            Send(new JsonObject { ["type"] = "chart", ["key"] = key, ["to"] = to, ["part"] = i, ["of"] = of, ["data"] = piece });
+        }
+    }
+
+    /// <summary>The host starts the song this many milliseconds from now: every PC's time 0 at the same moment. Returns that local time.</summary>
+    public double StartIn(string key, double ms)
+    {
+        var atLocal = _nowMs() + ms;
+        Send(new JsonObject { ["type"] = "start", ["key"] = key, ["at"] = Clock.ToRelay(atLocal) });
+        return atLocal;
+    }
+
+    public void Pause(double atSec) => Send(new JsonObject { ["type"] = "pause", ["at"] = atSec });
+
+    /// <summary>The host resumes everyone from a song position, this many ms from now. Returns that local time.</summary>
+    public double ResumeIn(double fromSec, double ms)
+    {
+        var atLocal = _nowMs() + ms;
+        Send(new JsonObject { ["type"] = "resume", ["position"] = fromSec, ["at"] = Clock.ToRelay(atLocal) });
+        return atLocal;
+    }
+
+    /// <summary>The host removes a PC from the room.</summary>
+    public void Remove(int pc) => Send(new JsonObject { ["type"] = "remove", ["pc"] = pc });
+
+    /// <summary>A new song or a restart: every seat's marks start over.</summary>
+    public void NewRun()
+    {
+        _sentMarks.Clear();
+        _pendingSnap.Clear();
+        foreach (var r in _remote.Values)
+        {
+            r.Reset();
+        }
+    }
+
+    public void Leave()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        Send(new JsonObject { ["type"] = "bye" });
+        _closed = true;
+        _transport.Close();
+    }
+
+    public void Dispose() => Leave();
+
+    // ---- ISeatFeed ------------------------------------------------------------------------------------------
+
+    /// <summary>A local seat's state: the latest one goes out at the next snap tick.</summary>
+    public void Publish(SeatSnapshot snapshot) => _pendingSnap[snapshot.Seat] = snapshot;
+
+    public bool TryLatest(int seat, out SeatSnapshot snapshot)
+    {
+        if (_remote.TryGetValue(seat, out var r) && r.Snapshot is { } s)
+        {
+            snapshot = s;
+            return true;
+        }
+
+        snapshot = null!;
+        return false;
+    }
+
+    private void SendSnap(SeatSnapshot s)
+    {
+        var sent = _sentMarks.TryGetValue(s.Seat, out var had) && had.Length == s.Marks.Count ? had : new NoteMark[s.Marks.Count];
+        int from = -1, to = -1;
+        for (var i = 0; i < s.Marks.Count; i++)
+        {
+            if (s.Marks[i] != sent[i])
+            {
+                from = from < 0 ? i : from;
+                to = i;
+            }
+        }
+
+        var marks = new StringBuilder();
+        for (var i = from; from >= 0 && i <= to; i++)
+        {
+            marks.Append(s.Marks[i] == sent[i] ? '.' : s.Marks[i] == NoteMark.Hit ? 'H' : s.Marks[i] == NoteMark.Missed ? 'M' : '.');
+            sent[i] = s.Marks[i];
+        }
+
+        _sentMarks[s.Seat] = sent;
+        Send(new JsonObject
+        {
+            ["type"] = "snap", ["seat"] = s.Seat, ["seq"] = s.Seq, ["notes"] = s.Marks.Count, ["score"] = s.Score, ["streak"] = s.Streak, ["mult"] = s.Multiplier,
+            ["health"] = s.Health, ["surge"] = s.SurgeMeter, ["surgeOn"] = s.SurgeActive, ["acc"] = s.AccuracyPct, ["out"] = s.Out, ["hits"] = s.Hits,
+            ["misses"] = s.Misses, ["ready"] = s.Ready, ["first"] = Math.Max(0, from), ["marks"] = marks.ToString(),
+        });
+    }
+
+    // ---- Receiving ------------------------------------------------------------------------------------------
+
+    private void Handle(string text, double now)
+    {
+        JsonObject m;
+        try
+        {
+            m = JsonNode.Parse(text) as JsonObject ?? throw new FormatException();
+        }
+        catch (Exception)
+        {
+            return; // nothing we understand
+        }
+
+        var from = (int?)m["from"] ?? 0;
+        switch ((string?)m["type"])
+        {
+            case "room":
+                Code = (string?)m["code"] ?? Code;
+                You = (int?)m["you"] ?? You;
+                Host = (int?)m["host"] ?? Host;
+                Pcs = (m["pcs"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
+                    .Select(p => new RoomPc((int?)p["id"] ?? 0, (string?)p["name"] ?? "", (bool?)p["signedIn"] ?? false)).ToList();
+                foreach (var gone in _seats.Keys.Where(pc => pc != You && Pcs.All(p => p.Id != pc)).ToList())
+                {
+                    _seats.Remove(gone);
+                    _have.Remove(gone);
+                    _events.Enqueue(new RoomSeatsChanged(gone));
+                }
+
+                _events.Enqueue(new RoomChanged());
+                break;
+            case "pong":
+                var t = (double?)m["t"] ?? 0;
+                if (_pings.Remove(t))
+                {
+                    Clock.Pong(t, (double?)m["relay"] ?? 0, now);
+                }
+
+                break;
+            case "error":
+                Close((string?)m["code"] ?? "error", (string?)m["message"] ?? "The room closed.");
+                break;
+            case "seat":
+                _seats[from] = (m["seats"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Select(s => new RoomSeat(
+                    (int?)s["seat"] ?? -1, new Part(ParsePart((string?)s["part"]), ParseDifficulty((string?)s["difficulty"])), (bool?)s["ready"] ?? false,
+                    (string?)s["name"] ?? "", (int?)s["line"] ?? 0)).Where(s => s.Seat is >= 0 and < Lobby.MaxSeats).ToList();
+                _events.Enqueue(new RoomSeatsChanged(from));
+                break;
+            case "song":
+                Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "",
+                    (m["parts"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Select(p => new RoomSongPart((int?)p["seat"] ?? -1,
+                        new Part(ParsePart((string?)p["part"]), ParseDifficulty((string?)p["difficulty"])), (int?)p["line"] ?? 0,
+                        (string?)p["fingerprint"] ?? "")).ToList());
+                _have.Clear();
+                _events.Enqueue(new RoomSongPicked(Song));
+                break;
+            case "have":
+                var answer = ParseHave((string?)m["answer"]);
+                _have[from] = answer;
+                _events.Enqueue(new RoomHaveChanged(from, (string?)m["key"] ?? "", answer));
+                break;
+            case "chart-request":
+                _events.Enqueue(new RoomChartRequested(from, (string?)m["key"] ?? ""));
+                break;
+            case "chart":
+                AddChartPiece((string?)m["key"] ?? "", (int?)m["part"] ?? 0, (int?)m["of"] ?? 1, (string?)m["data"] ?? "");
+                break;
+            case "start":
+                _events.Enqueue(new RoomStart((string?)m["key"] ?? "", Clock.ToLocal((double?)m["at"] ?? 0)));
+                break;
+            case "pause":
+                _events.Enqueue(new RoomPaused(from, (double?)m["at"] ?? 0));
+                break;
+            case "resume":
+                _events.Enqueue(new RoomResumed((double?)m["position"] ?? 0, Clock.ToLocal((double?)m["at"] ?? 0)));
+                break;
+            case "snap":
+                Snap(m);
+                break;
+        }
+    }
+
+    private void AddChartPiece(string key, int part, int of, string data)
+    {
+        if (of is < 1 or > 64 || part < 0 || part >= of)
+        {
+            return;
+        }
+
+        if (!_chartPieces.TryGetValue(key, out var pieces) || pieces.Length != of)
+        {
+            _chartPieces[key] = pieces = new string?[of];
+        }
+
+        pieces[part] = data;
+        if (pieces.All(p => p != null))
+        {
+            _chartPieces.Remove(key);
+            try
+            {
+                _events.Enqueue(new RoomChartReceived(key, Convert.FromBase64String(string.Concat(pieces))));
+            }
+            catch (FormatException)
+            {
+                // a broken chart is no chart; the player can ask again
+            }
+        }
+    }
+
+    private void Snap(JsonObject m)
+    {
+        var seat = (int?)m["seat"] ?? -1;
+        if (seat is < 0 or >= Lobby.MaxSeats)
+        {
+            return;
+        }
+
+        if (!_remote.TryGetValue(seat, out var r))
+        {
+            _remote[seat] = r = new RemoteSeat();
+        }
+
+        var seq = (long?)m["seq"] ?? 0;
+        if (seq <= r.Seq)
+        {
+            return;
+        }
+
+        r.Seq = seq;
+        var notes = Math.Clamp((int?)m["notes"] ?? 0, 0, 100_000);
+        if (r.Marks.Length != notes)
+        {
+            Array.Resize(ref r.Marks, notes);
+        }
+
+        var from = (int?)m["first"] ?? 0;
+        var marks = (string?)m["marks"] ?? "";
+        for (var i = 0; i < marks.Length && from + i < notes; i++)
+        {
+            if (marks[i] is 'H' or 'M')
+            {
+                r.Marks[from + i] = marks[i] == 'H' ? NoteMark.Hit : NoteMark.Missed;
+            }
+        }
+
+        var part = _seats.Values.SelectMany(s => s).FirstOrDefault(s => s.Seat == seat)?.Part ?? new Part(Instrument.Guitar, Difficulty.Medium);
+        r.Snapshot = new SeatSnapshot(seat, seq, part, (bool?)m["ready"] ?? false, (int?)m["score"] ?? 0, (int?)m["streak"] ?? 0, (int?)m["mult"] ?? 1,
+            (float?)m["health"] ?? Health.Start, (float?)m["surge"] ?? 0, (bool?)m["surgeOn"] ?? false, (int?)m["acc"] ?? 0, (bool?)m["out"] ?? false,
+            (int?)m["hits"] ?? 0, (int?)m["misses"] ?? 0, (NoteMark[])r.Marks.Clone());
+    }
+
+    private sealed class RemoteSeat
+    {
+        public long Seq = -1;
+        public NoteMark[] Marks = Array.Empty<NoteMark>();
+        public SeatSnapshot? Snapshot;
+
+        public void Reset()
+        {
+            Seq = -1;
+            Marks = Array.Empty<NoteMark>();
+            Snapshot = null;
+        }
+    }
+
+    private void Close(string code, string message)
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _closed = true;
+        _events.Enqueue(new RoomClosed(code, message));
+        _transport.Close();
+    }
+
+    private void Send(JsonObject msg)
+    {
+        if (!_closed)
+        {
+            _transport.Send(msg.ToJsonString());
+        }
+    }
+
+    // ---- Names on the wire ----------------------------------------------------------------------------------
+
+    public static string PartName(Instrument i) => i.ToString().ToLowerInvariant();
+
+    public static Instrument ParsePart(string? s) => Enum.TryParse<Instrument>(s, true, out var i) ? i : Instrument.Guitar;
+
+    public static string DifficultyName(Difficulty d) => d.ToString().ToLowerInvariant();
+
+    public static Difficulty ParseDifficulty(string? s) => Enum.TryParse<Difficulty>(s, true, out var d) ? d : Difficulty.Medium;
+
+    private static string HaveName(RoomHave h) => h switch
+    {
+        RoomHave.Have => "have",
+        RoomHave.Get => "get",
+        RoomHave.Different => "different",
+        RoomHave.Cant => "cant",
+        RoomHave.Getting => "getting",
+        _ => "unknown",
+    };
+
+    private static RoomHave ParseHave(string? s) => s switch
+    {
+        "have" => RoomHave.Have,
+        "get" => RoomHave.Get,
+        "different" => RoomHave.Different,
+        "cant" => RoomHave.Cant,
+        "getting" => RoomHave.Getting,
+        _ => RoomHave.Unknown,
+    };
+}

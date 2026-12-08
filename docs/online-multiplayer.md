@@ -132,7 +132,7 @@ Every message is one JSON object in a WebSocket text frame, with a `type`. Times
 
 **The shared clock** is the relay's. A PC sends `{ "type": "ping", "t": <its clock> }`, and from each `pong` takes the round trip and the offset (`relay - (t + rtt / 2)`), keeping the offset from the shortest round trip of its last eight. The host's `start` and `resume` give times on the relay's clock, so every PC converts them with its own offset. A relay is one hop from every PC, so this is more even than syncing through the host.
 
-**Between PCs.** Every other message is forwarded: the relay adds `"from": <id>` and sends it to every other PC, or only to `to` when the message has one. Only the host may send `song`, `start`, `chart`, `resume` and `remove`; the relay drops those from anyone else. `remove` (`{ "type": "remove", "pc": 3 }`) is handled by the relay: that PC gets `error` `removed` and leaves.
+**Between PCs.** Every other message is forwarded: the relay adds `"from": <id>` (overwriting any `from` the PC sent, so no message uses `from` for anything else) and sends it to every other PC, or only to `to` when the message has one. Only the host may send `song`, `start`, `chart`, `resume` and `remove`; the relay drops those from anyone else. `remove` (`{ "type": "remove", "pc": 3 }`) is handled by the relay: that PC gets `error` `removed` and leaves.
 
 | Type | Carries |
 |---|---|
@@ -142,9 +142,9 @@ Every message is one JSON object in a WebSocket text frame, with a `type`. Times
 | `chart-request` | `{ key }`: this PC said yes to the host's chart |
 | `chart` | `{ key, to, part: n, of: m, data }`: the host's chart (song.ini and notes.mid as a zip, base64), in pieces of at most 48 kB |
 | `start` | `{ key, at }`: the song's time 0 on the relay's clock |
-| `snap` | `{ seat, seq, score, streak, mult, health, surge, surgeOn, acc, out, hits, misses, from, marks }`: `marks` is a string, one letter per note from note `from` on (`H` hit, `M` missed), the notes resolved since this PC's last snap for that seat |
+| `snap` | `{ seat, seq, notes, ready, score, streak, mult, health, surge, surgeOn, acc, out, hits, misses, first, marks }`: `notes` is the part's note count, and `marks` a string, one letter per note from note `first` on (`H` hit, `M` missed, `.` unchanged): the notes resolved since this PC's last snap for that seat |
 | `pause` | `{ at }`: the song position (seconds) this PC stopped at |
-| `resume` | `{ from, at }`: play from song position `from`, counted in to start at `at` on the relay's clock |
+| `resume` | `{ position, at }`: play from song position `position` (seconds), counted in to start at `at` on the relay's clock |
 | `bye` | Leaving (the socket closing does the same) |
 
 When the host leaves, every PC gets `error` `host-left` and the room is gone. A PC that comes back joins as a new PC.
