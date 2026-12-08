@@ -6,87 +6,67 @@ using Riffover.Game;
 namespace Riffover.Online.Rooms;
 
 /// <summary>
-/// The room's four seats across its PCs. Every PC announces the seats its players hold (<c>seat</c>), and every
-/// PC applies the same rule to what it hears, so they agree without anyone deciding: when two PCs claim one
-/// seat, the PC that joined first (the lower id) keeps it, and the other moves its player to the lowest seat
-/// nobody claims, then announces again. No Godot: unit tested.
+/// Where other PCs' players sit on this PC. Every PC numbers its own seats as it always does (its player 1 is seat 0),
+/// and a player elsewhere is known by their PC and that PC's seat number. Each PC puts remote players in its own open
+/// seats, after its own players, so nobody's seat ever moves and two PCs can't both want one: every PC sees its own
+/// players on the left. No Godot: unit tested.
 /// </summary>
 public static class RoomSeating
 {
-    /// <summary>
-    /// Brings the lobby in line with what the other PCs claim: this PC's players move off seats a lower-id PC claims,
-    /// remote seats fill and empty, and each remote seat takes its claimed part and ready. Returns whether one of this
-    /// PC's players moved (announce the seats again).
-    /// </summary>
-    public static bool Apply(Lobby lobby, int me, IReadOnlyDictionary<int, IReadOnlyList<RoomSeat>> claims, Func<int, string> nameOf)
+    /// <summary>The peer id a remote seat carries in the lobby: "pc:seat".</summary>
+    public static string PeerId(int pc, int seat) => $"{pc}:{seat}";
+
+    public static bool TryParse(string peerId, out int pc, out int seat)
     {
-        var owner = new int[Lobby.MaxSeats]; // the remote PC that keeps each seat, 0 for none
-        var claim = new RoomSeat?[Lobby.MaxSeats];
-        foreach (var (pc, seats) in claims.OrderBy(c => c.Key))
-        {
-            if (pc == me)
-            {
-                continue;
-            }
+        pc = seat = 0;
+        var parts = peerId.Split(':');
+        return parts.Length == 2 && int.TryParse(parts[0], out pc) && int.TryParse(parts[1], out seat);
+    }
 
-            foreach (var s in seats)
+    /// <summary>
+    /// Brings the lobby in line with what the other PCs claim: a remote player keeps the lobby seat they have, a new one
+    /// takes the lowest open seat (none left: they aren't shown), one whose PC no longer claims them goes, and each takes
+    /// their claimed part and ready. Returns lobby seat → (PC, that PC's seat) for every remote seat.
+    /// </summary>
+    public static Dictionary<int, (int Pc, int Seat)> Apply(Lobby lobby, int me, IReadOnlyDictionary<int, IReadOnlyList<RoomSeat>> claims, Func<int, string> nameOf)
+    {
+        var wanted = claims.Where(c => c.Key != me).SelectMany(c => c.Value.Select(s => (Pc: c.Key, Claim: s)))
+            .ToDictionary(x => PeerId(x.Pc, x.Claim.Seat), x => x);
+
+        foreach (var s in lobby.Seats.Where(s => s.Owner.IsRemote).ToList())
+        {
+            if (!wanted.ContainsKey(s.Owner.PeerId))
             {
-                if (owner[s.Seat] == 0)
-                {
-                    owner[s.Seat] = pc;
-                    claim[s.Seat] = s;
-                }
+                lobby.Release(s.Index);
             }
         }
 
-        var moved = false;
-        for (var seat = 0; seat < Lobby.MaxSeats; seat++)
+        var map = new Dictionary<int, (int, int)>();
+        foreach (var (peer, (pc, claim)) in wanted.OrderBy(w => w.Value.Pc).ThenBy(w => w.Value.Claim.Seat))
         {
-            if (owner[seat] != 0 && owner[seat] < me && lobby.Seats[seat].Owner.IsLocal)
+            var name = claim.Name.Length > 0 ? claim.Name : nameOf(pc);
+            var seat = lobby.Seats.FirstOrDefault(s => s.Owner.IsRemote && s.Owner.PeerId == peer);
+            if (seat == null)
             {
-                var free = Enumerable.Range(0, Lobby.MaxSeats).FirstOrDefault(i => owner[i] == 0 && !lobby.Seats[i].Owner.IsLocal, -1);
-                if (free >= 0 && !lobby.Seats[free].Owner.IsOpen)
+                var open = lobby.Seats.FirstOrDefault(s => s.Owner.IsOpen);
+                if (open == null || !lobby.SeatRemote(open.Index, peer, name))
                 {
-                    lobby.Release(free); // a remote seat nobody claims any more
+                    continue; // four players already: not shown here
                 }
 
-                if (free >= 0 && lobby.Move(seat, free))
-                {
-                    moved = true;
-                }
+                seat = open;
             }
+            else if (seat.Owner.Name != name)
+            {
+                lobby.Release(seat.Index);
+                lobby.SeatRemote(seat.Index, peer, name);
+            }
+
+            seat.Part = claim.Part;
+            seat.Ready = claim.Ready;
+            map[seat.Index] = (pc, claim.Seat);
         }
 
-        for (var seat = 0; seat < Lobby.MaxSeats; seat++)
-        {
-            var s = lobby.Seats[seat];
-            if (s.Owner.IsLocal)
-            {
-                continue; // ours (a higher-id PC claiming it moves itself)
-            }
-
-            if (owner[seat] == 0)
-            {
-                if (s.Owner.IsRemote)
-                {
-                    lobby.Release(seat);
-                }
-
-                continue;
-            }
-
-            var peer = owner[seat].ToString();
-            var name = claim[seat]!.Name.Length > 0 ? claim[seat]!.Name : nameOf(owner[seat]);
-            if (!s.Owner.IsRemote || s.Owner.PeerId != peer || s.Owner.Name != name)
-            {
-                lobby.Release(seat);
-                lobby.SeatRemote(seat, peer, name);
-            }
-
-            s.Part = claim[seat]!.Part;
-            s.Ready = claim[seat]!.Ready;
-        }
-
-        return moved;
+        return map;
     }
 }

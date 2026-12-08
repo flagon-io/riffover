@@ -293,30 +293,6 @@ public sealed class Lobby
         return true;
     }
 
-    /// <summary>
-    /// Moves a local player to an open seat, keeping their device, part and ready (an online room gave their seat to
-    /// a PC that claimed it first). The account seat moves with its player.
-    /// </summary>
-    public bool Move(int from, int to)
-    {
-        if (from < 0 || from >= MaxSeats || to < 0 || to >= MaxSeats || !_seats[from].Owner.IsLocal || !_seats[to].Owner.IsOpen)
-        {
-            return false;
-        }
-
-        _seats[to].Owner = _seats[from].Owner;
-        _seats[to].Part = _seats[from].Part;
-        _seats[to].Ready = _seats[from].Ready;
-        _seats[from].Owner = SeatOwner.Open;
-        _seats[from].Ready = false;
-        if (AccountSeat == from)
-        {
-            AccountSeat = to;
-        }
-
-        return true;
-    }
-
     /// <summary>Frees a seat (a guest left, or a remote player went). The account seat stays.</summary>
     public void Release(int seat)
     {

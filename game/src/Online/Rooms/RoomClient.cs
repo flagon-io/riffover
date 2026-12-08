@@ -11,14 +11,11 @@ namespace Riffover.Online.Rooms;
 /// <summary>A PC in the room, as the relay names it.</summary>
 public sealed record RoomPc(int Id, string Name, bool SignedIn);
 
-/// <summary>One seat a PC's player holds: the room-wide seat number, the part, and whether they're ready.</summary>
+/// <summary>One seat a PC's player holds: that PC's own seat number (its player 1 is 0), the part, and whether they're ready.</summary>
 public sealed record RoomSeat(int Seat, Part Part, bool Ready, string Name, int Line = 0);
 
-/// <summary>A part in the host's song pick: who plays it and the fingerprint of its notes at that difficulty.</summary>
-public sealed record RoomSongPart(int Seat, Part Part, int Line, string Fingerprint);
-
-/// <summary>The host's song pick.</summary>
-public sealed record RoomSong(string Key, string Title, string Artist, IReadOnlyList<RoomSongPart> Parts);
+/// <summary>The host's song pick, with the fingerprint of the host's chart for it (<c>ChartVersions.CurrentHash</c>).</summary>
+public sealed record RoomSong(string Key, string Title, string Artist, string Chart);
 
 /// <summary>A PC's answer to the song pick (docs/online-multiplayer.md, "Agreeing on the song").</summary>
 public enum RoomHave
@@ -57,6 +54,9 @@ public sealed record RoomPaused(int Pc, double AtSec) : RoomEvent;
 /// <summary>Play on from song time <see cref="FromSec"/>, counted in so it starts at this local time.</summary>
 public sealed record RoomResumed(double FromSec, double AtLocalMs) : RoomEvent;
 
+/// <summary>A guest pressed RESUME (only the host hears it, and resumes everyone).</summary>
+public sealed record RoomResumeRequested(int Pc) : RoomEvent;
+
 /// <summary>Out of the room: the relay's reason (host-left, removed, full, not-found…) or a lost connection.</summary>
 public sealed record RoomClosed(string Code, string Message) : RoomEvent;
 
@@ -89,7 +89,8 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     private readonly Dictionary<int, List<RoomSeat>> _seats = new();
     private readonly Dictionary<int, RoomHave> _have = new();
     private readonly Dictionary<double, double> _pings = new();
-    private readonly Dictionary<int, RemoteSeat> _remote = new();
+    private readonly Dictionary<(int Pc, int Seat), RemoteSeat> _remote = new();
+    private Dictionary<int, (int Pc, int Seat)> _lobbyMap = new();
     private readonly Dictionary<int, SeatSnapshot> _pendingSnap = new();
     private readonly Dictionary<int, NoteMark[]> _sentMarks = new();
     private readonly Dictionary<string, string?[]> _chartPieces = new();
@@ -218,15 +219,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     {
         Song = song;
         _have.Clear();
-        Send(new JsonObject
-        {
-            ["type"] = "song", ["key"] = song.Key, ["title"] = song.Title, ["artist"] = song.Artist,
-            ["parts"] = new JsonArray(song.Parts.Select(p => (JsonNode)new JsonObject
-            {
-                ["seat"] = p.Seat, ["part"] = PartName(p.Part.Instrument), ["difficulty"] = DifficultyName(p.Part.Difficulty), ["line"] = p.Line,
-                ["fingerprint"] = p.Fingerprint,
-            }).ToArray()),
-        });
+        Send(new JsonObject { ["type"] = "song", ["key"] = song.Key, ["title"] = song.Title, ["artist"] = song.Artist, ["chart"] = song.Chart });
     }
 
     public void Answer(string key, RoomHave answer) =>
@@ -265,6 +258,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         return atLocal;
     }
 
+    /// <summary>A guest's RESUME: asks the host to count everyone back in.</summary>
+    public void RequestResume() => Send(new JsonObject { ["type"] = "resume-request", ["to"] = Host });
+
     /// <summary>The host removes a PC from the room.</summary>
     public void Remove(int pc) => Send(new JsonObject { ["type"] = "remove", ["pc"] = pc });
 
@@ -298,11 +294,15 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     /// <summary>A local seat's state: the latest one goes out at the next snap tick.</summary>
     public void Publish(SeatSnapshot snapshot) => _pendingSnap[snapshot.Seat] = snapshot;
 
+    /// <summary>Which PC's seat each remote lobby seat shows (<see cref="RoomSeating.Apply"/>).</summary>
+    public void MapSeats(Dictionary<int, (int Pc, int Seat)> lobbyToRemote) => _lobbyMap = lobbyToRemote;
+
+    /// <summary>The newest state of the remote player in this lobby seat, numbered as this PC's lobby numbers it.</summary>
     public bool TryLatest(int seat, out SeatSnapshot snapshot)
     {
-        if (_remote.TryGetValue(seat, out var r) && r.Snapshot is { } s)
+        if (_lobbyMap.TryGetValue(seat, out var who) && _remote.TryGetValue(who, out var r) && r.Snapshot is { } s)
         {
-            snapshot = s;
+            snapshot = s with { Seat = seat };
             return true;
         }
 
@@ -389,10 +389,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 _events.Enqueue(new RoomSeatsChanged(from));
                 break;
             case "song":
-                Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "",
-                    (m["parts"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Select(p => new RoomSongPart((int?)p["seat"] ?? -1,
-                        new Part(ParsePart((string?)p["part"]), ParseDifficulty((string?)p["difficulty"])), (int?)p["line"] ?? 0,
-                        (string?)p["fingerprint"] ?? "")).ToList());
+                Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "", (string?)m["chart"] ?? "");
                 _have.Clear();
                 _events.Enqueue(new RoomSongPicked(Song));
                 break;
@@ -416,8 +413,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             case "resume":
                 _events.Enqueue(new RoomResumed((double?)m["position"] ?? 0, Clock.ToLocal((double?)m["at"] ?? 0)));
                 break;
+            case "resume-request":
+                _events.Enqueue(new RoomResumeRequested(from));
+                break;
             case "snap":
-                Snap(m);
+                Snap(m, from);
                 break;
         }
     }
@@ -449,7 +449,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         }
     }
 
-    private void Snap(JsonObject m)
+    private void Snap(JsonObject m, int pc)
     {
         var seat = (int?)m["seat"] ?? -1;
         if (seat is < 0 or >= Lobby.MaxSeats)
@@ -457,9 +457,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             return;
         }
 
-        if (!_remote.TryGetValue(seat, out var r))
+        if (!_remote.TryGetValue((pc, seat), out var r))
         {
-            _remote[seat] = r = new RemoteSeat();
+            _remote[(pc, seat)] = r = new RemoteSeat();
         }
 
         var seq = (long?)m["seq"] ?? 0;
@@ -485,7 +485,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             }
         }
 
-        var part = _seats.Values.SelectMany(s => s).FirstOrDefault(s => s.Seat == seat)?.Part ?? new Part(Instrument.Guitar, Difficulty.Medium);
+        var part = SeatsOf(pc).FirstOrDefault(s => s.Seat == seat)?.Part ?? new Part(Instrument.Guitar, Difficulty.Medium);
         r.Snapshot = new SeatSnapshot(seat, seq, part, (bool?)m["ready"] ?? false, (int?)m["score"] ?? 0, (int?)m["streak"] ?? 0, (int?)m["mult"] ?? 1,
             (float?)m["health"] ?? Health.Start, (float?)m["surge"] ?? 0, (bool?)m["surgeOn"] ?? false, (int?)m["acc"] ?? 0, (bool?)m["out"] ?? false,
             (int?)m["hits"] ?? 0, (int?)m["misses"] ?? 0, (NoteMark[])r.Marks.Clone());

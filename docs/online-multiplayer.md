@@ -33,13 +33,13 @@ The cost is trust: a PC could lie about its players' scores. That's fine for fri
 ## Rooms and seats
 
 - **The host** is the PC that opened the room. It picks the song, starts it, and decides who sits where. If the host leaves between songs, the room closes and everyone gets a clear message; there's no migration in v1.
-- **Seats:** the room holds the lobby's four seats. Each PC claims seats for its players (one per guitar, drum kit or microphone, as locally) and picks their parts. Every PC holds the whole lobby: its own seats as local, the others as remote with the owner's display name.
+- **Seats:** a room plays up to four players. Each PC seats its own players as it does locally (one per guitar, drum kit or microphone) and shares their parts and ready; every PC shows its own players first and the others after them, as remote seats with the owner's name.
 - **Names:** an account's display name, or "Player 3" for a guest. Guests can join without an account (a room code is enough), so a friend can try it before signing up; opening a room takes an account. Only signed-in players' replays upload. Removing a guest from a room lasts only until they rejoin with the code; the host can open a new room for a fresh code.
 - **Ready:** the part select screen works as it does locally, with remote seats shown with their owner's name. The host can start when every seat is ready.
 
 ## Agreeing on the song
 
-Every PC needs the same chart and its own way to hear the song. When the host picks a song, the room sends its catalog id or track key plus, for each part in play, the part's `JudgeChart` fingerprint at the chosen difficulty. Each PC answers with one of:
+Every PC needs the same chart and its own way to hear the song. When the host picks a song, the room sends its track key and the fingerprint of the host's chart (its note files). Each PC answers with one of:
 
 | Answer | When | What the player sees |
 |---|---|---|
@@ -136,8 +136,8 @@ Every message is one JSON object in a WebSocket text frame, with a `type`. Times
 
 | Type | Carries |
 |---|---|
-| `seat` | `{ seats: [{ seat, part, difficulty, ready, name, line }] }`: this PC's seats, all of them, whenever one changes |
-| `song` | `{ key, title, artist, parts: [{ seat, part, difficulty, line, fingerprint }] }` |
+| `seat` | `{ seats: [{ seat, part, difficulty, ready, name, line }] }`: this PC's seats, all of them, whenever one changes. `seat` is the PC's own seat number (its player 1 is 0): a player is known by their PC and that number, and each PC shows other PCs' players in its own open seats, after its own |
+| `song` | `{ key, title, artist, chart }`: `chart` is the fingerprint of the host's chart (SHA-256 of its note files): a PC whose chart for the song has another answers `different` |
 | `have` | `{ key, answer: "have" \| "get" \| "different" \| "cant" }`; then `"getting"` while a catalog song downloads or a chart is sent, and `"have"` when ready |
 | `chart-request` | `{ key }`: this PC said yes to the host's chart |
 | `chart` | `{ key, to, part: n, of: m, data }`: the host's chart (song.ini and notes.mid as a zip, base64), in pieces of at most 48 kB |
@@ -145,6 +145,7 @@ Every message is one JSON object in a WebSocket text frame, with a `type`. Times
 | `snap` | `{ seat, seq, notes, ready, score, streak, mult, health, surge, surgeOn, acc, out, hits, misses, first, marks }`: `notes` is the part's note count, and `marks` a string, one letter per note from note `first` on (`H` hit, `M` missed, `.` unchanged): the notes resolved since this PC's last snap for that seat |
 | `pause` | `{ at }`: the song position (seconds) this PC stopped at |
 | `resume` | `{ position, at }`: play from song position `position` (seconds), counted in to start at `at` on the relay's clock |
+| `resume-request` | A guest pressed RESUME: sent `to` the host, who answers with `resume` for everyone |
 | `bye` | Leaving (the socket closing does the same) |
 
 When the host leaves, every PC gets `error` `host-left` and the room is gone. A PC that comes back joins as a new PC.

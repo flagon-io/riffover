@@ -103,9 +103,9 @@ public class RoomClientTests
         Assert.Contains(Drain(host), e => e is RoomSeatsChanged { Pc: 2 });
         Assert.Equal(Instrument.Drums, host.SeatsOf(2).Single().Part.Instrument);
 
-        host.PickSong(new RoomSong("bug-eyes", "Bug Eyes", "Dredg", new[] { new RoomSongPart(1, new Part(Instrument.Drums, Difficulty.Hard), 0, "abc") }));
+        host.PickSong(new RoomSong("bug-eyes", "Bug Eyes", "Dredg", "abc"));
         var picked = Drain(guest).OfType<RoomSongPicked>().Single();
-        Assert.Equal("abc", picked.Song.Parts.Single().Fingerprint);
+        Assert.Equal("abc", picked.Song.Chart);
         Assert.False(host.EveryoneHas);
 
         guest.Answer("bug-eyes", RoomHave.Have);
@@ -135,6 +135,7 @@ public class RoomClientTests
         var (host, guest) = Room();
         guest.SendSeats(new[] { new RoomSeat(1, new Part(Instrument.Bass, Difficulty.Expert), true, "Sam") });
         Drain(host);
+        host.MapSeats(new() { [1] = (2, 1) }); // the guest's seat 1 shows in the host's seat 1
 
         NoteMark[] marks = { NoteMark.Hit, NoteMark.Missed, NoteMark.Pending, NoteMark.Pending };
         guest.Publish(Snap(1, 1, 120, marks));
@@ -160,6 +161,7 @@ public class RoomClientTests
     public void Snapshots_go_out_at_most_fifteen_times_a_second()
     {
         var (host, guest) = Room();
+        host.MapSeats(new() { [1] = (2, 1) });
         var heard = new HashSet<long>();
         for (var frame = 0; frame < 60; frame++) // one second at 60 fps
         {
@@ -200,6 +202,8 @@ public class RoomClientTests
 
         guest.Pause(42.5);
         Assert.Contains(Drain(host), e => e is RoomPaused { Pc: 2, AtSec: 42.5 });
+        guest.RequestResume();
+        Assert.Contains(Drain(host), e => e is RoomResumeRequested { Pc: 2 });
 
         host.ResumeIn(42.5, 3000);
         Assert.Contains(Drain(guest), e => e is RoomResumed { FromSec: 42.5 });
