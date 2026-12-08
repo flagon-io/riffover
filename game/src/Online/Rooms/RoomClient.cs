@@ -9,7 +9,7 @@ using Riffover.Game;
 namespace Riffover.Online.Rooms;
 
 /// <summary>A PC in the room, as the relay names it.</summary>
-public sealed record RoomPc(int Id, string Name, bool SignedIn);
+public sealed record RoomPc(int Id, string Name, bool SignedIn, bool Away = false);
 
 /// <summary>One seat a PC's player holds: that PC's own seat number (its player 1 is 0), the part, and whether they're ready.</summary>
 public sealed record RoomSeat(int Seat, Part Part, bool Ready, string Name, int Line = 0);
@@ -69,6 +69,13 @@ public sealed record RoomResumeRequested(int Pc) : RoomEvent;
 public sealed record RoomClosed(string Code, string Message) : RoomEvent;
 
 /// <summary>
+/// The host's song is already under way (this PC came back after its game closed, or joined late): song time 0 fell, or
+/// falls, at <paramref name="ZeroRelayMs"/> on the relay's clock (convert with <see cref="RoomClient.Clock"/> once it's
+/// synced: a PC that just came back hasn't). <paramref name="PausedAtSec"/> is where the room is paused, or -1.
+/// </summary>
+public sealed record RoomCatchUp(string Key, double ZeroRelayMs, double PausedAtSec) : RoomEvent;
+
+/// <summary>
 /// This PC in an online room: it speaks the wire format (docs/online-multiplayer.md) over an
 /// <see cref="IRoomTransport"/>, keeps the room's state (the PCs, everyone's seats, the song pick and the
 /// answers, the shared clock), and turns what arrives into <see cref="RoomEvent"/>s for the game. It's
@@ -102,6 +109,13 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     private readonly string? _token;
     private readonly string _build;
     private readonly string? _joinCode;
+    private readonly string? _rejoin;
+
+    /// <summary>The other PCs that are away (their game closed or lost its connection; the relay keeps their place a while).</summary>
+    private HashSet<int> _awayPcs = new();
+
+    /// <summary>The host's song under way, for a PC that comes back: song time 0 on the relay's clock, and where it's paused (or -1).</summary>
+    private (string Key, double ZeroRelayMs, double PausedAtSec)? _run;
     private readonly Queue<RoomEvent> _events = new();
     private readonly Dictionary<int, List<RoomSeat>> _seats = new();
 
@@ -134,8 +148,10 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     private double _nextPing;
     private double _nextSnap;
 
-    public RoomClient(IRoomTransport transport, Func<double> nowMs, string name, string? token, string build, string? joinCode)
+    /// <param name="rejoin">The secret this PC was given in the room it's coming back to (<see cref="RejoinToken"/>), so it gets its place back.</param>
+    public RoomClient(IRoomTransport transport, Func<double> nowMs, string name, string? token, string build, string? joinCode, string? rejoin = null)
     {
+        _rejoin = rejoin;
         _transport = transport;
         _nowMs = nowMs;
         _name = name;
@@ -153,6 +169,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     public int You { get; private set; }
 
     public int Host { get; private set; }
+
+    /// <summary>This PC's secret for coming back to the room with the same place in it (after its game closed), or "".</summary>
+    public string RejoinToken { get; private set; } = "";
 
     public bool IsHost => You != 0 && You == Host;
 
@@ -196,7 +215,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         if (!_helloSent && _transport.State == RoomTransportState.Open)
         {
             _helloSent = true;
-            Send(new JsonObject { ["type"] = "hello", ["name"] = _name, ["token"] = _token, ["build"] = _build, ["room"] = _joinCode });
+            Send(new JsonObject { ["type"] = "hello", ["name"] = _name, ["token"] = _token, ["build"] = _build, ["room"] = _joinCode, ["rejoin"] = _rejoin });
         }
 
         while (_transport.TryReceive(out var text))
@@ -415,16 +434,38 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     {
         var atLocal = _nowMs() + ms;
         Send(new JsonObject { ["type"] = "start", ["key"] = key, ["at"] = Clock.ToRelay(atLocal) });
+        _run = (key, Clock.ToRelay(atLocal), -1);
         return atLocal;
     }
 
-    public void Pause(double atSec) => Send(new JsonObject { ["type"] = "pause", ["at"] = atSec });
+    public void Pause(double atSec)
+    {
+        Send(new JsonObject { ["type"] = "pause", ["at"] = atSec });
+        Paused(atSec);
+    }
+
+    /// <summary>The host keeps where the room paused (the earliest stop), for a PC that comes back.</summary>
+    private void Paused(double atSec)
+    {
+        if (IsHost && _run is { } run)
+        {
+            _run = run with { PausedAtSec = run.PausedAtSec < 0 ? atSec : Math.Min(run.PausedAtSec, atSec) };
+        }
+    }
+
+    /// <summary>The host's song is over (results, or back to the room): a PC that comes back now isn't sent into it.</summary>
+    public void EndRun() => _run = null;
 
     /// <summary>The host resumes everyone from a song position, this many ms from now. Returns that local time.</summary>
     public double ResumeIn(double fromSec, double ms)
     {
         var atLocal = _nowMs() + ms;
         Send(new JsonObject { ["type"] = "resume", ["position"] = fromSec, ["at"] = Clock.ToRelay(atLocal) });
+        if (_run is { } run)
+        {
+            _run = run with { ZeroRelayMs = Clock.ToRelay(atLocal) - fromSec * 1000, PausedAtSec = -1 };
+        }
+
         return atLocal;
     }
 
@@ -547,8 +588,21 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 Code = (string?)m["code"] ?? Code;
                 You = (int?)m["you"] ?? You;
                 Host = (int?)m["host"] ?? Host;
+                RejoinToken = (string?)m["rejoin"] ?? RejoinToken;
                 Pcs = (m["pcs"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
-                    .Select(p => new RoomPc((int?)p["id"] ?? 0, (string?)p["name"] ?? "", (bool?)p["signedIn"] ?? false)).ToList();
+                    .Select(p => new RoomPc((int?)p["id"] ?? 0, (string?)p["name"] ?? "", (bool?)p["signedIn"] ?? false, (bool?)p["away"] ?? false)).ToList();
+
+                // A PC back from away is a new game on the same place: it's sent what it missed, and its snapshots count from the start.
+                foreach (var back in Pcs.Where(p => !p.Away && _awayPcs.Contains(p.Id)).Select(p => p.Id))
+                {
+                    _known.Remove(back);
+                    foreach (var key in _remote.Keys.Where(k => k.Pc == back))
+                    {
+                        _remote[key].Reset();
+                    }
+                }
+
+                _awayPcs = Pcs.Where(p => p.Away).Select(p => p.Id).ToHashSet();
                 foreach (var gone in _seats.Keys.Where(pc => pc != You && Pcs.All(p => p.Id != pc)).ToList())
                 {
                     _seats.Remove(gone);
@@ -557,7 +611,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 }
 
                 // A PC that just joined heard nothing sent before it: this PC's seats again, and the host's pick.
-                var joined = Pcs.Select(p => p.Id).Where(id => id != You && _known.Add(id)).ToList();
+                var joined = Pcs.Where(p => !p.Away).Select(p => p.Id).Where(id => id != You && _known.Add(id)).ToList();
                 if (joined.Count > 0 && _seats.TryGetValue(You, out var mine))
                 {
                     SendSeats(mine);
@@ -568,6 +622,10 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                     foreach (var pc in joined)
                     {
                         Send(SongMessage(picked, pc));
+                        if (_run is { } run && run.Key == picked.Key)
+                        {
+                            Send(new JsonObject { ["type"] = "catch-up", ["key"] = run.Key, ["zero"] = run.ZeroRelayMs, ["paused"] = run.PausedAtSec, ["to"] = pc });
+                        }
                     }
                 }
 
@@ -619,7 +677,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 _events.Enqueue(new RoomStart((string?)m["key"] ?? "", Clock.ToLocal((double?)m["at"] ?? 0)));
                 break;
             case "pause":
+                Paused((double?)m["at"] ?? 0);
                 _events.Enqueue(new RoomPaused(from, (double?)m["at"] ?? 0));
+                break;
+            case "catch-up" when from == Host:
+                _events.Enqueue(new RoomCatchUp((string?)m["key"] ?? "", (double?)m["zero"] ?? 0, (double?)m["paused"] ?? -1));
                 break;
             case "resume":
                 _events.Enqueue(new RoomResumed((double?)m["position"] ?? 0, Clock.ToLocal((double?)m["at"] ?? 0)));

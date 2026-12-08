@@ -1145,7 +1145,7 @@ public partial class Main : Node
                     // pause lands, and some apps report a stale position on top of that, so the music
                     // came in ~0.4 s ahead of the notes and the highway jumped. Resuming starts where
                     // the highway stopped; a fresh start from the top (or where it's paused).
-                    var at = _resuming ? (_roomResumeFrom >= 0 ? _roomResumeFrom : _clock.PositionAt(now)) : _practice != null ? _practice.From : _introRestarted ? 0 : snap.PositionSec;
+                    var at = _resuming ? (_roomResumeFrom >= 0 ? _roomResumeFrom : _clock.PositionAt(now)) : _roomJoinFrom >= 0 ? _roomJoinFrom : _practice != null ? _practice.From : _introRestarted ? 0 : snap.PositionSec;
                     if (!_cueSeekSent && snap.CanSeek)
                     {
                         _cueSeekSent = true;

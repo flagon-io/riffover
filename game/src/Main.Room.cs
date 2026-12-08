@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.Json;
 using Godot;
 using Riffover.Charts;
 using Riffover.Charts.Import;
@@ -154,7 +155,7 @@ public partial class Main
         }
     }
 
-    private async void Connect(string? code)
+    private async void Connect(string? code, string? rejoin = null)
     {
         LeaveRoom(quiet: true);
         _roomStatus = code == null ? "Opening a room…" : $"Joining {RoomClient.Pretty(code)}…";
@@ -179,7 +180,7 @@ public partial class Main
             GD.Print($"[room] simulating {rtt:0} ms round trips, up to {jitter:0} ms jitter");
         }
 
-        _room = new RoomClient(transport, () => Now * 1000, name, token, GameVersion, code);
+        _room = new RoomClient(transport, () => Now * 1000, name, token, GameVersion, code, rejoin);
         _roomSeatsSent = "";
         _feed = _room;
         GD.Print($"[room] connecting to {RelayUrl} ({(code == null ? "open" : "join " + code)})");
@@ -193,6 +194,7 @@ public partial class Main
         }
 
         GD.Print($"[room] leaving {_room.Code}");
+        ForgetRoomPlace();
         _room.Leave();
         _room = null;
         _feed = new InMemorySeatFeed();
@@ -216,6 +218,12 @@ public partial class Main
 
     private void TickRoom()
     {
+        if (!_rejoinChecked && _phase == Phase.Menu && _shot == null)
+        {
+            _rejoinChecked = true;
+            OfferRejoin();
+        }
+
         if (_room == null)
         {
             return;
@@ -246,6 +254,17 @@ public partial class Main
 
         TickRoomGetting(room);
         TickRoomSharing(room);
+        TickRoomCatchUp(room);
+        if (room.RejoinToken.Length > 0 && Now - _roomSavedAt > 30)
+        {
+            _roomSavedAt = Now;
+            SaveRoomPlace(room);
+        }
+
+        if (room.IsHost && _phase is Phase.Results or Phase.Room or Phase.Menu or Phase.Setlist)
+        {
+            room.EndRun(); // a PC that comes back now waits for the next song
+        }
         if (_phase == Phase.Part && room.IsHost)
         {
             TryStartAll(); // remote players' ready arrives any time
@@ -307,6 +326,14 @@ public partial class Main
             case RoomResumeRequested when _room is { IsHost: true } && _phase == Phase.Paused:
                 ResumeRoom();
                 break;
+            case RoomCatchUp catchUp:
+                _roomCatchUp = catchUp; // acted on once this PC's clock has settled (TickRoomCatchUp)
+                break;
+            case RoomResumed resumed when _phase is not (Phase.Intro or Phase.Playing or Phase.Paused) && _roomJoinOnResume is { } waiting
+                && waiting == _room?.Song?.Key && SongByKey(waiting) is { } song:
+                _roomJoinOnResume = null;
+                JoinRunInProgress(song, resumed.AtLocalMs - resumed.FromSec * 1000);
+                break;
             case RoomResumed resumed when _phase == Phase.Paused:
                 _roomResumeFrom = resumed.FromSec;
                 _roomResumeAt = resumed.AtLocalMs / 1000;
@@ -319,6 +346,11 @@ public partial class Main
     private void OnRoomClosed(RoomClosed closed)
     {
         GD.Print($"[room] closed: {closed.Code} {closed.Message}");
+        if (closed.Code != "lost")
+        {
+            ForgetRoomPlace(); // a lost connection keeps its place a while: the next launch can come back
+        }
+
         var (title, body) = closed.Code switch
         {
             "host-left" => ("The host left, so the room closed", "Open your own room, or join another with its code."),
@@ -871,11 +903,148 @@ public partial class Main
         {
             resumePos = _roomResumeFrom;
         }
+        else if (!_resuming && _roomJoinFrom >= 0)
+        {
+            resumePos = _roomJoinFrom; // coming back into a song under way
+        }
 
         _songStartAt = Math.Max(at, now + 0.05);
         _countStartAt = _songStartAt - 4 * _beatLen;
-        _roomStartAt = _roomResumeAt = _roomResumeFrom = -1;
+        _roomStartAt = _roomResumeAt = _roomResumeFrom = _roomJoinFrom = -1;
         return true;
+    }
+
+    // --- Coming back after the game closed ---------------------------------------------------------------------
+
+    /// <summary>The room this PC is in, kept on disk (user://room.json) so the next launch can come back after a crash.</summary>
+    private sealed record SavedRoom(string Code, string Token, string Relay, long At);
+
+    private static string SavedRoomPath => ProjectSettings.GlobalizePath("user://room.json");
+
+    private double _roomSavedAt = -1;
+    private bool _rejoinChecked;
+
+    /// <summary>The host's song was already under way when this PC came back, waiting for this PC's clock to settle.</summary>
+    private RoomCatchUp? _roomCatchUp;
+
+    /// <summary>The room was paused when this PC came back: it comes in on the host's RESUME.</summary>
+    private string? _roomJoinOnResume;
+
+    /// <summary>Where a song joined under way starts (song seconds), or -1: the intro seeks there and the count-in lands on the room's moment.</summary>
+    private double _roomJoinFrom = -1;
+
+    private void SaveRoomPlace(RoomClient room)
+    {
+        try
+        {
+            File.WriteAllText(SavedRoomPath, JsonSerializer.Serialize(new SavedRoom(room.Code, room.RejoinToken, RelayUrl, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())));
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[room] couldn't keep the room's place: {ex.Message}");
+        }
+    }
+
+    private void ForgetRoomPlace()
+    {
+        _roomSavedAt = -1;
+        try
+        {
+            File.Delete(SavedRoomPath);
+        }
+        catch (Exception)
+        {
+            // nothing kept
+        }
+    }
+
+    /// <summary>On the first main menu: the game closed in a room a moment ago, so offer to go back (the relay keeps the place a few minutes).</summary>
+    private void OfferRejoin()
+    {
+        if (!RoomsOffered || _room != null || !File.Exists(SavedRoomPath))
+        {
+            return;
+        }
+
+        SavedRoom? saved = null;
+        try
+        {
+            saved = JsonSerializer.Deserialize<SavedRoom>(File.ReadAllText(SavedRoomPath));
+        }
+        catch (Exception)
+        {
+            // unreadable: nothing to come back to
+        }
+
+        ForgetRoomPlace();
+        var age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - (saved?.At ?? 0);
+        if (saved is not { Code.Length: 6, Token.Length: > 0 } || saved.Relay != RelayUrl || age > LoopbackRelay.AwayMs - 15_000)
+        {
+            return;
+        }
+
+        GD.Print($"[room] the game closed in {saved.Code} {age / 1000:0} s ago: offering to rejoin");
+        AskFirst(new ConfirmQuestion("REJOIN THE ROOM?", $"Riffover closed while you were in room {RoomClient.Pretty(saved.Code)}. Your place is kept for a few minutes: rejoin and you're back in, mid-song if one's playing.",
+            "REJOIN", "", "Room"), () =>
+        {
+            EnterRoomScreen();
+            Connect(saved.Code, saved.Token);
+        });
+    }
+
+    /// <summary>The host's song is under way: once this PC's clock has settled, come into it at the room's moment.</summary>
+    private void TickRoomCatchUp(RoomClient room)
+    {
+        if (_roomCatchUp is not { } c || room.Clock.Samples < 4)
+        {
+            return;
+        }
+
+        if (SongByKey(c.Key) is not { } song)
+        {
+            if (_roomGetting == null && _roomReceiving == null && room.HaveOf(room.You) != RoomHave.Getting)
+            {
+                _roomCatchUp = null; // not on this PC, and not on its way: the next song, then
+            }
+
+            return; // still getting it: come in once it's here
+        }
+
+        _roomCatchUp = null;
+        if (_phase is Phase.Intro or Phase.Playing or Phase.Paused)
+        {
+            return;
+        }
+
+        if (c.PausedAtSec >= 0)
+        {
+            _roomJoinOnResume = c.Key;
+            Toast("The room is paused", "You'll come back into the song when it resumes.");
+            return;
+        }
+
+        JoinRunInProgress(song, room.Clock.ToLocal(c.ZeroRelayMs));
+    }
+
+    /// <summary>Comes into the room's song where it is now: a few seconds out, so the music can be cued and counted in like a resume.</summary>
+    private void JoinRunInProgress(SongEntry song, double zeroLocalMs)
+    {
+        var land = Now + 4.5;
+        var from = land - zeroLocalMs / 1000;
+        if (song.DurationSec > 0 && from > song.DurationSec - 8)
+        {
+            Toast("The room's song is nearly over", "You'll play the next one with them.");
+            return;
+        }
+
+        GD.Print($"[room] coming back into {song.TrackKey} at {from:0.0}s");
+        Toast("Back in the room", $"Coming in at {(int)from / 60}:{(int)from % 60:00} of “{Short(song.Title)}”.");
+        _roomStartAt = land;
+        _roomJoinFrom = Math.Max(0, from);
+        _room?.NewRun();
+        _roomPausedAt = -1;
+        _partSong = null;
+        StartSong(song);
     }
 
     // --- The room screen ---------------------------------------------------------------------------------------

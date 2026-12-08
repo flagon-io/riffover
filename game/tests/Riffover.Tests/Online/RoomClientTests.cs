@@ -55,6 +55,117 @@ public class RoomClientTests
         }
     }
 
+    /// <summary>A room where the guest's connection is in hand, so a test can close it without a goodbye, as a crash does.</summary>
+    private (RoomClient Host, RoomClient Guest, IRoomTransport GuestLine) RoomWithLine()
+    {
+        var host = Pc("Chase", 500);
+        Drain(host);
+        var line = _relay.Connect();
+        var guest = new RoomClient(line, () => _t + 9_000_000, "Sam", null, "test", host.Code);
+        Drain(guest);
+        Drain(host);
+        return (host, guest, line);
+    }
+
+    [Fact]
+    public void A_guest_whose_game_closes_keeps_its_place_and_comes_back_into_the_song()
+    {
+        var (host, guest, line) = RoomWithLine();
+        Settle(host, guest);
+        var token = guest.RejoinToken;
+        Assert.NotEqual("", token);
+        host.PickSong(new RoomSong("x", "Metal Madness", "Sectoid", "abc"));
+        var zeroOnHost = host.StartIn("x", 3000);
+        Settle(host, guest); // four seconds in: the song's playing
+
+        line.Close(); // the game crashed: no goodbye
+        Drain(host);
+        Assert.True(host.Pcs.Single(p => p.Id == 2).Away);
+
+        var back = new RoomClient(_relay.Connect(), () => _t + 7_000_000, "Sam", null, "test", host.Code, token);
+        var heard = new List<RoomEvent>();
+        heard.AddRange(Drain(back));
+        Drain(host);
+        heard.AddRange(Drain(back));
+        Assert.Equal(2, back.You);
+        Assert.False(host.Pcs.Single(p => p.Id == 2).Away);
+        Assert.Contains(heard, e => e is RoomSongPicked { Song.Key: "x" });
+
+        // Once its clock has settled, song time 0 lands where the host's did, on the new game's clock.
+        var catchUp = heard.OfType<RoomCatchUp>().Single();
+        Settle(host, back);
+        Assert.Equal(-1, catchUp.PausedAtSec);
+        Assert.InRange(back.Clock.ToLocal(catchUp.ZeroRelayMs) - 7_000_000 - (zeroOnHost - 500), -5, 5);
+    }
+
+    [Fact]
+    public void A_paused_room_tells_the_PC_that_comes_back_where_it_stopped()
+    {
+        var (host, guest, line) = RoomWithLine();
+        Settle(host, guest);
+        host.PickSong(new RoomSong("x", "Metal Madness", "Sectoid", "abc"));
+        host.StartIn("x", 1000);
+        Settle(host, guest);
+        guest.Pause(3.25);
+        Drain(guest);
+        Drain(host);
+
+        var token = guest.RejoinToken;
+        line.Close();
+        Drain(host);
+        var back = new RoomClient(_relay.Connect(), () => _t, "Sam", null, "test", host.Code, token);
+        Drain(back);
+        Drain(host);
+        Assert.Equal(3.25, Drain(back).OfType<RoomCatchUp>().Single().PausedAtSec);
+    }
+
+    [Fact]
+    public void The_hosts_game_closing_keeps_the_room_open_until_it_comes_back()
+    {
+        var host = Pc("Chase", 500);
+        var hostLine = _relay.Connect();
+        host = new RoomClient(hostLine, () => _t + 500, "Chase", null, "test", null);
+        Drain(host);
+        var guest = Pc("Sam", 9_000_000, host.Code);
+        Drain(guest);
+        Drain(host);
+        var token = host.RejoinToken;
+
+        hostLine.Close();
+        Drain(guest);
+        Assert.False(guest.Closed);
+        Assert.True(guest.Pcs.Single(p => p.Id == 1).Away);
+
+        var back = new RoomClient(_relay.Connect(), () => _t, "Chase", null, "test", host.Code, token);
+        Drain(back);
+        Drain(guest);
+        Assert.True(back.IsHost);
+        Assert.False(guest.Pcs.Single(p => p.Id == 1).Away);
+    }
+
+    [Fact]
+    public void A_place_is_kept_only_so_long()
+    {
+        var (host, guest, line) = RoomWithLine();
+        line.Close();
+        Drain(host);
+        Assert.Equal(2, host.Pcs.Count);
+
+        _t += LoopbackRelay.AwayMs + 1;
+        Drain(host); // the host's ping is the relay's chance to notice
+        Drain(host); // and the room it sends back arrives on the next poll
+        Assert.Single(host.Pcs);
+    }
+
+    [Fact]
+    public void A_goodbye_leaves_for_good()
+    {
+        var (host, guest) = Room();
+        guest.Leave();
+        Drain(host);
+        Assert.Single(host.Pcs);
+    }
+
     [Fact]
     public void A_guest_joins_the_hosts_room_by_its_code()
     {

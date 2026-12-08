@@ -49,12 +49,73 @@ public sealed class LoopbackRelay
         }
     }
 
+    /// <summary>How long a PC whose connection closed without a goodbye keeps its place (its game crashed): as the relay's AWAY_MS.</summary>
+    public const double AwayMs = 180_000;
+
     private sealed class Room
     {
         public required string Code;
         public int NextId = 1;
         public int Host;
         public readonly List<Socket> Pcs = new();
+
+        /// <summary>PCs whose connection closed without a goodbye: their place, until they come back with their token or time's up.</summary>
+        public readonly List<(int Id, string Name, string Token, double Until)> Away = new();
+    }
+
+    /// <summary>Away PCs whose time is up leave; the host's leaving closes the room. False when the room closed.</summary>
+    private bool Expire(Room room)
+    {
+        var now = _nowMs();
+        var gone = room.Away.Where(a => a.Until <= now).ToList();
+        if (gone.Count == 0)
+        {
+            return true;
+        }
+
+        room.Away.RemoveAll(a => a.Until <= now);
+        if (gone.Any(a => a.Id == room.Host))
+        {
+            CloseRoom(room);
+            return false;
+        }
+
+        if (room.Pcs.Count == 0 && room.Away.Count == 0)
+        {
+            _rooms.Remove(room.Code);
+            return false;
+        }
+
+        Broadcast(room);
+        return true;
+    }
+
+    private void CloseRoom(Room room)
+    {
+        foreach (var other in room.Pcs.ToList())
+        {
+            other.Deliver(new JsonObject { ["type"] = "error", ["code"] = "host-left", ["message"] = "The host left, so the room closed." }.ToJsonString());
+            other.Room = null;
+            other.CloseFromRelay(null);
+        }
+
+        room.Pcs.Clear();
+        room.Away.Clear();
+        _rooms.Remove(room.Code);
+    }
+
+    /// <summary>A PC's connection closed without a goodbye: it keeps its place for <see cref="AwayMs"/>.</summary>
+    private void GoAway(Socket pc)
+    {
+        var room = pc.Room;
+        if (room == null || !room.Pcs.Remove(pc))
+        {
+            return;
+        }
+
+        pc.Room = null;
+        room.Away.Add((pc.Id, pc.Name, pc.Token, _nowMs() + AwayMs));
+        Broadcast(room);
     }
 
     private void Receive(Socket from, string text)
@@ -76,6 +137,11 @@ public sealed class LoopbackRelay
             if (type == null)
             {
                 Fail(from, "bad-message", "A message needs a type.");
+                return;
+            }
+
+            if (from.Room is { } current && !Expire(current))
+            {
                 return;
             }
 
@@ -150,22 +216,27 @@ public sealed class LoopbackRelay
             room = new Room { Code = NewCode() };
             _rooms[room.Code] = room;
         }
-        else if (!_rooms.TryGetValue(code, out room))
+        else if (!_rooms.TryGetValue(code, out room) || !Expire(room))
         {
             Fail(from, "not-found", "There's no room with that code.");
             return;
         }
-        else if (room.Pcs.Count >= MaxPcs)
+        else if ((string?)msg["rejoin"] is { Length: > 0 } token && Rejoin(from, room, token))
+        {
+            return;
+        }
+        else if (room.Pcs.Count + room.Away.Count >= MaxPcs)
         {
             Fail(from, "full", "That room is full.");
             return;
         }
 
         var name = ((string?)msg["name"] ?? "").Trim();
+        from.Token = Guid.NewGuid().ToString("N");
         from.Id = room.NextId++;
         from.Name = name.Length == 0 ? $"Player {from.Id}" : name[..Math.Min(24, name.Length)];
         from.Room = room;
-        if (room.Pcs.Count == 0)
+        if (room.Host == 0)
         {
             room.Host = from.Id;
         }
@@ -174,12 +245,51 @@ public sealed class LoopbackRelay
         Broadcast(room);
     }
 
+    /// <summary>A hello with a token from this room: that PC's place back (taking it from a connection that's still open).</summary>
+    private bool Rejoin(Socket from, Room room, string token)
+    {
+        var open = room.Pcs.FirstOrDefault(p => p.Token == token);
+        var away = room.Away.FindIndex(a => a.Token == token);
+        if (open != null)
+        {
+            room.Pcs.Remove(open);
+            open.Room = null;
+            open.CloseFromRelay("replaced");
+            (from.Id, from.Name) = (open.Id, open.Name);
+        }
+        else if (away >= 0)
+        {
+            (from.Id, from.Name) = (room.Away[away].Id, room.Away[away].Name);
+            room.Away.RemoveAt(away);
+        }
+        else
+        {
+            return false;
+        }
+
+        from.Token = token;
+        from.Room = room;
+        room.Pcs.Add(from);
+        Broadcast(room);
+        return true;
+    }
+
     private void Broadcast(Room room)
     {
-        var pcs = new JsonArray(room.Pcs.Select(p => (JsonNode)new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["signedIn"] = false }).ToArray());
+        var all = room.Pcs.Select(p => (p.Id, p.Name, Away: false)).Concat(room.Away.Select(a => (a.Id, a.Name, Away: true))).OrderBy(p => p.Id);
+        var pcs = new JsonArray(all.Select(p =>
+        {
+            var o = new JsonObject { ["id"] = p.Id, ["name"] = p.Name, ["signedIn"] = false };
+            if (p.Away)
+            {
+                o["away"] = true;
+            }
+
+            return (JsonNode)o;
+        }).ToArray());
         foreach (var pc in room.Pcs)
         {
-            pc.Deliver(new JsonObject { ["type"] = "room", ["code"] = room.Code, ["you"] = pc.Id, ["host"] = room.Host, ["pcs"] = pcs.DeepClone() }.ToJsonString());
+            pc.Deliver(new JsonObject { ["type"] = "room", ["code"] = room.Code, ["you"] = pc.Id, ["host"] = room.Host, ["pcs"] = pcs.DeepClone(), ["rejoin"] = pc.Token }.ToJsonString());
         }
     }
 
@@ -191,24 +301,20 @@ public sealed class LoopbackRelay
             return;
         }
 
+        pc.Room = null;
         if (pc.Id == room.Host)
         {
-            foreach (var other in room.Pcs.ToList())
-            {
-                Fail(other, "host-left", "The host left, so the room closed.");
-            }
-
-            room.Pcs.Clear();
-        }
-        else
-        {
-            Broadcast(room);
+            CloseRoom(room);
+            return;
         }
 
-        if (room.Pcs.Count == 0)
+        if (room.Pcs.Count == 0 && room.Away.Count == 0)
         {
             _rooms.Remove(room.Code);
+            return;
         }
+
+        Broadcast(room);
     }
 
     private void Fail(Socket pc, string code, string message)
@@ -240,6 +346,7 @@ public sealed class LoopbackRelay
         public Room? Room;
         public int Id;
         public string Name = "";
+        public string Token = "";
 
         public RoomTransportState State { get; private set; } = RoomTransportState.Open;
 
@@ -278,7 +385,7 @@ public sealed class LoopbackRelay
 
             lock (_relay._gate)
             {
-                _relay.Leave(this);
+                _relay.GoAway(this); // closed without a goodbye (a bye already took it out): its place is kept a while
             }
 
             State = RoomTransportState.Closed;
