@@ -6,7 +6,8 @@ Playing one song together from two to four PCs: what's shared, how the song star
 
 ## What we're building
 
-- **Friends, not strangers.** One player opens a room and gets a short code (`K7Q-2MX`). The others type it in, or open an invite link (`riffover://room/K7Q2MX`). No matchmaking, no public rooms, no voice or text chat.
+- **Friends, not strangers.** One player opens a room and gets a short code (`K7Q-2MX`). The others type it in, or open an invite link (`riffover://room/K7Q2MX`), or join from FRIENDS. No matchmaking, no public rooms, no voice or text chat, and no way to find a room you weren't given: the code is the only way in.
+- **Who can join** (WHO CAN JOIN MY ROOMS, on the room screen and in Settings → PRIVACY, remembered): FRIENDS + CODE (the default: friends see the room on their FRIENDS list and join in one press; anyone else needs the code) or CODE ONLY (friends see you're in a room, not which one). The host's choice goes to the room's PCs in its `doing` message, and a PC shares the code with its friends only while the host allows it and a place is free. Rooms are never public.
 - **Up to four players across up to four PCs**, any mix of guitar, bass, drums and vocals: the same four seats as local multiplayer. One PC can bring more than one player.
 - **Co-op first.** Everyone plays in one band, and the band's results come at the end: what local multiplayer has today. A head-to-head mode (same part, scores side by side) is a small step after that and is listed under [Later](#later).
 - **Online play never changes offline play.** With no room open, the game doesn't touch the network. A room that can't be reached says so ([Riffover keeps working without us](works-without-riffover.md)).

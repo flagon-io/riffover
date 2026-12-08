@@ -185,6 +185,12 @@ public sealed class Settings
     /// <summary>Settings → PRIVACY → SHOW FRIENDS I'M ONLINE: friends (people who follow each other) see when the player is online, playing or in a room.</summary>
     public bool ShowOnline { get; set; } = true;
 
+    /// <summary>
+    /// Who can join rooms this player opens: true, friends from their FRIENDS list as well as anyone with the code; false,
+    /// only people with the code (friends don't see the room). Rooms are never public.
+    /// </summary>
+    public bool RoomFriendsJoin { get; set; } = true;
+
     /// <summary>Where the last chart export went (the export folder picker opens there).</summary>
     public string? ExportFolder { get; set; }
 

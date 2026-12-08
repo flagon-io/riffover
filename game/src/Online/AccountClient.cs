@@ -73,6 +73,32 @@ public sealed class AccountClient
 
     public string DisplayName => _tokens is { } t ? (t.DisplayName.Length > 0 ? t.DisplayName : t.Username) : "";
 
+    /// <summary>The id of the player's picture on riffover.com, from /me, or "" (none, or not read yet).</summary>
+    public string Picture => _tokens?.Picture ?? "";
+
+    /// <summary>A picture's id from its address ("https://www.riffover.com/avatars/&lt;id&gt;/512"), or "".</summary>
+    public static string PictureIdOf(string? url) =>
+        url != null && System.Text.RegularExpressions.Regex.Match(url, "/avatars/([0-9a-f]{32})(?:/|$)") is { Success: true } m ? m.Groups[1].Value : "";
+
+    /// <summary>Where riffover.com serves a picture, at 48, 128 or 512 px: the website beside this API.</summary>
+    public string PictureUrl(string id, int size) => $"{SiteBase}/avatars/{id}/{size}";
+
+    /// <summary>The website's origin for this API: https://api.riffover.com → https://www.riffover.com; http://localhost:3100/api → http://localhost:3100.</summary>
+    public string SiteBase
+    {
+        get
+        {
+            var api = new Uri(ApiBase.TrimEnd('/') + "/");
+            if (api.AbsolutePath.StartsWith("/api", StringComparison.Ordinal))
+            {
+                return api.GetLeftPart(UriPartial.Authority);
+            }
+
+            var host = api.Host.StartsWith("api.", StringComparison.Ordinal) ? "www." + api.Host[4..] : api.Host;
+            return $"{api.Scheme}://{host}{(api.IsDefaultPort ? "" : ":" + api.Port)}";
+        }
+    }
+
     public bool Persistent => _store.Persistent;
 
     /// <summary>Fires when the website ended this device's session (signed out there, or a copied token was caught).</summary>
@@ -179,6 +205,7 @@ public sealed class AccountClient
             AccessExpiresAt = _now().AddSeconds(r.GetProperty("expires_in").GetInt32()),
             Username = username.Length > 0 ? username : _tokens?.Username ?? "",
             DisplayName = displayName.Length > 0 ? displayName : _tokens?.DisplayName ?? "",
+            Picture = _tokens?.Picture ?? "",
         };
         _tokens = tokens;
         _store.Save(tokens);
@@ -265,7 +292,12 @@ public sealed class AccountClient
             var r = (await ReadJson(res, ct)).RootElement;
             if (_tokens is { } t)
             {
-                _tokens = t with { Username = Text(r, "username") ?? t.Username, DisplayName = Text(r, "display_name") ?? t.DisplayName };
+                _tokens = t with
+                {
+                    Username = Text(r, "username") ?? t.Username,
+                    DisplayName = Text(r, "display_name") ?? t.DisplayName,
+                    Picture = PictureIdOf(Text(r, "avatar_url")),
+                };
                 _store.Save(_tokens);
             }
 

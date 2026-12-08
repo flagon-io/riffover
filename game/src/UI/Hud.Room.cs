@@ -21,6 +21,7 @@ public partial class Hud
     private readonly string[] _lobbySeed = new string[LobbyRows];
     private readonly (float Hue, bool[] Cells)[] _lobbyLook = new (float, bool[])[LobbyRows];
     private readonly bool[] _lobbyOpen = new bool[LobbyRows], _lobbyAway = new bool[LobbyRows];
+    private readonly Texture2D?[] _lobbyPicture = new Texture2D?[LobbyRows];
 
     private void BuildLobby(Control group)
     {
@@ -87,9 +88,10 @@ public partial class Hud
             _lobbyTag[i].Text = s.Tag;
             var color = s.Open ? Brand.Faint : s.Away ? Brand.Danger : s.Ready ? Brand.Green.Lightened(0.3f) : Brand.AmberHot;
             SetStatus(_lobbyDot[i], _lobbyLine[i], s.Line, color);
-            if (_lobbySeed[i] != s.Avatar || _lobbyOpen[i] != s.Open || _lobbyAway[i] != s.Away)
+            if (_lobbySeed[i] != s.Avatar || _lobbyOpen[i] != s.Open || _lobbyAway[i] != s.Away || _lobbyPicture[i] != s.Picture)
             {
                 _lobbySeed[i] = s.Avatar;
+                _lobbyPicture[i] = s.Open ? null : s.Picture;
                 _lobbyOpen[i] = s.Open;
                 _lobbyAway[i] = s.Away;
                 _lobbyLook[i] = s.Open ? (0, System.Array.Empty<bool>()) : RoomAvatar.Pattern(s.Avatar);
@@ -98,7 +100,7 @@ public partial class Hud
         }
     }
 
-    /// <summary>A player's avatar: their pattern in their color on a dark tile; an open place is an outline with a plus.</summary>
+    /// <summary>A player's avatar: their riffover.com picture, else their pattern in their color on a dark tile; an open place is an outline with a plus.</summary>
     private void DrawAvatar(Drawn d, int slot)
     {
         var size = d.Size;
@@ -114,6 +116,13 @@ public partial class Hud
 
         var (hue, cells) = _lobbyLook[slot];
         var alpha = _lobbyAway[slot] ? 0.35f : 1f;
+        if (_lobbyPicture[slot] is { } picture)
+        {
+            d.DrawTextureRect(picture, new Rect2(Vector2.Zero, size), false, new Color(1, 1, 1, alpha));
+            d.DrawRect(new Rect2(Vector2.Zero, size), new Color(1, 1, 1, 0.1f * alpha), filled: false, width: 1);
+            return;
+        }
+
         d.DrawRect(new Rect2(Vector2.Zero, size), Color.FromHsv(hue, 0.55f, 0.24f, alpha));
         const float pad = 6;
         var cell = (size.X - pad * 2) / RoomAvatar.Size;

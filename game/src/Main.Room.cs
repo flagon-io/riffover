@@ -4,10 +4,12 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Godot;
 using Riffover.Charts;
 using Riffover.Charts.Import;
 using Riffover.Game;
+using Riffover.Online;
 using Riffover.Online.Rooms;
 using Riffover.UI;
 
@@ -26,8 +28,6 @@ public partial class Main
     private const string DefaultRelay = "wss://rooms.riffover.com/rooms";
 
     private RoomClient? _room;
-    private bool _roomTyping;
-    private string _roomCodeInput = "";
     private string _roomSeatsSent = "";
 
     /// <summary>The shared start (and resume) moment on this PC's clock (seconds), set by the room for the next count-in.</summary>
@@ -81,7 +81,6 @@ public partial class Main
     private void EnterRoomScreen()
     {
         _phase = Phase.Room;
-        _roomTyping = false;
         _menuSel.Remove(Phase.Room);
     }
 
@@ -256,7 +255,7 @@ public partial class Main
         TickRoomSharing(room);
         TickRoomCatchUp(room);
         var (what, detail) = RoomDoingNow();
-        room.SetDoing(what, detail, RoomAvatarSeed);
+        room.SetDoing(what, detail, RoomAvatarSeed, _account.SignedIn ? _account.Picture : "", room.IsHost && _settings.RoomFriendsJoin);
         if (room.RejoinToken.Length > 0 && Now - _roomSavedAt > 30)
         {
             _roomSavedAt = Now;
@@ -1053,6 +1052,9 @@ public partial class Main
 
     private string? _guestAvatar;
 
+    /// <summary>Players' riffover.com pictures for the lobby.</summary>
+    private readonly PictureCache _pictures = new();
+
     /// <summary>This PC's avatar seed: the account when signed in (the same look in every room), else one made up per launch.</summary>
     private string RoomAvatarSeed => _account.SignedIn && _account.Username.Length > 0 ? RoomAvatar.ForAccount(_account.Username) : _guestAvatar ??= RoomAvatar.NewGuest();
 
@@ -1088,12 +1090,13 @@ public partial class Main
         {
             var doing = room.DoingOf(pc.Id);
             var avatar = doing.Avatar.Length > 0 ? doing.Avatar : $"pc:{room.Code}:{pc.Id}";
+            var picture = _pictures.Get(doing.Picture, _account);
             var tag = string.Join(" · ", new[] { pc.Id == room.Host ? "HOST" : "", pc.Id == room.You ? "YOU" : "", pc.SignedIn ? "" : "GUEST" }.Where(t => t.Length > 0));
             var line = pc.Away ? "DROPPED OUT · CAN REJOIN" : doing.What.Length > 0 ? doing.What : "IN THE ROOM";
             var players = room.SeatsOf(pc.Id);
             if (players.Count == 0)
             {
-                seats.Add(new RoomPlace(pc.Name, avatar, tag, line, false, false, pc.Away));
+                seats.Add(new RoomPlace(pc.Name, avatar, tag, line, false, false, pc.Away, picture));
                 continue;
             }
 
@@ -1101,7 +1104,7 @@ public partial class Main
             {
                 var picking = !pc.Away && doing.What == "PICKING PARTS";
                 var seatLine = picking ? $"{PartLabel(s.Part)}{(s.Ready ? " · READY" : "")}" : line;
-                seats.Add(new RoomPlace(s.Name.Length > 0 ? s.Name : pc.Name, i == 0 ? avatar : $"{avatar}#{s.Seat}", i == 0 ? tag : "", seatLine, picking && s.Ready, false, pc.Away));
+                seats.Add(new RoomPlace(s.Name.Length > 0 ? s.Name : pc.Name, i == 0 ? avatar : $"{avatar}#{s.Seat}", i == 0 ? tag : "", seatLine, picking && s.Ready, false, pc.Away, i == 0 ? picture : null));
             }
         }
 
@@ -1150,22 +1153,12 @@ public partial class Main
                 Hint: _account.SignedIn
                     ? "Get a code to give friends: up to four players across up to four PCs, playing one song together."
                     : "Opening a room takes a riffover.com account (friends can join yours without one). Choose this to sign in."), OpenRoom));
-            var typed = _roomTyping ? $"{_roomCodeInput}{((int)(Now * 2) % 2 == 0 ? "_" : " ")}" : "";
-            list.Add(new MenuEntry("join", new MenuItem("JOIN A ROOM", typed,
-                _roomTyping ? "Type the host's code and press Enter (Ctrl+V pastes it). Esc stops." : "Type the code a friend gave you. No account needed."),
-                () =>
-                {
-                    if (_roomTyping)
-                    {
-                        JoinRoom(_roomCodeInput);
-                        _roomTyping = false;
-                    }
-                    else
-                    {
-                        _roomTyping = true;
-                        _roomCodeInput = "";
-                    }
-                }));
+            if (_account.SignedIn)
+            {
+                list.Add(RoomPrivacyEntry());
+            }
+
+            list.Add(new MenuEntry("join", new MenuItem("JOIN A ROOM", Hint: "Type the code a friend gave you. No account needed."), AskRoomCode));
             if (_account.SignedIn)
             {
                 var rooms = _people.Count(p => p.Friend && p.Room != null);
@@ -1194,6 +1187,7 @@ public partial class Main
             () => { DisplayServer.ClipboardSet(RoomClient.Pretty(room.Code)); Toast("Copied the room code", RoomClient.Pretty(room.Code)); }));
         if (room.IsHost)
         {
+            list.Add(RoomPrivacyEntry());
             foreach (var pc in room.Pcs.Where(p => p.Id != room.You))
             {
                 var id = pc.Id;
@@ -1252,54 +1246,16 @@ public partial class Main
             $"{room.Pcs.Count} PC{(room.Pcs.Count == 1 ? "" : "s")} in the room. Friends join from PLAY ONLINE → JOIN A ROOM with the code.");
     }
 
-    /// <summary>Typing a room code. True when the key was used.</summary>
-    private bool HandleRoomTyping(InputEventKey key)
-    {
-        if (_phase != Phase.Room || !_roomTyping)
-        {
-            return false;
-        }
-
-        switch (key.PhysicalKeycode)
-        {
-            case Key.Enter or Key.KpEnter when !key.Echo:
-                _roomTyping = false;
-                JoinRoom(_roomCodeInput);
-                return true;
-            case Key.Escape when !key.Echo:
-                _roomTyping = false;
-                return true;
-            case Key.Backspace:
-                _roomCodeInput = _roomCodeInput.Length > 0 ? _roomCodeInput[..^1] : "";
-                return true;
-            case Key.V when key.CtrlPressed || key.MetaPressed:
-                _roomCodeInput = new string((_roomCodeInput + DisplayServer.ClipboardGet()).ToUpperInvariant().Where(c => char.IsLetterOrDigit(c) || c == '-').Take(7).ToArray());
-                return true;
-        }
-
-        if (key.Unicode is >= 32 and < 127 && !key.CtrlPressed && !key.AltPressed && _roomCodeInput.Length < 7)
-        {
-            var c = char.ToUpperInvariant((char)key.Unicode);
-            if (char.IsLetterOrDigit(c) || c == '-')
-            {
-                _roomCodeInput += c;
-            }
-
-            return true;
-        }
-
-        return key.PhysicalKeycode is Key.Up or Key.Down or Key.Left or Key.Right;
-    }
+    /// <summary>JOIN A ROOM: the code, asked for in a dialog.</summary>
+    private void AskRoomCode() =>
+        AskText(ConfirmQuestion.Typing("JOIN A ROOM", "Type the code the host gave you, like K7Q-2MX. No account needed.", "JOIN", "K7Q-2MX", 7,
+                c => char.IsLetterOrDigit(c) || c == '-' ? char.ToUpperInvariant(c) : null, "Play online"),
+            code => Task.FromResult(new string(code.Where(char.IsLetterOrDigit).ToArray()).Length == 6 ? null : "A room code has six letters and numbers, like K7Q-2MX."),
+            JoinRoom);
 
     private void RoomBack()
     {
         _crowd.MenuBack();
-        if (_roomTyping)
-        {
-            _roomTyping = false;
-            return;
-        }
-
         _phase = Phase.Menu;
         _menuSel[Phase.Menu] = "online";
     }

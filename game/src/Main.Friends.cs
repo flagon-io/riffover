@@ -37,10 +37,6 @@ public partial class Main
     /// <summary>FRIENDS was opened from the main menu or the room screen: Back returns there.</summary>
     private Phase _friendsFrom = Phase.Menu;
 
-    private bool _friendTyping;
-    private string _friendInput = "";
-    private Task<(bool Ok, string Message)>? _followTask;
-    private string _followName = "";
 
     private FriendsClient Friends => _friends ??= new FriendsClient(_account);
 
@@ -64,7 +60,8 @@ public partial class Main
 
         if (_room is { InRoom: true } room)
         {
-            return new Activity("room", room.Pcs.Count < 4 ? room.Code : null);
+            // The code goes to friends only while the host lets friends join (WHO CAN JOIN) and there's a place free.
+            return new Activity("room", room.DoingOf(room.Host).Friends && room.Pcs.Count < 4 ? room.Code : null);
         }
 
         return new Activity("menu");
@@ -140,6 +137,7 @@ public partial class Main
     private void TickFriends()
     {
         TickFriendsDev();
+        TickFollow();
         // A new sign-in (or signing out) makes a new client.
         if (!ReferenceEquals(_friendsAccount, _account))
         {
@@ -149,13 +147,21 @@ public partial class Main
             _peopleLoaded = false;
             _reported = null;
             _signedOn = false;
+            _profileRead = false;
         }
 
         TickPeople();
-        TickFollow();
         if (ShotRequested || !_account.SignedIn)
         {
             return;
+        }
+
+        if (!_profileRead)
+        {
+            // Once a launch: the name and picture as riffover.com has them now (the picture shows in rooms).
+            _profileRead = true;
+            var account = _account;
+            _ = Task.Run(() => account.RefreshProfileAsync(_friendsCts.Token));
         }
 
         if (_reportTask is { IsCompleted: true } done)
@@ -219,6 +225,23 @@ public partial class Main
             : "Friends see you as offline, with when you were last on before you turned this off. You still see them.",
         Adjustable: true), ToggleShowOnline, _ => ToggleShowOnline());
 
+    /// <summary>Who can join the rooms this player opens. On the room screen and in Settings → PRIVACY.</summary>
+    private MenuEntry RoomPrivacyEntry() => new("roomprivacy", new MenuItem("WHO CAN JOIN MY ROOMS", _settings.RoomFriendsJoin ? "FRIENDS + CODE" : "CODE ONLY",
+        _settings.RoomFriendsJoin
+            ? "Friends see your room on their FRIENDS list and join in one press; anyone else needs the code. Rooms are never public."
+            : "Only people you give the code can join. Friends see you're in a room, not which one.",
+        Adjustable: true), ToggleRoomPrivacy, _ => ToggleRoomPrivacy());
+
+    private void ToggleRoomPrivacy()
+    {
+        _settings.RoomFriendsJoin = !_settings.RoomFriendsJoin;
+        _settings.Save();
+        _reported = null;
+        Toast(_settings.RoomFriendsJoin ? "Friends and anyone with the code" : "Only people with the code", _settings.RoomFriendsJoin
+            ? "Friends can join your rooms from their FRIENDS list."
+            : "Friends don't see which room you're in.");
+    }
+
     private void ToggleShowOnline()
     {
         _settings.ShowOnline = !_settings.ShowOnline;
@@ -248,7 +271,6 @@ public partial class Main
         _phase = Phase.Settings;
         _settingsPage = SettingsPage.Friends;
         _personOpen = null;
-        _friendTyping = false;
         _menuSel.Remove(Phase.Settings);
         _peopleAt = double.NegativeInfinity; // fresh as it opens
     }
@@ -305,12 +327,9 @@ public partial class Main
             return PersonPage(open);
         }
 
-        var typing = _friendTyping ? $"{_friendInput}{((int)(Now * 2) % 2 == 0 ? "_" : " ")}" : _followTask != null ? "ADDING…" : "TYPE A USERNAME…";
-        list.Add(new MenuEntry("add", new MenuItem("ADD A FRIEND", typing,
-            _friendTyping
-                ? "Type their riffover.com username and press Enter (Ctrl+V pastes it). Esc stops."
-                : "Follow someone by their riffover.com username. When they follow you back, you're friends: you see when each other is online and can join each other's rooms."),
-            StartOrSubmitFriendInput));
+        list.Add(new MenuEntry("add", new MenuItem("ADD A FRIEND", "",
+            "Follow someone by their riffover.com username. When they follow you back, you're friends: you see when each other is online and can join each other's rooms."),
+            AskAddFriend));
 
         if (!_peopleLoaded)
         {
@@ -419,6 +438,11 @@ public partial class Main
         });
     }
 
+    private bool _profileRead;
+    private Task<(bool Ok, string Message)>? _followTask;
+    private string _followName = "";
+
+    /// <summary>FOLLOW BACK on a person's page.</summary>
     private void Follow(string username)
     {
         if (_followTask != null)
@@ -426,8 +450,9 @@ public partial class Main
             return;
         }
 
-        _followName = username.Trim().TrimStart('@');
-        _followTask = Friends.FollowAsync(_followName, _friendsCts.Token);
+        _crowd.MenuConfirm();
+        _followName = username;
+        _followTask = Friends.FollowAsync(username, _friendsCts.Token);
     }
 
     private void TickFollow()
@@ -439,60 +464,36 @@ public partial class Main
 
         _followTask = null;
         var (ok, message) = done.IsCompletedSuccessfully ? done.Result : (false, "Couldn't reach riffover.com. Try again in a moment.");
-        if (!ok)
-        {
-            _crowd.MenuBack();
-            Toast($"Couldn't add {_followName}", message);
-            return;
-        }
-
         var known = _people.FirstOrDefault(p => string.Equals(p.Username, _followName, StringComparison.OrdinalIgnoreCase));
-        Toast(known?.FollowsYou == true ? $"You and {known.DisplayName} are friends" : $"Following {_followName}",
-            known?.FollowsYou == true ? "You see when each other is online, and can join each other's rooms." : "When they follow you back, you're friends.");
-        _personOpen = null;
+        Toast(ok ? $"You and {known?.DisplayName ?? _followName} are friends" : $"Couldn't follow {_followName}",
+            ok ? "You see when each other is online, and can join each other's rooms." : message);
         RefreshPeopleSoon();
     }
 
-    private void StartOrSubmitFriendInput()
-    {
-        if (_followTask != null)
-        {
-            return;
-        }
-
-        if (!_friendTyping)
-        {
-            _friendTyping = true;
-            _friendInput = "";
-            return;
-        }
-
-        _friendTyping = false;
-        if (_friendInput.Trim().Length == 0)
-        {
-            return;
-        }
-
-        if (string.Equals(_friendInput.Trim().TrimStart('@'), _account.Username, StringComparison.OrdinalIgnoreCase))
-        {
-            _crowd.MenuBack();
-            Toast("That's you", "Add a friend by their username.");
-            return;
-        }
-
-        _crowd.MenuConfirm();
-        Follow(_friendInput);
-    }
+    /// <summary>ADD A FRIEND: the username, asked for in a dialog that stays open saying why until it works.</summary>
+    private void AskAddFriend() =>
+        AskText(ConfirmQuestion.Typing("ADD A FRIEND", "Their riffover.com username. When they follow you back, you're friends.", "ADD", "username", 40,
+                c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' or '@' ? c : null, "Friends"),
+            name =>
+            {
+                var clean = name.Trim().TrimStart('@');
+                return string.Equals(clean, _account.Username, StringComparison.OrdinalIgnoreCase)
+                    ? Task.FromResult<string?>("That's you. Type a friend's username.")
+                    : Friends.FollowAsync(clean, _friendsCts.Token).ContinueWith(t => t.Result.Ok ? null : t.Result.Message, TaskScheduler.Default);
+            },
+            name =>
+            {
+                var clean = name.Trim().TrimStart('@');
+                var known = _people.FirstOrDefault(p => string.Equals(p.Username, clean, StringComparison.OrdinalIgnoreCase));
+                Toast(known?.FollowsYou == true ? $"You and {known.DisplayName} are friends" : $"Following {clean}",
+                    known?.FollowsYou == true ? "You see when each other is online, and can join each other's rooms." : "When they follow you back, you're friends.");
+                _personOpen = null;
+                RefreshPeopleSoon();
+            });
 
     private void FriendsBack()
     {
         _crowd.MenuBack();
-        if (_friendTyping)
-        {
-            _friendTyping = false;
-            return;
-        }
-
         if (_personOpen is { } open)
         {
             _personOpen = null;
@@ -503,47 +504,5 @@ public partial class Main
         _settingsPage = SettingsPage.Main;
         _phase = _friendsFrom;
         _menuSel[_friendsFrom] = "friends";
-    }
-
-    /// <summary>Typing a username on FRIENDS. True when the key was used.</summary>
-    private bool HandleFriendTyping(InputEventKey key)
-    {
-        if (_phase != Phase.Settings || _settingsPage != SettingsPage.Friends || !_friendTyping)
-        {
-            return false;
-        }
-
-        switch (key.PhysicalKeycode)
-        {
-            case Key.Enter or Key.KpEnter when !key.Echo:
-                StartOrSubmitFriendInput();
-                return true;
-            case Key.Escape when !key.Echo:
-                FriendsBack();
-                return true;
-            case Key.Backspace:
-                if (_friendInput.Length > 0)
-                {
-                    _friendInput = _friendInput[..^1];
-                }
-
-                return true;
-            case Key.V when key.CtrlPressed || key.MetaPressed:
-                _friendInput = (_friendInput + DisplayServer.ClipboardGet().Trim()).Replace("\r", "").Replace("\n", "");
-                if (_friendInput.Length > 40)
-                {
-                    _friendInput = _friendInput[..40];
-                }
-
-                return true;
-        }
-
-        if (key.Unicode >= 32 && key.Unicode < 127 && !key.CtrlPressed && !key.AltPressed && _friendInput.Length < 40)
-        {
-            _friendInput += (char)key.Unicode;
-            return true;
-        }
-
-        return key.PhysicalKeycode is Key.Up or Key.Down or Key.Left or Key.Right;
     }
 }

@@ -29,8 +29,8 @@ public partial class Main
             new[] { "voiceinput", "micdevice", "micdelay", "miccal" }),
         new("songs", "SONGS & MUSIC", "Your songs folders, the music app to follow, whose audio plays, EXPLORE's sources, and sharing your songs with friends.",
             new[] { "songs", "player", "songaudio", "sources", "share", "sharecode", "shareremove" }),
-        new("privacy", "PRIVACY", "Crash reports, and whether friends see when you're online.",
-            new[] { "crashreports", "presence" }),
+        new("privacy", "PRIVACY", "Crash reports, whether friends see when you're online, and who can join your rooms.",
+            new[] { "crashreports", "presence", "roomprivacy" }),
     };
 
     /// <summary>Rows shown on the first page as they are (they open pages of their own).</summary>
@@ -47,6 +47,7 @@ public partial class Main
         all.InsertRange(Math.Max(0, all.Count - 1), VoiceEntries());
         all.Insert(Math.Max(0, all.Count - 1), CrashReportsEntry());
         all.Insert(Math.Max(0, all.Count - 1), PresenceEntry());
+        all.Insert(Math.Max(0, all.Count - 1), RoomPrivacyEntry());
         var back = all.FirstOrDefault(e => e.Id == "back") ?? new MenuEntry("back", new MenuItem("BACK"), () => Back());
         if (_settingsSection is { } open)
         {

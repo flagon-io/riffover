@@ -789,17 +789,7 @@ public partial class Main
 
     private bool HandleMenuKey(InputEventKey key)
     {
-        if (HandleRoomTyping(key))
-        {
-            return true;
-        }
-
         if (HandleSourceTyping(key))
-        {
-            return true;
-        }
-
-        if (HandleFriendTyping(key))
         {
             return true;
         }

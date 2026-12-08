@@ -53,4 +53,31 @@ public sealed class ConfirmQuestionTests
         Assert.Equal(22, quoted.Length);
         Assert.EndsWith("…”", quoted);
     }
+
+    [Fact]
+    public void A_typing_question_starts_on_its_action_and_keeps_what_it_accepts()
+    {
+        var q = ConfirmQuestion.Typing("JOIN A ROOM", "", "JOIN", "K7Q-2MX", 7, c => char.IsLetterOrDigit(c) || c == '-' ? char.ToUpperInvariant(c) : null, "Play online");
+        Assert.True(q.IsTyping);
+        Assert.True(q.OnAction);
+        Assert.False(q.Type(' '));
+        Assert.True(q.Type('k'));
+        Assert.True(q.Paste(" 7q-2mx99 "));
+        Assert.Equal("K7Q-2MX", q.Text); // cut at seven
+        q.Error = "No such room.";
+        Assert.True(q.Erase());
+        Assert.Equal("", q.Error); // typing clears what was wrong
+        q.Busy = true;
+        Assert.False(q.Type('X')); // waiting for an answer
+        Assert.Equal("K7Q-2M", q.Text);
+    }
+
+    [Fact]
+    public void A_warning_never_types()
+    {
+        var q = Ask();
+        Assert.False(q.IsTyping);
+        Assert.False(q.Type('a'));
+        Assert.False(q.Erase());
+    }
 }

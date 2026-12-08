@@ -21,8 +21,8 @@ public partial class Main
         {
             case "room-join":
                 EnterRoomScreen();
-                _roomTyping = true;
-                _roomCodeInput = "K7Q-2";
+                AskRoomCode();
+                _ask!.Question.Paste("K7Q-2");
                 return true;
             case "room" or "room-part":
                 ShotSignIn();

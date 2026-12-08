@@ -19,11 +19,17 @@ public sealed record RoomSeat(int Seat, Part Part, bool Ready, string Name, int 
 /// <param name="SendBytes">When the host's copy is a song folder with its own audio (not a chart for the music app), about how big it is: a PC without it can ask the host to send it. 0 otherwise.</param>
 /// <summary>
 /// What a PC is up to, for the others' room screen: <paramref name="What"/> ("CHOOSING A SONG"), a detail (the song it's
-/// looking at), and the seed its players' avatars are drawn from (<see cref="RoomAvatar"/>).
+/// looking at), the seed its players' avatars are drawn from (<see cref="RoomAvatar"/>), the id of its signed-in player's
+/// picture on riffover.com (<paramref name="Picture"/>, 32 hex digits, or ""), and, from the host, whether friends may join
+/// from their FRIENDS list (<paramref name="Friends"/>; false: only with the code).
 /// </summary>
-public sealed record RoomDoing(string What, string Detail, string Avatar)
+public sealed record RoomDoing(string What, string Detail, string Avatar, string Picture = "", bool Friends = false)
 {
     public static readonly RoomDoing None = new("", "", "");
+
+    /// <summary>A picture id as riffover.com makes them (/avatars/&lt;id&gt;/&lt;size&gt;), or "" for anything else.</summary>
+    public static string PictureId(string? id) =>
+        id is { Length: 32 } && id.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f') ? id : "";
 }
 
 public sealed record RoomSong(string Key, string Title, string Artist, string Chart, string Catalog = "", long SendBytes = 0);
@@ -224,7 +230,8 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     /// What this PC is up to, for the other PCs' room screens. Call as often as you like: it goes out when it changes, at
     /// most four times a second (the latest wins).
     /// </summary>
-    public void SetDoing(string what, string detail, string avatar) => _doingOut = new RoomDoing(what, detail, avatar);
+    public void SetDoing(string what, string detail, string avatar, string picture = "", bool friends = false) =>
+        _doingOut = new RoomDoing(what, detail, avatar, RoomDoing.PictureId(picture), friends);
 
     /// <summary>Once a frame: say hello, read what arrived, ping the clock, send the latest snapshots.</summary>
     public void Poll()
@@ -269,7 +276,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         {
             _doingSent = _doingOut;
             _nextDoing = now + 250;
-            Send(new JsonObject { ["type"] = "doing", ["what"] = _doingOut.What, ["detail"] = _doingOut.Detail, ["avatar"] = _doingOut.Avatar });
+            Send(new JsonObject
+            {
+                ["type"] = "doing", ["what"] = _doingOut.What, ["detail"] = _doingOut.Detail, ["avatar"] = _doingOut.Avatar,
+                ["picture"] = _doingOut.Picture, ["friends"] = _doingOut.Friends,
+            });
         }
 
         if (You != 0 && now >= _nextSnap - 1 && _pendingSnap.Count > 0) // a millisecond early is on time: frames don't land exactly
@@ -721,7 +732,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 _events.Enqueue(new RoomPaused(from, (double?)m["at"] ?? 0));
                 break;
             case "doing":
-                _doing[from] = new RoomDoing(Cap((string?)m["what"], 40), Cap((string?)m["detail"], 120), Cap((string?)m["avatar"], 64));
+                _doing[from] = new RoomDoing(Cap((string?)m["what"], 40), Cap((string?)m["detail"], 120), Cap((string?)m["avatar"], 64),
+                    RoomDoing.PictureId(m["picture"]?.GetValueKind() == System.Text.Json.JsonValueKind.String ? (string?)m["picture"] : null),
+                    m["friends"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
                 break;
             case "catch-up" when from == Host:
                 _events.Enqueue(new RoomCatchUp((string?)m["key"] ?? "", (double?)m["zero"] ?? 0, (double?)m["paused"] ?? -1));

@@ -5,7 +5,10 @@ namespace Riffover.UI;
 
 /// <summary>The confirmation dialog as the HUD shows it (Main.Confirm.cs builds it from a <see cref="Riffover.Game.ConfirmQuestion"/>).</summary>
 /// <param name="OnAction">The action's button is selected (false: CANCEL).</param>
-public sealed record ConfirmView(string Eyebrow, string Title, string Body, string Note, string Action, bool OnAction);
+/// <param name="Input">What's typed, when it asks for text (null: it doesn't).</param>
+/// <param name="Danger">A warning (red), or a question asking for text (amber).</param>
+public sealed record ConfirmView(string Eyebrow, string Title, string Body, string Note, string Action, bool OnAction,
+    string? Input = null, string Placeholder = "", string Error = "", bool Busy = false, bool Danger = true);
 
 /// <summary>The mouse on the confirmation dialog.</summary>
 public enum ConfirmPointerKind
@@ -23,7 +26,8 @@ public enum ConfirmPointerKind
 /// The confirmation dialog: a centred panel over the dimmed screen, in the large cut with a danger-red edge, its title
 /// in the display face, what happens in plain words, and two buttons, CANCEL then the action (red). It sits under the
 /// prompt bar (which says what Green or Enter does now) and the toast, and stops the mouse from reaching the screen
-/// underneath.
+/// underneath. Asking for text (a room code, a username), the edge and the action are amber, and a field sits under
+/// the words with a blinking caret, then what was wrong with what was sent.
 /// </summary>
 public partial class Hud
 {
@@ -37,8 +41,11 @@ public partial class Hud
     private Label _confirmEyebrow = null!, _confirmTitle = null!, _confirmBody = null!, _confirmNote = null!;
     private PanelContainer _confirmCancel = null!, _confirmAction = null!;
     private Label _confirmCancelText = null!, _confirmActionText = null!;
+    private PanelContainer _confirmField = null!;
+    private Label _confirmInput = null!, _confirmError = null!;
+    private StyleBoxFlat _confirmStyle = null!;
     private double _confirmAt;
-    private bool? _confirmStyled;
+    private (bool OnAction, bool Danger)? _confirmStyled;
 
     private void BuildConfirm(Control root)
     {
@@ -65,7 +72,7 @@ public partial class Hud
         _confirm.AddChild(center);
 
         _confirmPanel = new PanelContainer { CustomMinimumSize = new Vector2(ConfirmWidth, 0), MouseFilter = Control.MouseFilterEnum.Stop };
-        var style = Brand.PanelStyle(0.97f, new Color(Brand.Danger, 0.55f));
+        var style = _confirmStyle = Brand.PanelStyle(0.97f, new Color(Brand.Danger, 0.55f));
         style.ContentMarginLeft = style.ContentMarginRight = 36;
         style.ContentMarginTop = 30;
         style.ContentMarginBottom = 28;
@@ -88,6 +95,19 @@ public partial class Hud
         col.AddChild(Gap(8));
         _confirmNote = Wrap(Brand.Text("", Brand.Sans, 15, Brand.Dim), inner);
         col.AddChild(_confirmNote);
+
+        _confirmField = new PanelContainer { CustomMinimumSize = new Vector2(inner, 0), Visible = false };
+        var field = Brand.Pill(new Color(0, 0, 0, 0.4f), new Color(Brand.Amber, 0.7f));
+        field.ContentMarginLeft = field.ContentMarginRight = 20;
+        field.ContentMarginTop = field.ContentMarginBottom = 12;
+        _confirmField.AddThemeStyleboxOverride("panel", field);
+        _confirmInput = Brand.Text("", Brand.MonoTracked, 28, Brand.Paper);
+        _confirmInput.ClipText = true;
+        _confirmField.AddChild(_confirmInput);
+        col.AddChild(Gap(14));
+        col.AddChild(_confirmField);
+        _confirmError = Wrap(Brand.Text("", Brand.Sans, 15, Brand.Danger.Lightened(0.2f)), inner);
+        col.AddChild(_confirmError);
         col.AddChild(Gap(24));
 
         var buttons = Row(14);
@@ -136,19 +156,32 @@ public partial class Hud
         _confirmBody.Text = c.Body;
         _confirmNote.Text = c.Note;
         _confirmNote.Visible = c.Note.Length > 0;
-        _confirmActionText.Text = c.Action;
-        if (_confirmStyled != c.OnAction)
+        _confirmActionText.Text = c.Busy ? "…" : c.Action;
+        _confirmField.Visible = c.Input != null;
+        if (c.Input != null)
         {
-            // Selected: filled (CANCEL in paper, the action in red). Not selected: an outline.
-            _confirmStyled = c.OnAction;
+            var caret = !c.Busy && (int)(_clock * 2) % 2 == 0 ? "_" : " ";
+            _confirmInput.Text = c.Input.Length > 0 || c.Busy ? c.Input + caret : $"{caret}{c.Placeholder}";
+            _confirmInput.AddThemeColorOverride("font_color", c.Input.Length > 0 ? Brand.Paper : Brand.Faint);
+        }
+
+        _confirmError.Text = c.Error;
+        _confirmError.Visible = c.Error.Length > 0;
+        if (_confirmStyled != (c.OnAction, c.Danger))
+        {
+            // Selected: filled (CANCEL in paper, the action in red, or amber when asking for text). Not selected: an outline.
+            _confirmStyled = (c.OnAction, c.Danger);
+            var tone = c.Danger ? Brand.Danger : Brand.Amber;
+            _confirmStyle.BorderColor = new Color(tone, 0.55f);
+            _confirmEyebrow.AddThemeColorOverride("font_color", tone);
             _confirmCancel.AddThemeStyleboxOverride("panel", c.OnAction
                 ? ConfirmButtonStyle(new Color(0, 0, 0, 0.25f), new Color(1, 1, 1, 0.28f))
                 : ConfirmButtonStyle(Brand.Paper, Brand.Paper));
             _confirmCancelText.AddThemeColorOverride("font_color", c.OnAction ? Brand.Dim : Brand.Ink);
             _confirmAction.AddThemeStyleboxOverride("panel", c.OnAction
-                ? ConfirmButtonStyle(Brand.Danger, Brand.Danger)
-                : ConfirmButtonStyle(new Color(Brand.Danger, 0.08f), new Color(Brand.Danger, 0.6f)));
-            _confirmActionText.AddThemeColorOverride("font_color", c.OnAction ? Colors.White : Brand.Danger.Lightened(0.25f));
+                ? ConfirmButtonStyle(tone, tone)
+                : ConfirmButtonStyle(new Color(tone, 0.08f), new Color(tone, 0.6f)));
+            _confirmActionText.AddThemeColorOverride("font_color", c.OnAction ? (c.Danger ? Colors.White : Brand.Ink) : tone.Lightened(0.25f));
         }
 
         // A quick fade and settle as it opens.

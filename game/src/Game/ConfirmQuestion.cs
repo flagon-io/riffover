@@ -3,11 +3,12 @@ using System;
 namespace Riffover.Game;
 
 /// <summary>
-/// A question asked before something that can't be undone (deleting a song, a version, a list; taking a chart off
+/// A question in a dialog over the screen. Mostly asked before something that can't be undone (deleting a song, a version, a list; taking a chart off
 /// Explore; throwing away unsaved work): a title, a line or two on what goes and what stays, and two buttons, CANCEL and
 /// the action. CANCEL is selected first and comes first (on the left), so a double press, or a press meant for the menu
-/// underneath, never does it. Main shows it as a dialog over the screen (Main.Confirm.cs, Hud.Confirm.cs). No Godot here:
-/// unit tested.
+/// underneath, never does it. <see cref="Typing"/> makes one that asks for a line of text instead (a room code, a
+/// username): a field to type in, the action selected first so Enter sends it, and a line under the field for what was
+/// wrong with it. Main shows it as a dialog over the screen (Main.Confirm.cs, Hud.Confirm.cs). No Godot here: unit tested.
 /// </summary>
 public sealed class ConfirmQuestion
 {
@@ -18,6 +19,80 @@ public sealed class ConfirmQuestion
         Action = action;
         Note = note;
         Eyebrow = eyebrow;
+    }
+
+    /// <summary>
+    /// A dialog that asks for a line of text: up to <paramref name="maxLength"/> characters, each one passed through
+    /// <paramref name="accept"/> (which may change it, or refuse it with null). Not a warning, so not in danger red.
+    /// </summary>
+    public static ConfirmQuestion Typing(string title, string body, string action, string placeholder, int maxLength, Func<char, char?> accept, string eyebrow)
+    {
+        var q = new ConfirmQuestion(title, body, action, "", eyebrow)
+        {
+            IsTyping = true,
+            Placeholder = placeholder,
+            MaxLength = maxLength,
+            _accept = accept,
+        };
+        q.OnAction = true;
+        return q;
+    }
+
+    private Func<char, char?> _accept = c => c;
+
+    /// <summary>It asks for text (<see cref="Typing"/>).</summary>
+    public bool IsTyping { get; private init; }
+
+    /// <summary>What's been typed.</summary>
+    public string Text { get; private set; } = "";
+
+    /// <summary>Shown in the empty field: "K7Q-2MX".</summary>
+    public string Placeholder { get; private init; } = "";
+
+    public int MaxLength { get; private init; }
+
+    /// <summary>What was wrong with what was sent ("No player by that name."), cleared by typing; or "".</summary>
+    public string Error { get; set; } = "";
+
+    /// <summary>Sent and waiting for an answer: typing and sending again wait.</summary>
+    public bool Busy { get; set; }
+
+    /// <summary>Types one character. True when it went in.</summary>
+    public bool Type(char c)
+    {
+        if (!IsTyping || Busy || Text.Length >= MaxLength || _accept(c) is not { } ok)
+        {
+            return false;
+        }
+
+        Text += ok;
+        Error = "";
+        return true;
+    }
+
+    /// <summary>Pastes text, keeping what <see cref="Type"/> would. True when anything went in.</summary>
+    public bool Paste(string text)
+    {
+        var any = false;
+        foreach (var c in text.Trim())
+        {
+            any |= Type(c);
+        }
+
+        return any;
+    }
+
+    /// <summary>Deletes the last character. True when there was one.</summary>
+    public bool Erase()
+    {
+        if (!IsTyping || Busy || Text.Length == 0)
+        {
+            return false;
+        }
+
+        Text = Text[..^1];
+        Error = "";
+        return true;
     }
 
     /// <summary>"DELETE “UNHOLY”?"</summary>

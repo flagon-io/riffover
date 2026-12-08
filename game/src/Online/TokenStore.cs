@@ -18,6 +18,9 @@ public sealed record AccountTokens
     public string Username { get; init; } = "";
     public string DisplayName { get; init; } = "";
 
+    /// <summary>The id of the player's picture on riffover.com (/avatars/&lt;id&gt;/&lt;size&gt;), or "" for none.</summary>
+    public string Picture { get; init; } = "";
+
     /// <summary>Never print tokens: logs end up in bug reports.</summary>
     public override string ToString() => $"AccountTokens {{ Username = {Username} }}";
 }
