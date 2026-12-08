@@ -276,21 +276,21 @@ public partial class Main
     private void OnRoomClosed(RoomClosed closed)
     {
         GD.Print($"[room] closed: {closed.Code} {closed.Message}");
-        var title = closed.Code switch
+        var (title, body) = closed.Code switch
         {
-            "host-left" => "The host left, so the room closed",
-            "removed" => "The host removed you from the room",
-            "not-found" => "No room with that code",
-            "full" => "That room is full",
-            "sign-in" => "Sign in to open a room",
-            "lost" => "Lost the room",
-            _ => "The room closed",
+            "host-left" => ("The host left, so the room closed", "Open your own room, or join another with its code."),
+            "removed" => ("The host removed you from the room", ""),
+            "not-found" => ("No room with that code", "Check the code with the host: it's six letters and numbers, like K7Q-2MX."),
+            "full" => ("That room is full", "A room holds four PCs."),
+            "sign-in" => ("Sign in to open a room", "Opening a room takes a riffover.com account; joining one doesn't."),
+            "lost" => ("Lost the room", closed.Message),
+            _ => ("The room closed", closed.Message),
         };
         _room = null;
         _feed = new InMemorySeatFeed();
         _roomStatus = "";
         ClearRemoteSeats();
-        Toast(title, closed.Message);
+        Toast(title, body);
         if (_phase is Phase.Part or Phase.Room)
         {
             _partSong = null;

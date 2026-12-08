@@ -915,8 +915,9 @@ public partial class Main
         var total = p.Remote ? s.Hits + s.Misses : judge.Playable;
         if (p.Remote)
         {
-            p.Results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, s.Out ? "Failed" : "Played along", 0, s.Score, pct, s.Hits, total, 0, 0,
-                "", false, s.Out, "");
+            var left = !s.Out && _room?.IsQuiet(p.Index) == true; // their PC dropped, or they left the song
+            p.Results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, s.Out ? "Failed" : left ? "Left the song" : "Played along", 0, s.Score, pct, s.Hits, total, 0, 0,
+                "", false, s.Out || left, "");
             return;
         }
 
