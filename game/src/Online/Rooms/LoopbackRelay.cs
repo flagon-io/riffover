@@ -32,6 +32,9 @@ public sealed class LoopbackRelay
         _random = seed == 0 ? new Random() : new Random(seed);
     }
 
+    /// <summary>Opening a room needs a token (any token stands for an account here; the real relay asks the API).</summary>
+    public bool RequireAccountToOpen { get; init; }
+
     /// <summary>A new connection to this relay, as a PC would open one.</summary>
     public IRoomTransport Connect() => new Socket(this);
 
@@ -136,6 +139,12 @@ public sealed class LoopbackRelay
     {
         var code = ((string?)msg["room"])?.Replace("-", "").Trim().ToUpperInvariant();
         Room? room;
+        if (string.IsNullOrEmpty(code) && RequireAccountToOpen && string.IsNullOrEmpty((string?)msg["token"]))
+        {
+            Fail(from, "sign-in", "Opening a room needs a signed-in Riffover account.");
+            return;
+        }
+
         if (string.IsNullOrEmpty(code))
         {
             room = new Room { Code = NewCode() };

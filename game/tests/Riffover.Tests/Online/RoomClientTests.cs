@@ -82,6 +82,20 @@ public class RoomClientTests
     }
 
     [Fact]
+    public void Only_a_signed_in_player_opens_a_room_but_a_guest_can_join_it()
+    {
+        var relay = new LoopbackRelay(() => _t, seed: 3) { RequireAccountToOpen = true };
+        var guestHost = new RoomClient(relay.Connect(), () => _t, "Guest", null, "test", null);
+        Assert.Contains(Drain(guestHost), e => e is RoomClosed { Code: "sign-in" });
+
+        var host = new RoomClient(relay.Connect(), () => _t, "Chase", "rva_token", "test", null);
+        Drain(host);
+        var guest = new RoomClient(relay.Connect(), () => _t, "Sam", null, "test", host.Code);
+        Drain(guest);
+        Assert.True(guest.InRoom);
+    }
+
+    [Fact]
     public void Seats_and_the_song_pick_reach_the_other_pc_and_answers_come_back()
     {
         var (host, guest) = Room();

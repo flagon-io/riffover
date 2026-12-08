@@ -34,7 +34,7 @@ The cost is trust: a PC could lie about its players' scores. That's fine for fri
 
 - **The host** is the PC that opened the room. It picks the song, starts it, and decides who sits where. If the host leaves between songs, the room closes and everyone gets a clear message; there's no migration in v1.
 - **Seats:** the room holds the lobby's four seats. Each PC claims seats for its players (one per guitar, drum kit or microphone, as locally) and picks their parts. Every PC holds the whole lobby: its own seats as local, the others as remote with the owner's display name.
-- **Names:** an account's display name, or "Player 3" for a guest. Guests can join without an account (a room code is enough), so a friend can try it before signing up. Only signed-in players' replays upload. Removing a guest from a room lasts only until they rejoin with the code; the host can open a new room for a fresh code.
+- **Names:** an account's display name, or "Player 3" for a guest. Guests can join without an account (a room code is enough), so a friend can try it before signing up; opening a room takes an account. Only signed-in players' replays upload. Removing a guest from a room lasts only until they rejoin with the code; the host can open a new room for a fresh code.
 - **Ready:** the part select screen works as it does locally, with remote seats shown with their owner's name. The host can start when every seat is ready.
 
 ## Agreeing on the song
@@ -120,7 +120,7 @@ Every message is one JSON object in a WebSocket text frame, with a `type`. Times
 { "type": "hello", "name": "Chase", "token": "rva_…", "build": "0.9.0", "room": "K7Q2MX" }
 ```
 
-`room` is null to open a new room. `token` is null for a guest. With a token, the relay asks the API who it is (`GET /me` with the bearer token) and uses the account's display name; a token the API refuses is treated as a guest, not an error. A guest's `name` is trimmed to 24 characters, and an empty one becomes "Player N".
+`room` is null to open a new room. `token` is null for a guest. With a token, the relay asks the API who it is (`GET /me` with the bearer token) and uses the account's display name; a token the API refuses is treated as a guest, not an error. **Opening a room needs an account:** a `hello` with `room` null and no token the API accepts gets `error` `sign-in`. Guests only join. A relay with no API configured (local development) can't check tokens, so it lets anyone open a room. A guest's `name` is trimmed to 24 characters, and an empty one becomes "Player N".
 
 **From the relay:**
 
@@ -128,7 +128,7 @@ Every message is one JSON object in a WebSocket text frame, with a `type`. Times
 |---|---|
 | `room` | `{ code, you, host, pcs: [{ id, name, signedIn }] }`: sent to everyone on joining and whenever the PCs change. `you` is this PC's id (1, 2, … in join order, never reused in a room) |
 | `pong` | `{ t, relay }`: the `t` of the PC's `ping`, and the relay's clock (ms since the Unix epoch) when it answered |
-| `error` | `{ code, message }` then the socket closes. Codes: `not-found` (no such room), `full` (four PCs), `build` (a build the relay doesn't accept), `bad-message` (not JSON, no type, `hello` twice, too big), `rate` (too many messages), `removed` (the host removed this PC), `host-left` (the room closed) |
+| `error` | `{ code, message }` then the socket closes. Codes: `not-found` (no such room), `full` (four PCs), `build` (a build the relay doesn't accept), `bad-message` (not JSON, no type, `hello` twice, too big), `rate` (too many messages), `removed` (the host removed this PC), `host-left` (the room closed), `sign-in` (opening a room needs a signed-in account) |
 
 **The shared clock** is the relay's. A PC sends `{ "type": "ping", "t": <its clock> }`, and from each `pong` takes the round trip and the offset (`relay - (t + rtt / 2)`), keeping the offset from the shortest round trip of its last eight. The host's `start` and `resume` give times on the relay's clock, so every PC converts them with its own offset. A relay is one hop from every PC, so this is more even than syncing through the host.
 
@@ -178,5 +178,5 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 ## Decided
 
 - **Host:** both a Cloudflare Durable Object and a Node server (Fly.io), built and tested; the choice is made before online play ships.
-- **Guests:** allowed. A room code is enough; only signed-in players' scores upload.
+- **Guests:** may join with a room code, but only a signed-in player can open a room. Only signed-in players' scores upload.
 - **Different charts:** the player is told their chart differs from the host's and asked whether to get the host's; on yes, the room sends it (above).
