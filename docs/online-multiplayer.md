@@ -2,7 +2,7 @@
 
 Playing one song together from two to four PCs: what's shared, how the song starts on every PC together, how the PCs talk, and the order it was built in. Repository only (no frontmatter).
 
-**Where it stands:** built, not live. The relay (`services/rooms`) runs on Node (Fly.io) and on Cloudflare, tested on both and deployed on neither until the host is picked. The game's side is `game/src/Online/Rooms/` and `Main.Room.cs`. PLAY ONLINE only shows when a relay is given (`--relay=` or `RIFFOVER_RELAY`) until `RoomsLive` is switched on in `Main.Room.cs`. To try it, see [Development](development.md#online-rooms).
+**Where it stands:** live in the pre-release. The relay (`services/rooms`) runs on Cloudflare at `wss://rooms.riffover.com/rooms`, and on Node anywhere else; both are tested in CI. Opening a room there needs a Riffover account; joining works as a guest. The game's side is `game/src/Online/Rooms/` and `Main.Room.cs` (`RoomsLive` switches PLAY ONLINE on; `--relay=` or `RIFFOVER_RELAY` points a game at another relay). Friends who are in a room with a free place show IN A ROOM · JOIN on the game's FRIENDS page ([accounts and scores](accounts-and-scores.md#profiles-and-friends)). To try it locally, see [Development](development.md#online-rooms).
 
 ## What we're building
 
@@ -182,13 +182,14 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 1. ~~**The room protocol in memory.**~~ Done: `RoomClient` over `LoopbackRelay` (the relay's rules in memory) is tested for seats, song agreement, the shared clock, snapshots, charts, pause and resume, and leaving.
 2. ~~**The room service.**~~ Done: `services/rooms`, a core with Node and Cloudflare hosts, tested over real sockets in CI. Not deployed.
 3. ~~**Rooms in the game.**~~ Done: PLAY → PLAY ONLINE (open a room, or join with a code), other PCs' players on part select, the host's chart on request, starting and pausing together, and `riffover://room/CODE` links. Checked with two games on one PC against the local Node relay (`--room=open` and `--room=CODE`). A player whose PC goes quiet for 3 s shows OFFLINE (and LEFT THE SONG on results); leaving the song counts the rest of the room back in. `--net-delay=120,30` (`DelayedRoomTransport`) adds round-trip delay and jitter in development builds, to see what friends far apart get. A guest without the host's pick gets it while the room waits: free songs from Explore, imported songs with their own audio from the host's PC (`SharedSong`; checked live with an 18 MB song folder with stems). The room screen is a lobby: what the host is doing (the song they're looking at), and the room's four places with each player's avatar (drawn from their account, or made up for a guest: `RoomAvatar`), tag and part; each PC shares what it's doing (`doing`). In a song, with one player at the PC, their highway takes the middle and the other PCs' players sit smaller and faded at the sides (`StageScene.Focus`); remote notes leave the strike line on time and a miss shows once that PC reports it, snapshots go out 30 times a second with the frets held. A game that closes in a room offers REJOIN on its next launch (`user://room.json`) and comes back into a song under way at the room's moment.
-4. **Pick the host and deploy it.** Cloudflare, deployed at `wss://rooms.riffover.com/rooms` (`npx wrangler deploy` from `services/rooms`). It's on the account that holds riffover.com's DNS, since a Worker's custom domain must be in its own account; it moves to Flagon with the domain. Then switch on `RoomsLive`, then docs (getting started, the privacy page's "Online rooms" section, the site's Play chapter) and a pre-alpha build with online play marked as new.
+4. ~~**Pick the host and deploy it.**~~ Done: Cloudflare, deployed at `wss://rooms.riffover.com/rooms` (`npx wrangler deploy` from `services/rooms`). It's on the account that holds riffover.com's DNS, since a Worker's custom domain must be in its own account; it moves to Flagon with the domain. `RoomsLive` is on.
+5. ~~**Rooms from the friends list.**~~ Done: the game's FRIENDS page shows which friends are online, playing or in a room, and JOIN THEIR ROOM joins a friend's room while it has a free place (the code comes with their presence, `/me/presence` in [the API](api.md#friends-and-presence)). PLAY ONLINE → JOIN A FRIEND opens it.
 
 ## Later
 
 - **Head to head:** two players on the same part, scores side by side, a winner at the end.
 - **Joining between songs, setlists played as a room, and the host passing the room on.**
-- **Rooms from a friends list** once friends are in the game (accounts already have them on the website).
+- **Invites:** asking a friend into your room from FRIENDS, with a notice on their side, rather than them joining from your status.
 
 ## Decided
 

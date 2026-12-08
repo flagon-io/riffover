@@ -6,7 +6,7 @@ import { getAuth } from "@/lib/server/auth";
 import { setUseGravatar } from "@/lib/server/avatars";
 import { revokeBrowserSession } from "@/lib/server/browser-sessions";
 import { revokeAllDeviceSessions, revokeDeviceSession } from "@/lib/server/devices";
-import { changeUsername, unfollowUser, updateProfile } from "@/lib/server/profiles";
+import { changeUsername, followUser, unfollowUser, updateProfile } from "@/lib/server/profiles";
 import { hit } from "@/lib/server/rate-limit";
 import { getCurrentUser } from "@/lib/server/session";
 import { replaceShareCode, sharePatchSchema, updateShare } from "@/lib/server/shares";
@@ -93,6 +93,15 @@ export async function unfollow(username: string): Promise<ActionResult> {
   await unfollowUser(user.id, String(username));
   revalidatePath("/settings/friends");
   return { ok: true, message: `Unfollowed ${username}.` };
+}
+
+export async function followBack(username: string): Promise<ActionResult> {
+  const user = await me();
+  if (!user) return signedOut;
+  const r = await followUser(user.id, String(username));
+  if (!r.ok) return { ok: false, message: r.message ?? "Couldn't follow." };
+  revalidatePath("/settings/friends");
+  return { ok: true, message: `Following ${username}. You're friends now.` };
 }
 
 /* Songlists: each edit is a new write (the server's time, a new rev), so the game picks it up on its next sync. */

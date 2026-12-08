@@ -195,6 +195,13 @@ public partial class Main
             _signInQr = null; // too long for the encoder: the code and the address still work
         }
 
+        if (_devSignIn)
+        {
+            // --sign-in (builds run from source): the code goes to the log for whoever approves it; no browser opens.
+            GD.Print($"[account] sign-in code {auth.UserCode} at {auth.VerificationUri}");
+            return;
+        }
+
         if (openBrowser)
         {
             OS.ShellOpen(auth.VerificationUriComplete);

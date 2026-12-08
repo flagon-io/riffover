@@ -557,6 +557,21 @@ export const songShare = pgTable("song_share", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Who's online, for friends (lib/server/presence.ts): the game says what the player is doing about once a minute
+ * while it runs. Online means seen in the last few minutes and not signed off; friends see it, nobody else.
+ */
+export const presence = pgTable("presence", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** "menu", "playing" or "room"; "offline" once the game says it's closing. */
+  activity: text("activity").notNull(),
+  /** The online room they're in, when it has a free place: friends can join it. */
+  roomCode: text("room_code"),
+  seenAt: timestamp("seen_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const schema = {
   user,
   session,
@@ -581,4 +596,5 @@ export const schema = {
   userBadge,
   donation,
   songShare,
+  presence,
 };

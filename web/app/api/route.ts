@@ -16,6 +16,8 @@ const resources = (request: Request): Record<string, string> => ({
   songlists_sync_url: apiUrl(request, "/me/songlists/sync"),
   charts_url: apiUrl(request, "/me/charts"),
   share_url: apiUrl(request, "/me/share"),
+  presence_url: apiUrl(request, "/me/presence"),
+  friends_url: apiUrl(request, "/me/friends"),
   following_shares_url: apiUrl(request, "/me/following/shares"),
   replays_url: apiUrl(request, "/replays"),
   player_url: apiUrl(request, "/players/{username}"),

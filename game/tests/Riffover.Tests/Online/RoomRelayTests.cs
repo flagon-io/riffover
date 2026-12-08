@@ -50,7 +50,7 @@ public class RoomRelayTests
             return; // no relay to talk to
         }
 
-        using var host = new RoomClient(new WebSocketRoomTransport(new Uri(Relay)), Now, "Chase", null, "test", null);
+        using var host = new RoomClient(new WebSocketRoomTransport(new Uri(Relay)), Now, "Chase", Environment.GetEnvironmentVariable("RIFFOVER_TEST_RELAY_TOKEN"), "test", null);
         Until(host, c => c.InRoom || c.Closed);
         Assert.True(host.InRoom, "host in a room");
 
@@ -91,5 +91,74 @@ public class RoomRelayTests
         host.Leave();
         Until(guest, c => c.Closed, events);
         Assert.Contains(events, e => e is RoomClosed { Code: "host-left" });
+    }
+
+    /// <summary>
+    /// The host pushes a song folder to a guest who asked for it, paced under the relay's limit, and a third PC joins
+    /// the same lobby; a PC the host removes is told. RIFFOVER_TEST_RELAY_TOKEN signs the host in, for a relay that
+    /// needs an account to open a room (Riffover's own).
+    /// </summary>
+    [Fact]
+    public void The_host_sends_a_song_folder_and_more_pcs_join_the_lobby()
+    {
+        if (string.IsNullOrEmpty(Relay))
+        {
+            return;
+        }
+
+        var token = Environment.GetEnvironmentVariable("RIFFOVER_TEST_RELAY_TOKEN");
+        using var host = new RoomClient(new WebSocketRoomTransport(new Uri(Relay)), Now, "Chase", token, "test", null);
+        Until(host, c => c.InRoom || c.Closed);
+        Assert.True(host.InRoom, "host in a room");
+        using var guest = new RoomClient(new WebSocketRoomTransport(new Uri(Relay)), Now, "Sam", null, "test", host.Code);
+        using var third = new RoomClient(new WebSocketRoomTransport(new Uri(Relay)), Now, "Alex", null, "test", host.Code);
+        Until(guest, c => c.InRoom || c.Closed);
+        Until(third, c => c.InRoom || c.Closed);
+        Until(host, c => c.Pcs.Count == 3);
+        Assert.Equal(3, host.Pcs.Count);
+        Until(third, c => c.Pcs.Count == 3);
+        // A signed-in host shows by their account name, guests by the name they gave.
+        Assert.Equal(new[] { "Alex", "Sam" }, third.Pcs.Where(p => p.Id != host.You).Select(p => p.Name).OrderBy(n => n));
+
+        host.PickSong(new RoomSong("ffa-song", "Song", "Artist", "abc"));
+        Until(guest, c => c.Song != null);
+        guest.RequestSong("ffa-song");
+        var hostEvents = Until(host, c => false, null);
+        var zip = new byte[600_000];
+        new Random(11).NextBytes(zip);
+        host.SendSong("ffa-song", guest.You, zip);
+        var events = new List<RoomEvent>();
+        var watch = Stopwatch.StartNew();
+        while (!events.OfType<RoomSongReceived>().Any() && watch.ElapsedMilliseconds < 60_000)
+        {
+            host.Poll();
+            while (host.TryEvent(out var e))
+            {
+                hostEvents.Add(e);
+            }
+
+            third.Poll();
+            while (third.TryEvent(out _))
+            {
+            }
+
+            guest.Poll();
+            while (guest.TryEvent(out var e))
+            {
+                events.Add(e);
+            }
+
+            Thread.Sleep(5);
+        }
+
+        Assert.Equal(zip, events.OfType<RoomSongReceived>().Single().Zip);
+        Assert.False(guest.Closed);
+
+        host.Remove(third.You);
+        var thirdEvents = Until(third, c => c.Closed);
+        Assert.Contains(thirdEvents, e => e is RoomClosed);
+        Until(host, c => c.Pcs.Count == 2);
+        Assert.Equal(2, host.Pcs.Count);
+        host.Leave();
     }
 }

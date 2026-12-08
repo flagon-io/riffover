@@ -3,7 +3,8 @@ import { USERNAME_MAX, usernameProblem } from "@/lib/account-rules";
 import type { EarnedBadge } from "@/lib/badges";
 import { listBadges } from "./badges";
 import { getDb } from "./db";
-import { follow, user, usernameRedirect } from "./db/schema";
+import { follow, presence, user, usernameRedirect } from "./db/schema";
+import { type Presence, readPresence } from "./presence";
 
 /**
  * Player profiles (riffover.com/u/<username>) and follows. Profiles are public by default; a private one shows
@@ -175,7 +176,8 @@ export async function followState(viewerId: string, targetId: string) {
   return { following, followsYou, friends: following && followsYou };
 }
 
-export type Person = { username: string; displayName: string; avatarUrl: string | null; since: Date; mutual: boolean };
+/** `presence` only for friends (both follow each other): nobody else sees when a player is online. */
+export type Person = { username: string; displayName: string; avatarUrl: string | null; since: Date; mutual: boolean; presence?: Presence };
 
 /** Who a player follows, or who follows them, newest first, with whether it goes both ways. */
 export async function listFollows(userId: string, direction: "following" | "followers"): Promise<Person[]> {
@@ -191,14 +193,20 @@ export async function listFollows(userId: string, direction: "following" | "foll
       since: follow.createdAt,
       // Two-way when the other person follows back.
       mutual: sql<boolean>`exists (select 1 from ${follow} f2 where f2.follower_id = ${follow.followeeId} and f2.followee_id = ${follow.followerId})`.mapWith(Boolean),
+      activity: presence.activity,
+      roomCode: presence.roomCode,
+      seenAt: presence.seenAt,
     })
     .from(follow)
     .innerJoin(user, eq(user.id, other))
+    .leftJoin(presence, eq(presence.userId, other))
     .where(eq(mine, userId))
     .orderBy(desc(follow.createdAt))
     .limit(500);
   return rows.map((r) => {
     const username = r.username ?? r.name;
-    return { username, displayName: r.displayUsername ?? username, avatarUrl: r.image, since: r.since, mutual: r.mutual };
+    const person: Person = { username, displayName: r.displayUsername ?? username, avatarUrl: r.image, since: r.since, mutual: r.mutual };
+    if (r.mutual) person.presence = readPresence(r);
+    return person;
   });
 }

@@ -4,7 +4,7 @@ import { PeopleList } from "@/components/settings/FriendsLists";
 import { RowSkeleton, SettingsHeader, SettingsSection, SectionSkeleton } from "@/components/settings/Section";
 import { Loading } from "@/components/skeleton";
 import { listFollows } from "@/lib/server/profiles";
-import { unfollow } from "../actions";
+import { followBack, unfollow } from "../actions";
 import { settingsUser } from "../user";
 
 export const metadata: Metadata = { title: "Friends" };
@@ -17,7 +17,7 @@ export default function FriendsSettingsPage() {
       <SettingsHeader
         group="Riffover"
         title="Friends"
-        intro="Follow a player from their profile to see their scores. When you follow each other, you're friends. Nobody is told when you unfollow them."
+        intro="Follow a player from their profile to see their scores. When you follow each other, you're friends: you see when each other is online in Riffover, and can join each other's rooms. Nobody is told when you unfollow them."
       />
       <Suspense fallback={<FriendsSkeleton />}>
         <Friends />
@@ -29,6 +29,8 @@ export default function FriendsSettingsPage() {
 async function Friends() {
   const user = await settingsUser("/settings/friends");
   const [following, followers] = await Promise.all([listFollows(user.id, "following"), listFollows(user.id, "followers")]);
+  // Friends who are online first.
+  following.sort((a, b) => Number(b.presence?.online ?? false) - Number(a.presence?.online ?? false));
   return (
     <>
       <SettingsSection title="Following" aside={count(following.length)}>
@@ -39,7 +41,7 @@ async function Friends() {
         )}
       </SettingsSection>
       <SettingsSection title="Followers" aside={count(followers.length)}>
-        {followers.length === 0 ? <p className="text-sm text-white/60">Nobody follows you yet.</p> : <PeopleList people={followers} verb="Followed you" />}
+        {followers.length === 0 ? <p className="text-sm text-white/60">Nobody follows you yet.</p> : <PeopleList people={followers} verb="Followed you" followBack={followBack} />}
       </SettingsSection>
     </>
   );

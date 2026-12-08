@@ -23,7 +23,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
   - Timestamps end in `_at` and use RFC 3339.
   - Booleans start with `is_`, `has_` or `can_`.
   - IDs are UUID v7 strings.
-- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `explore_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `share_url`, `following_shares_url`, `replays_url`, `player_url`, `leaderboards_url` and `leaderboard_url` (the last few as URI templates).
+- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `explore_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `share_url`, `following_shares_url`, `friends_url`, `presence_url`, `replays_url`, `player_url`, `leaderboards_url` and `leaderboard_url` (the last few as URI templates).
 - **No version in the path.** Clients pin a dated version with the `Api-Version` request header, and the response echoes it. A request without the header is served by the oldest supported version. An unknown version gets a `400` that lists the supported ones. A breaking change ships as a new dated version, never in place.
   - Supported versions: `2026-12-04`.
 - **Errors** are always the same shape, and the status code carries the outcome:
@@ -59,8 +59,9 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 | `POST` | `/devices/tokens` | Poll for, or refresh, the game's tokens |
 | `DELETE` | `/sessions/current` | Sign this device out (bearer) |
 | `GET` | `/me` | The signed-in player's profile and stats (bearer) |
-| `GET` | `/me/following`, `/me/friends` | Who they follow; who follows back (bearer) |
+| `GET` | `/me/following`, `/me/followers`, `/me/friends` | Who they follow; who follows them; who both (bearer), with friends' presence |
 | `PUT`, `DELETE` | `/me/following/{username}` | Follow, unfollow (bearer) |
+| `GET`, `PUT`, `DELETE` | `/me/presence` | What the player is doing, for friends; say it; sign off (bearer, `friends:read`) |
 | `GET` | `/me/following/shares` | People they follow who share their songs with followers (bearer, `friends:read`) |
 | `GET`, `PATCH` | `/me/share` | Their shared songs: code, address, name, followers; rename or switch followers (bearer, `profile:read`) |
 | `POST` | `/me/share/code` | A new share code; the old one stops working (bearer, `profile:read`) |
@@ -184,6 +185,24 @@ A signed-in player can share the songs on their PC with friends: Riffover's song
   ```
 
   A listed share is only an address: whether the player's PC is on and sharing right now is for the relay to answer.
+
+## Friends and presence
+
+Following is one-way; two players who follow each other are friends. The game's FRIENDS page reads `/me/following` and `/me/followers` and merges them; following and removing are `PUT` and `DELETE /me/following/{username}` (a `404` with a message for a player who doesn't exist; removing a friend unfollows them, and they aren't told).
+
+While the game runs and the player is signed in, it tells friends what they're doing:
+
+- **`PUT /me/presence`** (bearer, `friends:read`) takes `{ "activity": "menu" | "playing" | "room", "room": "K7Q2MX" }` and answers `204`. The game sends it about once a minute, and when the activity changes. `room` counts only with `room`, and only while the player's room has a free place (otherwise `null`); dashes and case don't matter. Anything else is a `422` with `errors`. 30 a minute per player.
+- **`DELETE /me/presence`** signs off: offline now, last seen now. The game sends it when it closes, and when the player turns off SHOW FRIENDS I'M ONLINE (after which it sends nothing).
+- **`GET /me/presence`** answers the caller's own, in the shape below.
+
+Friends' presence comes in each friend's entry in the three lists; someone who isn't a friend has no `presence` field:
+
+```json
+"presence": { "online": true, "activity": "room", "room_code": "K7Q2MX", "last_seen_at": "2026-12-07T18:00:00.000Z" }
+```
+
+A player is online for 150 s after the game last said something, unless it signed off. Offline, `activity` and `room_code` are `null` and `last_seen_at` says when they were last on (`null`: never).
 
 ## Publishing charts
 

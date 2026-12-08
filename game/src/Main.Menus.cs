@@ -96,6 +96,7 @@ public partial class Main
             SettingsPage.Sources => SourcesMenu(),
             SettingsPage.Account => AccountMenu(),
             SettingsPage.Graphics => GraphicsMenu(),
+            SettingsPage.Friends => FriendsMenu(),
             _ => Sectioned(WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu())))),
         },
         Phase.Setlist when _listsOpen => ListsMenu(),
@@ -188,9 +189,14 @@ public partial class Main
         // PLAY ONLINE right under PLAY: playing, with friends on their own PCs.
         if (RoomsOffered)
         {
-            list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "NEW",
+            list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "",
                 Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, or join theirs."),
                 EnterRoomScreen));
+        }
+
+        if (_account.SignedIn)
+        {
+            list.Add(FriendsMenuEntry());
         }
 
         list.Add(new MenuEntry("explore", new MenuItem("EXPLORE", "",
@@ -793,6 +799,11 @@ public partial class Main
             return true;
         }
 
+        if (HandleFriendTyping(key))
+        {
+            return true;
+        }
+
         var echo = key.Echo;
         switch (key.PhysicalKeycode)
         {
@@ -1259,6 +1270,9 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
+                break;
+            case Phase.Settings when _settingsPage == SettingsPage.Friends:
+                FriendsBack();
                 break;
             case Phase.Settings when _settingsSection != null:
                 CloseSettingsSection();

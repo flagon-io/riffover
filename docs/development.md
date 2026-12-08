@@ -94,7 +94,7 @@ What's most likely to need a look the first time the game meets a new PC or musi
 
 ### Online rooms
 
-PLAY ONLINE is hidden until the room service is live, unless the game is given a relay. To try a room on one PC, run the relay locally and start two copies of the game, each with its own data folder so they don't share settings:
+PLAY ONLINE uses `wss://rooms.riffover.com/rooms` unless the game is given another relay. To try a room on one PC, run the relay locally and start two copies of the game, each with its own data folder so they don't share settings:
 
 ```sh
 cd services/rooms && npm install && npm start   # ws://localhost:8787/rooms, no account needed to open a room
@@ -107,6 +107,13 @@ $env:APPDATA = "$env:TEMP\riffover-b"; & $env:GODOT4 --path game -- --room=K7Q2M
 ```
 
 Put a song with its own audio in each folder's `Riffover/songs` (or download the same free song in both). Add `--net-delay=120,30` to either copy to play as if far apart: 120 ms more on every round trip to the relay, plus up to 30 ms of jitter. `--room=` and `--net-delay=` only work in builds you run from source; players join with the code or a `riffover://room/CODE` link. `RIFFOVER_TEST_RELAY=ws://localhost:8787/rooms` also runs the game's `RoomRelayTests` against it.
+
+A relay with `RIFFOVER_API` set (as on Cloudflare) only lets signed-in players open rooms. To test that, and friends, against the website on `localhost:3100`:
+
+- Start the relay with `PORT=8789 RIFFOVER_API=http://localhost:3100/api node src/node/main.ts`, and each game with `RIFFOVER_API=http://localhost:3100/api`.
+- `--sign-in` starts signing in at launch and writes the code to the log (`[account] sign-in code …`) instead of opening a browser; approve it at `localhost:3100/link` as that game's test account.
+- `--friends-shot=<png>` opens FRIENDS and saves a screenshot once the lists are in; `--join-friend=<username>` joins that friend's room as JOIN THEIR ROOM would. Like `--room=`, these only work in builds you run from source.
+- `RIFFOVER_TEST_RELAY_TOKEN` (an access token) lets `RoomRelayTests` open rooms on such a relay. `FriendsLiveTests` runs with `RIFFOVER_TEST_API`, `RIFFOVER_TEST_TOKEN_A`/`_B` and `RIFFOVER_TEST_USER_A`/`_B` (two accounts' tokens and usernames) and follows, reports presence and unfollows between them.
 
 ## The website
 

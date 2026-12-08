@@ -59,10 +59,10 @@ public partial class Main
     private bool InRoom => _room is { InRoom: true };
 
     /// <summary>
-    /// Whether the room service is live. Until its host is picked and it's deployed, PLAY ONLINE (and riffover://room links)
+    /// Whether the room service is live (wss://rooms.riffover.com/rooms). Off, PLAY ONLINE (and riffover://room links)
     /// only show when a relay is given with --relay= or RIFFOVER_RELAY.
     /// </summary>
-    private const bool RoomsLive = false;
+    private const bool RoomsLive = true;
 
     private static string? RelayOverride =>
         AllCmdlineArgs().FirstOrDefault(a => a.StartsWith("--relay=", StringComparison.Ordinal))?["--relay=".Length..]
@@ -1166,6 +1166,13 @@ public partial class Main
                         _roomCodeInput = "";
                     }
                 }));
+            if (_account.SignedIn)
+            {
+                var rooms = _people.Count(p => p.Friend && p.Room != null);
+                list.Add(new MenuEntry("friends", new MenuItem("JOIN A FRIEND", rooms > 0 ? $"{rooms} ROOM{(rooms == 1 ? "" : "S")}" : "",
+                    "Your friends, who's online, and the rooms they're in: Enter on one to join."), () => EnterFriends(Phase.Room)));
+            }
+
             list.Add(new MenuEntry("back", new MenuItem("BACK"), () => { _phase = Phase.Menu; _menuSel[Phase.Menu] = "online"; }));
             return list;
         }

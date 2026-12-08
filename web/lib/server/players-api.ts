@@ -2,6 +2,7 @@ import { error, json, methodNotAllowed, preflight, route } from "@/lib/api";
 import { authenticate, type DeviceCaller } from "./devices";
 import { hit } from "./rate-limit";
 import type { BoardEntry, PlayView, ProfileStats } from "./scores";
+import { presenceJson } from "./presence";
 import type { Person, Profile } from "./profiles";
 
 /*
@@ -130,6 +131,8 @@ export const personJson = (p: Person, url: (path?: string) => string) => ({
   friend: p.mutual,
   since: iso(p.since),
   url: url(`/players/${p.username}`),
+  // Friends only: whether they're online, what they're doing, and a room to join (lib/server/presence.ts).
+  ...(p.presence ? { presence: presenceJson(p.presence) } : {}),
 });
 
 export { error, json };

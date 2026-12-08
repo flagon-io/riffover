@@ -106,6 +106,7 @@ public partial class Main
         TickPublish();
         TickAddSource();
         TickShare();
+        TickFriends();
     }
 
     // --- Rows ------------------------------------------------------------------------

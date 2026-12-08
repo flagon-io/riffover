@@ -228,6 +228,7 @@ public partial class Main : Node
         _catalog?.Dispose();
         DisposeExplore();
         DisposeShare();
+        DisposeFriends();
         DisposeDeepLinks();
         DisposeAccount();
         _recorder?.Dispose();

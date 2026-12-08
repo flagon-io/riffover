@@ -182,6 +182,9 @@ public sealed class Settings
     /// <summary>Share codes of people the player follows whose songs they chose not to see in EXPLORE.</summary>
     public List<string> HiddenShares { get; set; } = new();
 
+    /// <summary>Settings → PRIVACY → SHOW FRIENDS I'M ONLINE: friends (people who follow each other) see when the player is online, playing or in a room.</summary>
+    public bool ShowOnline { get; set; } = true;
+
     /// <summary>Where the last chart export went (the export folder picker opens there).</summary>
     public string? ExportFolder { get; set; }
 

@@ -51,9 +51,11 @@ public partial class Main
                 : "EXPLORE SOURCES",
             SettingsPage.Account => "ACCOUNT",
             SettingsPage.Graphics => "GRAPHICS",
+            SettingsPage.Friends => _personOpen != null && _people.FirstOrDefault(p => p.Username == _personOpen) is { } person ? person.DisplayName.ToUpperInvariant() : "FRIENDS",
             _ => SettingsSections.FirstOrDefault(x => x.Id == _settingsSection).Label ?? "",
         };
-        m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "EXPLORE SOURCES" : "";
+        m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "EXPLORE SOURCES"
+            : _phase == Phase.Settings && _settingsPage == SettingsPage.Friends && _personOpen != null ? "FRIENDS" : "";
         m.StudioPage = _phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "CREATE" : "";
         m.StudioMade = _phase == Phase.Studio && _studioMade != null;
         m.StudioCard = _phase == Phase.Studio ? TakeCard() ?? VersionsCard() : null;

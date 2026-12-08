@@ -25,6 +25,7 @@ public partial class Main
         Sources,
         Account,
         Graphics,
+        Friends,
     }
 
     private SettingsPage _settingsPage = SettingsPage.Main;
