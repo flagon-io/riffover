@@ -163,7 +163,8 @@ public sealed class LobbySeat
 /// With <see cref="JoiningAllowed"/> off (Settings → LOCAL PLAYERS) nobody can join.
 /// </para>
 /// Remote seats are filled and freed by a network layer (<see cref="SeatRemote"/>, <see cref="Release"/>)
-/// and never take input here. Free of Godot, so it's unit tested.
+/// and never take input here. In a room this PC can also <see cref="Watch"/>: none of its players play, every seat is
+/// free for players elsewhere, and <see cref="Play"/> brings player 1 back. Free of Godot, so it's unit tested.
 /// </summary>
 public sealed class Lobby
 {
@@ -198,6 +199,47 @@ public sealed class Lobby
     /// <summary>One player on this PC: every local device drives their seat.</summary>
     public bool SharedDevices => LocalCount == 1;
 
+    /// <summary>
+    /// This PC watches a room's song instead of playing (its places went to players elsewhere): no seat is local, no
+    /// device drives one, and nobody here can join until <see cref="Play"/>.
+    /// </summary>
+    public bool Watching { get; private set; }
+
+    /// <summary>This PC stops playing and watches: every seat opens, player 1's included, for players on other PCs.</summary>
+    public void Watch()
+    {
+        foreach (var s in _seats)
+        {
+            s.Owner = SeatOwner.Open;
+            s.Ready = false;
+        }
+
+        AccountSeat = 0;
+        Watching = true;
+    }
+
+    /// <summary>
+    /// Back from watching: player 1 takes seat 0 on this device. Remote seats open again, since this PC's own players
+    /// always sit first; the network layer seats the players elsewhere after them.
+    /// </summary>
+    public void Play(int device)
+    {
+        if (!Watching)
+        {
+            return;
+        }
+
+        foreach (var s in _seats)
+        {
+            s.Owner = SeatOwner.Open;
+            s.Ready = false;
+        }
+
+        _seats[0].Owner = SeatOwner.Local(device);
+        AccountSeat = 0;
+        Watching = false;
+    }
+
     /// <summary>The seat signed in on this PC: its score uploads, with a replay. Always a local seat (player 1 unless moved).</summary>
     public int AccountSeat { get; private set; }
 
@@ -216,7 +258,7 @@ public sealed class Lobby
     }
 
     /// <summary>The device the account seat's player used last while alone: theirs once someone joins.</summary>
-    public int AccountDevice => _seats[AccountSeat].Owner.Device;
+    public int AccountDevice => _seats[AccountSeat].Owner.IsLocal ? _seats[AccountSeat].Owner.Device : InputDevices.Keyboard;
 
     /// <summary>Which seat a device on this PC drives, or -1 for a device without one while several play here.</summary>
     public int SeatOf(int device)
@@ -251,7 +293,7 @@ public sealed class Lobby
     private bool Owns(int device) => _seats.Any(s => s.Owner.IsLocal && s.Owner.Device == device);
 
     /// <summary>Whether a Green/Start/Enter press on this device would take a seat.</summary>
-    public bool CanJoin(int device) => JoiningAllowed && FirstOpen >= 0 && !Owns(device);
+    public bool CanJoin(int device) => JoiningAllowed && !Watching && FirstOpen >= 0 && !Owns(device);
 
     /// <summary>The device takes the lowest open seat: its index, or -1.</summary>
     public int Join(int device)
@@ -296,7 +338,7 @@ public sealed class Lobby
     /// <summary>Frees a seat (a guest left, or a remote player went). The account seat stays.</summary>
     public void Release(int seat)
     {
-        if (seat < 0 || seat >= MaxSeats || seat == AccountSeat)
+        if (seat < 0 || seat >= MaxSeats || (seat == AccountSeat && !Watching))
         {
             return;
         }
@@ -308,6 +350,11 @@ public sealed class Lobby
     /// <summary>Back to one player (the main menu): every other seat opens, and every device drives the account seat again.</summary>
     public void Reset()
     {
+        if (Watching)
+        {
+            Play(InputDevices.Keyboard);
+        }
+
         for (var i = 0; i < _seats.Length; i++)
         {
             Release(i);

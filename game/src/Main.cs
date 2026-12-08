@@ -1353,6 +1353,12 @@ public partial class Main : Node
             return;
         }
 
+        if (!fromRoom && Spectating)
+        {
+            StopWatching(); // Main.Watch.cs: a watcher never pauses the room
+            return;
+        }
+
         GD.Print($"[flow] paused {_songKey}");
         if (sendPause)
         {
@@ -1434,6 +1440,12 @@ public partial class Main : Node
         _resultSeats = OnStage;
         _resultsMulti = Multi;
         _resultsVersus = _room?.Song is { Versus: true } versus && versus.Key == _songKey;
+        if (_lobby.Watching)
+        {
+            ShowWatchedResults(abandoned); // Main.Watch.cs
+            return;
+        }
+
         foreach (var p in _resultSeats.Where(p => p != AccountPlay))
         {
             ShowGuestResults(p, abandoned);

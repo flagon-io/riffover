@@ -15,11 +15,12 @@ namespace Riffover.Online.Rooms;
 /// </summary>
 public sealed class LoopbackRelay
 {
-    public const int MaxPcs = 4;
+    /// <summary>As the relay's MAX_PCS: four play at a time (<see cref="RoomRoster"/>), the rest watch.</summary>
+    public const int MaxPcs = 8;
 
     private const string CodeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-    private static readonly HashSet<string> HostOnly = new() { "song", "start", "chart", "resume", "remove" };
+    private static readonly HashSet<string> HostOnly = new() { "song", "start", "chart", "resume", "remove", "roster" };
 
     private readonly object _gate = new();
     private readonly Dictionary<string, Room> _rooms = new();

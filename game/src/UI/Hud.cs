@@ -130,7 +130,8 @@ public sealed record StudioCard(string Eyebrow, string Title, string Sub, string
 public sealed record RoomPlace(string Name, string Avatar, string Tag, string Line, bool Ready, bool Open, bool Away, Texture2D? Picture = null);
 
 /// <summary>An online room's lobby: what the host is up to (so nobody stares at an empty room), and its four places.</summary>
-public sealed record RoomLobby(string Headline, string Detail, IReadOnlyList<RoomPlace> Seats, string Hint);
+/// <param name="Watching">Who in the room is watching rather than playing ("WATCHING: SAM · KIM"), or "".</param>
+public sealed record RoomLobby(string Headline, string Detail, IReadOnlyList<RoomPlace> Seats, string Hint, string Watching = "");
 
 public sealed class HudModel
 {

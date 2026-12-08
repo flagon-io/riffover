@@ -399,7 +399,7 @@ public partial class Main
     private void StartReplay(Chart chart, double playableFrom)
     {
         _replayRec = null;
-        if (_shot != null || AccountPlay.Seat.OnVocals)
+        if (_shot != null || _lobby.Watching || AccountPlay.Seat.OnVocals)
         {
             return; // a sung run keeps its score on this PC: replays are notes struck, judged again by the server
         }

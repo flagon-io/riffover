@@ -211,6 +211,11 @@ public partial class Main
         {
             _lobby.Release(s.Index);
         }
+
+        if (_lobby.Watching)
+        {
+            _lobby.Play(InputDevices.Keyboard); // out of the room, a PC that watched plays on its own again
+        }
     }
 
     // --- Every frame --------------------------------------------------------------------------------------------
@@ -239,8 +244,10 @@ public partial class Main
             return;
         }
 
-        // Other PCs' players into this PC's open seats, and this PC's own seats out to them when they change.
-        room.MapSeats(RoomSeating.Apply(_lobby, room.You, room.Pcs.ToDictionary(p => p.Id, p => room.SeatsOf(p.Id)), room.NameOf));
+        // Players the host gave a place, from other PCs, into this PC's open seats, and this PC's own seats out to them when
+        // they change. A seat of this PC's the host turned down goes first (the room's places were taken).
+        SettleRoomPlaces(room); // Main.Watch.cs
+        room.MapSeats(RoomSeating.Apply(_lobby, room.You, room.Pcs.ToDictionary(p => p.Id, p => room.SeatsOf(p.Id)), room.NameOf, room.IsPlaying));
         var mine = _lobby.Seats.Where(s => s.Owner.IsLocal).Select(s => new RoomSeat(s.Index, _plays[s.Index].Part,
             _phase == Phase.Part ? _plays[s.Index].Step == 2 : s.Ready, s.Index == _lobby.AccountSeat ? "" : $"{room.NameOf(room.You)} {s.Index + 1}",
             _plays[s.Index].VocalLine)).ToList();
@@ -357,7 +364,7 @@ public partial class Main
             "host-left" => ("The host left, so the room closed", "Open your own room, or join another with its code."),
             "removed" => ("The host removed you from the room", ""),
             "not-found" => ("No room with that code", "Check the code with the host: it's six letters and numbers, like K7Q-2MX."),
-            "full" => ("That room is full", "A room holds four PCs."),
+            "full" => ("That room is full", "A room holds eight PCs."),
             "slow-down" => ("Too many codes tried", "Wait a few minutes, then try again."),
             "sign-in" => ("Sign in to open a room", "Opening a room takes a riffover.com account; joining one doesn't."),
             "lost" => ("Lost the room", closed.Message),
@@ -736,6 +743,12 @@ public partial class Main
     private void GoToRoomSong(SongEntry song)
     {
         _roomReadyKey = song.TrackKey; // this PC can play the room's pick: the room page offers it again after Back
+        if (Spectating)
+        {
+            Toast($"{_room?.NameOf(_room.Host)} picked “{Short(song.Title)}”", "You're watching: you'll see it when the room starts it. PLAY takes a place if one's open.");
+            return;
+        }
+
         if (_phase is not (Phase.Room or Phase.Results or Phase.Menu or Phase.Setlist or Phase.Part))
         {
             Toast($"{_room?.NameOf(_room.Host)} picked “{Short(song.Title)}”", "Open PLAY ONLINE to play it with the room.");
@@ -849,6 +862,11 @@ public partial class Main
 
     private void OnRoomStart(RoomStart start)
     {
+        if (WatchRoomStart(start)) // Main.Watch.cs: a watching PC comes along to watch
+        {
+            return;
+        }
+
         if (_phase != Phase.Part || _partSong?.TrackKey != start.Key)
         {
             _roomMissedKey = start.Key;
@@ -1136,28 +1154,7 @@ public partial class Main
             return null;
         }
 
-        var seats = new List<RoomPlace>();
-        foreach (var pc in room.Pcs.OrderBy(p => p.Id != room.Host).ThenBy(p => p.Id))
-        {
-            var doing = room.DoingOf(pc.Id);
-            var avatar = doing.Avatar.Length > 0 ? doing.Avatar : $"pc:{room.Code}:{pc.Id}";
-            var picture = _pictures.Get(doing.Picture, _account);
-            var tag = string.Join(" · ", new[] { pc.Id == room.Host ? "HOST" : "", pc.Id == room.You ? "YOU" : "", pc.SignedIn ? "" : "GUEST" }.Where(t => t.Length > 0));
-            var line = pc.Away ? "DROPPED OUT · CAN REJOIN" : doing.What.Length > 0 ? doing.What : "IN THE ROOM";
-            var players = room.SeatsOf(pc.Id);
-            if (players.Count == 0)
-            {
-                seats.Add(new RoomPlace(pc.Name, avatar, tag, line, false, false, pc.Away, picture));
-                continue;
-            }
-
-            foreach (var (s, i) in players.Select((s, i) => (s, i)))
-            {
-                var picking = !pc.Away && doing.What == "PICKING PARTS";
-                var seatLine = picking ? $"{PartLabel(s.Part)}{(s.Ready ? " · READY" : "")}" : line;
-                seats.Add(new RoomPlace(s.Name.Length > 0 ? s.Name : pc.Name, i == 0 ? avatar : $"{avatar}#{s.Seat}", i == 0 ? tag : "", seatLine, picking && s.Ready, false, pc.Away, i == 0 ? picture : null));
-            }
-        }
+        var seats = RosterPlaces(room, out var watching); // Main.Watch.cs: the players with places, and who's watching
 
         while (seats.Count < Lobby.MaxSeats)
         {
@@ -1190,7 +1187,7 @@ public partial class Main
 
         return new RoomLobby(head, detail, seats.Take(Lobby.MaxSeats).ToList(),
             room.IsHost ? "Everyone plays the song you pick, on their own PC. Friends who don't have it can get it while the room waits."
-                : "Each PC plays the song from its own copy and judges its own players, so the network never touches your timing.");
+                : "Each PC plays the song from its own copy and judges its own players, so the network never touches your timing.", watching);
     }
 
     // --- The room screen ---------------------------------------------------------------------------------------
@@ -1202,7 +1199,7 @@ public partial class Main
         {
             list.Add(new MenuEntry("open", new MenuItem("OPEN A ROOM", Badge: _account.SignedIn ? "" : "SIGN IN",
                 Hint: _account.SignedIn
-                    ? "Get a code to give friends: up to four players across up to four PCs, playing one song together."
+                    ? "Get a code to give friends: four play a song together, and up to eight PCs can hang out, watch and swap in."
                     : "Opening a room takes a riffover.com account (friends can join yours without one). Choose this to sign in."), OpenRoom));
             if (_account.SignedIn)
             {
@@ -1228,7 +1225,11 @@ public partial class Main
             return list;
         }
 
-        if (!room.IsHost && _roomMissedKey.Length > 0 && SongByKey(_roomMissedKey) is { } missed)
+        if (Spectating)
+        {
+            WatcherRoomEntries(room, list); // Main.Watch.cs: START (a watching host), WATCH THE SONG, PLAY
+        }
+        else if (!room.IsHost && _roomMissedKey.Length > 0 && SongByKey(_roomMissedKey) is { } missed)
         {
             // The room's song started without this PC: choose a part, then come in where the song is now.
             list.Add(new MenuEntry("joinsong", new MenuItem($"JOIN THE SONG", Short(missed.Title).ToUpperInvariant(),
@@ -1249,7 +1250,13 @@ public partial class Main
                 () => { EnterSetlist(); }));
         }
 
-        if (_account.SignedIn && room.Pcs.Count < 4)
+        if (!Spectating && room.Pcs.Count > 1)
+        {
+            list.Add(new MenuEntry("watch", new MenuItem("WATCH INSTEAD", Hint: "Give your place to someone else and watch the room's songs. PLAY takes a place again when one's open."),
+                () => WatchInRoom(full: false)));
+        }
+
+        if (_account.SignedIn && room.Pcs.Count < LoopbackRelay.MaxPcs)
         {
             list.Add(new MenuEntry("invite", new MenuItem("INVITE A FRIEND", Hint: "Your friends: choose one and INVITE TO MY ROOM. It shows in their game."),
                 () => EnterFriends(Phase.Room)));
@@ -1307,7 +1314,7 @@ public partial class Main
     {
         if (_room is not { InRoom: true } room)
         {
-            return new StudioCard("PLAY ONLINE", "WITH FRIENDS", "Up to four players on up to four PCs",
+            return new StudioCard("PLAY ONLINE", "WITH FRIENDS", "Four players at a time, up to eight PCs",
                 _room != null ? "CONNECTING" : "NOT IN A ROOM", false,
                 "Each PC plays the song from its own copy and judges its own players, so the network never touches your timing. Pausing pauses everyone.");
         }

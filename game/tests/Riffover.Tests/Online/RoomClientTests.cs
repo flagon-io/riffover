@@ -237,10 +237,13 @@ public class RoomClientTests
         Assert.Contains(Drain(lost), e => e is RoomClosed { Code: "not-found" });
 
         var (host, _) = Room();
-        Drain(Pc("C", 0, host.Code));
-        Drain(Pc("D", 0, host.Code));
-        var fifth = Pc("E", 0, host.Code);
-        Assert.Contains(Drain(fifth), e => e is RoomClosed { Code: "full" });
+        for (var i = 2; i < LoopbackRelay.MaxPcs; i++)
+        {
+            Assert.DoesNotContain(Drain(Pc($"PC {i}", 0, host.Code)), e => e is RoomClosed);
+        }
+
+        var extra = Pc("One too many", 0, host.Code);
+        Assert.Contains(Drain(extra), e => e is RoomClosed { Code: "full" });
     }
 
     [Fact]

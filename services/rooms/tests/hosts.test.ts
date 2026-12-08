@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { unstable_dev } from "wrangler";
-import { JOIN_FAILURES, ROOM_OPENS, authFromApi } from "../src/core/index.ts";
+import { JOIN_FAILURES, MAX_PCS, ROOM_OPENS, authFromApi } from "../src/core/index.ts";
 import { startServer } from "../src/node/server.ts";
 import { TestClient, startFakeApi } from "./client.ts";
 
@@ -225,12 +225,12 @@ for (const [label, start] of hosts) {
       expect(await b.next("start")).toEqual({ type: "start", key: "k", at: 5, from: 1 });
     });
 
-    it("full: a fifth PC is turned away", async () => {
+    it("full: a PC past the room's eight is turned away", async () => {
       const a = await open();
-      for (let i = 0; i < 3; i++) await (await join(a.code)).next("room");
-      const fifth = await join(a.code);
-      expect(await fifth.next("error")).toMatchObject({ code: "full" });
-      await fifth.closed;
+      for (let i = 1; i < MAX_PCS; i++) await (await join(a.code)).next("room");
+      const extra = await join(a.code);
+      expect(await extra.next("error")).toMatchObject({ code: "full" });
+      await extra.closed;
     });
 
     it("not-found: no such room, or not a code at all", async () => {
@@ -262,7 +262,7 @@ for (const [label, start] of hosts) {
 
     it("slow-down: after 10 failed joins (full or not-found) an address is refused, whatever code it tries", async () => {
       const a = await open(address(1));
-      for (let i = 0; i < 3; i++) await (await join(a.code, "Friend", null, address(2))).next("room");
+      for (let i = 1; i < MAX_PCS; i++) await (await join(a.code, "Friend", null, address(2))).next("room");
       const attacker = address(3);
       for (let i = 0; i < 4; i++) expect(await joinError(a.code, attacker)).toMatchObject({ code: "full" });
       for (let i = 0; i < JOIN_FAILURES - 4; i++) expect(await joinError("222222", attacker)).toMatchObject({ code: "not-found" });

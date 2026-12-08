@@ -54,6 +54,9 @@ public sealed record RoomChanged : RoomEvent;
 /// <summary>A PC's seats changed: <see cref="RoomClient.SeatsOf"/>.</summary>
 public sealed record RoomSeatsChanged(int Pc) : RoomEvent;
 
+/// <summary>The host changed who plays: <see cref="RoomClient.Roster"/>.</summary>
+public sealed record RoomRosterChanged : RoomEvent;
+
 public sealed record RoomSongPicked(RoomSong Song) : RoomEvent;
 
 public sealed record RoomHaveChanged(int Pc, string Key, RoomHave Answer) : RoomEvent;
@@ -140,6 +143,13 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     private readonly Queue<RoomEvent> _events = new();
     private readonly Dictionary<int, List<RoomSeat>> _seats = new();
 
+    /// <summary>This PC's <c>seat</c> messages, numbered (the last one sent), and for the host, the newest it read from each PC.</summary>
+    private long _seatSeq = -1;
+    private readonly Dictionary<int, long> _seatSeen = new();
+
+    /// <summary>The host's claims, oldest first: who asked for a place first gets it.</summary>
+    private readonly List<RosterPlace> _claimOrder = new();
+
     /// <summary>The other PCs this one has seen join (a new one is sent what it missed).</summary>
     private readonly HashSet<int> _known = new();
     private readonly Dictionary<int, RoomHave> _have = new();
@@ -213,14 +223,26 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     /// <summary>A PC's seats as it last announced them.</summary>
     public IReadOnlyList<RoomSeat> SeatsOf(int pc) => _seats.TryGetValue(pc, out var s) ? s : Array.Empty<RoomSeat>();
 
+    /// <summary>Who plays: the players the host gave the room's four places. Everyone else in the room watches.</summary>
+    public RoomRoster Roster { get; private set; } = RoomRoster.Empty;
+
+    /// <summary>Whether a PC's seat has one of the room's places.</summary>
+    public bool IsPlaying(int pc, int seat) => Roster.Has(pc, seat);
+
+    /// <summary>
+    /// The host had read this PC's latest seats when it last said who plays, so a seat of this PC's that isn't in
+    /// <see cref="Roster"/> was turned down (the places were taken first), not just not looked at yet.
+    /// </summary>
+    public bool MySeatsSettled => _seatSeq >= 0 && Roster.SeenOf(You) >= _seatSeq;
+
     /// <summary>Every other PC's answer to the current song pick.</summary>
     public RoomHave HaveOf(int pc) => _have.GetValueOrDefault(pc);
 
     /// <summary>How far a PC that's getting the song has got (0–100), or -1.</summary>
     public int ProgressOf(int pc) => HaveOf(pc) == RoomHave.Getting ? _progress.GetValueOrDefault(pc, -1) : -1;
 
-    /// <summary>Whether every other PC can play the current pick (answered "have").</summary>
-    public bool EveryoneHas => Pcs.Where(p => p.Id != You).All(p => HaveOf(p.Id) == RoomHave.Have);
+    /// <summary>Whether every other PC with a player in the song can play the current pick (answered "have"). PCs that watch don't hold it up.</summary>
+    public bool EveryoneHas => Pcs.Where(p => p.Id != You && Roster.Plays(p.Id)).All(p => HaveOf(p.Id) == RoomHave.Have);
 
     public bool TryEvent(out RoomEvent e) => _events.TryDequeue(out e!);
 
@@ -304,15 +326,76 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     {
         var list = seats.ToList();
         _seats[You] = list;
+        _seatSeq++;
+        _seatSeen[You] = _seatSeq;
         Send(new JsonObject
         {
             ["type"] = "seat",
+            ["seq"] = _seatSeq,
             ["seats"] = new JsonArray(list.Select(s => (JsonNode)new JsonObject
             {
                 ["seat"] = s.Seat, ["part"] = PartName(s.Part.Instrument), ["difficulty"] = DifficultyName(s.Part.Difficulty), ["ready"] = s.Ready,
                 ["name"] = s.Name, ["line"] = s.Line,
             }).ToArray()),
         });
+        Regrant();
+    }
+
+    /// <summary>
+    /// The host works out who plays from everyone's claims (<see cref="RoomRoster.Grant"/>) and tells the room when
+    /// that, or which claims it has read, changed. Other PCs keep the host's word.
+    /// </summary>
+    private void Regrant()
+    {
+        if (!IsHost)
+        {
+            return;
+        }
+
+        var here = Pcs.Select(p => p.Id).Append(You).ToHashSet();
+        foreach (var gone in _seatSeen.Keys.Where(pc => !here.Contains(pc)).ToList())
+        {
+            _seatSeen.Remove(gone);
+        }
+
+        var claimed = _seats.Where(kv => here.Contains(kv.Key)).SelectMany(kv => kv.Value.Select(s => new RosterPlace(kv.Key, s.Seat))).ToHashSet();
+        _claimOrder.RemoveAll(c => !claimed.Contains(c));
+        foreach (var c in claimed.OrderBy(c => c.Pc).ThenBy(c => c.Seat).Where(c => !_claimOrder.Contains(c)))
+        {
+            _claimOrder.Add(c);
+        }
+
+        var next = RoomRoster.Grant(Roster, claimed, _claimOrder, _seatSeen);
+        if (next.SameAs(Roster))
+        {
+            return;
+        }
+
+        Roster = next;
+        Send(RosterMessage(null));
+        _events.Enqueue(new RoomRosterChanged());
+    }
+
+    private JsonObject RosterMessage(int? to)
+    {
+        var seen = new JsonObject();
+        foreach (var (pc, seq) in Roster.Seen)
+        {
+            seen[pc.ToString(System.Globalization.CultureInfo.InvariantCulture)] = seq;
+        }
+
+        var msg = new JsonObject
+        {
+            ["type"] = "roster",
+            ["players"] = new JsonArray(Roster.Players.Select(p => (JsonNode)new JsonObject { ["pc"] = p.Pc, ["seat"] = p.Seat }).ToArray()),
+            ["seen"] = seen,
+        };
+        if (to != null)
+        {
+            msg["to"] = to;
+        }
+
+        return msg;
     }
 
     /// <summary>The host picks a song: every other PC answers with <see cref="Answer"/>.</summary>
@@ -677,6 +760,14 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                     _doingSent = null; // and what this PC's up to
                 }
 
+                if (IsHost)
+                {
+                    foreach (var pc in joined)
+                    {
+                        Send(RosterMessage(pc));
+                    }
+                }
+
                 if (IsHost && Song is { } picked)
                 {
                     foreach (var pc in joined)
@@ -691,6 +782,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
 
                 _known.IntersectWith(Pcs.Select(p => p.Id));
                 _events.Enqueue(new RoomChanged());
+                Regrant(); // a PC that left gives up its places
                 break;
             case "pong":
                 var t = (double?)m["t"] ?? 0;
@@ -707,7 +799,17 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 _seats[from] = (m["seats"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Select(s => new RoomSeat(
                     (int?)s["seat"] ?? -1, new Part(ParsePart((string?)s["part"]), ParseDifficulty((string?)s["difficulty"])), (bool?)s["ready"] ?? false,
                     (string?)s["name"] ?? "", (int?)s["line"] ?? 0)).Where(s => s.Seat is >= 0 and < Lobby.MaxSeats).ToList();
+                _seatSeen[from] = Math.Max(_seatSeen.GetValueOrDefault(from, -1), (long?)m["seq"] ?? 0);
                 _events.Enqueue(new RoomSeatsChanged(from));
+                Regrant();
+                break;
+            case "roster" when from == Host:
+                Roster = new RoomRoster(
+                    (m["players"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().Select(p => new RosterPlace((int?)p["pc"] ?? 0, (int?)p["seat"] ?? -1))
+                        .Where(p => p.Pc > 0 && p.Seat is >= 0 and < Lobby.MaxSeats).Distinct().Take(Lobby.MaxSeats).ToList(),
+                    (m["seen"] as JsonObject ?? new JsonObject()).Where(kv => int.TryParse(kv.Key, out _) && kv.Value?.GetValueKind() == System.Text.Json.JsonValueKind.Number)
+                        .ToDictionary(kv => int.Parse(kv.Key, System.Globalization.CultureInfo.InvariantCulture), kv => (long)kv.Value!));
+                _events.Enqueue(new RoomRosterChanged());
                 break;
             case "song":
                 Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "", (string?)m["chart"] ?? "", (string?)m["catalog"] ?? "",

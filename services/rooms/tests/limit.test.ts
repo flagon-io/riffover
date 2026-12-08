@@ -3,6 +3,7 @@ import {
   ClientLimits,
   JOIN_FAILURES,
   LIMIT_WINDOW_MS,
+  MAX_PCS,
   ROOM_OPENS,
   Relay,
   WindowLimiter,
@@ -183,7 +184,7 @@ describe("Relay with limits", () => {
     const { say, tick } = setup();
     const host = await say("host");
     const code = host.last!.code as string;
-    for (let i = 0; i < 3; i++) expect((await say(`friend${i}`, { room: code })).last).toMatchObject({ type: "room" });
+    for (let i = 1; i < MAX_PCS; i++) expect((await say(`friend${i}`, { room: code })).last).toMatchObject({ type: "room" });
     for (let i = 0; i < 4; i++) expect((await say("attacker", { room: code })).last).toMatchObject({ code: "full" });
     for (let i = 0; i < 6; i++) expect((await say("attacker", { room: "222222" })).last).toMatchObject({ code: "not-found" });
     const refused = await say("attacker", { room: code });

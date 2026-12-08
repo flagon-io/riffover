@@ -54,6 +54,21 @@ public partial class Main
             return;
         }
 
+        if (Spectating)
+        {
+            // A watching PC has no part to choose: a watching host's pick goes to the room, and START is on the room's page.
+            RoomPickSong(song);
+            _roomReadyKey = song.TrackKey;
+            _partSong = null;
+            EnterRoomScreen();
+            if (_room is { IsHost: true })
+            {
+                Toast($"Picked “{Short(song.Title)}”", "START on the room's page once the players are ready.");
+            }
+
+            return;
+        }
+
         _partSong = song;
         _partReturn = from;
         _partChoices = Instruments.OfferedFor(song);

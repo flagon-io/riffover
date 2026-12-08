@@ -28,9 +28,12 @@ public static class RoomSeating
     /// takes the lowest open seat (none left: they aren't shown), one whose PC no longer claims them goes, and each takes
     /// their claimed part and ready. Returns lobby seat → (PC, that PC's seat) for every remote seat.
     /// </summary>
-    public static Dictionary<int, (int Pc, int Seat)> Apply(Lobby lobby, int me, IReadOnlyDictionary<int, IReadOnlyList<RoomSeat>> claims, Func<int, string> nameOf)
+    /// <param name="plays">Whether a PC's seat has one of the room's places (<see cref="RoomRoster"/>): only those are seated. Null: every claim.</param>
+    public static Dictionary<int, (int Pc, int Seat)> Apply(Lobby lobby, int me, IReadOnlyDictionary<int, IReadOnlyList<RoomSeat>> claims, Func<int, string> nameOf,
+        Func<int, int, bool>? plays = null)
     {
         var wanted = claims.Where(c => c.Key != me).SelectMany(c => c.Value.Select(s => (Pc: c.Key, Claim: s)))
+            .Where(x => plays == null || plays(x.Pc, x.Claim.Seat))
             .ToDictionary(x => PeerId(x.Pc, x.Claim.Seat), x => x);
 
         foreach (var s in lobby.Seats.Where(s => s.Owner.IsRemote).ToList())

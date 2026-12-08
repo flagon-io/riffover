@@ -195,7 +195,7 @@ Extra players stay in for restarts, PLAY AGAIN, CHANGE PART and BACK TO SONGS. T
 
 ## Online play
 
-Friends on their own PCs can play a song with you: up to four players across up to four PCs, any mix of guitar, bass, drums and vocals. In **BAND** mode you play as one band and results come at the end for the whole band; in **HEAD TO HEAD** everyone's scores go side by side and the results name a winner. The host sets **MODE** on the room's page.
+Friends on their own PCs can play a song with you: four players at a time, any mix of guitar, bass, drums and vocals, with two of you on one PC if you like. Up to eight PCs fit in a room: the others watch, and anyone can swap in between songs with **PLAY** or out with **WATCH INSTEAD** on the room's page. In **BAND** mode you play as one band and results come at the end for the whole band; in **HEAD TO HEAD** everyone's scores go side by side and the results name a winner. The host sets **MODE** on the room's page.
 
 - **Open a room:** choose **PLAY**, then **PLAY ONLINE** → **OPEN A ROOM**. It needs a Riffover account (**Settings → ACCOUNT → SIGN IN**). You get a short code like `K7Q-2MX`: send it, or the invite link (`riffover://room/K7Q2MX`), to your friends.
 - **Join a room:** choose **PLAY → PLAY ONLINE → JOIN A ROOM** and type the code, or open the invite link. No account needed: you join as a guest.

@@ -2,8 +2,11 @@
 
 /** A message is at most 64 kB. */
 export const MAX_MESSAGE_BYTES = 64 * 1024;
-/** A room holds four PCs. */
-export const MAX_PCS = 4;
+/**
+ * A room holds eight PCs, away ones included. Four players play a song at a time (the host decides who, with
+ * `roster`); the rest watch, and swap in between songs.
+ */
+export const MAX_PCS = 8;
 /** A PC may send 120 messages a second on average, in bursts of up to 240. */
 export const RATE_PER_SECOND = 120;
 export const RATE_BURST = 240;
@@ -13,13 +16,13 @@ export const MAX_NAME_LENGTH = 24;
 export const AWAY_MS = 180_000;
 
 /** Only the host may send these; the relay drops them from anyone else. */
-export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set(["song", "start", "chart", "resume", "remove"]);
+export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set(["song", "start", "chart", "resume", "remove", "roster"]);
 
 export type ErrorCode = "not-found" | "full" | "build" | "bad-message" | "rate" | "removed" | "host-left" | "sign-in" | "slow-down";
 
 const ERROR_TEXT: Record<ErrorCode, string> = {
   "not-found": "There's no room with that code.",
-  full: "That room is full (four PCs).",
+  full: "That room is full (eight PCs).",
   build: "This version of Riffover can't join online rooms. Update the game.",
   "bad-message": "The relay couldn't read a message.",
   rate: "Too many messages.",

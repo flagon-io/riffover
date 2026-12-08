@@ -116,7 +116,7 @@ public partial class Main
     private SeatPlay AccountPlay => _plays[_lobby.AccountSeat];
 
     /// <summary>Several seats on stage (RECORD and the chart editor are always one).</summary>
-    private bool Multi => _lobby.Multiplayer && _rec == null && _edit == null;
+    private bool Multi => (_lobby.Multiplayer || _lobby.Watching) && _rec == null && _edit == null; // a watching PC shows the room's players, never its own
 
     private Lobby Router => Multi ? _lobby : _solo;
 
@@ -1043,7 +1043,7 @@ public partial class Main
 
         foreach (var p in _resultSeats)
         {
-            var r = p == AccountPlay ? _results : p.Results;
+            var r = p == AccountPlay && !_lobby.Watching ? _results : p.Results;
             if (r == null)
             {
                 continue;

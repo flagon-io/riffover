@@ -3,6 +3,7 @@ import {
   AWAY_MS,
   CODE_ALPHABET,
   MAX_MESSAGE_BYTES,
+  MAX_PCS,
   Relay,
   type RelayOptions,
   type RoomMeta,
@@ -126,16 +127,14 @@ describe("hello", () => {
     }
   });
 
-  it("to a room with four PCs is full", async () => {
+  it("to a room with eight PCs is full", async () => {
     const { host, join } = setup();
     const a = await host();
-    await join(a.code);
-    await join(a.code);
-    await join(a.code);
-    const fifth = await join(a.code);
-    expect(fifth.last).toMatchObject({ type: "error", code: "full" });
-    expect(fifth.closed).not.toBeNull();
-    expect(a.conn.last!.pcs).toHaveLength(4);
+    for (let i = 1; i < MAX_PCS; i++) await join(a.code);
+    const ninth = await join(a.code);
+    expect(ninth.last).toMatchObject({ type: "error", code: "full" });
+    expect(ninth.closed).not.toBeNull();
+    expect(a.conn.last!.pcs).toHaveLength(MAX_PCS);
   });
 
   it("gives ids 1, 2, … and never reuses one", async () => {
@@ -199,11 +198,10 @@ describe("hello", () => {
       },
     });
     const a = await host();
-    await join(a.code);
-    await join(a.code);
+    for (let i = 2; i < MAX_PCS; i++) await join(a.code);
     const slow = connect();
     const pending = relay.message(slow, hello({ room: a.code, token: "t" }));
-    await join(a.code); // the fourth PC
+    await join(a.code); // the last place
     release();
     await pending;
     expect(slow.last).toMatchObject({ type: "error", code: "full" });
@@ -762,9 +760,9 @@ describe("away and rejoin", () => {
     expect(back.last).toEqual({ type: "pause", at: 1, from: 3 });
   });
 
-  it("a rejoin doesn't count against four PCs", async () => {
+  it("a rejoin doesn't count against the room's PCs", async () => {
     const { relay, b, code, join, tokens } = await room3();
-    await join(code);
+    for (let i = 3; i < MAX_PCS; i++) await join(code);
     relay.close(b);
     const back = await join(code, "B", { rejoin: tokens.b });
     expect(back.last).toMatchObject({ type: "room", you: 2 });
@@ -848,10 +846,10 @@ describe("away and rejoin", () => {
 
   it("away PCs hold their place: a room with an away PC can be full", async () => {
     const { relay, b, code, join } = await room3();
-    await join(code);
+    for (let i = 3; i < MAX_PCS; i++) await join(code);
     relay.close(b);
-    const fifth = await join(code);
-    expect(fifth.last).toMatchObject({ type: "error", code: "full" });
+    const extra = await join(code);
+    expect(extra.last).toMatchObject({ type: "error", code: "full" });
   });
 
   it("forwarding skips away PCs", async () => {

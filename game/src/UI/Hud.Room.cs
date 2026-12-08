@@ -7,7 +7,7 @@ namespace Riffover.UI;
 /// <summary>
 /// An online room's lobby, in place of STUDIO's side card on the PLAY ONLINE screen: what the host is up to (the song
 /// they're looking at, so nobody stares at an empty room), then the room's four places, each with the player's avatar,
-/// name, tag and what they're doing or their part. Open places show the code to join with.
+/// name, tag and what they're doing or their part. Open places show the code to join with; under them, who's watching.
 /// </summary>
 public partial class Hud
 {
@@ -15,7 +15,7 @@ public partial class Hud
     private const float AvatarSize = 52;
 
     private Control _npBox = null!, _lobbyBox = null!;
-    private Label _lobbyHead = null!, _lobbyDetail = null!, _lobbyHint = null!;
+    private Label _lobbyHead = null!, _lobbyDetail = null!, _lobbyHint = null!, _lobbyWatching = null!;
     private readonly Label[] _lobbyName = new Label[LobbyRows], _lobbyTag = new Label[LobbyRows], _lobbyLine = new Label[LobbyRows];
     private readonly Drawn[] _lobbyAvatar = new Drawn[LobbyRows], _lobbyDot = new Drawn[LobbyRows];
     private readonly string[] _lobbySeed = new string[LobbyRows];
@@ -68,6 +68,8 @@ public partial class Hud
             col.AddChild(row);
         }
 
+        _lobbyWatching = Lines(Brand.Text("", Brand.Tracked, 11, Brand.Dim), ColumnWidth, 2);
+        col.AddChild(_lobbyWatching);
         col.AddChild(Gap(6));
         _lobbyHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 3);
         col.AddChild(_lobbyHint);
@@ -80,6 +82,8 @@ public partial class Hud
         _lobbyHead.Text = lobby.Headline;
         _lobbyDetail.Text = lobby.Detail;
         _lobbyHint.Text = selectedHint.Length > 0 ? selectedHint : lobby.Hint;
+        _lobbyWatching.Text = lobby.Watching;
+        _lobbyWatching.Visible = lobby.Watching.Length > 0;
         for (var i = 0; i < LobbyRows; i++)
         {
             var s = i < lobby.Seats.Count ? lobby.Seats[i] : new RoomPlace("OPEN", "", "", "", false, true, false);
