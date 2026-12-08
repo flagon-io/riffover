@@ -1,15 +1,32 @@
 ---
 title: Share your songs with friends
-description: "Run the Riffover song server so friends can browse and download songs from your song folders in EXPLORE, and the easiest ways to let them reach it."
+description: "Share the songs in your song folders with friends: turn on SHARE MY SONGS in Riffover, give them your code, or run the song server yourself."
 section: Guides
 order: 5
 ---
 
 # Share your songs with friends
 
-The Riffover song server shares your song folders as a source. Friends add its address in Riffover, and your songs show up in their EXPLORE next to everything else, under the name you give it. They can search, browse and download, exactly as they do from Riffover's own songs. It's the same code: Riffover's own EXPLORE runs on it too.
+Your song folders can be a source for your friends. Their EXPLORE then shows your songs next to everything else, under your share's name. They can search, browse and download them, the same as Riffover's own songs. It's the same code: Riffover's own EXPLORE runs on the Riffover song server too.
 
-**Only share songs you have the rights to share.** The server shares whatever is in the folders you give it, and anyone who has its address can download from it. You're responsible for what you share.
+**Only share songs you have the rights to share.** Sharing covers everything in the folders you share, and anyone who has your code or address can download from it. You're responsible for what you share.
+
+## Share from Riffover (easiest)
+
+1. Sign in to your Riffover account (**Settings → ACCOUNT**).
+2. Turn on **Settings → SONGS & MUSIC → SHARE MY SONGS**. The first time, Riffover asks before it downloads the song server, then checks the download before running it.
+3. That's it. People who follow you on riffover.com see your songs in their EXPLORE automatically. To share with anyone else, give them **YOUR SHARE CODE** (like `3DCH-MPMW`). They don't need an account.
+
+Your songs go through Riffover's relay, so nobody has to change their router or install anything. Sharing runs only while Riffover is open. To stop, turn SHARE MY SONGS off.
+
+On [riffover.com/settings/sharing](https://riffover.com/settings/sharing) you can change the name friends see, choose whether people who follow you see your songs, or get a new code. A new code stops the old one working.
+
+If you share from a second computer on the same account, it takes over and the first one stops.
+
+## Add a friend's songs
+
+- **People you follow:** when they share, they show in **Settings → EXPLORE SOURCES**, online with their song count or with when they were last on. Their songs show in EXPLORE while their computer is on. Press Enter on one to hide them.
+- **Anyone with a code:** in **Settings → EXPLORE SOURCES → ADD A SOURCE**, type or paste the code. If their computer is off right now, you can still add it, and their songs show when they're back.
 
 ## What it shares
 
@@ -21,15 +38,17 @@ Point it at one or more song folders, the kind Riffover imports:
 
 It reads your songs and never changes them. When you add or change songs, it notices within five minutes (`--rescan` sets how often).
 
-## Run it
+## Run it yourself
 
-Download the song server for your computer from the [latest dev build](https://github.com/flagon-io/riffover/releases/tag/dev) (`riffover-song-server-windows-x64.exe`, `-darwin-arm64` for Apple silicon Macs, `-darwin-x64` for Intel Macs, `-linux-x64` or `-linux-arm64`). It's one file with nothing to install. Run it with your songs folder:
+To share all the time, for example from a home server that stays on, run the song server on its own. Download it for your computer from the [latest dev build](https://github.com/flagon-io/riffover/releases/tag/dev) (`riffover-song-server-windows-x64.exe`, `-darwin-arm64` for Apple silicon Macs, `-darwin-x64` for Intel Macs, `-linux-x64` or `-linux-arm64`). It's one file with nothing to install. Run it with your songs folder:
 
 ```sh
 riffover-song-server-windows-x64.exe --name "Sam's songs" "C:\Users\Sam\Music\Songs"
 ```
 
 It listens on port 8642. The first start reads every song once, which takes a while for a big library; after that it starts in a second or two.
+
+To share through Riffover's relay like the game does, with your share code and no network setup, add `--share`. The first time, it shows a code to approve at riffover.com/link, then remembers the sign-in. `--unlink` makes it forget the sign-in. Without `--share`, friends reach it at its own address (see below).
 
 | Option | Default | What it does |
 |---|---|---|
@@ -38,7 +57,9 @@ It listens on port 8642. The first start reads every song once, which takes a wh
 | `--host <address>` | `0.0.0.0` | The address to listen on. `127.0.0.1` keeps it to this computer (use that with a tunnel). |
 | `--public-url <url>` | | The address friends use, when a tunnel or proxy sits in front. |
 | `--rescan <seconds>` | `300` | How often to look for new or changed songs. `0` never does. |
-| `--data <folder>` | `~/.riffover-source` | Where it keeps its cache. |
+| `--data <folder>` | `~/.riffover-source` | Where it keeps its cache and, with `--share`, its sign-in. |
+| `--share` | | Share through Riffover's relay with your share code. |
+| `--unlink` | | Forget the sign-in `--share` keeps. |
 
 ### In a container
 
@@ -52,9 +73,9 @@ docker run -d --name riffover-songs --restart unless-stopped -p 8642:8642 \
 
 The environment variables `RIFFOVER_SONGS`, `RIFFOVER_SOURCE_NAME`, `RIFFOVER_PUBLIC_URL`, `PORT` and `RIFFOVER_RESCAN_SEC` do the same as the options.
 
-## Let friends reach it
+## Let friends reach it without the relay
 
-Riffover only fetches sources over HTTPS from the internet. Plain `http://` works only for addresses on your own network, added in Settings. Pick whichever of these fits; the first two need no router changes.
+With `--share`, skip this section: friends use your code. Without it, Riffover only fetches sources over HTTPS from the internet. Plain `http://` works only for addresses on your own network, added in Settings. Pick whichever of these fits; the first two need no router changes.
 
 ### Friends on your network
 
@@ -91,7 +112,7 @@ Forwarding a port on your router makes the server reachable from the internet at
 
 ## When your computer is off
 
-Your source is only there while the server runs. When your friends' Riffover can't reach it, EXPLORE says so and keeps your source's last answer on screen, marked as saved. Songs they already downloaded are theirs and keep working. Nothing breaks, and your songs come back the next time your server is up.
+Your songs are only there while sharing is on. A share through Riffover shows as offline, with when it was last on ("SEEN 3 H AGO"). A source at its own address shows as unreachable, and EXPLORE keeps its last answer on screen, marked as saved. Either way, songs friends already downloaded are theirs and keep working. Nothing breaks, and your songs come back the next time you share.
 
 ## Run your own source from scratch
 

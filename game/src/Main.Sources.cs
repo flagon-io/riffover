@@ -104,6 +104,8 @@ public partial class Main
                 () => OpenSource(url)));
         }
 
+        list.AddRange(FollowingEntries());
+
         if (_settings.Sources.FirstOrDefault(s => s.Official) is { Enabled: false })
         {
             list.Add(new MenuEntry("restore", new MenuItem("RESTORE RIFFOVER'S SOURCE", "", "Turns Riffover's own listings back on."), () => ToggleSource(SourceList.OfficialUrl)));
@@ -112,8 +114,8 @@ public partial class Main
         var typing = _sourceTyping ? $"{_sourceInput}{((int)(Now * 2) % 2 == 0 ? "_" : " ")}" : _addProbe != null ? "CHECKING…" : "TYPE OR PASTE…";
         list.Add(new MenuEntry("add", new MenuItem("ADD A SOURCE", SourceProtocol.Clip(typing, 44),
             _sourceTyping
-                ? "Type or paste (Ctrl+V) the source's address, then Enter. Esc cancels."
-                : "Enter, then type or paste the source's address (https). With a guitar, open the source's riffover://add-source link instead; the game asks before adding it."),
+                ? "Type or paste (Ctrl+V) the source's address or a friend's share code (like 3DCH-MPMW), then Enter. Esc cancels."
+                : "Enter, then type or paste a source's address (https) or a friend's share code. With a guitar, open the source's riffover://add-source link instead; the game asks before adding it."),
             StartOrSubmitSourceInput));
         list.Add(new MenuEntry("proxy", new MenuItem("LOCAL PROXY", _settings.AllowLocalProxy ? "ALLOWED" : "BLOCKED",
             _settings.AllowLocalProxy
@@ -126,6 +128,7 @@ public partial class Main
 
     private static string SourceState(SourceConfig s, SourceStatus? status) =>
         (!s.Enabled ? "OFF"
+            : status is { Health: SourceHealth.Unreachable, Offline: true } ? $"ON · OFFLINE · {SongShare.Seen(status.LastSeen, DateTime.UtcNow)}"
             : status?.Health == SourceHealth.Unreachable ? "ON · UNREACHABLE"
             : status?.Health == SourceHealth.Ok ? "ON · OK" : "ON") + (s.Local ? " · LOCAL" : "");
 
@@ -219,6 +222,22 @@ public partial class Main
             return;
         }
 
+        // A friend's share code: their share on Riffover's relay.
+        if (ShareUrlFromCode(_sourceInput, out var code) is { } shareUrl)
+        {
+            _sourceTyping = false;
+            if (code == _songServer.Code)
+            {
+                _crowd.MenuBack();
+                Toast("That's your own code", "Give it to friends: they add it here on their PC.");
+                return;
+            }
+
+            SourceUrl.TryNormalize(shareUrl, allowLocal: true, out var normalized, out var isLocal, out _);
+            BeginAddSource(normalized.Length > 0 ? normalized : shareUrl, isLocal, fromLink: false);
+            return;
+        }
+
         if (!SourceUrl.TryNormalize(_sourceInput, allowLocal: true, out var url, out var local, out var error))
         {
             _crowd.MenuBack();
@@ -260,7 +279,7 @@ public partial class Main
             _menuSel[Phase.Settings] = "confirm";
             Toast($"Add {p.Probe.Result.Name}?", "Check its details, then press Enter to add it, or Esc.");
         }
-        else
+        else if (!OfferOfflineShare(p.Config, p.Probe.Exception))
         {
             var why = p.Probe.Exception?.GetBaseException().Message ?? "it didn't answer";
             Toast("Couldn't add that source", $"{p.Config.Url}: {why}.");

@@ -27,8 +27,8 @@ public partial class Main
             new[] { "bind", "drumkits", "binddrums" }),
         new("mic", "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",
             new[] { "voiceinput", "micdevice", "micdelay", "miccal" }),
-        new("songs", "SONGS & MUSIC", "Your songs folders, the music app to follow, whose audio plays, and EXPLORE's sources.",
-            new[] { "songs", "player", "songaudio", "sources" }),
+        new("songs", "SONGS & MUSIC", "Your songs folders, the music app to follow, whose audio plays, EXPLORE's sources, and sharing your songs with friends.",
+            new[] { "songs", "player", "songaudio", "sources", "share", "sharecode", "shareremove" }),
         new("privacy", "PRIVACY", "Crash reports: whether the game sends one when something breaks.",
             new[] { "crashreports" }),
     };

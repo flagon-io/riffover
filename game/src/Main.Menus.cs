@@ -589,6 +589,9 @@ public partial class Main
     {
         var at = entries.FindIndex(e => e.Id == "player");
         entries.Insert(at >= 0 ? at + 1 : Math.Max(0, entries.Count - 1), SourcesEntry());
+        // SHARE MY SONGS after the songs folders it shares (else after EXPLORE SOURCES).
+        var after = entries.FindIndex(e => e.Id == "songs") is >= 0 and var songs ? songs : entries.FindIndex(e => e.Id == "sources");
+        entries.InsertRange(after + 1, ShareEntries());
         return entries;
     }
 

@@ -173,6 +173,15 @@ public sealed class Settings
     /// </summary>
     public List<string> SongFolders { get; set; } = new();
 
+    /// <summary>
+    /// Settings → SONGS &amp; MUSIC → SHARE MY SONGS: run Riffover's song server (downloaded only when the player turns
+    /// this on) and share the songs folders through Riffover with people who follow them and anyone with their code.
+    /// </summary>
+    public bool ShareSongs { get; set; }
+
+    /// <summary>Share codes of people the player follows whose songs they chose not to see in EXPLORE.</summary>
+    public List<string> HiddenShares { get; set; } = new();
+
     /// <summary>Where the last chart export went (the export folder picker opens there).</summary>
     public string? ExportFolder { get; set; }
 
@@ -304,6 +313,7 @@ public sealed class Settings
         PlayLatencyByApp ??= new();
         PartDifficulty ??= new();
         SongFolders = SongFolders?.FindAll(f => !string.IsNullOrWhiteSpace(f)) ?? new();
+        HiddenShares = HiddenShares?.FindAll(c => !string.IsNullOrWhiteSpace(c)) ?? new();
         InstrumentKey ??= Chart.Key(Instrument.Guitar);
     }
 

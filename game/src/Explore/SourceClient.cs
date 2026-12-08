@@ -16,6 +16,14 @@ namespace Riffover.Explore;
 public sealed class SourceException(string message, HttpStatusCode? status = null) : Exception(message)
 {
     public HttpStatusCode? Status { get; } = status;
+
+    /// <summary>A friend's share whose PC is away (503 share_offline): it's fine, just not on right now.</summary>
+    public bool Offline { get; init; }
+
+    /// <summary>For <see cref="Offline"/>: the share's name and when its PC was last online, if ever.</summary>
+    public string? ShareName { get; init; }
+
+    public DateTime? LastSeen { get; init; }
 }
 
 /// <summary>
@@ -149,6 +157,17 @@ public sealed class SourceClient : IDisposable
             using var response = await SendAsync(src.Local, url, cts.Token);
             if (!response.IsSuccessStatusCode)
             {
+                // A share whose PC is away says so, with when it was last seen (docs/song-server.md).
+                if (response.StatusCode == HttpStatusCode.ServiceUnavailable && SongShare.ParseOffline(await ReadErrorBody(response, cts.Token)) is { } off)
+                {
+                    throw new SourceException(off.LastSeen == null ? "it's offline and hasn't been on yet" : $"it's offline right now ({SongShare.Seen(off.LastSeen, DateTime.UtcNow).ToLowerInvariant()})", response.StatusCode)
+                    {
+                        Offline = true,
+                        ShareName = off.Name,
+                        LastSeen = off.LastSeen,
+                    };
+                }
+
                 throw new SourceException($"it answered {(int)response.StatusCode}", response.StatusCode);
             }
 
@@ -193,6 +212,19 @@ public sealed class SourceClient : IDisposable
             }
 
             return response;
+        }
+    }
+
+    /// <summary>An error answer's body, up to 4 KB; empty when it can't be read.</summary>
+    private static async Task<string> ReadErrorBody(HttpResponseMessage response, CancellationToken token)
+    {
+        try
+        {
+            return Encoding.UTF8.GetString(await ReadLimitedAsync(response, 4096, token));
+        }
+        catch (Exception ex) when (ex is SourceException or IOException or HttpRequestException)
+        {
+            return "";
         }
     }
 

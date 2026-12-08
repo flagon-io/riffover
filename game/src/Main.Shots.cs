@@ -270,17 +270,36 @@ public partial class Main
                     "https://riffover.com/link?code=WDJB-MJHT", DateTime.UtcNow.AddMinutes(10), 5), openBrowser: false);
                 break;
             case "settings-account-signed-in":
-                var store = new Online.MemoryTokenStore();
-                store.Save(new Online.AccountTokens
-                {
-                    AccessToken = "shot",
-                    RefreshToken = "shot",
-                    AccessExpiresAt = DateTime.UtcNow.AddHours(1),
-                    Username = "sample-player",
-                    DisplayName = "Sample Player",
-                });
-                SetAccount(new Online.AccountClient(new System.Net.Http.HttpClient(), _account.ApiBase, store));
+                ShotSignIn();
                 EnterAccountPage();
+                break;
+            case "settings-sharing":
+                // SHARE MY SONGS on, with a sample code (in memory only: nothing runs, nothing is saved).
+                ShotSignIn();
+                _settings.ShareSongs = true;
+                _songServer.ShowSample("3DCHMPMW", "Sample Player's songs", 86);
+                EnterSettings();
+                _settingsSection = "songs";
+                _menuSel[Phase.Settings] = "share";
+                break;
+            case "settings-sources-following":
+                // People you follow who share: one on, one away (never-online codes don't show). Sample names only.
+                ShotSignIn();
+                _following = new[]
+                {
+                    new Explore.FollowedShare("sample-drummer", "Sample Drummer", true, "Sample Drummer's songs", "https://rooms.riffover.com/shares/K7Q2MXW4", "K7Q2MXW4"),
+                    new Explore.FollowedShare("sample-bassist", "Sample Bassist", false, "Basement tapes", "https://rooms.riffover.com/shares/H3RT9PQW", "H3RT9PQW"),
+                    new Explore.FollowedShare("sample-unused", "Sample Unused", false, "Never on", "https://rooms.riffover.com/shares/ABCDEFGH", "ABCDEFGH"),
+                };
+                _followingStatus = new()
+                {
+                    ["K7Q2MXW4"] = new Explore.ShareStatus("K7Q2MXW4", true, "Sample Drummer's songs", 86, DateTime.UtcNow),
+                    ["H3RT9PQW"] = new Explore.ShareStatus("H3RT9PQW", false, "Basement tapes", 12, DateTime.UtcNow.AddHours(-3)),
+                    ["ABCDEFGH"] = new Explore.ShareStatus("ABCDEFGH", false, null, 0, null),
+                };
+                _followingLoaded = true;
+                EnterSourcesPage();
+                _menuSel[Phase.Settings] = "follow:H3RT9PQW";
                 break;
             case "studio":
                 _phase = Phase.Studio;

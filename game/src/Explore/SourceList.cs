@@ -25,6 +25,13 @@ public sealed class SourceConfig
 
     public DateTime AddedAt { get; set; }
 
+    /// <summary>
+    /// The username of someone the player follows whose share this is, shown in EXPLORE while their PC is on. Never
+    /// saved: it comes from riffover.com each session (Main.Share.cs).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string FollowedFrom { get; set; } = "";
+
     /// <summary>A short stable id for caches and install folders: the first 8 hex of the URL's SHA-1.</summary>
     public string Key => SourceList.KeyOf(Url);
 }

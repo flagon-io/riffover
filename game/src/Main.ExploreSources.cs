@@ -70,9 +70,11 @@ public partial class Main
     private string? _officialOverride;
 
     /// <summary>The player's sources, with Riffover's own pointed at a local copy when testing (--official-source).</summary>
-    private List<SourceConfig> EffectiveSources() => _officialOverride == null
-        ? _settings.Sources
-        : _settings.Sources.Select(s => s.Official ? new SourceConfig { Url = _officialOverride, Name = s.Name, Enabled = s.Enabled, Official = true, Local = true } : s).ToList();
+    /// <summary>Also the shares of people the player follows while their PCs are on (Main.Share.cs); those are never saved.</summary>
+    private List<SourceConfig> EffectiveSources() => (_officialOverride == null
+            ? _settings.Sources
+            : _settings.Sources.Select(s => s.Official ? new SourceConfig { Url = _officialOverride, Name = s.Name, Enabled = s.Enabled, Official = true, Local = true } : s))
+        .Concat(_songServer == null ? Enumerable.Empty<SourceConfig>() : FollowedSources()).ToList();
 
     private void DisposeExplore()
     {
@@ -103,6 +105,7 @@ public partial class Main
         TickExploreUpdates();
         TickPublish();
         TickAddSource();
+        TickShare();
     }
 
     // --- Rows ------------------------------------------------------------------------

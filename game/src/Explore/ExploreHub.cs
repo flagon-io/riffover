@@ -20,7 +20,7 @@ public enum SourceHealth
 }
 
 /// <summary>What the game knows about one source right now.</summary>
-public sealed record SourceStatus(SourceConfig Config, SourceManifest? Manifest, SourceHealth Health, string Error, bool ShowingSaved)
+public sealed record SourceStatus(SourceConfig Config, SourceManifest? Manifest, SourceHealth Health, string Error, bool ShowingSaved, bool Offline = false, DateTime? LastSeen = null)
 {
     public string Name => Manifest?.Name ?? (Config.Name.Length > 0 ? Config.Name : SourceList.HostOf(Config.Url));
 }
@@ -48,6 +48,10 @@ public sealed class ExploreHub : IDisposable
         public DateTime ManifestAt = DateTime.MinValue;
         public SourceHealth Health = SourceHealth.Unknown;
         public string Error = "";
+
+        /// <summary>A share whose PC is away (Unreachable, but on purpose), and when it was last online.</summary>
+        public bool Offline;
+        public DateTime? LastSeen;
         public IReadOnlyList<SourceRow> Rows = Array.Empty<SourceRow>();
         public bool RowsSaved;
         public DateTime BrowsedAt = DateTime.MinValue;
@@ -108,7 +112,7 @@ public sealed class ExploreHub : IDisposable
         {
             lock (_lock)
             {
-                return _states.Select(s => new SourceStatus(s.Config, s.Manifest, s.Health, s.Error, s.RowsSaved)).ToList();
+                return _states.Select(s => new SourceStatus(s.Config, s.Manifest, s.Health, s.Error, s.RowsSaved, s.Offline, s.LastSeen)).ToList();
             }
         }
     }
@@ -188,6 +192,7 @@ public sealed class ExploreHub : IDisposable
                 s.RowsSaved = false;
                 s.Health = SourceHealth.Ok;
                 s.Error = "";
+                s.Offline = false;
             }
 
             _log($"[explore] {config.Url}: {rows.Count} rows");
@@ -198,6 +203,8 @@ public sealed class ExploreHub : IDisposable
             {
                 s.Health = SourceHealth.Unreachable;
                 s.Error = ex.Message;
+                s.Offline = (ex as SourceException ?? ex.InnerException as SourceException)?.Offline ?? false;
+                s.LastSeen = (ex as SourceException ?? ex.InnerException as SourceException)?.LastSeen ?? s.LastSeen;
                 s.RowsSaved = s.Rows.Count > 0;
             }
 

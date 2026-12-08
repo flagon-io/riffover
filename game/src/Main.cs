@@ -213,6 +213,7 @@ public partial class Main : Node
         StartUpdater();
 
         InitAccount();
+        InitShare();
         InitSonglists();
         EnterMenu("", "");
         InitShot();
@@ -226,6 +227,7 @@ public partial class Main : Node
         _updater?.Dispose();
         _catalog?.Dispose();
         DisposeExplore();
+        DisposeShare();
         DisposeDeepLinks();
         DisposeAccount();
         _recorder?.Dispose();
