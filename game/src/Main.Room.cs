@@ -53,6 +53,12 @@ public partial class Main
 
     private static bool RoomsOffered => RoomsLive || RelayOverride != null;
 
+    /// <summary>--net-delay=120,30 in dev builds: every round trip to the relay 120 ms slower, plus up to 30 ms jitter.</summary>
+    private static (double, double)? NetDelay =>
+        !OS.HasFeature("template") && AllCmdlineArgs().FirstOrDefault(a => a.StartsWith("--net-delay=", StringComparison.Ordinal)) is { } arg
+            ? DelayedRoomTransport.Parse(arg["--net-delay=".Length..])
+            : null;
+
     private void EnterRoomScreen()
     {
         _phase = Phase.Room;
@@ -148,7 +154,14 @@ public partial class Main
         }
 
         var name = _account.SignedIn && _account.DisplayName.Length > 0 ? _account.DisplayName : "";
-        _room = new RoomClient(new WebSocketRoomTransport(new Uri(RelayUrl)), () => Now * 1000, name, token, GameVersion, code);
+        IRoomTransport transport = new WebSocketRoomTransport(new Uri(RelayUrl));
+        if (NetDelay is var (rtt, jitter))
+        {
+            transport = new DelayedRoomTransport(transport, () => Now * 1000, rtt, jitter);
+            GD.Print($"[room] simulating {rtt:0} ms round trips, up to {jitter:0} ms jitter");
+        }
+
+        _room = new RoomClient(transport, () => Now * 1000, name, token, GameVersion, code);
         _roomSeatsSent = "";
         _feed = _room;
         GD.Print($"[room] connecting to {RelayUrl} ({(code == null ? "open" : "join " + code)})");
