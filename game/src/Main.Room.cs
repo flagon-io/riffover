@@ -43,6 +43,18 @@ public partial class Main
     private int _roomGettingSent = -1;
     private bool _roomGettingAsked;
 
+    /// <summary>The host's pick this PC asked the host to send, and how far it had got when last told the room.</summary>
+    private RoomSong? _roomReceiving;
+    private int _roomReceivingSent = -1;
+
+    /// <summary>A song that arrived from the host, being unpacked, then waited for in the library (after a scan).</summary>
+    private System.Threading.Tasks.Task<string>? _roomUnpack;
+    private RoomSong? _roomImporting;
+    private bool _roomImportScanned;
+
+    /// <summary>The host zipping song folders that PCs asked for, off the main thread.</summary>
+    private readonly List<(System.Threading.Tasks.Task<byte[]> Zip, int Pc, string Key)> _roomPacking = new();
+
     private bool InRoom => _room is { InRoom: true };
 
     /// <summary>
@@ -233,6 +245,7 @@ public partial class Main
         }
 
         TickRoomGetting(room);
+        TickRoomSharing(room);
         if (_phase == Phase.Part && room.IsHost)
         {
             TryStartAll(); // remote players' ready arrives any time
@@ -261,13 +274,20 @@ public partial class Main
                 OnSongPicked(picked.Song);
                 break;
             case RoomHaveChanged { Answer: RoomHave.Getting } have when _room is { IsHost: true } room && room.ProgressOf(have.Pc) == 0:
-                Toast($"{room.NameOf(have.Pc)} is getting “{Short(room.Song?.Title ?? "")}” from Explore", "The song can start once it's in.");
+                Toast($"{room.NameOf(have.Pc)} is getting “{Short(room.Song?.Title ?? "")}”", room.Song?.SendBytes > 0 && room.Song.Catalog.Length == 0
+                    ? "Your PC is sending it. The song can start once it's in." : "From Explore. The song can start once it's in.");
                 break;
             case RoomHaveChanged have when have.Answer == RoomHave.Cant && _room is { } room:
                 Toast($"{room.NameOf(have.Pc)} doesn't have this song", "Pick one everyone has (the room marks them), or wait for them to get it.");
                 break;
             case RoomChartRequested request when _room is { IsHost: true } room:
                 SendChartTo(request.Pc, request.Key);
+                break;
+            case RoomSongRequested request when _room is { IsHost: true }:
+                PackSongFor(request.Pc, request.Key);
+                break;
+            case RoomSongReceived received:
+                TakeHostsSong(received.Key, received.Zip);
                 break;
             case RoomChartReceived chart:
                 TakeHostsChart(chart.Key, chart.Zip);
@@ -332,7 +352,10 @@ public partial class Main
         }
 
         var chart = SafeHash(song.Path);
-        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart, CatalogSongFor(song.TrackKey)?.Id ?? ""));
+        var catalog = CatalogSongFor(song.TrackKey)?.Id ?? "";
+        // A song folder with its own audio can go to a PC that hasn't got it; a chart over the music app never does.
+        var send = catalog.Length == 0 && HasOwnAudioFiles(song) ? SharedSong.SizeOf(song.Provenance!.ImportedFrom!) : 0;
+        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart, catalog, send));
         GD.Print($"[room] picked {song.TrackKey} ({chart[..Math.Min(8, chart.Length)]})");
     }
 
@@ -363,6 +386,11 @@ public partial class Main
 
         var song = SongByKey(pick.Key);
         if (song == null && OfferFromExplore(pick))
+        {
+            return;
+        }
+
+        if (song == null && pick.SendBytes > 0 && OfferFromHost(pick))
         {
             return;
         }
@@ -466,6 +494,154 @@ public partial class Main
                 }
             });
         return true;
+    }
+
+    /// <summary>The host's pick is a song folder the host can send: ask once, then ask the host for it.</summary>
+    private bool OfferFromHost(RoomSong pick)
+    {
+        if (_room is not { } room)
+        {
+            return false;
+        }
+
+        if (_roomReceiving?.Key == pick.Key || _roomImporting?.Key == pick.Key)
+        {
+            return true; // on its way already
+        }
+
+        room.Answer(pick.Key, RoomHave.Get);
+        var host = room.NameOf(room.Host);
+        AskFirst(new ConfirmQuestion($"GET “{Short(pick.Title).ToUpperInvariant()}” FROM {host.ToUpperInvariant()}?",
+                $"“{pick.Title}” by {pick.Artist} isn't on this PC. {host} can send it from theirs ({Catalog.SongInstall.FormatSize(pick.SendBytes)}); it's kept with your songs. Only share songs you have the rights to share.",
+                "GET IT", "CANCEL sits this song out.", "From the room"),
+            () =>
+            {
+                if (_room is { } r && r.Song?.Key == pick.Key)
+                {
+                    _roomReceiving = pick;
+                    _roomReceivingSent = -1;
+                    r.RequestSong(pick.Key);
+                    r.Answer(pick.Key, RoomHave.Getting, 0);
+                    Toast($"Getting “{Short(pick.Title)}” from {host}", "Part select opens when it's in.");
+                }
+            },
+            () =>
+            {
+                if (_room is { } r && r.Song?.Key == pick.Key)
+                {
+                    r.Answer(pick.Key, RoomHave.Cant);
+                }
+            });
+        return true;
+    }
+
+    /// <summary>The host zips the picked song's folder for a PC that asked, off the main thread.</summary>
+    private void PackSongFor(int pc, string key)
+    {
+        if (SongByKey(key) is not { } song || !HasOwnAudioFiles(song) || CatalogSongFor(key) != null)
+        {
+            return;
+        }
+
+        var source = song.Provenance!.ImportedFrom!;
+        GD.Print($"[room] packing {key} for PC {pc}");
+        _roomPacking.Add((System.Threading.Tasks.Task.Run(() => SharedSong.Pack(source)), pc, key));
+    }
+
+    /// <summary>Per frame: send what's packed, tell the room how much of the host's song has arrived, and import what came.</summary>
+    private void TickRoomSharing(RoomClient room)
+    {
+        for (var i = _roomPacking.Count - 1; i >= 0; i--)
+        {
+            var (zip, pc, key) = _roomPacking[i];
+            if (!zip.IsCompleted)
+            {
+                continue;
+            }
+
+            _roomPacking.RemoveAt(i);
+            if (zip.IsFaulted || !room.SendSong(key, pc, zip.Result))
+            {
+                GD.PrintErr($"[room] couldn't send {key}: {zip.Exception?.GetBaseException().Message ?? "too big"}");
+                Toast($"Couldn't send the song to {room.NameOf(pc)}", zip.Exception?.GetBaseException().Message ?? "It's too big to send through a room.");
+                continue;
+            }
+
+            GD.Print($"[room] sending {key} to PC {pc} ({zip.Result.Length} bytes)");
+        }
+
+        if (_roomReceiving is { } receiving)
+        {
+            if (room.Song?.Key != receiving.Key)
+            {
+                _roomReceiving = null;
+            }
+            else
+            {
+                var pct = (int)(room.ReceivingProgress(receiving.Key) * 100);
+                if (pct / 10 != _roomReceivingSent / 10)
+                {
+                    _roomReceivingSent = pct;
+                    room.Answer(receiving.Key, RoomHave.Getting, pct);
+                }
+            }
+        }
+
+        if (_roomUnpack is { IsCompleted: true } unpack && _roomImporting is { } importing)
+        {
+            _roomUnpack = null;
+            if (unpack.IsFaulted)
+            {
+                _roomImporting = null;
+                room.Answer(importing.Key, RoomHave.Cant);
+                Toast("Couldn't use the song", unpack.Exception?.GetBaseException().Message ?? "");
+            }
+            else
+            {
+                GD.Print($"[room] unpacked {importing.Key} into {unpack.Result}");
+                _roomImportScanned = false;
+                StartImportScan(manual: false);
+            }
+        }
+
+        if (_roomImporting is { } waited && _roomUnpack == null)
+        {
+            if (SongByKey(waited.Key) != null)
+            {
+                _roomImporting = null;
+                if (room.Song?.Key == waited.Key)
+                {
+                    OnSongPicked(waited); // the usual checks, then part select
+                }
+            }
+            else if (_importTask != null)
+            {
+                _roomImportScanned = true;
+            }
+            else if (_roomImportScanned && !_libraryDirty)
+            {
+                _roomImporting = null;
+                room.Answer(waited.Key, RoomHave.Cant);
+                Toast($"Got “{Short(waited.Title)}”, but it didn't import", "It's in your songs; Settings → SONGS FOLDER → RESCAN tries again.");
+            }
+        }
+    }
+
+    private void TakeHostsSong(string key, byte[] zip)
+    {
+        if (_room is not { } room || _roomReceiving?.Key != key)
+        {
+            return;
+        }
+
+        var pick = _roomReceiving;
+        _roomReceiving = null;
+        _roomImporting = pick;
+        var dir = ChartLibrary.SharedDir;
+        var name = $"{pick.Artist} - {pick.Title}";
+        GD.Print($"[room] received {key} ({zip.Length} bytes)");
+        _roomUnpack = System.Threading.Tasks.Task.Run(() => SharedSong.Unpack(zip, dir, name));
+        room.Answer(key, RoomHave.Getting, 100);
     }
 
     /// <summary>Per frame while getting the host's pick: tell the room how far it's got, and open part select once it's in.</summary>

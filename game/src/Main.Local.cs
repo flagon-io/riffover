@@ -176,7 +176,7 @@ public partial class Main
     private List<StemSource>? ImportedStemsFor(SongEntry song)
     {
         // Where the music app can't be followed yet, a song's own audio is the only way to hear it.
-        if (!(_settings.PreferSongAudio || !HasMusicApp) || !song.Imported || song.Provenance?.ImportedFrom is not { } source)
+        if (!song.Imported || song.Provenance?.ImportedFrom is not { } source || !(_settings.PreferSongAudio || !HasMusicApp || IsSharedSong(source)))
         {
             return null;
         }
@@ -187,6 +187,26 @@ public partial class Main
         }
 
         return stems.Count > 0 ? stems : null;
+    }
+
+    /// <summary>A song another PC sent in a room (in user://shared): it plays its own audio whatever Settings says.</summary>
+    private static bool IsSharedSong(string source) =>
+        System.IO.Path.GetFullPath(source).StartsWith(System.IO.Path.GetFullPath(ChartLibrary.SharedDir), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>An imported song folder (or .sng) that has its own audio files, whatever Settings says: one a room can send.</summary>
+    private bool HasOwnAudioFiles(SongEntry song)
+    {
+        if (!song.Imported || song.Provenance?.ImportedFrom is not { } source || MissingSource(source) != null)
+        {
+            return false;
+        }
+
+        if (!_stemsBySource.TryGetValue(source, out var stems))
+        {
+            _stemsBySource[source] = stems = SongAudio.Locate(source);
+        }
+
+        return stems.Count > 0;
     }
 
     /// <summary>

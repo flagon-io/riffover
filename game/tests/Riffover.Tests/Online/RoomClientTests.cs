@@ -233,6 +233,42 @@ public class RoomClientTests
     }
 
     [Fact]
+    public void The_hosts_song_folder_arrives_whole_paced_under_the_relays_limit()
+    {
+        var (host, guest) = Room();
+        var zip = new byte[1_000_000];
+        new Random(9).NextBytes(zip);
+
+        host.SendSong("bug-eyes", guest.You, zip); // not asked for: the guest drops the pieces
+        while (host.Sending)
+        {
+            _t += 1000.0 / 60;
+            Drain(host);
+            Assert.DoesNotContain(Drain(guest), e => e is RoomSongReceived);
+        }
+
+        guest.RequestSong("bug-eyes");
+        Assert.Contains(Drain(host), e => e is RoomSongRequested { Pc: 2, Key: "bug-eyes" });
+        host.SendSong("bug-eyes", guest.You, zip);
+        var started = _t;
+        RoomSongReceived? got = null;
+        var halfway = false;
+        while (got == null && _t - started < 60_000)
+        {
+            _t += 1000.0 / 60;
+            Drain(host);
+            got = Drain(guest).OfType<RoomSongReceived>().SingleOrDefault();
+            halfway |= guest.ReceivingProgress("bug-eyes") is > 0.4 and < 0.6;
+        }
+
+        Assert.NotNull(got);
+        Assert.Equal(zip, got!.Zip);
+        Assert.True(halfway);
+        var pieces = (int)Math.Ceiling(Math.Ceiling(zip.Length / 3.0) * 4 / RoomClient.ChartPiece);
+        Assert.True(_t - started >= (pieces - 8) / RoomClient.FilePiecesPerSecond * 1000, "sent faster than the pace");
+    }
+
+    [Fact]
     public void Pause_and_resume_reach_everyone()
     {
         var (host, guest) = Room();

@@ -24,6 +24,9 @@ public static partial class ChartLibrary
     /// <summary>The import scanner's index of the player's songs folders (<see cref="Import.ImportScanner"/>).</summary>
     public static string ImportedDir => EnsureDir("user://imported");
 
+    /// <summary>Songs sent from another PC in a room, each in its own folder: scanned like a songs folder, always played with their own audio.</summary>
+    public static string SharedDir => EnsureDir("user://shared");
+
     /// <summary>Where a new song folder for <paramref name="trackKey"/> goes.</summary>
     public static string ChartPath(string trackKey) => System.IO.Path.Combine(ChartsDir, Slug(trackKey));
 

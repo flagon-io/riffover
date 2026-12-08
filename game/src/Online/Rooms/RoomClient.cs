@@ -15,8 +15,9 @@ public sealed record RoomPc(int Id, string Name, bool SignedIn);
 public sealed record RoomSeat(int Seat, Part Part, bool Ready, string Name, int Line = 0);
 
 /// <summary>The host's song pick, with the fingerprint of the host's chart for it (<c>ChartVersions.CurrentHash</c>).</summary>
-/// <param name="Catalog">The song's id in Explore's free songs when the host's copy came from there, so a PC without it can download it (never sent between PCs).</param>
-public sealed record RoomSong(string Key, string Title, string Artist, string Chart, string Catalog = "");
+/// <param name="Catalog">The song's id in Explore's free songs when the host's copy came from there, so a PC without it downloads it from Explore.</param>
+/// <param name="SendBytes">When the host's copy is a song folder with its own audio (not a chart for the music app), about how big it is: a PC without it can ask the host to send it. 0 otherwise.</param>
+public sealed record RoomSong(string Key, string Title, string Artist, string Chart, string Catalog = "", long SendBytes = 0);
 
 /// <summary>A PC's answer to the song pick (docs/online-multiplayer.md, "Agreeing on the song").</summary>
 public enum RoomHave
@@ -46,6 +47,12 @@ public sealed record RoomChartRequested(int Pc, string Key) : RoomEvent;
 
 /// <summary>The host's chart arrived whole (a zip of song.ini and notes.mid).</summary>
 public sealed record RoomChartReceived(string Key, byte[] Zip) : RoomEvent;
+
+/// <summary>A PC asked the host to send it the picked song's folder (only the host hears it).</summary>
+public sealed record RoomSongRequested(int Pc, string Key) : RoomEvent;
+
+/// <summary>The host's song folder arrived whole, zipped.</summary>
+public sealed record RoomSongReceived(string Key, byte[] Zip) : RoomEvent;
 
 /// <summary>Start the song: its time 0 falls at this local time (ms, the clock the client was given).</summary>
 public sealed record RoomStart(string Key, double AtLocalMs) : RoomEvent;
@@ -80,6 +87,12 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     /// <summary>How big a piece of a chart one message carries (base64 text), under the relay's 64 kB.</summary>
     public const int ChartPiece = 48 * 1024;
 
+    /// <summary>Song folders go out at this many pieces a second (of <see cref="ChartPiece"/>), well under the relay's rate limit with snaps alongside: about 2 MB/s.</summary>
+    public const double FilePiecesPerSecond = 50;
+
+    /// <summary>The biggest song folder sent or taken: 6,000 pieces, about 215 MB zipped.</summary>
+    public const int MaxFilePieces = 6000;
+
     private readonly IRoomTransport _transport;
     private readonly Func<double> _nowMs;
     private readonly string _name;
@@ -93,6 +106,20 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     private readonly HashSet<int> _known = new();
     private readonly Dictionary<int, RoomHave> _have = new();
     private readonly Dictionary<int, int> _progress = new();
+    private readonly Queue<OutgoingFile> _filesOut = new();
+    private double _fileTokens, _fileTokensAt;
+    private string _fileInKey = "";
+    private string?[] _fileIn = Array.Empty<string?>();
+    private int _fileInCount;
+
+    private sealed class OutgoingFile
+    {
+        public required string Key;
+        public required int To;
+        public required string Data;
+        public required int Of;
+        public int Next;
+    }
     private readonly Dictionary<double, double> _pings = new();
     private readonly Dictionary<(int Pc, int Seat), RemoteSeat> _remote = new();
     private Dictionary<int, (int Pc, int Seat)> _lobbyMap = new();
@@ -192,6 +219,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             Send(new JsonObject { ["type"] = "ping", ["t"] = now });
         }
 
+        SendFilePieces(now);
         if (You != 0 && now >= _nextSnap && _pendingSnap.Count > 0)
         {
             _nextSnap = now + 1000 / SnapHz;
@@ -238,6 +266,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             msg["catalog"] = song.Catalog;
         }
 
+        if (song.SendBytes > 0)
+        {
+            msg["send"] = song.SendBytes;
+        }
+
         if (to != null)
         {
             msg["to"] = to;
@@ -270,6 +303,106 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         {
             var piece = data.Substring(i * ChartPiece, Math.Min(ChartPiece, data.Length - i * ChartPiece));
             Send(new JsonObject { ["type"] = "chart", ["key"] = key, ["to"] = to, ["part"] = i, ["of"] = of, ["data"] = piece });
+        }
+    }
+
+    /// <summary>Ask the host to send the picked song's folder (when its pick says it can: <see cref="RoomSong.SendBytes"/>).</summary>
+    public void RequestSong(string key)
+    {
+        _fileInKey = key;
+        _fileIn = Array.Empty<string?>();
+        _fileInCount = 0;
+        Send(new JsonObject { ["type"] = "song-request", ["key"] = key, ["to"] = Host });
+    }
+
+    /// <summary>How much of the song folder asked for has arrived, 0–1 (0 before the first piece).</summary>
+    public double ReceivingProgress(string key) => key == _fileInKey && _fileIn.Length > 0 ? _fileInCount / (double)_fileIn.Length : 0;
+
+    /// <summary>The host sends a zipped song folder to a PC, a few pieces each poll (<see cref="FilePiecesPerSecond"/>). False when it's too big.</summary>
+    public bool SendSong(string key, int to, byte[] zip)
+    {
+        var data = Convert.ToBase64String(zip);
+        var of = Math.Max(1, (data.Length + ChartPiece - 1) / ChartPiece);
+        if (of > MaxFilePieces)
+        {
+            return false;
+        }
+
+        _filesOut.Enqueue(new OutgoingFile { Key = key, To = to, Data = data, Of = of });
+        return true;
+    }
+
+    /// <summary>Whether a song folder is still going out (to anyone).</summary>
+    public bool Sending => _filesOut.Count > 0;
+
+    private void SendFilePieces(double now)
+    {
+        if (_filesOut.Count == 0)
+        {
+            _fileTokensAt = now;
+            return;
+        }
+
+        _fileTokens = Math.Min(8, _fileTokens + (now - _fileTokensAt) * FilePiecesPerSecond / 1000);
+        _fileTokensAt = now;
+        while (_fileTokens >= 1 && _filesOut.Count > 0)
+        {
+            var f = _filesOut.Peek();
+            if (Pcs.All(p => p.Id != f.To))
+            {
+                _filesOut.Dequeue(); // they left
+                continue;
+            }
+
+            var at = f.Next * ChartPiece;
+            Send(new JsonObject
+            {
+                ["type"] = "song-file", ["key"] = f.Key, ["to"] = f.To, ["part"] = f.Next, ["of"] = f.Of,
+                ["data"] = f.Data.Substring(at, Math.Min(ChartPiece, f.Data.Length - at)),
+            });
+            _fileTokens--;
+            if (++f.Next >= f.Of)
+            {
+                _filesOut.Dequeue();
+            }
+        }
+    }
+
+    private void AddSongPiece(string key, int part, int of, string data)
+    {
+        if (key != _fileInKey || of is < 1 or > MaxFilePieces || part < 0 || part >= of)
+        {
+            return; // not the song this PC asked for
+        }
+
+        if (_fileIn.Length != of)
+        {
+            _fileIn = new string?[of];
+            _fileInCount = 0;
+        }
+
+        if (_fileIn[part] == null)
+        {
+            _fileIn[part] = data;
+            _fileInCount++;
+        }
+
+        if (_fileInCount < of)
+        {
+            return;
+        }
+
+        var whole = string.Concat(_fileIn);
+        _fileIn = Array.Empty<string?>();
+        _fileInCount = 0;
+        _fileInKey = "";
+        try
+        {
+            _events.Enqueue(new RoomSongReceived(key, Convert.FromBase64String(whole)));
+        }
+        catch (FormatException)
+        {
+            // a broken folder is no folder; the player can ask again
         }
     }
 
@@ -455,7 +588,8 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 _events.Enqueue(new RoomSeatsChanged(from));
                 break;
             case "song":
-                Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "", (string?)m["chart"] ?? "", (string?)m["catalog"] ?? "");
+                Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "", (string?)m["chart"] ?? "", (string?)m["catalog"] ?? "",
+                    Math.Max(0, (long?)m["send"] ?? 0));
                 _have.Clear();
                 _events.Enqueue(new RoomSongPicked(Song));
                 break;
@@ -464,6 +598,12 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 _have[from] = answer;
                 _progress[from] = (int?)m["progress"] ?? -1;
                 _events.Enqueue(new RoomHaveChanged(from, (string?)m["key"] ?? "", answer));
+                break;
+            case "song-request":
+                _events.Enqueue(new RoomSongRequested(from, (string?)m["key"] ?? ""));
+                break;
+            case "song-file" when from == Host:
+                AddSongPiece((string?)m["key"] ?? "", (int?)m["part"] ?? -1, (int?)m["of"] ?? 0, (string?)m["data"] ?? "");
                 break;
             case "chart-request":
                 _events.Enqueue(new RoomChartRequested(from, (string?)m["key"] ?? ""));

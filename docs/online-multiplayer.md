@@ -46,15 +46,17 @@ Every PC needs the same chart and its own way to hear the song. When the host pi
 | Answer | When | What the player sees |
 |---|---|---|
 | **Have it** | Same chart (fingerprints match) and audio this PC can play | Ready to go |
-| **Can get it** | A free catalog song not downloaded yet | GET SONG, then ready |
+| **Can get it** | A free Explore song not downloaded yet, or an imported song with its own audio on the host's PC | "Get it?" GET IT downloads it from Explore or from the host's PC (see below), then part select opens |
 | **Different chart** | Audio this PC can play, but another version of the chart or none | "Your chart is different from the host's. Get theirs?" YES downloads it (see below), then ready |
 | **Can't play it** | Not in their library, or a music-app song with no music app on this PC | "This song isn't on your PC" |
 
-In practice the catalog's free songs are the reliable choice: everyone can download the same chart and audio. Imported and AUTO CHART songs work when the charts match, which mostly means friends who imported the same pack. Songs heard through a music app work too: each PC plays from its own app, as it does offline, so every player needs the song in their own app. Riffover never sends audio between PCs.
+In practice the catalog's free songs are the reliable choice: everyone can download the same chart and audio. Imported and AUTO CHART songs work when the charts match, which mostly means friends who imported the same pack. Songs heard through a music app work too: each PC plays from its own app, as it does offline, so every player needs the song in their own app, and a song played over a music app is never sent.
+
+**Getting the host's song.** A PC without the host's pick is asked first ("Get “X” from <host>?", GET IT / CANCEL); the host's part select shows that PC deciding, then its progress. A free Explore song downloads from Explore, as it does from the EXPLORE screen. An imported song whose folder has its own audio is sent from the host's PC: the host zips its song files (charts, `song.ini`, audio, art, video; nothing else, at most 300 files and 400 MB) and sends them through the room in pieces, about 2 MB/s. The guest unpacks them strictly (no paths outside the folder, sizes checked) into its own `shared` folder, imports it like any song folder, and part select opens. The player keeps the song afterwards, with their other songs. The prompt says "Only share songs you have the rights to share"; Riffover doesn't otherwise check what's in a player's folders. Charts that play over a music app, and AUTO CHART songs, are never sent this way: there's no audio to send. Every PC still plays its own copy; audio is never streamed during a song.
 
 The song picker in a room marks songs everyone has, and the host can filter to just those.
 
-**Sending the chart.** When a PC has the song's audio but not the host's chart (a different version, or an AUTO CHART of their own), that player is asked first: "Your chart for this song is different from the host's. Get the host's chart?" (GET CHART / NOT NOW). Their own chart is never replaced without asking. NOT NOW leaves them not ready, and the host sees why and can pick another song. On GET CHART, the host's PC sends the chart through the room: its `song.ini` and `notes.mid`, a few hundred kB at most, never any audio. The receiving PC checks the fingerprints, keeps it in the library as another version of the song (marked as from the room and who sent it, like any chart's provenance), and plays it. A chart is sent only to PCs in the room, only for the song being played, and the receiving player sees whose chart it is. A song that's only a chart, with no audio on that PC, is still "Can't play it": audio never travels.
+**Sending the chart.** When a PC has the song's audio but not the host's chart (a different version, or an AUTO CHART of their own), that player is asked first: "Your chart for this song is different from the host's. Get the host's chart?" (GET CHART / NOT NOW). Their own chart is never replaced without asking. NOT NOW leaves them not ready, and the host sees why and can pick another song. On GET CHART, the host's PC sends the chart through the room: its `song.ini` and `notes.mid`, a few hundred kB at most, never any audio. The receiving PC checks the fingerprints, keeps it in the library as another version of the song (marked as from the room and who sent it, like any chart's provenance), and plays it. A chart is sent only to PCs in the room, only for the song being played, and the receiving player sees whose chart it is. A song that's only a chart on the host's PC, with no audio on the guest's, is still "Can't play it".
 
 ## Starting together
 
@@ -104,6 +106,8 @@ So the relay is written once and hosted either way. `services/rooms/` holds the 
 | `song` | Host | Song id or key, part fingerprints, difficulty per seat |
 | `have` | PC | Have it / can get it / different chart / can't play it |
 | `chart` | Host | The chart's files, to the PCs that answered "different chart" (in pieces under the size cap) |
+| `song-request` | PC | Asks the host for its song folder |
+| `song-file` | Host | The zipped song folder, to the PC that asked (in pieces under the size cap, with its progress) |
 | `ping` / `pong` | PC / relay | Timestamps for the shared clock (the relay's) |
 | `start` | Host | Start time on the host's clock |
 | `snap` | PC | A seat's snapshot, with marks as a delta |
@@ -169,7 +173,7 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 
 1. ~~**The room protocol in memory.**~~ Done: `RoomClient` over `LoopbackRelay` (the relay's rules in memory) is tested for seats, song agreement, the shared clock, snapshots, charts, pause and resume, and leaving.
 2. ~~**The room service.**~~ Done: `services/rooms`, a core with Node and Cloudflare hosts, tested over real sockets in CI. Not deployed.
-3. ~~**Rooms in the game.**~~ Done: PLAY → PLAY ONLINE (open a room, or join with a code), other PCs' players on part select, the host's chart on request, starting and pausing together, and `riffover://room/CODE` links. Checked with two games on one PC against the local Node relay (`--room=open` and `--room=CODE`). A player whose PC goes quiet for 3 s shows OFFLINE (and LEFT THE SONG on results); leaving the song counts the rest of the room back in. `--net-delay=120,30` (`DelayedRoomTransport`) adds round-trip delay and jitter in development builds, to see what friends far apart get.
+3. ~~**Rooms in the game.**~~ Done: PLAY → PLAY ONLINE (open a room, or join with a code), other PCs' players on part select, the host's chart on request, starting and pausing together, and `riffover://room/CODE` links. Checked with two games on one PC against the local Node relay (`--room=open` and `--room=CODE`). A player whose PC goes quiet for 3 s shows OFFLINE (and LEFT THE SONG on results); leaving the song counts the rest of the room back in. `--net-delay=120,30` (`DelayedRoomTransport`) adds round-trip delay and jitter in development builds, to see what friends far apart get. A guest without the host's pick gets it while the room waits: free songs from Explore, imported songs with their own audio from the host's PC (`SharedSong`; checked live with an 18 MB song folder with stems).
 4. **Pick the host and deploy it**, switch on `RoomsLive`, then docs (getting started, the privacy page's "Online rooms" section, the site's Play chapter) and a pre-alpha build with online play marked as new.
 
 ## Later
@@ -183,3 +187,4 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 - **Host:** both a Cloudflare Durable Object and a Node server (Fly.io), built and tested; the choice is made before online play ships.
 - **Guests:** may join with a room code, but only a signed-in player can open a room. Only signed-in players' scores upload.
 - **Different charts:** the player is told their chart differs from the host's and asked whether to get the host's; on yes, the room sends it (above).
+- **Sharing songs:** a guest may get the host's pick from the host's PC when it's an imported song with its own audio, with no check beyond a reminder to share only songs they have the rights to share (user, 2026-12-07). Charts that play over a music app are never sent.
