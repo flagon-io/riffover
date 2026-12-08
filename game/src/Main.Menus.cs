@@ -174,13 +174,21 @@ public partial class Main
                 $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
-        // PLAY, EXPLORE, STUDIO: songs Riffover knows, charts other people made, and songs it doesn't know yet.
+        // PLAY (and PLAY ONLINE), EXPLORE, STUDIO: songs Riffover knows, charts other people made, and songs it doesn't know yet.
         // The main menu never shows what the music app is playing: that's STUDIO's business, entered on purpose.
         var count = _library.Count;
         list.Add(new MenuEntry("setlist", new MenuItem("PLAY", Badge: count == 0 ? "NO SONGS YET" : $"{count} SONG{(count == 1 ? "" : "S")}",
             Hint: count == 0
                 ? "No songs yet. Grab free songs from EXPLORE, or chart one in STUDIO."
                 : "Your setlist: every song you've charted, downloaded or imported. It opens on the song that's playing now, if it's there."), EnterSetlist));
+        // PLAY ONLINE right under PLAY: playing, with friends on their own PCs.
+        if (RoomsOffered)
+        {
+            list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "NEW",
+                Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, or join theirs."),
+                EnterRoomScreen));
+        }
+
         list.Add(new MenuEntry("explore", new MenuItem("EXPLORE", "",
             HasMusicApp
                 ? "Browse songs and charts from your sources: Riffover's own (free, openly licensed songs and reviewed community charts) and any you add in Settings. Songs with music play right here; charts play along with your music app."
@@ -191,12 +199,6 @@ public partial class Main
                 ? "Chart songs Riffover doesn't know yet: play one in your music app and Riffover listens once and charts it."
                 : $"Make your own charts: RECORD over a song with its own audio, EDIT it, keep versions and publish them. Charting songs from your music app is coming to {Capabilities.OsName}."),
             EnterStudioMenu));
-        if (RoomsOffered)
-        {
-            list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "NEW",
-                Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, or join theirs."),
-                EnterRoomScreen));
-        }
 
         if (UpdateEntry() is { } update)
         {

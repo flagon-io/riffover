@@ -696,6 +696,10 @@ public partial class Main
         {
             GD.Print($"[surge] {(Multi ? $"player {p.Index + 1} " : "")}on at {SongTimeAt(Now):0.00}s{(by.Length > 0 ? $" ({by})" : "")}");
         }
+        else if (by.Length > 0)
+        {
+            GD.Print($"[surge] {by} at {SongTimeAt(Now):0.00}s, but {(p.Judge.SurgeActive ? "Surge is already on" : "the meter isn't full enough")}");
+        }
     }
 
     /// <summary>--surge=full in builds run from source: every seat's Surge meter stays full (refilled once it runs out), to test the buttons.</summary>

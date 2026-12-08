@@ -3,6 +3,8 @@
 name = "riffover-rooms"
 main = "src/worker/index.ts"
 compatibility_date = "2026-12-01"
+account_id = "1e6f2cffa3f445920836e8ebe446bb58" # syntaqx, where riffover.com's DNS is
+routes = [{ pattern = "rooms.riffover.com", custom_domain = true }]
 
 [vars]
 RIFFOVER_API = "https://api.riffover.com"

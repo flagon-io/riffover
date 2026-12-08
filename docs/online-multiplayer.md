@@ -174,7 +174,7 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 1. ~~**The room protocol in memory.**~~ Done: `RoomClient` over `LoopbackRelay` (the relay's rules in memory) is tested for seats, song agreement, the shared clock, snapshots, charts, pause and resume, and leaving.
 2. ~~**The room service.**~~ Done: `services/rooms`, a core with Node and Cloudflare hosts, tested over real sockets in CI. Not deployed.
 3. ~~**Rooms in the game.**~~ Done: PLAY → PLAY ONLINE (open a room, or join with a code), other PCs' players on part select, the host's chart on request, starting and pausing together, and `riffover://room/CODE` links. Checked with two games on one PC against the local Node relay (`--room=open` and `--room=CODE`). A player whose PC goes quiet for 3 s shows OFFLINE (and LEFT THE SONG on results); leaving the song counts the rest of the room back in. `--net-delay=120,30` (`DelayedRoomTransport`) adds round-trip delay and jitter in development builds, to see what friends far apart get. A guest without the host's pick gets it while the room waits: free songs from Explore, imported songs with their own audio from the host's PC (`SharedSong`; checked live with an 18 MB song folder with stems).
-4. **Pick the host and deploy it**, switch on `RoomsLive`, then docs (getting started, the privacy page's "Online rooms" section, the site's Play chapter) and a pre-alpha build with online play marked as new.
+4. **Pick the host and deploy it.** Cloudflare, deployed at `wss://rooms.riffover.com/rooms` (`npx wrangler deploy` from `services/rooms`). It's on the account that holds riffover.com's DNS, since a Worker's custom domain must be in its own account; it moves to Flagon with the domain. Then switch on `RoomsLive`, then docs (getting started, the privacy page's "Online rooms" section, the site's Play chapter) and a pre-alpha build with online play marked as new.
 
 ## Later
 
@@ -184,7 +184,7 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 
 ## Decided
 
-- **Host:** both a Cloudflare Durable Object and a Node server (Fly.io), built and tested; the choice is made before online play ships.
+- **Host:** Cloudflare (a Worker and one Durable Object per room), picked 2026-12-08. The Node server and `fly.toml` stay, tested in CI, as the way to run a relay anywhere else.
 - **Guests:** may join with a room code, but only a signed-in player can open a room. Only signed-in players' scores upload.
 - **Different charts:** the player is told their chart differs from the host's and asked whether to get the host's; on yes, the room sends it (above).
 - **Sharing songs:** a guest may get the host's pick from the host's PC when it's an imported song with its own audio, with no check beyond a reminder to share only songs they have the rights to share (user, 2026-12-07). Charts that play over a music app are never sent.
