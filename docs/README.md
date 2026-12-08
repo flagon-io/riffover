@@ -26,6 +26,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 - [Accounts and Explore uploads](explore-uploads.md): how the website's accounts, uploads (community song folders, .sng and zipped song folders), review, listings and Open in Riffover links work, and how to run them. Not published on the site.
 - [Supporting Riffover](payments.md): the optional tip under the free download, Stripe Checkout and its webhook, donations and the SUPPORTER badge, what happens with no key, and how to set Stripe up. Not published on the site.
 - [Online multiplayer: design](online-multiplayer.md): the plan for playing a song together from two to four PCs: rooms, agreeing on the song, starting together, the relay, and the build order. Live in the pre-release; not published on the site.
+- [Next up](next-up.md): where development stands and what comes next, in order: the online playtest checklist, AUTO CHART's guitar lanes, Windows signing, and the known gaps. Not published on the site.
 - [Go-live checklist](go-live.md): the dashboard steps (Stripe, Vercel, email) still to do before features work in production, and the switches to flip when pre-alpha ends.
 
 ## Publishing a doc on the website
