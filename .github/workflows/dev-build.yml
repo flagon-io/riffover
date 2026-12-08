@@ -23,6 +23,10 @@ on:
         description: What's new in this build (shown on the release and to players)
         required: false
         default: ""
+      minimum_build:
+        description: Oldest build players should still be on (older builds are told to update; 0 for none). Never stops anyone playing.
+        required: false
+        default: "0"
       publish:
         description: Publish to the "dev" release (off for a dry run that only keeps the files as artifacts)
         type: boolean
@@ -71,6 +75,15 @@ jobs:
     defaults:
       run:
         shell: pwsh
+    # Code signing, once Flagon has a certificate: a base64 PFX in WINDOWS_SIGN_CERT and its password in
+    # WINDOWS_SIGN_PASSWORD. Without them the build is unsigned, as before. Signed builds name their signer in
+    # latest.json, and the game's updater then runs only installers Windows trusts from that signer.
+    env:
+      SIGN_CERT: ${{ secrets.WINDOWS_SIGN_CERT }}
+      SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+      SIGNER: Flagon, Inc. # game/src/Update/Updater.cs, Updater.Signer
+    outputs:
+      signer: ${{ steps.sign-installer.outputs.signer }}
     steps:
       - uses: actions/checkout@v7
 
@@ -194,6 +207,25 @@ jobs:
           }
           exit 0 # every check passed; Godot's own exit code (a crash on the way out) doesn't decide the step
 
+      - name: Signing tools
+        if: env.SIGN_CERT != ''
+        run: |
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object FullName -like "*\x64\*" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool not found" }
+          $pfx = Join-Path $env:RUNNER_TEMP sign.pfx
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_CERT))
+          "SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
+          "SIGN_PFX=$pfx" >> $env:GITHUB_ENV
+
+      - name: Sign the game
+        if: env.SIGN_CERT != ''
+        run: |
+          foreach ($f in "Riffover.exe", "crashpad_handler.exe") {
+            & $env:SIGNTOOL sign /fd sha256 /td sha256 /tr http://timestamp.digicert.com /f $env:SIGN_PFX /p $env:SIGN_PASSWORD "build/Riffover/$f"
+            if ($LASTEXITCODE -ne 0) { throw "couldn't sign $f" }
+          }
+
       - name: Portable zip
         run: Compress-Archive -Path build/Riffover/* -DestinationPath build/Riffover-windows-portable.zip
 
@@ -203,6 +235,24 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           & $iscc /Qp "/DAppVersion=${{ needs.stamp.outputs.version }}" "/DBuild=${{ needs.stamp.outputs.build }}" "/DSourceDir=$PWD\build\Riffover" "/DOutputDir=$PWD\build" tools/installer/riffover.iss
           if (-not (Test-Path build/RiffoverSetup.exe)) { throw "no installer" }
+
+      - name: Sign the installer
+        id: sign-installer
+        if: env.SIGN_CERT != ''
+        run: |
+          & $env:SIGNTOOL sign /fd sha256 /td sha256 /tr http://timestamp.digicert.com /f $env:SIGN_PFX /p $env:SIGN_PASSWORD build/RiffoverSetup.exe
+          if ($LASTEXITCODE -ne 0) { throw "couldn't sign the installer" }
+          # The same check the updater makes: Windows trusts it, and the certificate names the signer.
+          foreach ($f in "build/RiffoverSetup.exe", "build/Riffover/Riffover.exe") {
+            $sig = Get-AuthenticodeSignature $f
+            if ($sig.Status -ne "Valid") { throw "$f isn't validly signed ($($sig.Status): $($sig.StatusMessage))" }
+            $subject = $sig.SignerCertificate.Subject
+            if ($subject -notmatch [regex]::Escape("CN=`"$env:SIGNER`"") -and $subject -notmatch [regex]::Escape("O=`"$env:SIGNER`"")) {
+              throw "$f is signed by '$subject', not $env:SIGNER"
+            }
+          }
+          Remove-Item $env:SIGN_PFX
+          "signer=$env:SIGNER" >> $env:GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v7
         with:
@@ -481,6 +531,8 @@ jobs:
       - name: Manifest and notes
         env:
           BUILD_NOTES: ${{ inputs.notes }}
+          MINIMUM_BUILD: ${{ inputs.minimum_build }}
+          SIGNER: ${{ needs.windows.outputs.signer }}
           REPO: ${{ github.repository }}
           VERSION: ${{ needs.stamp.outputs.version }}
           BUILD: ${{ needs.stamp.outputs.build }}
@@ -500,6 +552,13 @@ jobs:
                       h.update(chunk)
               return {"name": name, "url": f"{base}/{name}", "sha256": h.hexdigest(), "size": os.path.getsize(path)}
           installer = asset("RiffoverSetup.exe")
+          if env.get("SIGNER"):
+              # Signed: the updater runs it only when Windows trusts the signature and it names this signer.
+              installer["signer"] = env["SIGNER"]
+          notes = (env.get("BUILD_NOTES") or "").strip() or "Built from the latest changes on main."
+          minimum = int(env.get("MINIMUM_BUILD") or "0")
+          if minimum > int(env["BUILD"]):
+              raise SystemExit(f"minimum_build {minimum} is newer than this build ({env['BUILD']})")
           portable = asset("Riffover-windows-portable.zip")
           manifest = {
               "channel": "dev",
@@ -507,6 +566,10 @@ jobs:
               "build": int(env["BUILD"]),
               "commit": env["COMMIT"],
               "date": env["DATE"],
+              # What's new, shown in the game's "BUILD #N IS OUT" dialog.
+              "notes": notes,
+              # Builds older than this are told to update (game/src/Main.Update.cs); 0 for none. Nothing stops working.
+              "minimumBuild": minimum,
               # Windows, as before: the game's updater reads installer.
               "installer": installer,
               "portable": portable,
@@ -540,7 +603,11 @@ jobs:
             echo "- **Riffover-linux-x86_64.tar.gz** (Linux, x86_64): extract and run Riffover.x86_64."
             echo "- **riffover-song-server-*** (optional): shares your song folders with friends as a source. The game downloads it for you when you turn on sharing; run it yourself for an always-on server (see docs/song-server.md)."
             echo
+            if [ -n "$SIGNER" ]; then
+              echo "Windows builds are signed by $SIGNER. macOS asks you to confirm opening it. On macOS and Linux, STUDIO's music-app tools (AUTO CHART, following your music app) are coming soon; everything else works. Learned songs, scores and settings stay in your user folder across updates."
+            else
             echo "Not signed by a developer: Windows SmartScreen may warn about an unrecognized app (choose *More info*, then *Run anyway*), and macOS asks you to confirm opening it. On macOS and Linux, STUDIO's music-app tools (AUTO CHART, following your music app) are coming soon; everything else works. Learned songs, scores and settings stay in your user folder across updates."
+            fi
             echo
             echo "**What's new:** $notes"
           } > build/notes.md

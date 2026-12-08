@@ -1,3 +1,4 @@
+import { gameSupportConfig, gameSupportHeaders } from "./game-support";
 import { site } from "./site";
 
 /**
@@ -85,7 +86,13 @@ export function route(handler: Handler) {
     headers.set("x-content-type-options", "nosniff");
     // Any origin may call it: authenticated endpoints take a bearer token (the game's), never cookies.
     headers.set("access-control-allow-origin", "*");
-    headers.set("access-control-expose-headers", "Request-Id, Api-Version, Link");
+    headers.set("access-control-expose-headers", "Request-Id, Api-Version, Link, Deprecation, Sunset, Riffover-Minimum-Build");
+    // An old game build hears that it should update, and to which build (lib/game-support.ts). Nothing is refused.
+    const support = gameSupportHeaders(request.headers.get("user-agent"), gameSupportConfig(process.env, site.url, `${docsUrl}#old-game-builds`));
+    for (const [name, value] of Object.entries(support)) {
+      if (name === "link" && headers.has("link")) headers.set("link", `${headers.get("link")}, ${value}`);
+      else headers.set(name, value);
+    }
     return new Response(res.body, { status: res.status, headers });
   };
 }

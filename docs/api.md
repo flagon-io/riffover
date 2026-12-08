@@ -268,6 +268,27 @@ Errors: `422` with field `errors` for a bad body, a chart the game couldn't play
 
 **`GET /me/charts`** (bearer, `charts:write`) answers `{ "charts": [ … ] }`, the same shape without `changed` and `previous_version`, newest change first: the game reads it to mark the PUBLISHED version and to say when a newer one is waiting. **`DELETE /me/charts/{id}`** takes one off Explore for good (`204`; `404` when it isn't the caller's).
 
+## Old game builds
+
+The game names its build in its `User-Agent` (`Riffover/0.1.0-dev.14`; a local build sends `Riffover/0.1.0 (local)`). When a build is older than the oldest one we still want players on, every API response tells it so. Nothing is refused: an old build keeps working, and the game tells the player which build to update to.
+
+- `Deprecation: @1767225600` ([RFC 9745](https://www.rfc-editor.org/rfc/rfc9745)): since when that build has been deprecated, in unix seconds.
+- `Sunset: Sun, 01 Mar 2026 00:00:00 GMT` ([RFC 8594](https://www.rfc-editor.org/rfc/rfc8594)): when riffover.com may stop serving it, if a date has been set.
+- `Riffover-Minimum-Build: 14`: the oldest build that is still supported.
+- `Link: <https://www.riffover.com/download>; rel="successor-version", <…/docs/api.md#old-game-builds>; rel="deprecation"; type="text/html"`.
+
+The site sends these from three environment variables (`web/lib/game-support.ts`, applied by `route()`). Set them on Vercel, then redeploy:
+
+| Variable | Meaning |
+| --- | --- |
+| `RIFFOVER_GAME_MIN_BUILD` | The oldest supported build. Unset or `0` sends nothing. |
+| `RIFFOVER_GAME_DEPRECATED_AT` | An ISO date for `Deprecation`. If it's unset, the time of the request is used. |
+| `RIFFOVER_GAME_SUNSET` | An ISO date for `Sunset`. Optional. |
+
+The game reads these headers on every call it makes to riffover.com (`game/src/Online/ServerSupport.cs`). Once per launch it shows a toast saying which build it needs. The main menu's UPDATE entry is marked NEEDED. After the sunset date the wording gets firmer ("online features on this build may stop working"). Play is never blocked.
+
+A dev build can also set the floor with no deploy: run the Dev build workflow with `-f minimum_build=14`. That writes `minimumBuild` into `latest.json`, and the game reads it the same way.
+
 ## Adding a resource
 
 The handlers live in `web/app/api/`, and the helpers live in `web/lib/api.ts`. Wrap every exported method in `route()`, which adds the shared headers, the version and `Accept` checks, and the JSON `500`. Return `json(...)` or `error(...)`. Then list the resource in the root (`web/app/api/route.ts`) and in the table above.

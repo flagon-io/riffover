@@ -21,6 +21,12 @@ public sealed record UpdateManifest
     [JsonPropertyName("commit")] public string Commit { get; init; } = "";
     [JsonPropertyName("date")] public string Date { get; init; } = "";
     [JsonPropertyName("installer")] public UpdateAsset? Installer { get; init; }
+
+    /// <summary>What's in this build, in a sentence or two (the dev build's notes), or "".</summary>
+    [JsonPropertyName("notes")] public string Notes { get; init; } = "";
+
+    /// <summary>Builds older than this are no longer supported: they keep working, but are told to update. 0: all are.</summary>
+    [JsonPropertyName("minimumBuild")] public int MinimumBuild { get; init; }
 }
 
 public sealed record UpdateAsset
@@ -29,6 +35,9 @@ public sealed record UpdateAsset
     [JsonPropertyName("url")] public string Url { get; init; } = "";
     [JsonPropertyName("sha256")] public string Sha256 { get; init; } = "";
     [JsonPropertyName("size")] public long Size { get; init; }
+
+    /// <summary>Who signed it ("Flagon, Inc."), once builds are signed: the updater then also checks the signature. "" for unsigned builds.</summary>
+    [JsonPropertyName("signer")] public string Signer { get; init; } = "";
 }
 
 public enum UpdateState
@@ -57,6 +66,15 @@ public sealed class Updater : IDisposable
 {
     public const string ManifestUrl = "https://github.com/flagon-io/riffover/releases/download/dev/latest.json";
     public const string DownloadPage = "https://www.riffover.com/download";
+
+    /// <summary>Who signs Riffover's Windows builds, once they're signed.</summary>
+    public const string Signer = "Flagon, Inc.";
+
+    /// <summary>This copy is signed by <see cref="Signer"/> (checked once, on Windows exported builds).</summary>
+    private static bool SelfSigned => _selfSigned ??= OS.HasFeature("windows") && !OS.HasFeature("editor")
+        && InstallerSignature.Check(OS.GetExecutablePath(), Signer) == null;
+
+    private static bool? _selfSigned;
     private static readonly TimeSpan CheckEvery = TimeSpan.FromHours(4);
 
     private readonly BuildInfo _build;
@@ -75,6 +93,9 @@ public sealed class Updater : IDisposable
 
     /// <summary>The newer build, once found.</summary>
     public UpdateManifest? Latest { get; private set; }
+
+    /// <summary>The oldest build the latest manifest still supports (0: every build). Read even when this build is current.</summary>
+    public int MinimumBuild { get; private set; }
 
     /// <summary>0..1 while downloading.</summary>
     public float Progress { get; private set; }
@@ -112,6 +133,7 @@ public sealed class Updater : IDisposable
         {
             var json = await _http.GetStringAsync(ManifestUrl, _stop.Token);
             var m = JsonSerializer.Deserialize<UpdateManifest>(json);
+            MinimumBuild = m?.MinimumBuild ?? 0;
             if (m is { Build: > 0 } && m.Build > _build.Build && m.Installer is { Url.Length: > 0 })
             {
                 Latest = m;
@@ -198,6 +220,15 @@ public sealed class Updater : IDisposable
         {
             File.Delete(file);
             throw new InvalidDataException(asset.Sha256.Length == 0 ? "the new build came without a checksum" : "the download didn't match its checksum");
+        }
+
+        // A signed build is run only when Windows trusts its signature and it's the signer CI named. Once this copy is
+        // itself signed by Flagon, every update must be too, whatever the manifest says (a manifest can't opt out).
+        var signer = asset.Signer.Length > 0 ? asset.Signer : SelfSigned ? Signer : "";
+        if (signer.Length > 0 && InstallerSignature.Check(file, signer) is { } why)
+        {
+            File.Delete(file);
+            throw new InvalidDataException($"the new build's signature didn't check out: {why}");
         }
     }
 

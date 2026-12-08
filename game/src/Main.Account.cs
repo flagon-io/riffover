@@ -47,7 +47,8 @@ public partial class Main
 
     private void InitAccount()
     {
-        var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        // Every API response is read for riffover.com telling an old build to update (ServerSupport, Main.Update.cs).
+        var http = new System.Net.Http.HttpClient(new ServerSupportHandler(new System.Net.Http.HttpClientHandler())) { Timeout = TimeSpan.FromSeconds(30) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"Riffover/{ThisBuild.Label}");
 
         // Screenshots never touch the real sign-in or the network.

@@ -199,6 +199,10 @@ public sealed class SourceClient : IDisposable
             request.Headers.UserAgent.ParseAdd(_userAgent);
             request.Headers.Accept.ParseAdd("application/json");
             var response = await (local ? _local : _public).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+            if (request.RequestUri is { } asked && (asked.Host == "riffover.com" || asked.Host.EndsWith(".riffover.com", StringComparison.OrdinalIgnoreCase)))
+            {
+                Online.ServerSupport.Observe(response); // Riffover's own Explore: an old build hears it should update
+            }
             if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
             {
                 response.Dispose();
