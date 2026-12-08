@@ -179,7 +179,8 @@ public partial class MenuView : Control
     }
 
     /// <summary>BACK and its kin ("BACK TO …"): the way out, set apart from the menu's choices.</summary>
-    private static bool IsBack(MenuItem item) => item.Label == "BACK" || item.Label.StartsWith("BACK TO ", StringComparison.Ordinal);
+    /// <summary>Rows set apart at the foot of a menu: going back, and leaving an online room.</summary>
+    private static bool IsBack(MenuItem item) => item.Label is "BACK" or "LEAVE ROOM" || item.Label.StartsWith("BACK TO ", StringComparison.Ordinal);
 
     private static StyleBoxFlat BadgeStyle(Color bg)
     {

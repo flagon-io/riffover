@@ -348,9 +348,11 @@ public partial class Hud
         _partCta.Position = new Vector2(_partCta.Position.X, ctaY);
         // A band: player 1's pick waits for everyone's.
         var ctaText = _partCta.GetChild<Label>(1);
-        ctaText.Text = P1Ready ? "READY" : "START";
-        ctaText.AddThemeColorOverride("font_color", P1Ready ? Brand.Green : Brand.Amber);
-        _partCta.GetChild<Control>(0).Visible = !P1Ready && PartColumnWidth >= 300;
+        // In a room the host's READY turns into START THE SONG once everyone's ready.
+        var start = P1Ready && m.PartCanStart;
+        ctaText.Text = start ? "START THE SONG" : P1Ready ? "READY" : "START";
+        ctaText.AddThemeColorOverride("font_color", P1Ready && !start ? Brand.Green : Brand.Amber);
+        _partCta.GetChild<Control>(0).Visible = (!P1Ready || start) && PartColumnWidth >= 300;
     }
 
     /// <summary>Simple line-art instrument icons, drawn so they scale and tint with state.</summary>

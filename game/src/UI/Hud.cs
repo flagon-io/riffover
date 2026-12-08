@@ -268,6 +268,9 @@ public sealed class HudModel
     /// <summary>Every taken seat in a band, in seat order (empty alone). Player 1's panel shows with three or more.</summary>
     public List<PartSeatHud> PartSeats = new();
 
+    /// <summary>In a room, everyone's ready and this PC hosts: player 1's button says START THE SONG.</summary>
+    public bool PartCanStart;
+
     // A band on stage: every seat's HUD beside its highway (empty alone; player 1's numbers are also HudModel's own).
     public List<SeatHud> Seats = new();
 

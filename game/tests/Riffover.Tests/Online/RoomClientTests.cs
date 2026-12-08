@@ -99,6 +99,28 @@ public class RoomClientTests
     }
 
     [Fact]
+    public void A_guest_that_missed_the_start_asks_and_is_told_where_the_song_is()
+    {
+        var (host, guest, _) = RoomWithLine();
+        Settle(host, guest);
+        host.PickSong(new RoomSong("x", "Metal Madness", "Sectoid", "abc"));
+        host.StartIn("x", 1000);
+        Settle(host, guest);
+        Drain(guest);
+
+        guest.RequestCatchUp();
+        Drain(host);
+        var told = Drain(guest).OfType<RoomCatchUp>().Single();
+        Assert.Equal("x", told.Key);
+        Assert.Equal(-1, told.PausedAtSec);
+
+        host.EndRun(); // results: the song's over
+        guest.RequestCatchUp();
+        Drain(host);
+        Assert.Equal("", Drain(guest).OfType<RoomCatchUp>().Single().Key);
+    }
+
+    [Fact]
     public void A_paused_room_tells_the_PC_that_comes_back_where_it_stopped()
     {
         var (host, guest, line) = RoomWithLine();

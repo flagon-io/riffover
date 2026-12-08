@@ -227,6 +227,13 @@ public partial class Main
         {
             // In a room the host starts the song (Green or Enter once everyone's ready), so players can change their
             // minds, and go back to the room, until then. Say so once each time everyone becomes ready.
+            if (_room is { IsHost: false } guest && _partSong is { } late && late.TrackKey == _roomMissedKey
+                && _lobby.Occupied.Where(s => !s.Owner.IsRemote).All(s => _plays[s.Index].Step == 2))
+            {
+                guest.RequestCatchUp(); // the room's song is under way: come in where it is (TickRoomCatchUp)
+                Toast("Coming in…", "Asking the host where the song is.");
+            }
+
             var ready = RoomCanStart;
             if (ready && !_roomAllReady)
             {
@@ -375,6 +382,7 @@ public partial class Main
         // A band: a panel per seat (player 1's only shows with three or four), and the join hint.
         m.JoinHint = JoinHint();
         m.PartSeats.Clear();
+        m.PartCanStart = RoomCanStart;
         if (!_lobby.Multiplayer || _rec != null || _edit != null)
         {
             return;

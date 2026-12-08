@@ -510,6 +510,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         return atLocal;
     }
 
+    /// <summary>A guest that missed the song's start asks to come into it (the host answers with a catch-up).</summary>
+    public void RequestCatchUp() => Send(new JsonObject { ["type"] = "catch-up-request", ["to"] = Host });
+
     /// <summary>A guest's RESUME: asks the host to count everyone back in.</summary>
     public void RequestResume() => Send(new JsonObject { ["type"] = "resume-request", ["to"] = Host });
 
@@ -735,6 +738,12 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 _doing[from] = new RoomDoing(Cap((string?)m["what"], 40), Cap((string?)m["detail"], 120), Cap((string?)m["avatar"], 64),
                     RoomDoing.PictureId(m["picture"]?.GetValueKind() == System.Text.Json.JsonValueKind.String ? (string?)m["picture"] : null),
                     m["friends"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
+                break;
+            case "catch-up-request" when IsHost:
+                // A PC that missed the start asks to come in: where the song is now, or an empty key when none is under way.
+                Send(_run is { } live && Song?.Key == live.Key
+                    ? new JsonObject { ["type"] = "catch-up", ["key"] = live.Key, ["zero"] = live.ZeroRelayMs, ["paused"] = live.PausedAtSec, ["to"] = from }
+                    : new JsonObject { ["type"] = "catch-up", ["key"] = "", ["to"] = from });
                 break;
             case "catch-up" when from == Host:
                 _events.Enqueue(new RoomCatchUp((string?)m["key"] ?? "", (double?)m["zero"] ?? 0, (double?)m["paused"] ?? -1));

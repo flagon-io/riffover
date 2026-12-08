@@ -850,7 +850,8 @@ public partial class Main
     {
         if (_phase != Phase.Part || _partSong?.TrackKey != start.Key)
         {
-            Toast("The room started a song without you", "You'll join the next one: be on part select, ready, when the host starts.");
+            _roomMissedKey = start.Key;
+            Toast("The room started a song without you", "JOIN THE SONG on the room's page brings you in where it is.");
             return;
         }
 
@@ -1007,6 +1008,21 @@ public partial class Main
             return;
         }
 
+        if (c.Key.Length == 0)
+        {
+            _roomCatchUp = null; // asked to come in, but the song's over
+            _roomMissedKey = "";
+            Toast("That song just ended", "You're in for the next one.");
+            if (_phase == Phase.Part)
+            {
+                PartBack(P1);
+            }
+
+            return;
+        }
+
+        _roomMissedKey = "";
+
         if (SongByKey(c.Key) is not { } song)
         {
             if (_roomGetting == null && _roomReceiving == null && room.HaveOf(room.You) != RoomHave.Getting)
@@ -1060,6 +1076,9 @@ public partial class Main
 
     /// <summary>Everyone in the room was ready last time it was looked at (so "Everyone's ready" shows once).</summary>
     private bool _roomAllReady;
+
+    /// <summary>The song the room started without this PC (it was on another page): JOIN THE SONG brings it in.</summary>
+    private string _roomMissedKey = "";
 
     /// <summary>The room's pick this PC has, ready to play (its own copy, or one it got for the room).</summary>
     private string _roomReadyKey = "";
@@ -1189,7 +1208,14 @@ public partial class Main
             return list;
         }
 
-        if (room.Song is { } picked && SongByKey(picked.Key) is { } pickedSong && (room.IsHost || _roomReadyKey == picked.Key))
+        if (!room.IsHost && _roomMissedKey.Length > 0 && SongByKey(_roomMissedKey) is { } missed)
+        {
+            // The room's song started without this PC: choose a part, then come in where the song is now.
+            list.Add(new MenuEntry("joinsong", new MenuItem($"JOIN THE SONG", Short(missed.Title).ToUpperInvariant(),
+                "The room is playing. Choose your part and you come in where the song is now."),
+                () => EnterPartSelect(missed, Phase.Room)));
+        }
+        else if (room.Song is { } picked && SongByKey(picked.Key) is { } pickedSong && (room.IsHost || _roomReadyKey == picked.Key))
         {
             // Back to part select for the song that's picked: everyone chooses a part there, sees the others', and the host starts it.
             list.Add(new MenuEntry("parts", new MenuItem($"PLAY “{Short(picked.Title).ToUpperInvariant()}”", "CHOOSE PART",
