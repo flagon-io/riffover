@@ -2,6 +2,10 @@
  * The room relay with no host in it: room codes, membership, forwarding and limits. A host adapter (the Node
  * WebSocket server, the Durable Object) turns its sockets into `Connection`s and drives the relay with three
  * events: `open`, `message` and `close`.
+ *
+ * A socket that closes without `bye` leaves its PC in the room as away for `AWAY_MS`, holding its place (and
+ * the host's role), so a game that crashed can rejoin with the `rejoin` secret from its last `room` message.
+ * Away PCs whose time is up are removed lazily, whenever the relay next handles an event for their room.
  */
 import { TokenBucket } from "./bucket.ts";
 import { newCode as randomCode, normalizeCode } from "./codes.ts";
@@ -10,6 +14,7 @@ import {
   type IncomingMessage,
   type PcInfo,
   type RoomMessage,
+  AWAY_MS,
   HOST_ONLY_TYPES,
   MAX_PCS,
   RATE_BURST,
@@ -27,17 +32,27 @@ export interface Connection {
   close(code: number, reason: string): void;
 }
 
+/** A PC as kept for a rebuild: who it is and its rejoin secret. */
+export interface SavedPc {
+  id: number;
+  name: string;
+  signedIn: boolean;
+  token: string;
+}
+
 /** What a room needs to be rebuilt after its sockets were put away (Durable Object hibernation). */
 export interface RoomMeta {
   code: string;
   host: number;
   nextId: number;
+  /** The away PCs, each until when (relay clock) it may rejoin. Absent when nobody is away. */
+  away?: (SavedPc & { until: number })[];
 }
 
 export interface RelayHooks {
-  /** A PC joined a room. The Durable Object keeps this with the socket. */
-  joined?(conn: Connection, code: string, pc: PcInfo): void;
-  /** A room opened, or its next PC id moved on. */
+  /** A PC joined or rejoined a room. The Durable Object keeps this with the socket. */
+  joined?(conn: Connection, code: string, pc: SavedPc): void;
+  /** A room opened, its next PC id moved on, or a PC went away, rejoined or ran out of time. */
   roomSaved?(meta: RoomMeta): void;
   /** A room is gone: its last PC or its host left. */
   roomDropped?(code: string): void;
@@ -61,8 +76,15 @@ export interface RelayOptions {
   hooks?: RelayHooks;
 }
 
-interface Member extends PcInfo {
-  conn: Connection;
+interface Member {
+  id: number;
+  name: string;
+  signedIn: boolean;
+  token: string;
+  /** Null while away. */
+  conn: Connection | null;
+  /** While away: when its time is up (relay clock). */
+  until: number;
 }
 
 interface Room {
@@ -106,13 +128,23 @@ export class Relay {
 
   /** A socket opened. Its first message must be `hello`. */
   open(conn: Connection): void {
+    this.expire();
     this.peers.set(conn, this.newPeer(conn));
+  }
+
+  /** Removes the away PCs whose time is up, in every room. */
+  expire(): void {
+    for (const room of [...this.rooms.values()]) this.expireRoom(room);
   }
 
   /** A frame arrived. Resolves once it's handled (a `hello` waits for its token check). */
   async message(conn: Connection, data: string | ArrayBuffer | ArrayBufferView): Promise<void> {
     const peer = this.peers.get(conn);
     if (!peer) return;
+    if (peer.room) {
+      this.expireRoom(peer.room);
+      if (this.peers.get(conn) !== peer) return; // the room closed: its host ran out of time
+    }
     if (!peer.bucket.take(this.now())) return this.fail(peer, "rate");
     const message = parseMessage(data);
     if (!message) return this.fail(peer, "bad-message");
@@ -129,30 +161,45 @@ export class Relay {
     }
   }
 
-  /** The socket closed: the PC left, or its connection dropped. */
+  /** The socket closed without `bye`: the PC stays in its room as away until it rejoins or its time is up. */
   close(conn: Connection): void {
     const peer = this.peers.get(conn);
     if (!peer) return;
     this.peers.delete(conn);
-    if (peer.phase === "in") this.leaveRoom(peer);
+    if (peer.phase !== "in") return;
+    const room = peer.room!;
+    this.expireRoom(room);
+    const member = room.members.get(peer.id!);
+    if (this.rooms.get(room.code) !== room || member?.conn !== conn) return;
+    member.conn = null;
+    member.until = this.now() + AWAY_MS;
+    this.save(room);
+    this.broadcastRoom(room);
   }
 
   /**
-   * Rebuilds a room from what was kept (Durable Object hibernation): its code, host and next id, and each
-   * socket still open with the PC it belongs to. A room whose host is gone closes as if the host just left.
+   * Rebuilds a room from what was kept (Durable Object hibernation): its code, host and next id, its away PCs,
+   * and each socket still open with the PC it belongs to (a PC kept without a rejoin secret gets a new one).
+   * Away PCs whose time is up are removed; a room whose host is neither here nor away closes as if the host
+   * just left.
    */
-  restore(meta: RoomMeta, pcs: { conn: Connection; pc: PcInfo }[]): void {
+  restore(meta: RoomMeta, pcs: { conn: Connection; pc: PcInfo & { token?: string } }[]): void {
     const room: Room = { code: meta.code, host: meta.host, nextId: meta.nextId, members: new Map() };
     for (const { conn, pc } of pcs) {
-      room.members.set(pc.id, { ...pc, conn });
+      const { id, name, signedIn } = pc;
+      room.members.set(id, { id, name, signedIn, token: pc.token ?? newToken(), conn, until: 0 });
       const peer = this.newPeer(conn);
       peer.phase = "in";
       peer.room = room;
-      peer.id = pc.id;
+      peer.id = id;
       this.peers.set(conn, peer);
+    }
+    for (const { id, name, signedIn, token, until } of meta.away ?? []) {
+      if (!room.members.has(id)) room.members.set(id, { id, name, signedIn, token, conn: null, until });
     }
     this.rooms.set(room.code, room);
     if (!room.members.has(room.host)) this.closeRoom(room);
+    else this.expireRoom(room);
   }
 
   /** How many rooms are open. */
@@ -179,7 +226,10 @@ export class Relay {
     if (hello.room !== null && hello.room !== undefined) {
       code = normalizeCode(hello.room);
       const found = code ? this.rooms.get(code) : undefined;
-      if (!found) return this.fail(peer, "not-found");
+      if (found) this.expireRoom(found);
+      if (!found || this.rooms.get(found.code) !== found) return this.fail(peer, "not-found");
+      const member = hello.rejoin ? [...found.members.values()].find((m) => m.token === hello.rejoin) : undefined;
+      if (member) return this.rejoin(peer, found, member);
       if (found.members.size >= MAX_PCS) return this.fail(peer, "full");
     }
 
@@ -205,13 +255,31 @@ export class Relay {
     const id = room.nextId++;
     if (room.host === 0) room.host = id;
     const name = identity?.name ?? guestName(hello.name, id);
-    const member: Member = { id, name, signedIn: identity !== null, conn: peer.conn };
+    const member: Member = { id, name, signedIn: identity !== null, token: newToken(), conn: peer.conn, until: 0 };
     room.members.set(id, member);
+    this.enter(peer, room, member);
+  }
+
+  /** A `hello` with a member's rejoin secret: the PC takes that member's place, from any old socket too. */
+  private rejoin(peer: Peer, room: Room, member: Member): void {
+    const old = member.conn;
+    if (old) {
+      this.peers.delete(old);
+      closeQuietly(old, "replaced");
+    }
+    member.conn = peer.conn;
+    member.until = 0;
+    this.enter(peer, room, member);
+  }
+
+  /** Puts a peer in its room as `member`, tells everyone, and handles what it sent meanwhile. */
+  private enter(peer: Peer, room: Room, member: Member): void {
     peer.phase = "in";
     peer.room = room;
-    peer.id = id;
-    this.hooks.joined?.(peer.conn, room.code, { id, name, signedIn: member.signedIn });
-    this.hooks.roomSaved?.({ code: room.code, host: room.host, nextId: room.nextId });
+    peer.id = member.id;
+    const { id, name, signedIn, token } = member;
+    this.hooks.joined?.(peer.conn, room.code, { id, name, signedIn, token });
+    this.save(room);
     this.broadcastRoom(room);
 
     const pending = peer.pending;
@@ -246,8 +314,9 @@ export class Relay {
         if (id !== room.host) return;
         const target = typeof message.pc === "number" ? room.members.get(message.pc) : undefined;
         if (!target || target.id === id) return;
-        const targetPeer = this.peers.get(target.conn);
+        const targetPeer = target.conn && this.peers.get(target.conn);
         if (targetPeer) this.fail(targetPeer, "removed");
+        else if (!target.conn) this.removeMember(room, target.id);
         return;
       }
       case "bye":
@@ -264,7 +333,7 @@ export class Relay {
     const text = JSON.stringify({ ...message, from });
     const to = message.to;
     if (to === undefined || to === null) {
-      for (const member of room.members.values()) if (member.id !== from) send(member.conn, text);
+      for (const member of room.members.values()) if (member.id !== from && member.conn) send(member.conn, text);
       return;
     }
     const ids = typeof to === "number" ? [to] : Array.isArray(to) ? to : [];
@@ -272,7 +341,7 @@ export class Relay {
     for (const target of ids) {
       if (typeof target !== "number" || target === from || sent.has(target)) continue;
       const member = room.members.get(target);
-      if (!member) continue;
+      if (!member?.conn) continue;
       sent.add(target);
       send(member.conn, text);
     }
@@ -292,19 +361,44 @@ export class Relay {
     if (peer.phase === "in") this.leaveRoom(peer);
   }
 
+  /** The PC left for good (`bye`, an error, removed). */
   private leaveRoom(peer: Peer): void {
     const room = peer.room!;
-    room.members.delete(peer.id!);
-    if (this.rooms.get(room.code) !== room) return;
-    if (peer.id === room.host || room.members.size === 0) this.closeRoom(room);
-    else this.broadcastRoom(room);
+    if (room.members.get(peer.id!)?.conn !== peer.conn) return; // already replaced by a rejoin
+    this.removeMember(room, peer.id!);
   }
 
-  /** Closes a room: everyone still in it gets `host-left`. */
+  private removeMember(room: Room, id: number): void {
+    const member = room.members.get(id);
+    room.members.delete(id);
+    if (this.rooms.get(room.code) !== room) return;
+    if (id === room.host || room.members.size === 0) return this.closeRoom(room);
+    if (member && !member.conn) this.save(room);
+    this.broadcastRoom(room);
+  }
+
+  /** Removes a room's away PCs whose time is up: the room closes if that was its host or its last PC. */
+  private expireRoom(room: Room): void {
+    if (this.rooms.get(room.code) !== room) return;
+    const now = this.now();
+    let removed = false;
+    for (const member of [...room.members.values()]) {
+      if (member.conn || member.until > now) continue;
+      room.members.delete(member.id);
+      removed = true;
+    }
+    if (!removed) return;
+    if (!room.members.has(room.host) || room.members.size === 0) return this.closeRoom(room);
+    this.save(room);
+    this.broadcastRoom(room);
+  }
+
+  /** Closes a room: every connected PC still in it gets `host-left`. */
   private closeRoom(room: Room): void {
     this.rooms.delete(room.code);
     const error = JSON.stringify(errorMessage("host-left"));
     for (const member of room.members.values()) {
+      if (!member.conn) continue;
       this.peers.delete(member.conn);
       send(member.conn, error);
       closeQuietly(member.conn, "host-left");
@@ -313,10 +407,27 @@ export class Relay {
     this.hooks.roomDropped?.(room.code);
   }
 
+  private save(room: Room): void {
+    const meta: RoomMeta = { code: room.code, host: room.host, nextId: room.nextId };
+    const away = [...room.members.values()]
+      .filter((m) => !m.conn)
+      .map(({ id, name, signedIn, token, until }) => ({ id, name, signedIn, token, until }));
+    if (away.length > 0) meta.away = away;
+    this.hooks.roomSaved?.(meta);
+  }
+
   private broadcastRoom(room: Room): void {
     const pcs = this.pcs(room);
     for (const member of room.members.values()) {
-      const message: RoomMessage = { type: "room", code: room.code, you: member.id, host: room.host, pcs };
+      if (!member.conn) continue;
+      const message: RoomMessage = {
+        type: "room",
+        code: room.code,
+        you: member.id,
+        host: room.host,
+        pcs,
+        rejoin: member.token,
+      };
       send(member.conn, JSON.stringify(message));
     }
   }
@@ -324,8 +435,13 @@ export class Relay {
   private pcs(room: Room): PcInfo[] {
     return [...room.members.values()]
       .sort((a, b) => a.id - b.id)
-      .map(({ id, name, signedIn }) => ({ id, name, signedIn }));
+      .map(({ id, name, signedIn, conn }) => (conn ? { id, name, signedIn } : { id, name, signedIn, away: true }));
   }
+}
+
+/** A PC's rejoin secret: 128 random bits as hex. */
+function newToken(): string {
+  return crypto.randomUUID().replaceAll("-", "");
 }
 
 function send(conn: Connection, text: string): void {

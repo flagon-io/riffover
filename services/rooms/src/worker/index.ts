@@ -8,8 +8,8 @@
  */
 import {
   type Connection,
-  type PcInfo,
   type RoomMeta,
+  type SavedPc,
   MAX_MESSAGE_BYTES,
   Relay,
   authFromApi,
@@ -27,6 +27,9 @@ export interface Env {
 
 const ROOM_HEADER = "X-Riffover-Room";
 const CREATE_HEADER = "X-Riffover-Create";
+
+/** The relay's clock, also used for away PCs' times on waking. */
+const now = () => Date.now();
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -135,8 +138,8 @@ async function connectRoom(env: Env, code: string | null): Promise<WebSocket | n
   return null;
 }
 
-/** What's kept with each socket across hibernation. */
-type Attachment = { code: string; pc?: PcInfo };
+/** What's kept with each socket across hibernation: its room, and once it's in, its PC and rejoin secret. */
+type Attachment = { code: string; pc?: SavedPc };
 
 /** One room. */
 export class RoomObject implements DurableObject {
@@ -150,6 +153,7 @@ export class RoomObject implements DurableObject {
     this.state = state;
     this.relay = new Relay({
       ...authFromApi(env.RIFFOVER_API),
+      now,
       // The object's own name is the only code a room here can have.
       newCode: () => this.code() ?? newCode(),
       hooks: {
@@ -157,6 +161,8 @@ export class RoomObject implements DurableObject {
         roomSaved: (meta) => {
           this.meta = meta;
           void this.state.storage.put("room", meta);
+          // Wake when the first away PC's time is up, so a room nobody comes back to doesn't stay stored.
+          if (meta.away?.length) void this.state.storage.setAlarm(Math.min(...meta.away.map((a) => a.until)));
         },
         roomDropped: () => {
           this.meta = null;
@@ -165,18 +171,21 @@ export class RoomObject implements DurableObject {
       },
     });
 
-    // Woken from hibernation (or first start): rebuild the room from storage and the sockets still open.
+    // Woken from hibernation (or first start): rebuild the room from storage, the sockets still open and the
+    // PCs that are away. The relay closes it (and storage is cleared) if its host is neither here nor away.
     void state.blockConcurrencyWhile(async () => {
       this.meta = (await state.storage.get<RoomMeta>("room")) ?? null;
-      const inRoom: { conn: Connection; pc: PcInfo }[] = [];
+      const inRoom: { conn: Connection; pc: SavedPc }[] = [];
       for (const ws of state.getWebSockets()) {
         const attachment = ws.deserializeAttachment() as Attachment | null;
         const conn = this.connFor(ws);
         if (attachment?.pc) inRoom.push({ conn, pc: attachment.pc });
         else this.relay.open(conn);
       }
-      if (this.meta && inRoom.length > 0) this.relay.restore(this.meta, inRoom);
-      else if (this.meta) {
+      const at = now();
+      if (this.meta && (inRoom.length > 0 || this.meta.away?.some((a) => a.until > at))) {
+        this.relay.restore(this.meta, inRoom);
+      } else if (this.meta) {
         this.meta = null;
         await state.storage.deleteAll();
       }
@@ -189,7 +198,17 @@ export class RoomObject implements DurableObject {
     if (!conn) {
       conn = {
         send: (text) => ws.send(text),
-        close: (code, reason) => ws.close(code, reason),
+        close: (code, reason) => {
+          // The relay is done with this socket (an error, the room closed, or a rejoin replaced it): it no
+          // longer stands for its PC if the object hibernates before the close completes.
+          try {
+            const attachment = ws.deserializeAttachment() as Attachment | null;
+            if (attachment?.pc) ws.serializeAttachment({ code: attachment.code } satisfies Attachment);
+          } catch {
+            // Already closed.
+          }
+          ws.close(code, reason);
+        },
       };
       this.conns.set(ws, conn);
       this.sockets.set(conn, ws);
@@ -222,6 +241,11 @@ export class RoomObject implements DurableObject {
     server.serializeAttachment({ code } satisfies Attachment);
     this.relay.open(this.connFor(server));
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  /** The first away PC's time is up (set by roomSaved). */
+  async alarm(): Promise<void> {
+    this.relay.expire();
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AWAY_MS,
   CODE_ALPHABET,
   MAX_MESSAGE_BYTES,
   Relay,
   type RelayOptions,
+  type RoomMeta,
   type Verify,
   apiVerify,
   authFromApi,
@@ -78,7 +80,14 @@ describe("hello", () => {
     const { conn, code } = await host("Chase");
     expect(code).toBe("K7Q2MX");
     expect(conn.messages).toEqual([
-      { type: "room", code: "K7Q2MX", you: 1, host: 1, pcs: [{ id: 1, name: "Chase", signedIn: false }] },
+      {
+        type: "room",
+        code: "K7Q2MX",
+        you: 1,
+        host: 1,
+        pcs: [{ id: 1, name: "Chase", signedIn: false }],
+        rejoin: expect.stringMatching(/^[0-9a-f]{32}$/),
+      },
     ]);
     expect(relay.roomCount).toBe(1);
   });
@@ -92,8 +101,13 @@ describe("hello", () => {
       { id: 1, name: "A", signedIn: false },
       { id: 2, name: "B", signedIn: false },
     ];
-    expect(a.conn.messages).toEqual([{ type: "room", code: a.code, you: 1, host: 1, pcs }]);
-    expect(b.messages).toEqual([{ type: "room", code: a.code, you: 2, host: 1, pcs }]);
+    expect(a.conn.messages).toEqual([{ type: "room", code: a.code, you: 1, host: 1, pcs, rejoin: expect.any(String) }]);
+    expect(b.messages).toEqual([{ type: "room", code: a.code, you: 2, host: 1, pcs, rejoin: expect.any(String) }]);
+    // Each PC gets its own secret, the same one each time.
+    expect(b.last!.rejoin).not.toBe(a.conn.last!.rejoin);
+    a.conn.clear();
+    await join(a.code, "C");
+    expect(a.conn.last!.rejoin).toBe(a.conn.messages[0].rejoin);
   });
 
   it("accepts the code as shown (lower case, with the dash)", async () => {
@@ -128,7 +142,7 @@ describe("hello", () => {
     const { relay, host, join } = setup();
     const a = await host();
     const b = await join(a.code);
-    relay.close(b);
+    await relay.message(b, JSON.stringify({ type: "bye" }));
     const c = await join(a.code);
     expect(c.last).toMatchObject({ you: 3 });
     expect((c.last!.pcs as { id: number }[]).map((p) => p.id)).toEqual([1, 3]);
@@ -297,6 +311,7 @@ describe("bad messages", () => {
     ["a type that isn't a string", JSON.stringify({ type: 5 })],
     ["a first message that isn't hello", JSON.stringify({ type: "ping", t: 1 })],
     ["a hello with a wrong field type", JSON.stringify({ type: "hello", room: 5 })],
+    ["a hello with a rejoin that isn't a string", JSON.stringify({ type: "hello", room: null, rejoin: 5 })],
     ["binary", new ArrayBuffer(4)],
     ["too big", JSON.stringify({ type: "hello", name: "x".repeat(MAX_MESSAGE_BYTES) })],
   ];
@@ -476,19 +491,22 @@ describe("remove", () => {
   });
 });
 
+const bye = JSON.stringify({ type: "bye" });
+
 describe("leaving", () => {
-  it("a guest leaving sends everyone the room", async () => {
+  it("a guest leaving (bye) sends everyone the room", async () => {
     const { relay, host, join } = setup();
     const a = await host();
     const b = await join(a.code);
     a.conn.clear();
-    relay.close(b);
+    await relay.message(b, bye);
     expect(a.conn.messages).toEqual([
-      { type: "room", code: a.code, you: 1, host: 1, pcs: [{ id: 1, name: "Host", signedIn: false }] },
+      { type: "bye", from: 2 },
+      { type: "room", code: a.code, you: 1, host: 1, pcs: [{ id: 1, name: "Host", signedIn: false }], rejoin: expect.any(String) },
     ]);
   });
 
-  it("the host leaving closes the room: everyone gets host-left", async () => {
+  it("the host leaving (bye) closes the room: everyone gets host-left", async () => {
     const dropped: string[] = [];
     const { relay, host, join } = setup({ hooks: { roomDropped: (c) => dropped.push(c) } });
     const a = await host();
@@ -496,9 +514,13 @@ describe("leaving", () => {
     const c = await join(a.code);
     b.clear();
     c.clear();
+    await relay.message(a.conn, bye);
     relay.close(a.conn);
     for (const conn of [b, c]) {
-      expect(conn.messages).toEqual([{ type: "error", code: "host-left", message: expect.any(String) }]);
+      expect(conn.messages).toEqual([
+        { type: "bye", from: 1 },
+        { type: "error", code: "host-left", message: expect.any(String) },
+      ]);
       expect(conn.closed).toEqual({ code: 1000, reason: "host-left" });
     }
     expect(relay.roomCount).toBe(0);
@@ -511,7 +533,7 @@ describe("leaving", () => {
     const { relay, host } = setup();
     const a = await host();
     expect(relay.roomCount).toBe(1);
-    relay.close(a.conn);
+    await relay.message(a.conn, bye);
     expect(relay.roomCount).toBe(0);
   });
 
@@ -577,8 +599,8 @@ describe("hooks and restore (Durable Object hibernation)", () => {
     const a = await host("A");
     const b = await join(a.code, "B");
     expect(joined).toEqual([
-      { code: "ABCDEF", id: 1, name: "A", signedIn: false },
-      { code: "ABCDEF", id: 2, name: "B", signedIn: false },
+      { code: "ABCDEF", id: 1, name: "A", signedIn: false, token: a.conn.last!.rejoin },
+      { code: "ABCDEF", id: 2, name: "B", signedIn: false, token: b.last!.rejoin },
     ]);
     expect(saved.at(-1)).toEqual({ code: "ABCDEF", host: 1, nextId: 3 });
 
@@ -604,6 +626,286 @@ describe("hooks and restore (Durable Object hibernation)", () => {
     relay.restore({ code: "ABCDEF", host: 1, nextId: 3 }, [{ conn: b, pc: { id: 2, name: "B", signedIn: false } }]);
     expect(b.last).toMatchObject({ type: "error", code: "host-left" });
     expect(relay.roomCount).toBe(0);
+  });
+
+  it("roomSaved carries the away PCs, and again when they rejoin or run out of time", async () => {
+    const saved: RoomMeta[] = [];
+    const { relay, host, join, tick, now } = setup({ newCode: () => "ABCDEF", hooks: { roomSaved: (m) => saved.push(m) } });
+    const a = await host("A");
+    const b = await join(a.code, "B");
+    const c = await join(a.code, "C");
+    const bToken = b.last!.rejoin;
+    relay.close(b);
+    expect(saved.at(-1)).toEqual({
+      code: "ABCDEF",
+      host: 1,
+      nextId: 4,
+      away: [{ id: 2, name: "B", signedIn: false, token: bToken, until: now() + AWAY_MS }],
+    });
+    await join(a.code, "B", { rejoin: bToken });
+    expect(saved.at(-1)).toEqual({ code: "ABCDEF", host: 1, nextId: 4 });
+    relay.close(c);
+    expect(saved.at(-1)!.away).toMatchObject([{ id: 3 }]);
+    tick(AWAY_MS);
+    relay.expire();
+    expect(saved.at(-1)).toEqual({ code: "ABCDEF", host: 1, nextId: 4 });
+  });
+
+  it("a restored room keeps its away PCs: they still count, and rejoin with their secret", async () => {
+    let clock = 5_000_000;
+    const relay = new Relay({ now: () => clock });
+    const a = new FakeConnection();
+    relay.restore(
+      {
+        code: "ABCDEF",
+        host: 1,
+        nextId: 4,
+        away: [
+          { id: 2, name: "B", signedIn: true, token: "b-secret", until: clock + 1000 },
+          { id: 3, name: "C", signedIn: false, token: "c-secret", until: clock - 1 }, // already out of time
+        ],
+      },
+      [{ conn: a, pc: { id: 1, name: "A", signedIn: false } }], // an attachment from before rejoin secrets
+    );
+    expect(relay.room("ABCDEF")!.pcs).toEqual([
+      { id: 1, name: "A", signedIn: false },
+      { id: 2, name: "B", signedIn: true, away: true },
+    ]);
+    expect(a.last).toMatchObject({ type: "room", pcs: [{ id: 1 }, { id: 2, away: true }], rejoin: expect.any(String) });
+    const b = new FakeConnection();
+    relay.open(b);
+    await relay.message(b, hello({ room: "ABCDEF", rejoin: "b-secret" }));
+    expect(b.last).toMatchObject({ type: "room", you: 2, host: 1, pcs: [{ id: 1 }, { id: 2, name: "B", signedIn: true }] });
+    clock += 2000;
+    relay.expire();
+    expect(relay.roomCount).toBe(1);
+  });
+
+  it("a restored room with only away PCs stays open; one whose host is out of time closes", () => {
+    const relay = new Relay({ now: () => 100 });
+    relay.restore({ code: "ABCDEF", host: 1, nextId: 2, away: [{ id: 1, name: "A", signedIn: false, token: "t", until: 200 }] }, []);
+    expect(relay.room("ABCDEF")!.pcs).toEqual([{ id: 1, name: "A", signedIn: false, away: true }]);
+    const dropped: string[] = [];
+    const later = new Relay({ now: () => 300, hooks: { roomDropped: (c) => dropped.push(c) } });
+    const b = new FakeConnection();
+    later.restore(
+      { code: "ABCDEF", host: 1, nextId: 3, away: [{ id: 1, name: "A", signedIn: false, token: "t", until: 200 }] },
+      [{ conn: b, pc: { id: 2, name: "B", signedIn: false, token: "b" } }],
+    );
+    expect(b.last).toMatchObject({ type: "error", code: "host-left" });
+    expect(later.roomCount).toBe(0);
+    expect(dropped).toEqual(["ABCDEF"]);
+  });
+});
+
+describe("away and rejoin", () => {
+  async function room3() {
+    const s = setup();
+    const a = await s.host("A");
+    const b = await s.join(a.code, "B");
+    const c = await s.join(a.code, "C");
+    const tokens = { a: a.conn.last!.rejoin as string, b: b.last!.rejoin as string, c: c.last!.rejoin as string };
+    for (const conn of [a.conn, b, c]) conn.clear();
+    return { ...s, a: a.conn, b, c, code: a.code, tokens };
+  }
+
+  it("a socket closing without bye leaves the PC in the room as away", async () => {
+    const { relay, a, b, c, code } = await room3();
+    relay.close(b);
+    const pcs = [
+      { id: 1, name: "A", signedIn: false },
+      { id: 2, name: "B", signedIn: false, away: true },
+      { id: 3, name: "C", signedIn: false },
+    ];
+    expect(a.messages).toEqual([{ type: "room", code, you: 1, host: 1, pcs, rejoin: expect.any(String) }]);
+    expect(c.messages).toEqual([{ type: "room", code, you: 3, host: 1, pcs, rejoin: expect.any(String) }]);
+    expect(b.sent).toEqual([]);
+  });
+
+  it("a rejoin with the secret is the same PC again, and everyone sees it back", async () => {
+    const { relay, a, b, code, join, tokens } = await room3();
+    relay.close(b);
+    a.clear();
+    const back = await join(code, "Another name", { rejoin: tokens.b });
+    expect(back.messages).toEqual([
+      {
+        type: "room",
+        code,
+        you: 2,
+        host: 1,
+        pcs: [
+          { id: 1, name: "A", signedIn: false },
+          { id: 2, name: "B", signedIn: false },
+          { id: 3, name: "C", signedIn: false },
+        ],
+        rejoin: tokens.b,
+      },
+    ]);
+    expect(a.last).toMatchObject({ pcs: [{ id: 1 }, { id: 2, name: "B" }, { id: 3 }] });
+    expect((a.last!.pcs as object[])[1]).not.toHaveProperty("away");
+    await relay.message(back, JSON.stringify({ type: "seat", seats: [] }));
+    expect(a.last).toEqual({ type: "seat", seats: [], from: 2 });
+  });
+
+  it("a rejoin takes over a PC whose old socket is still connected; the old one is closed quietly", async () => {
+    const { relay, a, b, c, code, join, tokens } = await room3();
+    const back = await join(code, "B", { rejoin: tokens.b });
+    expect(b.closed).toEqual({ code: 1000, reason: "replaced" });
+    expect(b.sent).toEqual([]);
+    expect(back.last).toMatchObject({ type: "room", you: 2, pcs: [{ id: 1 }, { id: 2 }, { id: 3 }] });
+    // The old socket's close and messages are ignored.
+    a.clear();
+    await relay.message(b, JSON.stringify({ type: "seat" }));
+    relay.close(b);
+    expect(a.sent).toEqual([]);
+    await relay.message(c, JSON.stringify({ type: "pause", at: 1 }));
+    expect(back.last).toEqual({ type: "pause", at: 1, from: 3 });
+  });
+
+  it("a rejoin doesn't count against four PCs", async () => {
+    const { relay, b, code, join, tokens } = await room3();
+    await join(code);
+    relay.close(b);
+    const back = await join(code, "B", { rejoin: tokens.b });
+    expect(back.last).toMatchObject({ type: "room", you: 2 });
+    const takeover = await join(code, "B", { rejoin: tokens.b });
+    expect(takeover.last).toMatchObject({ type: "room", you: 2 });
+  });
+
+  it("a secret that matches nobody is an ordinary join", async () => {
+    const { code, join, tokens, relay } = await room3();
+    const other = await join(code, "D", { rejoin: "nope" });
+    expect(other.last).toMatchObject({ type: "room", you: 4 });
+    expect(other.last!.rejoin).not.toBe("nope");
+    // Another room's secret doesn't work here either.
+    const s2 = setup({ newCode: () => "ZZZZZZ" });
+    const elsewhere = await s2.host();
+    const wrongRoom = await s2.join("ZZZZZZ", "X", { rejoin: tokens.a });
+    expect(wrongRoom.last).toMatchObject({ type: "room", you: 2 });
+    expect(elsewhere.conn.closed).toBeNull();
+    expect(relay.room(code)!.host).toBe(1);
+  });
+
+  it("the host going away doesn't close the room; it rejoins as host and still sends host-only messages", async () => {
+    const { relay, a, b, c, code, join, tokens } = await room3();
+    relay.close(a);
+    expect(b.last).toMatchObject({ type: "room", host: 1, pcs: [{ id: 1, away: true }, { id: 2 }, { id: 3 }] });
+    expect(relay.roomCount).toBe(1);
+    // Host-only messages from a guest are still dropped while the host is away.
+    b.clear();
+    c.clear();
+    await relay.message(b, JSON.stringify({ type: "start", key: "k", at: 1 }));
+    expect(c.sent).toEqual([]);
+    const back = await join(code, "A", { rejoin: tokens.a });
+    expect(back.last).toMatchObject({ type: "room", you: 1, host: 1 });
+    await relay.message(back, JSON.stringify({ type: "start", key: "k", at: 5 }));
+    expect(b.last).toEqual({ type: "start", key: "k", at: 5, from: 1 });
+    expect(c.last).toEqual({ type: "start", key: "k", at: 5, from: 1 });
+  });
+
+  it("a room whose PCs are all away stays open until their time is up", async () => {
+    const { relay, host, join, tick } = setup();
+    const a = await host();
+    const token = a.conn.last!.rejoin as string;
+    relay.close(a.conn);
+    expect(relay.roomCount).toBe(1);
+    tick(AWAY_MS - 1);
+    const back = await join(a.code, "Host", { rejoin: token });
+    expect(back.last).toMatchObject({ type: "room", you: 1, host: 1 });
+  });
+
+  it("an away guest whose time is up is removed, and everyone gets the room", async () => {
+    const { relay, a, b, c, code, join, tick, tokens } = await room3();
+    relay.close(b);
+    a.clear();
+    tick(AWAY_MS - 1);
+    await relay.message(c, JSON.stringify({ type: "ping", t: 1 }));
+    expect(a.sent).toEqual([]);
+    tick(1);
+    await relay.message(c, JSON.stringify({ type: "ping", t: 2 }));
+    expect(a.messages).toEqual([expect.objectContaining({ type: "room", pcs: [{ id: 1, name: "A", signedIn: false }, { id: 3, name: "C", signedIn: false }] })]);
+    // Its secret no longer works: that's an ordinary join.
+    const late = await join(code, "B", { rejoin: tokens.b });
+    expect(late.last).toMatchObject({ type: "room", you: 4 });
+  });
+
+  it("an away host whose time is up closes the room with host-left", async () => {
+    const dropped: string[] = [];
+    const s = setup({ hooks: { roomDropped: (code) => dropped.push(code) } });
+    const a = await s.host();
+    const b = await s.join(a.code);
+    s.relay.close(a.conn);
+    b.clear();
+    s.tick(AWAY_MS);
+    s.relay.open(new FakeConnection()); // any event sweeps
+    expect(b.messages).toEqual([{ type: "error", code: "host-left", message: expect.any(String) }]);
+    expect(b.closed).toEqual({ code: 1000, reason: "host-left" });
+    expect(s.relay.roomCount).toBe(0);
+    expect(dropped).toEqual([a.code]);
+    const late = await s.join(a.code, "A", { rejoin: a.conn.messages[0].rejoin });
+    expect(late.last).toMatchObject({ type: "error", code: "not-found" });
+  });
+
+  it("away PCs hold their place: a room with an away PC can be full", async () => {
+    const { relay, b, code, join } = await room3();
+    await join(code);
+    relay.close(b);
+    const fifth = await join(code);
+    expect(fifth.last).toMatchObject({ type: "error", code: "full" });
+  });
+
+  it("forwarding skips away PCs", async () => {
+    const { relay, a, b, c } = await room3();
+    relay.close(b);
+    a.clear();
+    c.clear();
+    const sent = b.sent.length;
+    await relay.message(a, JSON.stringify({ type: "snap", seat: 0 }));
+    await relay.message(a, JSON.stringify({ type: "chart", key: "k", to: 2 }));
+    await relay.message(a, JSON.stringify({ type: "chart", key: "k", to: [2, 3] }));
+    expect(c.messages).toEqual([
+      { type: "snap", seat: 0, from: 1 },
+      { type: "chart", key: "k", to: [2, 3], from: 1 },
+    ]);
+    expect(b.sent.length).toBe(sent);
+  });
+
+  it("bye, errors and remove still take a PC out for good", async () => {
+    const { relay, a, b, c, code, join, tokens } = await room3();
+    await relay.message(b, bye);
+    expect(a.last).toMatchObject({ pcs: [{ id: 1 }, { id: 3 }] });
+    const late = await join(code, "B", { rejoin: tokens.b });
+    expect(late.last).toMatchObject({ you: 4 });
+    await relay.message(c, "junk");
+    expect(a.last).toMatchObject({ pcs: [{ id: 1 }, { id: 4 }] });
+    expect((await join(code, "C", { rejoin: tokens.c })).last).toMatchObject({ you: 5 });
+  });
+
+  it("the host can remove an away PC", async () => {
+    const { relay, a, b, c, code, join, tokens } = await room3();
+    relay.close(b);
+    c.clear();
+    await relay.message(a, JSON.stringify({ type: "remove", pc: 2 }));
+    expect(c.messages).toEqual([expect.objectContaining({ type: "room", pcs: [{ id: 1, name: "A", signedIn: false }, { id: 3, name: "C", signedIn: false }] })]);
+    expect((await join(code, "B", { rejoin: tokens.b })).last).toMatchObject({ you: 4 });
+  });
+
+  it("a rejoin doesn't wait for a token check: the PC keeps its name and sign-in, and its messages follow in order", async () => {
+    const verify = vi.fn<Verify>(async () => ({ name: "Account" }));
+    const s = setup({ verify });
+    const a = await s.host("A");
+    const b = await s.join(a.code, "B", { token: "good" });
+    const token = b.last!.rejoin;
+    s.relay.close(b);
+    verify.mockImplementation(() => new Promise(() => {})); // the API never answers
+    a.conn.clear();
+    const back = s.connect();
+    await s.relay.message(back, hello({ room: a.code, rejoin: token, token: "good" }));
+    await s.relay.message(back, JSON.stringify({ type: "seat", seats: [1] }));
+    expect(a.conn.messages).toEqual([
+      expect.objectContaining({ type: "room", pcs: [{ id: 1, name: "A", signedIn: false }, { id: 2, name: "Account", signedIn: true }] }),
+      { type: "seat", seats: [1], from: 2 },
+    ]);
   });
 });
 

@@ -2,11 +2,13 @@
 
 The relay for online rooms: every PC in a room connects to it over a WebSocket at `/rooms`, and it forwards each message to the other PCs. It checks room codes, membership and limits, and holds no game logic and stores nothing once a room closes. The design and the wire format are in [docs/online-multiplayer.md](../../docs/online-multiplayer.md).
 
+A PC whose socket closes without `bye` stays in its room as away for three minutes (`AWAY_MS`), so a game that crashed can rejoin as the same PC, host included, with the `rejoin` secret from its last `room` message. Away PCs whose time is up are removed the next time the relay handles anything for their room (on Cloudflare, the room's object also sets an alarm for it).
+
 ## Layout
 
 - `src/core/`: the relay itself (codes, `hello`, membership, forwarding, limits, token checks), with no Node or Cloudflare APIs. A host turns its sockets into `Connection`s (`send`, `close`) and calls `open`, `message` and `close` on a `Relay`.
 - `src/node/`: the Node host, a `ws` server holding every room in memory.
-- `src/worker/`: the Cloudflare host, a Worker plus one Durable Object per room (named by its code, with WebSocket hibernation). The Worker reads the PC's `hello` to find the room, then passes frames between the PC and the room's object.
+- `src/worker/`: the Cloudflare host, a Worker plus one Durable Object per room (named by its code, with WebSocket hibernation). The Worker reads the PC's `hello` to find the room, then passes frames between the PC and the room's object. Each socket keeps its PC and rejoin secret as its attachment, and the object stores the room's code, host, next id and away PCs, so a room that hibernated is rebuilt as it was.
 - `tests/`: unit tests for the core with fake connections, and the same integration tests run against both hosts with real WebSocket clients (the Cloudflare one runs locally in workerd through wrangler, so no account is needed).
 
 ## Run it locally

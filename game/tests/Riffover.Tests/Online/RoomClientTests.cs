@@ -167,6 +167,35 @@ public class RoomClientTests
     }
 
     [Fact]
+    public void Each_PC_sees_what_the_others_are_up_to_and_a_late_joiner_hears_it_too()
+    {
+        var (host, guest) = Room();
+        host.SetDoing("CHOOSING A SONG", "Metal Madness · Sectoid", "u:chase");
+        Drain(host);
+        Drain(guest);
+        Assert.Equal(new RoomDoing("CHOOSING A SONG", "Metal Madness · Sectoid", "u:chase"), guest.DoingOf(host.You));
+
+        // Changes go out at most four times a second, the latest winning.
+        host.SetDoing("CHOOSING A SONG", "Song A", "u:chase");
+        Drain(host);
+        host.SetDoing("CHOOSING A SONG", "Song B", "u:chase");
+        Drain(host);
+        Drain(guest);
+        Assert.Equal("Metal Madness · Sectoid", guest.DoingOf(host.You).Detail);
+        _t += 300;
+        Drain(host);
+        Drain(guest);
+        Assert.Equal("Song B", guest.DoingOf(host.You).Detail);
+
+        var late = Pc("Alex", 0, host.Code);
+        Drain(late);
+        _t += 300;
+        Drain(host);
+        Drain(late);
+        Assert.Equal("Song B", late.DoingOf(host.You).Detail);
+    }
+
+    [Fact]
     public void A_guest_joins_the_hosts_room_by_its_code()
     {
         var (host, guest) = Room();

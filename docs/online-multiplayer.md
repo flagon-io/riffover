@@ -128,11 +128,19 @@ Every message is one JSON object in a WebSocket text frame, with a `type`. Times
 
 `room` is null to open a new room. `token` is null for a guest. With a token, the relay asks the API who it is (`GET /me` with the bearer token) and uses the account's display name; a token the API refuses is treated as a guest, not an error. **Opening a room needs an account:** a `hello` with `room` null and no token the API accepts gets `error` `sign-in`. Guests only join. A relay with no API configured (local development) can't check tokens, so it lets anyone open a room. A guest's `name` is trimmed to 24 characters, and an empty one becomes "Player N".
 
+**Rejoining.** `hello` may carry `rejoin`, the secret from this PC's last `room` message:
+
+```json
+{ "type": "hello", "name": "Chase", "token": "rva_…", "build": "0.9.0", "room": "K7Q2MX", "rejoin": "3f9c…" }
+```
+
+If it matches a PC in that room, this socket becomes that PC again: the same id, name, sign-in and, for the host, the host's role, and the relay doesn't ask the API about the token. That works whether the PC is away or its old socket is still open; the old socket is then closed with reason `replaced` and no error. A rejoin never counts against the four PCs. A `rejoin` that matches nobody in the room is ignored and the `hello` is an ordinary join. Everyone, the rejoining PC included, gets `room` afterwards.
+
 **From the relay:**
 
 | Type | Carries |
 |---|---|
-| `room` | `{ code, you, host, pcs: [{ id, name, signedIn }] }`: sent to everyone on joining and whenever the PCs change. `you` is this PC's id (1, 2, … in join order, never reused in a room) |
+| `room` | `{ code, you, host, pcs: [{ id, name, signedIn, away }], rejoin }`: sent to everyone on joining and whenever the PCs change. `you` is this PC's id (1, 2, … in join order, never reused in a room). `away` is `true` for a PC whose socket dropped and may still rejoin, and absent for a PC that's here. `rejoin` is this PC's own secret for rejoining (32 hex characters, the same for as long as the PC is in the room); each PC gets only its own |
 | `pong` | `{ t, relay }`: the `t` of the PC's `ping`, and the relay's clock (ms since the Unix epoch) when it answered |
 | `error` | `{ code, message }` then the socket closes. Codes: `not-found` (no such room), `full` (four PCs), `build` (a build the relay doesn't accept), `bad-message` (not JSON, no type, `hello` twice, too big), `rate` (too many messages), `removed` (the host removed this PC), `host-left` (the room closed), `sign-in` (opening a room needs a signed-in account) |
 
@@ -152,11 +160,11 @@ Every message is one JSON object in a WebSocket text frame, with a `type`. Times
 | `pause` | `{ at }`: the song position (seconds) this PC stopped at |
 | `resume` | `{ position, at }`: play from song position `position` (seconds), counted in to start at `at` on the relay's clock |
 | `resume-request` | A guest pressed RESUME: sent `to` the host, who answers with `resume` for everyone |
-| `bye` | Leaving (the socket closing does the same) |
+| `bye` | Leaving for good |
 
-When the host leaves, every PC gets `error` `host-left` and the room is gone. A PC that comes back joins as a new PC.
+**Leaving and dropping out.** A PC that sends `bye` leaves for good, and so does one the relay closes with an error (including `removed`). A socket that closes without `bye` (the game crashed, the network dropped) leaves its PC in the room as away for three minutes (`AWAY_MS`, 180000 ms), even mid-song. An away PC keeps its place: it counts toward the four PCs, the host stays the host, and the room doesn't close while the host is away. The relay forwards nothing to an away PC; messages for it are dropped. The host may `remove` an away PC. When an away PC's time is up it is removed and everyone gets `room`; if it was the host, every PC gets `error` `host-left` and the room is gone. A room whose PCs are all away stays open until their time is up. When the host leaves with `bye`, every PC gets `error` `host-left` and the room is gone. A PC that comes back without its `rejoin` secret, or after its time is up, joins as a new PC.
 
-**Limits.** A message is at most 64 kB. A PC may send 120 messages a second on average (bursts of 240). A room holds four PCs, and the relay keeps no room once its last PC leaves. Room codes are six characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0/O, 1/I/L), shown as `K7Q-2MX`.
+**Limits.** A message is at most 64 kB. A PC may send 120 messages a second on average (bursts of 240). A room holds four PCs, away ones included, and the relay keeps no room once its last PC leaves or runs out of time. Room codes are six characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0/O, 1/I/L), shown as `K7Q-2MX`.
 
 ## Privacy and safety
 

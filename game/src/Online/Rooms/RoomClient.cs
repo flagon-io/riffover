@@ -17,6 +17,15 @@ public sealed record RoomSeat(int Seat, Part Part, bool Ready, string Name, int 
 /// <summary>The host's song pick, with the fingerprint of the host's chart for it (<c>ChartVersions.CurrentHash</c>).</summary>
 /// <param name="Catalog">The song's id in Explore's free songs when the host's copy came from there, so a PC without it downloads it from Explore.</param>
 /// <param name="SendBytes">When the host's copy is a song folder with its own audio (not a chart for the music app), about how big it is: a PC without it can ask the host to send it. 0 otherwise.</param>
+/// <summary>
+/// What a PC is up to, for the others' room screen: <paramref name="What"/> ("CHOOSING A SONG"), a detail (the song it's
+/// looking at), and the seed its players' avatars are drawn from (<see cref="RoomAvatar"/>).
+/// </summary>
+public sealed record RoomDoing(string What, string Detail, string Avatar)
+{
+    public static readonly RoomDoing None = new("", "", "");
+}
+
 public sealed record RoomSong(string Key, string Title, string Artist, string Chart, string Catalog = "", long SendBytes = 0);
 
 /// <summary>A PC's answer to the song pick (docs/online-multiplayer.md, "Agreeing on the song").</summary>
@@ -114,6 +123,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     /// <summary>The other PCs that are away (their game closed or lost its connection; the relay keeps their place a while).</summary>
     private HashSet<int> _awayPcs = new();
 
+    private readonly Dictionary<int, RoomDoing> _doing = new();
+    private RoomDoing _doingOut = RoomDoing.None;
+    private RoomDoing? _doingSent;
+    private double _nextDoing;
+
     /// <summary>The host's song under way, for a PC that comes back: song time 0 on the relay's clock, and where it's paused (or -1).</summary>
     private (string Key, double ZeroRelayMs, double PausedAtSec)? _run;
     private readonly Queue<RoomEvent> _events = new();
@@ -203,6 +217,15 @@ public sealed class RoomClient : ISeatFeed, IDisposable
 
     public bool TryEvent(out RoomEvent e) => _events.TryDequeue(out e!);
 
+    /// <summary>What a PC is up to (this PC's own as last set), or <see cref="RoomDoing.None"/> before it's said.</summary>
+    public RoomDoing DoingOf(int pc) => pc == You ? _doingOut : _doing.GetValueOrDefault(pc, RoomDoing.None);
+
+    /// <summary>
+    /// What this PC is up to, for the other PCs' room screens. Call as often as you like: it goes out when it changes, at
+    /// most four times a second (the latest wins).
+    /// </summary>
+    public void SetDoing(string what, string detail, string avatar) => _doingOut = new RoomDoing(what, detail, avatar);
+
     /// <summary>Once a frame: say hello, read what arrived, ping the clock, send the latest snapshots.</summary>
     public void Poll()
     {
@@ -242,6 +265,13 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         }
 
         SendFilePieces(now);
+        if (You != 0 && _doingOut != RoomDoing.None && _doingOut != _doingSent && now >= _nextDoing)
+        {
+            _doingSent = _doingOut;
+            _nextDoing = now + 250;
+            Send(new JsonObject { ["type"] = "doing", ["what"] = _doingOut.What, ["detail"] = _doingOut.Detail, ["avatar"] = _doingOut.Avatar });
+        }
+
         if (You != 0 && now >= _nextSnap - 1 && _pendingSnap.Count > 0) // a millisecond early is on time: frames don't land exactly
         {
             var interval = 1000 / Math.Min(SnapHz, SnapBudget / _pendingSnap.Count);
@@ -603,6 +633,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 }
 
                 _awayPcs = Pcs.Where(p => p.Away).Select(p => p.Id).ToHashSet();
+                foreach (var gone in _doing.Keys.Where(pc => Pcs.All(p => p.Id != pc)).ToList())
+                {
+                    _doing.Remove(gone);
+                }
+
                 foreach (var gone in _seats.Keys.Where(pc => pc != You && Pcs.All(p => p.Id != pc)).ToList())
                 {
                     _seats.Remove(gone);
@@ -615,6 +650,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 if (joined.Count > 0 && _seats.TryGetValue(You, out var mine))
                 {
                     SendSeats(mine);
+                }
+
+                if (joined.Count > 0)
+                {
+                    _doingSent = null; // and what this PC's up to
                 }
 
                 if (IsHost && Song is { } picked)
@@ -679,6 +719,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             case "pause":
                 Paused((double?)m["at"] ?? 0);
                 _events.Enqueue(new RoomPaused(from, (double?)m["at"] ?? 0));
+                break;
+            case "doing":
+                _doing[from] = new RoomDoing(Cap((string?)m["what"], 40), Cap((string?)m["detail"], 120), Cap((string?)m["avatar"], 64));
                 break;
             case "catch-up" when from == Host:
                 _events.Enqueue(new RoomCatchUp((string?)m["key"] ?? "", (double?)m["zero"] ?? 0, (double?)m["paused"] ?? -1));
@@ -764,6 +807,8 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             (float?)m["health"] ?? Health.Start, (float?)m["surge"] ?? 0, (bool?)m["surgeOn"] ?? false, (int?)m["acc"] ?? 0, (bool?)m["out"] ?? false,
             (int?)m["hits"] ?? 0, (int?)m["misses"] ?? 0, (NoteMark[])r.Marks.Clone(), ((int?)m["held"] ?? 0) & 0x3F);
     }
+
+    private static string Cap(string? text, int max) => text is null ? "" : text.Length > max ? text[..max] : text;
 
     private sealed class RemoteSeat
     {

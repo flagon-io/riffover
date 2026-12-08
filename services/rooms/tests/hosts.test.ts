@@ -77,7 +77,14 @@ for (const [label, start] of hosts) {
     it("creates a room: the signed-in opener is PC 1 and hosts", async () => {
       const { room, code } = await open();
       expect(code).toMatch(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/);
-      expect(room).toEqual({ type: "room", code, you: 1, host: 1, pcs: [{ id: 1, name: "Chase Account", signedIn: true }] });
+      expect(room).toEqual({
+        type: "room",
+        code,
+        you: 1,
+        host: 1,
+        pcs: [{ id: 1, name: "Chase Account", signedIn: true }],
+        rejoin: expect.stringMatching(/^[0-9a-f]{32}$/),
+      });
     });
 
     it("won't let a guest open a room (sign-in)", async () => {
@@ -97,8 +104,8 @@ for (const [label, start] of hosts) {
         { id: 1, name: "Chase Account", signedIn: true },
         { id: 2, name: "Bea", signedIn: false },
       ];
-      expect(await b.next("room")).toEqual({ type: "room", code: a.code, you: 2, host: 1, pcs: pcs2 });
-      expect(await a.client.next("room")).toEqual({ type: "room", code: a.code, you: 1, host: 1, pcs: pcs2 });
+      expect(await b.next("room")).toEqual({ type: "room", code: a.code, you: 2, host: 1, pcs: pcs2, rejoin: expect.any(String) });
+      expect(await a.client.next("room")).toEqual({ type: "room", code: a.code, you: 1, host: 1, pcs: pcs2, rejoin: a.room.rejoin });
       const c = await join(a.code.toLowerCase().replace(/^(...)/, "$1-"), "typed", "nameless");
       expect(await c.next("room")).toMatchObject({ you: 3, pcs: [{}, {}, { id: 3, name: "nameless", signedIn: true }] });
     });
@@ -147,15 +154,56 @@ for (const [label, start] of hosts) {
       expect(await a.client.next("room")).toMatchObject({ pcs: [{ id: 1 }] });
     });
 
-    it("host-left: when the host goes, everyone gets host-left and the room is gone", async () => {
+    it("host-left: when the host leaves with bye, everyone gets host-left and the room is gone", async () => {
       const a = await open();
       const b = await join(a.code);
       await b.next("room");
-      a.client.close();
+      a.client.send({ type: "bye" });
       expect(await b.next("error")).toMatchObject({ code: "host-left" });
       await b.closed;
       const late = await join(a.code);
       expect(await late.next("error")).toMatchObject({ code: "not-found" });
+    });
+
+    it("away and rejoin: a dropped socket leaves the PC away, and its secret brings it back as the same PC", async () => {
+      const a = await open();
+      const b = await join(a.code, "Bea");
+      const token = (await b.next("room")).rejoin as string;
+      await a.client.next("room");
+      b.close();
+      expect(await a.client.next("room")).toMatchObject({ pcs: [{ id: 1 }, { id: 2, name: "Bea", away: true }] });
+      const again = await connect();
+      again.send({ type: "hello", name: "Bea", token: null, build: "0.9.0", room: a.code, rejoin: token });
+      expect(await again.next("room")).toMatchObject({ you: 2, host: 1, rejoin: token, pcs: [{ id: 1 }, { id: 2, name: "Bea", signedIn: false }] });
+      const seen = await a.client.next("room");
+      expect((seen.pcs as object[])[1]).toEqual({ id: 2, name: "Bea", signedIn: false });
+    });
+
+    it("a rejoin takes over a PC whose old socket is still open; the old one closes with replaced", async () => {
+      const a = await open();
+      const b = await join(a.code, "Bea");
+      const token = (await b.next("room")).rejoin as string;
+      const again = await connect();
+      again.send({ type: "hello", name: "Bea", token: null, build: "0.9.0", room: a.code, rejoin: token });
+      expect(await again.next("room")).toMatchObject({ you: 2, pcs: [{ id: 1 }, { id: 2 }] });
+      expect(await b.closed).toMatchObject({ reason: "replaced" });
+      expect(await b.drain(0)).toEqual([]);
+      a.client.send({ type: "pause", at: 2 });
+      expect(await again.next("pause")).toEqual({ type: "pause", at: 2, from: 1 });
+    });
+
+    it("the host's socket dropping keeps the room; the host rejoins and still hosts", async () => {
+      const a = await open();
+      const b = await join(a.code);
+      await b.next("room");
+      a.client.close();
+      expect(await b.next("room")).toMatchObject({ host: 1, pcs: [{ id: 1, away: true }, { id: 2 }] });
+      const host = await connect();
+      host.send({ type: "hello", name: "x", token: "good", build: "0.9.0", room: a.code, rejoin: a.room.rejoin });
+      expect(await host.next("room")).toMatchObject({ you: 1, host: 1, pcs: [{ id: 1, name: "Chase Account" }, { id: 2 }] });
+      await b.next("room");
+      host.send({ type: "start", key: "k", at: 5 });
+      expect(await b.next("start")).toEqual({ type: "start", key: "k", at: 5, from: 1 });
     });
 
     it("full: a fifth PC is turned away", async () => {
