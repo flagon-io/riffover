@@ -36,6 +36,33 @@ public partial class StageScene
         return ((slot - (count - 1) / 2f) * pitch, scale);
     }
 
+    /// <summary>
+    /// Online, with one player at this PC: their highway (the stage's own) in the middle at nearly a single player's size,
+    /// and the other PCs' players smaller and faded at the sides, so it plays like single player and you can still see
+    /// what they're up to.
+    /// </summary>
+    public bool Focus { get; set; }
+
+    /// <summary>The middle highway's size, and the side ones', in <see cref="Focus"/>.</summary>
+    private const float FocusMain = 0.84f, FocusSide = 0.4f, FocusGap = 0.5f;
+
+    /// <summary>How see-through the side highways are in <see cref="Focus"/> (0 solid, 1 gone).</summary>
+    private const float FocusFade = 0.55f;
+
+    /// <summary>Where highway <paramref name="slot"/> sits in <see cref="Focus"/>: the first in the middle, the rest right, left, then further right.</summary>
+    public static (float X, float Scale) FocusPlace(int slot)
+    {
+        if (slot <= 0)
+        {
+            return (0, FocusMain);
+        }
+
+        var side = slot % 2 == 1 ? 1 : -1;
+        var ring = (slot - 1) / 2;
+        var x = BoardW * FocusMain / 2 + FocusGap + BoardW * FocusSide / 2 + ring * (BoardW * FocusSide + FocusGap * 0.6f);
+        return (side * x, FocusSide);
+    }
+
     /// <summary>Only the highway: another seat's, added under the main stage, sharing its world and camera.</summary>
     public bool HighwayOnly { get; init; }
 
@@ -54,6 +81,7 @@ public partial class StageScene
     private readonly List<StageScene> _others = new();
     private float _bandView;
     private int _placed = -1;
+    private bool _placedFocus;
     private MeshInstance3D? _deck;
     private readonly List<MeshInstance3D> _deckTrims = new();
 
@@ -92,21 +120,28 @@ public partial class StageScene
             _others[i].ProcessMode = on ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
         }
 
-        if (count == _placed)
+        var focus = Focus && count > 1;
+        if (count == _placed && focus == _placedFocus)
         {
             return;
         }
 
         _placed = count;
-        Place(_hw, HighwayPlace(0, count));
+        _placedFocus = focus;
+        Place(_hw, focus ? FocusPlace(0) : HighwayPlace(0, count));
         for (var i = 0; i < _others.Count; i++)
         {
-            Place(_others[i]._hw, HighwayPlace(i + 1, count));
+            Place(_others[i]._hw, focus ? FocusPlace(i + 1) : HighwayPlace(i + 1, count));
+            Fade(_others[i]._hw, focus ? FocusFade : 0);
         }
 
         // The runway under them widens to carry them all.
-        var (lastX, lastScale) = HighwayPlace(count - 1, count);
-        var outer = lastX + BoardW / 2 * lastScale;
+        var outer = 0f;
+        for (var i = 0; i < count; i++)
+        {
+            var (x, scale) = focus ? FocusPlace(i) : HighwayPlace(i, count);
+            outer = Math.Max(outer, Math.Abs(x) + BoardW / 2 * scale);
+        }
         if (_deck != null)
         {
             _deck.Scale = new Vector3((outer * 2 + 0.1f) / (BoardW + 0.1f), 1, 1);
@@ -116,6 +151,19 @@ public partial class StageScene
         {
             var p = _deckTrims[i].Position;
             _deckTrims[i].Position = new Vector3((i == 0 ? -1 : 1) * (outer + 0.06f), p.Y, p.Z);
+        }
+
+        static void Fade(Node node, float amount)
+        {
+            if (node is GeometryInstance3D g)
+            {
+                g.Transparency = amount;
+            }
+
+            foreach (var child in node.GetChildren())
+            {
+                Fade(child, amount);
+            }
         }
 
         static void Place(Node3D hw, (float X, float Scale) at)
@@ -129,7 +177,9 @@ public partial class StageScene
     /// <summary>The play camera for the band on stage, eased between counts: position, look target and field of view.</summary>
     private (Vector3 Pos, Vector3 Look, float Fov) BandCamera(bool portrait)
     {
-        _bandView += (HighwaysOn - 1 - _bandView) * 0.06f;
+        // In Focus the middle highway is bigger and the sides go further out: three or more need the wider view.
+        var view = Focus && HighwaysOn > 2 ? BandViews.Length - 1 : HighwaysOn - 1;
+        _bandView += (view - _bandView) * 0.06f;
         var i = Math.Clamp((int)_bandView, 0, BandViews.Length - 2);
         var f = _bandView - i;
         var w = f * f * (3 - 2 * f);

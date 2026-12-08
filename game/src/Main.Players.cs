@@ -820,6 +820,8 @@ public partial class Main
         var band = OnStage;
         var seats = band.Where(p => !Sings(p)).ToList();
         _stage.Highways = Multi ? seats.Count : seats.Count == 0 ? 0 : 1;
+        // Online with one player here: theirs in the middle, the room's at the sides, faded (StageScene.Focus).
+        _stage.Focus = FocusLayout || (InRoom && seats.Count > 1 && !seats[0].Remote && seats.Count(p => !p.Remote) == 1);
         var beatLen = _chart?.BeatLengthAt(t) ?? 0.5;
         var origin = _chart is { Beats.Count: > 0 } ? _chart.Beats[0] : 0;
 
@@ -942,6 +944,9 @@ public partial class Main
         return late <= RemoteLineGrace ? NoteMark.Pending : late <= RemoteLineGrace + trust ? NoteMark.Hit : NoteMark.Missed;
     }
 
+    /// <summary>Development builds: <c>--layout=focus</c> shows a local band the way a room does (for band screenshots).</summary>
+    private static readonly bool FocusLayout = !OS.HasFeature("template") && OS.GetCmdlineUserArgs().Contains("--layout=focus");
+
     /// <summary>How far past the strike line a remote note goes before it's taken as hit (about a hit window).</summary>
     private const double RemoteLineGrace = 0.06;
 
@@ -970,6 +975,7 @@ public partial class Main
             {
                 Seat = p.Index,
                 Lane = sings ? -1 : lane++,
+                Faded = _stage.Focus && (p.Remote || (FocusLayout && p.Index > 0)),
                 Label = s.Out ? $"{p.Label}  ·  FAILED" : p.Remote && _room?.IsQuiet(p.Index) == true ? $"{p.Label}  ·  OFFLINE" : $"{p.Label}  ·  {PartLabel(p.Part)}",
                 Score = s.Score,
                 Streak = s.Streak,

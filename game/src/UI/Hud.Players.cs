@@ -526,6 +526,7 @@ public partial class Hud
             }
 
             var s = seats[slot];
+            w.Hud.Modulate = new Color(1, 1, 1, s.Faded ? 0.55f : 1f);
             if (count >= 3)
             {
                 AnchorColumn(w.Col, (slot + 0.5f) / count, 22);
@@ -615,7 +616,7 @@ public partial class Hud
             var w = _seatW[seat]!;
             var slot = seats.FindIndex(x => x.Seat == seat);
             var s = slot >= 0 ? seats[slot] : null;
-            var show = s is { HighwayKnown: true } && count > 1;
+            var show = s is { HighwayKnown: true, Faded: false } && count > 1;
             w.Judge.Visible = w.JudgeSub.Visible = w.Banner.Visible = show;
             if (s != null)
             {
@@ -661,7 +662,7 @@ public partial class Hud
             var w = _seatW[seat]!;
             var slot = seats.FindIndex(x => x.Seat == seat);
             var s = slot >= 0 ? seats[slot] : null;
-            w.RailMult.Visible = s is { RailsKnown: true, Out: false } && count > 1;
+            w.RailMult.Visible = s is { RailsKnown: true, Out: false, Faded: false } && count > 1;
             if (!w.RailMult.Visible)
             {
                 continue;

@@ -382,6 +382,10 @@ public sealed class SeatHud
     /// <summary>Which highway is theirs, left to right (-1: none, they sing); slots skip the singer.</summary>
     public int Lane = -1;
     public string Label = "";
+
+    /// <summary>Another PC's player at the side in a room (StageScene.Focus): a quieter score panel, no callouts or multiplier box.</summary>
+    public bool Faded;
+
     public int Score, Streak, Multiplier = 1, AccuracyPct;
     public bool SurgeActive;
 
