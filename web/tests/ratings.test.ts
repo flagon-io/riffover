@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVote, RATEABLE_ID, ratingSummary, upPercent, voteName, wilsonLowerBound } from "@/lib/explore/ratings";
+import { parseVote, RATEABLE_ID, ratingSummary, upPercent, voteName, wilsonLowerBound } from "@riffover/source/ratings";
 import { sortListings, type ExploreItem } from "@/lib/explore/listings";
 
 describe("chart ratings", () => {

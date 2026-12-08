@@ -1,9 +1,10 @@
 import type { Listing } from "@/lib/server/submissions";
 import { CATALOG_ID, type CatalogSong, catalogFileUrl, type ChartOrigin } from "./catalog";
-import { type ChartFormat, type ChartParts, type ChartSummary, chartFormatOf, DIFFICULTIES, type Difficulty, difficultiesOf, type Instrument, type SongContents, type SongFormat } from "./chart-stats";
-import { STEM_ORDER } from "./formats/folder";
+import { type ChartFormat, type ChartParts, type ChartSummary, chartFormatOf, DIFFICULTIES, type Difficulty, difficultiesOf, type Instrument, type SongContents, type SongFormat } from "@riffover/source/chart-stats";
+import { STEM_ORDER } from "@riffover/source/formats/folder";
 import { fileRoles, type FileRole } from "./package";
-import { type Rating, wilsonLowerBound } from "./ratings";
+import { freeToKeep } from "@riffover/source/licenses";
+import { type Rating, wilsonLowerBound } from "@riffover/source/ratings";
 
 const NO_VOTES: Rating = { up: 0, down: 0 };
 
@@ -91,18 +92,7 @@ export function deepLink(source: ExploreSource, id: string): string | null {
   return UUID.test(lower) ? `riffover://community/${lower}` : null;
 }
 
-const PUBLIC_DOMAIN = new Set(["pd", "public-domain", "publicdomain", "pdm", "cc-pdm-1.0"]);
-
-/**
- * Creative Commons, CC0 or public domain, from the license id alone (never from a name or a credit line):
- * files under these licenses are free to download and keep.
- */
-export function freeToKeep(licenseId: string): "cc" | "pd" | null {
-  const id = licenseId.trim().toLowerCase();
-  if (PUBLIC_DOMAIN.has(id)) return "pd";
-  if (id.startsWith("cc0") || id.startsWith("cc-")) return "cc";
-  return null;
-}
+export { freeToKeep };
 
 export const keepBadgeText = (kind: "cc" | "pd") => (kind === "pd" ? "Public domain: free to download and keep" : "Creative Commons: free to download and keep");
 

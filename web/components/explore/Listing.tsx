@@ -4,7 +4,7 @@ import { Button } from "@/components/ui";
 import { contentsLine, formatLabel, formatLength, formatSize, freeToKeep, kindCopy, type ExploreItem } from "@/lib/explore/listings";
 import { chartLine, Cover, DifficultyTable, KeepBadge, KindTag, sourceLabel, StatRow } from "./Bits";
 import CopyButton from "./CopyButton";
-import { type Rating, ratingCount, upPercent } from "@/lib/explore/ratings";
+import { type Rating, ratingCount, upPercent } from "@riffover/source/ratings";
 
 /** "94% · Liked by 210 ratings" in the stat row, or "— · No ratings yet". */
 function ratingStat(r: Rating) {

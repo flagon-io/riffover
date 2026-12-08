@@ -1,7 +1,7 @@
-import { type ChartFormat, type ChartSummary, chartSummary } from "./chart-stats";
-import { analyzePackage } from "./formats/folder";
-import { parseSongIni, songMeta } from "./formats/ini";
-import type { Inflate } from "./formats/zip";
+import { type ChartFormat, type ChartSummary, chartSummary } from "@riffover/source/chart-stats";
+import { analyzePackage } from "@riffover/source/formats/folder";
+import { parseSongIni, songMeta } from "@riffover/source/formats/ini";
+import type { Inflate } from "@riffover/source/formats/zip";
 
 export type SongFile = { role: "chart" | "ini" | "package"; format: string; bytes: Uint8Array };
 

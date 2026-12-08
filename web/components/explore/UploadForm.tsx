@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
-import { DIFFICULTIES, difficultyLabel, INSTRUMENTS } from "@/lib/explore/chart-stats";
-import type { SongMeta } from "@/lib/explore/formats/ini";
+import { DIFFICULTIES, difficultyLabel, INSTRUMENTS } from "@riffover/source/chart-stats";
+import type { SongMeta } from "@riffover/source/formats/ini";
 import { type FileRole, fileRoles, formatBytes, issuesToErrors, licenseById, licenses, MAX_PACKAGE_SIZE, uploadRequestSchema } from "@/lib/explore/package";
 import { previewChart, previewIni, previewPackage, type UploadPreview } from "@/lib/explore/read-upload";
 import { Field, Input, inputClass, Notice, SubmitButton } from "../forms";

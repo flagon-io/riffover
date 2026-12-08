@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartStats, difficultiesOf, difficultyLabel } from "@/lib/explore/chart-stats";
+import { chartStats, difficultiesOf, difficultyLabel } from "@riffover/source/chart-stats";
 import { difficultyRange } from "@/lib/explore/norms";
 
 /** A one-track notes.mid: the named track with a note-on/off per key. */

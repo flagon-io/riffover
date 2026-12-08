@@ -1,4 +1,5 @@
 import type { Listing } from "@/lib/server/submissions";
+import { formatOf, spdxId } from "@riffover/source/licenses";
 import { type CatalogSong, catalogFileUrl } from "./catalog";
 
 /**
@@ -24,18 +25,7 @@ export type SourceSong = {
   files: SourceFile[];
 };
 
-/** Our license ids as SPDX ids ("cc-by-sa-4.0" → "CC-BY-SA-4.0", "mit" → "MIT"). Unknown ids pass through. */
-export function spdxId(id: string) {
-  const known: Record<string, string> = { mit: "MIT", "cc0-1.0": "CC0-1.0", "chart-only": "proprietary" };
-  if (known[id]) return known[id];
-  return /^cc-[a-z-]+-\d\.\d$/.test(id) ? id.toUpperCase() : id;
-}
-
-/** The protocol's format for a catalog file, from its name: mid, chart, ini, sng, zip, ogg, png, jpg, txt. */
-export function formatOf(name: string) {
-  const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
-  return ext === "midi" ? "mid" : ext === "jpeg" ? "jpg" : ext;
-}
+export { formatOf, spdxId };
 
 export function catalogSourceSong(song: CatalogSong, base: string): SourceSong {
   const files = Object.entries(song.files).map(([role, f]) => ({

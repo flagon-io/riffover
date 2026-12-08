@@ -6,11 +6,19 @@ import { signUp } from "./helpers";
 
 /*
  * Chart ratings through the API, against PGlite: PUT/DELETE/GET api.riffover.com/explore/{id}/rating, the
- * finished-run rule, and the counts on the source's listings. The catalog isn't fetched (rows are written
- * into the index directly).
+ * finished-run rule, and the counts on the source's listings. The catalog isn't fetched: it's the songs
+ * listed below, stubbed.
  */
 
-vi.mock("@/lib/server/catalog", () => ({ getCatalog: async () => null }));
+const listed = vi.hoisted(() => ({ songs: [] as Record<string, unknown>[] }));
+vi.mock("@/lib/server/catalog", async () => {
+  const { parseCatalog } = await import("@/lib/explore/catalog");
+  return { getCatalog: async () => parseCatalog({ version: 1, base: "https://cdn.example/", updated: "2026-11-01T00:00:00Z", songs: listed.songs }) };
+});
+vi.mock("@/lib/server/chart-stats", () => ({
+  catalogChartParts: async () => ({ parts: { guitar: { expert: 400 } }, bpm: 120 }),
+  communityChartParts: async () => null,
+}));
 
 const { POST: startAuth } = await import("@/app/api/devices/authorizations/route");
 const { POST: tokenRoute } = await import("@/app/api/devices/tokens/route");
@@ -18,9 +26,9 @@ const ratingRoute = await import("@/app/api/explore/[id]/rating/route");
 const { GET: songsRoute } = await import("@/app/api/explore/songs/route");
 const { GET: browseRoute } = await import("@/app/api/explore/browse/route");
 const { decide } = await import("@/lib/server/devices");
-const { searchDoc } = await import("@/lib/explore/protocol");
+const { ensureIndex } = await import("@/lib/server/explore-search");
 const { getDb } = await import("@/lib/server/db");
-const { chart, chartVote, exploreSong, play, user } = await import("@/lib/server/db/schema");
+const { chart, chartVote, play, user } = await import("@/lib/server/db/schema");
 
 const API = "http://localhost:3100/api";
 type Handler = (r: Request) => Promise<Response>;
@@ -45,21 +53,19 @@ async function token(username: string) {
   return { token: ((await done.json()) as { access_token: string }).access_token, userId: u.id };
 }
 
-function song(id: string, title: string): ProtocolSong {
-  return {
+const file = (path: string) => ({ path, size: 100, sha256: "0".repeat(64) });
+
+async function list(id: string, title: string) {
+  listed.songs.push({
     id,
     title,
     artist: "Fixtures",
     durationSec: 200,
-    parts: { guitar: { expert: 400 } },
-    license: { id: "CC-BY-4.0", name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/", credit: `"${title}" by Fixtures. CC BY 4.0.` },
-    files: [{ role: "chart", format: "mid", url: `https://cdn.example/${id}/notes.mid`, size: 100, sha256: "0".repeat(64) }],
-  };
-}
-
-async function list(id: string, title: string, listedAt: string) {
-  const db = await getDb();
-  await db.insert(exploreSong).values(searchDoc("official", song(id, title), { listedAt, licenseId: "cc-by-4.0" }));
+    license: { id: "cc-by-4.0", name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" },
+    credit: `"${title}" by Fixtures. CC BY 4.0.`,
+    files: { song: file(`${id}/song.ogg`), chart: file(`${id}/notes.mid`) },
+  });
+  await ensureIndex(true);
 }
 
 const FP_OLD = "a".repeat(64);
@@ -112,8 +118,8 @@ let carol: { token: string; userId: string };
 beforeAll(async () => {
   const db = await getDb();
   for (const fp of [FP_OLD, FP_NEW]) await db.insert(chart).values({ fingerprint: fp, instrument: "guitar", difficulty: "expert", canonical: "x", noteCount: 100 });
-  await list("fixture-a", "Alpha", "2026-11-01T00:00:00Z");
-  await list("fixture-b", "Bravo", "2026-11-02T00:00:00Z");
+  await list("fixture-a", "Alpha");
+  await list("fixture-b", "Bravo");
   alice = await token("rater-alice");
   bob = await token("rater-bob");
   carol = await token("rater-carol");

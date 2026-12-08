@@ -44,5 +44,5 @@ export function parseVote(v: unknown): 1 | -1 | null {
 
 export const voteName = (v: number | null | undefined): "up" | "down" | null => (v === 1 ? "up" : v === -1 ? "down" : null);
 
-/** The listings that can be rated: Riffover's own source, as play.song_source and explore_song.id name them. */
+/** The listings that can be rated: Riffover's own source, as play.song_source and Explore's index keys name them. */
 export const RATEABLE_ID = /^(official:[a-z0-9][a-z0-9-]{0,63}|community:[0-9a-f-]{36})$/;

@@ -1,45 +1,30 @@
-import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, lte, notInArray, type SQL, sql } from "drizzle-orm";
 import { catalogFileUrl } from "@/lib/explore/catalog";
-import {
-  catalogProtocolSong,
-  communityProtocolSong,
-  type MatchQuery,
-  type ProtocolSong,
-  type SearchDoc,
-  searchDoc,
-  type SongsQuery,
-  searchTokens,
-} from "@/lib/explore/protocol";
-import { DURATION_TOLERANCE_SEC, fold, normalizeArtist, normalizeTitle } from "@/lib/explore/track-keys";
+import { communityHasAudio } from "@/lib/explore/listings";
+import { catalogProtocolSong, communityProtocolSong, type SearchDoc, searchDoc, type SongsQuery } from "@/lib/explore/protocol";
+import { type Hit, SongIndex } from "@riffover/source/song-index";
 import { getCatalog } from "./catalog";
 import { catalogChartParts, communityChartParts } from "./chart-stats";
-import { getDb } from "./db";
-import { exploreIndexState, exploreSong } from "./db/schema";
 import { listApproved } from "./submissions";
-import { communityHasAudio } from "@/lib/explore/listings";
-import { type Rating, wilsonLowerBound } from "@/lib/explore/ratings";
 import { ratingsFor } from "./ratings";
 
 /**
  * Search for Riffover's official source (the API at api.riffover.com/explore and the website's Explore
- * page): Postgres full-text search plus pg_trgm similarity, over a small table (explore_song) that mirrors
- * the two things Explore lists, catalog.json and approved community uploads.
+ * page). The search itself is packages/source's SongIndex, the same code the song server players run
+ * answers with; this file feeds it the two things Explore lists, catalog.json and approved community uploads.
  *
- * Why a table and not search in memory: one query ranks, filters and pages both kinds together, the
- * typo tolerance is pg_trgm's (no hand-rolled fuzzy matching), and every serverless instance sees the same
- * index. Why it's rebuilt instead of kept in step by hooks: the catalog lives in a file on another host
- * that changes without telling us, so the index is a cache. At most once a minute per instance it reads both
- * lists (the catalog fetch is itself cached for ten minutes) and fingerprints each; only a part whose
- * fingerprint changed is rewritten, in one transaction. A part that can't be read keeps its last rows, so
- * a catalog outage doesn't empty search.
+ * The index lives in memory, per server instance. At most once a minute it reads both lists again (the
+ * catalog fetch is itself cached for ten minutes; chart summaries are cached by sha256), which for a few
+ * hundred songs takes milliseconds. A list that can't be read keeps its last songs, so a catalog outage
+ * doesn't empty search.
  */
 
 const CHECK_EVERY_MS = 60_000;
 
 type Part = { source: "official" | "community"; docs: SearchDoc[] };
 
-const state = globalThis as unknown as { riffoverExploreIndex?: { checkedAt: number; running: Promise<void> | null } };
+type IndexState = { checkedAt: number; running: Promise<void> | null; parts: Partial<Record<Part["source"], SearchDoc[]>>; index: SongIndex };
+const state = globalThis as unknown as { riffoverExploreIndex?: IndexState };
+const current = () => (state.riffoverExploreIndex ??= { checkedAt: 0, running: null, parts: {}, index: new SongIndex([]) });
 
 /** Builds the catalog's rows, or null when catalog.json can't be read. */
 async function catalogPart(): Promise<Part | null> {
@@ -73,40 +58,12 @@ async function communityPart(): Promise<Part | null> {
   return { source: "community", docs: docs.filter((d) => d.song.files.some((f) => f.role === "chart" || f.role === "package")) };
 }
 
-const fingerprint = (docs: SearchDoc[]) =>
-  createHash("sha256")
-    .update(JSON.stringify(docs.map((d) => [d.id, d.song, d.listedAt?.toISOString() ?? null, d.licenseId])))
-    .digest("hex");
-
-/** Rewrites one part of the index if what it was built from changed. */
-async function syncPart(part: Part) {
-  const db = await getDb();
-  const fp = fingerprint(part.docs);
-  const [current] = await db.select().from(exploreIndexState).where(eq(exploreIndexState.source, part.source)).limit(1);
-  if (current?.fingerprint === fp) return;
-  await db.transaction(async (tx) => {
-    const ids = part.docs.map((d) => d.id);
-    await tx
-      .delete(exploreSong)
-      .where(ids.length ? and(eq(exploreSong.source, part.source), notInArray(exploreSong.id, ids)) : eq(exploreSong.source, part.source));
-    for (const d of part.docs) {
-      const { id, ...rest } = d;
-      await tx.insert(exploreSong).values(d).onConflictDoUpdate({ target: exploreSong.id, set: rest });
-      void id;
-    }
-    await tx
-      .insert(exploreIndexState)
-      .values({ source: part.source, fingerprint: fp, count: part.docs.length, syncedAt: new Date() })
-      .onConflictDoUpdate({ target: exploreIndexState.source, set: { fingerprint: fp, count: part.docs.length, syncedAt: new Date() } });
-  });
-}
-
 export type IndexHealth = { official: boolean; community: boolean };
 let lastHealth: IndexHealth = { official: true, community: true };
 
 /** Brings the index up to date when it hasn't been checked for a minute (or `force`). Never throws. */
 export async function ensureIndex(force = false): Promise<IndexHealth> {
-  const s = (state.riffoverExploreIndex ??= { checkedAt: 0, running: null });
+  const s = current();
   if (!force && Date.now() - s.checkedAt < CHECK_EVERY_MS) {
     if (s.running) await s.running;
     return lastHealth;
@@ -114,7 +71,8 @@ export async function ensureIndex(force = false): Promise<IndexHealth> {
   s.running ??= (async () => {
     try {
       const [official, community] = await Promise.all([catalogPart().catch(() => null), communityPart()]);
-      for (const p of [official, community]) if (p) await syncPart(p);
+      for (const p of [official, community]) if (p) s.parts[p.source] = p.docs;
+      s.index = new SongIndex([...(s.parts.official ?? []), ...(s.parts.community ?? [])]);
       lastHealth = { official: !!official, community: !!community };
       s.checkedAt = Date.now();
     } catch (e) {
@@ -129,174 +87,28 @@ export async function ensureIndex(force = false): Promise<IndexHealth> {
   return lastHealth;
 }
 
+/** The index, brought up to date first when it's due. */
+export async function exploreIndex(): Promise<SongIndex> {
+  await ensureIndex();
+  return current().index;
+}
+
 /** Tests: forget when the index was last checked. */
 export function resetIndexClock() {
-  state.riffoverExploreIndex = { checkedAt: 0, running: null };
+  current().checkedAt = 0;
 }
 
-/* ---------- Queries ---------- */
-
-/** How alike a search must be to the song's text (pg_trgm word_similarity) to count as a typo'd match. */
-const FUZZY = 0.45;
-
-export type Hit = { key: string; song: ProtocolSong };
-
-const toHit = (r: { id: string; song: unknown }): Hit => ({ key: r.id, song: r.song as ProtocolSong });
-
-function filters(q: SongsQuery): SQL[] {
-  const where: SQL[] = [];
-  if (q.part) where.push(sql`${q.part} = any(${exploreSong.instruments})`);
-  if (q.difficulty) where.push(sql`${q.difficulty} = any(${exploreSong.difficulties})`);
-  if (q.minSec !== null) where.push(gte(exploreSong.durationSec, q.minSec));
-  if (q.maxSec !== null) where.push(lte(exploreSong.durationSec, q.maxSec));
-  if (q.delivers) where.push(eq(exploreSong.hasAudio, q.delivers === "package"));
-  if (q.ids.length) where.push(inArray(exploreSong.refId, q.ids));
-  if (q.artist) {
-    const a = normalizeArtist(q.artist);
-    where.push(sql`(${exploreSong.matchArtist} = ${a} or similarity(${exploreSong.matchArtist}, ${a}) >= 0.5)`);
-  }
-  if (q.title) {
-    const t = normalizeTitle(q.title);
-    where.push(sql`(${exploreSong.matchTitle} = ${t} or similarity(${exploreSong.matchTitle}, ${t}) >= 0.5)`);
-  }
-  return where;
+/** Whether a key ("official:<id>", "community:<id>") is listed. Checks again (at most once a minute) before saying no. */
+export async function isIndexed(key: string): Promise<boolean> {
+  if ((await exploreIndex()).has(key)) return true;
+  await ensureIndex(true);
+  return current().index.has(key);
 }
 
-/** /songs: free text (prefix words, then typos), the protocol's filters, a sort and offset paging. */
-export async function searchSongs(q: SongsQuery): Promise<{ hits: Hit[]; more: boolean }> {
-  await ensureIndex();
-  const db = await getDb();
-  const where = filters(q);
-  const tokens = searchTokens(q.q);
-  let score: SQL | null = null;
-  if (tokens.length) {
-    const tsq = sql`to_tsquery('simple', ${tokens.map((t) => `${t}:*`).join(" & ")})`;
-    const text = tokens.join(" ");
-    where.push(sql`(${exploreSong.search} @@ ${tsq} or word_similarity(${text}, ${exploreSong.searchText}) >= ${FUZZY})`);
-    score = sql`(case when ${exploreSong.search} @@ ${tsq} then 1 else 0 end) + ts_rank(${exploreSong.search}, ${tsq}) + word_similarity(${text}, ${exploreSong.searchText})`;
-  }
-  const newest = [sql`${exploreSong.listedAt} desc nulls last`, asc(exploreSong.artist), asc(exploreSong.title)];
-  const order =
-    q.sort === "title"
-      ? [asc(exploreSong.title), asc(exploreSong.artist)]
-      : q.sort === "artist"
-        ? [asc(exploreSong.artist), asc(exploreSong.title)]
-        : q.sort === "new" || !score
-          ? newest
-          : [desc(score), ...newest];
-  if (q.sort === "popular") return popular(where, order, q);
-  const rows = await db
-    .select({ id: exploreSong.id, song: exploreSong.song })
-    .from(exploreSong)
-    .where(where.length ? and(...where) : undefined)
-    .orderBy(...order)
-    .limit(q.limit + 1)
-    .offset(q.offset);
-  return { hits: rows.slice(0, q.limit).map(toHit), more: rows.length > q.limit };
-}
+const votes = (keys: string[]) => ratingsFor(keys);
 
-/**
- * sort=popular: best rated first, by the lower bound of the Wilson score interval on the 👍 share
- * (lib/explore/ratings.ts), then the newest-first order. The index is small (hundreds of rows), so it ranks
- * every match's id in memory and reads only the page's songs.
- */
-async function popular(where: SQL[], order: SQL[], q: SongsQuery): Promise<{ hits: Hit[]; more: boolean }> {
-  const db = await getDb();
-  const ids = (await db.select({ id: exploreSong.id }).from(exploreSong).where(where.length ? and(...where) : undefined).orderBy(...order)).map((r) => r.id);
-  const ratings = await ratingsFor(ids).catch(() => new Map<string, Rating>());
-  const score = new Map(ids.map((id) => [id, wilsonLowerBound(ratings.get(id) ?? { up: 0, down: 0 })]));
-  const ranked = [...ids].sort((a, b) => score.get(b)! - score.get(a)!);
-  const page = ranked.slice(q.offset, q.offset + q.limit);
-  if (!page.length) return { hits: [], more: false };
-  const rows = await db.select({ id: exploreSong.id, song: exploreSong.song }).from(exploreSong).where(inArray(exploreSong.id, page));
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  return { hits: page.flatMap((id) => (byId.has(id) ? [toHit(byId.get(id)!)] : [])), more: ranked.length > q.offset + q.limit };
-}
-
-/**
- * /match: the recording that's playing. Exact first: the same normalized artist and title as the game's
- * track keys, within ±2 s. Then a looser pass for spelling differences between apps and sources: similar
- * title and artist (pg_trgm), still within ±2 s, or the same title and artist where the source doesn't know
- * the length.
- */
-export async function matchSongs(m: MatchQuery, limit = 25): Promise<Hit[]> {
-  await ensureIndex();
-  const db = await getDb();
-  const a = normalizeArtist(m.artist);
-  const t = normalizeTitle(m.title);
-  const near = m.durationSec === null ? sql`true` : sql`abs(${exploreSong.durationSec} - ${m.durationSec}) <= ${DURATION_TOLERANCE_SEC}`;
-  const sameNames = a ? sql`${exploreSong.matchArtist} = ${a} and ${exploreSong.matchTitle} = ${t}` : sql`${exploreSong.matchTitle} = ${t}`;
-  const exact = await db
-    .select({ id: exploreSong.id, song: exploreSong.song })
-    .from(exploreSong)
-    .where(sql`${sameNames} and ${near}`)
-    .orderBy(sql`${exploreSong.listedAt} desc nulls last`)
-    .limit(limit);
-  if (exact.length >= limit) return exact.map(toHit);
-  const similar = a
-    ? sql`similarity(${exploreSong.matchTitle}, ${t}) >= 0.6 and similarity(${exploreSong.matchArtist}, ${a}) >= 0.6`
-    : sql`similarity(${exploreSong.matchTitle}, ${t}) >= 0.75`;
-  const loose = await db
-    .select({ id: exploreSong.id, song: exploreSong.song })
-    .from(exploreSong)
-    .where(sql`((${similar} and ${near}) or (${sameNames} and ${exploreSong.durationSec} is null))`)
-    .orderBy(sql`similarity(${exploreSong.matchTitle}, ${t}) + similarity(${exploreSong.matchArtist}, ${a}) desc`)
-    .limit(limit);
-  const seen = new Set(exact.map((r) => r.id));
-  return [...exact, ...loose.filter((r) => !seen.has(r.id))].slice(0, limit).map(toHit);
-}
-
-/** /suggest: "Artist — Title" for the on-screen keyboard. Prefix words first, then typo'd ones. Two letters minimum. */
-export async function suggest(q: string, limit = 10): Promise<string[]> {
-  const tokens = searchTokens(q);
-  if (fold(q).replace(/ /g, "").length < 2 || !tokens.length) return [];
-  await ensureIndex();
-  const db = await getDb();
-  const tsq = sql`to_tsquery('simple', ${tokens.map((t) => `${t}:*`).join(" & ")})`;
-  const text = tokens.join(" ");
-  const rows = await db
-    .select({ artist: exploreSong.artist, title: exploreSong.title })
-    .from(exploreSong)
-    .where(sql`${exploreSong.search} @@ ${tsq} or word_similarity(${text}, ${exploreSong.searchText}) >= ${FUZZY}`)
-    .orderBy(sql`(case when ${exploreSong.search} @@ ${tsq} then 1 else 0 end) + word_similarity(${text}, ${exploreSong.searchText}) desc`, asc(exploreSong.title))
-    .limit(limit * 2);
-  const out: string[] = [];
-  for (const r of rows) {
-    const s = r.artist ? `${r.artist} — ${r.title}` : r.title;
-    if (!out.includes(s)) out.push(s);
-  }
-  return out.slice(0, limit);
-}
-
-export type BrowseRow = { id: string; title: string; items: Hit[] };
-
-const ROW_SIZE = 25;
-
-/** /browse: Explore's front page, for players with a guitar in hand. Empty rows are left out. */
-export async function browse(): Promise<BrowseRow[]> {
-  await ensureIndex();
-  const db = await getDb();
-  const newest = [sql`${exploreSong.listedAt} desc nulls last`, asc(exploreSong.artist), asc(exploreSong.title)];
-  const row = async (id: string, title: string, where: SQL | undefined): Promise<BrowseRow> => {
-    const rows = await db
-      .select({ id: exploreSong.id, song: exploreSong.song })
-      .from(exploreSong)
-      .where(where)
-      .orderBy(...newest)
-      .limit(ROW_SIZE);
-    return { id, title, items: rows.map(toHit) };
-  };
-  const rows = await Promise.all([
-    row("new", "New", undefined),
-    row("free", "Free songs (CC)", eq(exploreSong.isOpen, true)),
-    row("authored", "Hand-made charts", eq(exploreSong.chartOrigin, "authored")),
-    row("generated", "Generated charts", eq(exploreSong.chartOrigin, "generated")),
-    row("part-guitar", "Guitar", sql`'guitar' = any(${exploreSong.instruments})`),
-    row("part-bass", "Bass", sql`'bass' = any(${exploreSong.instruments})`),
-    row("part-drums", "Drums", sql`'drums' = any(${exploreSong.instruments})`),
-    row("part-vocals", "Vocals", sql`'vocals' = any(${exploreSong.instruments})`),
-  ]);
-  return rows.filter((r) => r.items.length > 0);
+async function searchSongs(q: SongsQuery): Promise<{ hits: Hit[]; more: boolean }> {
+  return (await exploreIndex()).search(q, votes);
 }
 
 /** For the website's Explore search box: the keys ("official:<id>", "community:<id>") of what matches, best first. */

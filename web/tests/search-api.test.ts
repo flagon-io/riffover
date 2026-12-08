@@ -3,10 +3,10 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Catalog } from "@/lib/explore/catalog";
 import { parseCatalog } from "@/lib/explore/catalog";
 import type { ProtocolSong } from "@/lib/explore/protocol";
-import { trackKey } from "@/lib/explore/track-keys";
+import { trackKey } from "@riffover/source/track-keys";
 
 /*
- * Riffover's official source (app/api/explore/*) against PGlite, with pg_trgm. The catalog and chart
+ * Riffover's official source (app/api/explore/*) against PGlite. The catalog and chart
  * summaries are stubbed (no network); community uploads are real rows.
  */
 
@@ -25,7 +25,7 @@ const { GET: browse } = await import("@/app/api/explore/browse/route");
 const { GET: root } = await import("@/app/api/route");
 const { ensureIndex, resetIndexClock, searchKeys } = await import("@/lib/server/explore-search");
 const { getDb } = await import("@/lib/server/db");
-const { exploreSong, submission, submissionFile, user } = await import("@/lib/server/db/schema");
+const { submission, submissionFile, user } = await import("@/lib/server/db/schema");
 
 const sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const file = (path: string, size = 1000) => ({ path, size, sha256: sha });
@@ -264,8 +264,7 @@ describe("the index", () => {
     catalogState.catalog = { ...CATALOG, songs: CATALOG.songs.filter((s) => s.id !== "sectoid-feelings") };
     await ensureIndex(true);
     expect(await searchKeys("feelings")).toEqual([]);
-    const db = await getDb();
-    expect((await db.select().from(exploreSong)).length).toBe(5);
+    expect((await searchKeys("")).length).toBe(5);
 
     catalogState.catalog = CATALOG;
     await ensureIndex(true);

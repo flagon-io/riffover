@@ -25,7 +25,7 @@ import {
   toParams,
 } from "@/lib/explore/filters";
 import { formatLength, formatSize, freeToKeep, kindCopy, type ExploreItem, type ExploreKind, type ExploreSort } from "@/lib/explore/listings";
-import { ratingSummary, upPercent } from "@/lib/explore/ratings";
+import { ratingSummary, upPercent } from "@riffover/source/ratings";
 import { cn } from "@/lib/utils";
 import { Cover, KindTag, originLabel } from "./Bits";
 import { differences, listingNorms, type Norms, normLine } from "@/lib/explore/norms";

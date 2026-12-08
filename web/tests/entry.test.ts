@@ -11,7 +11,7 @@ import { sha256Hex } from "@/lib/explore/validate";
 import type { SourceSong } from "@/lib/explore/source-song";
 import { getDb } from "@/lib/server/db";
 import { submission } from "@/lib/server/db/schema";
-import { makeMidi, makeOgg, text } from "./fixtures";
+import { makeMidi, makeOgg, text } from "@riffover/source/tests/fixtures";
 import { type Jar, request, signUp } from "./helpers";
 
 let dir: string;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { uploadRequestSchema } from "@/lib/explore/package";
 import { checkChart, checkImage, checkOggVorbis, checkText, sha256Hex } from "@/lib/explore/validate";
-import { makeMidi, makeOgg, makePng, text } from "./fixtures";
+import { makeMidi, makeOgg, makePng, text } from "@riffover/source/tests/fixtures";
 
 describe("Ogg Vorbis check", () => {
   it("accepts a Vorbis stream and reads its length", () => {

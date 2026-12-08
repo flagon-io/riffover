@@ -1,10 +1,15 @@
 import { error, json, methodNotAllowed, preflight, route } from "@/lib/api";
 import { site } from "@/lib/site";
+import { absolutize, withRating } from "@/lib/explore/protocol";
+import type { Answer, Present } from "@riffover/source/endpoints";
 import { hit } from "./rate-limit";
+import { ratingsOrEmpty } from "./ratings";
 
 /**
  * Shared plumbing for Riffover's official source (app/api/explore/*, the source protocol in
- * docs/search-protocol.md): open CORS for GET (from route()), Cache-Control, and a per-address rate limit
+ * docs/search-protocol.md). The endpoints themselves are packages/source's (the same code the song server
+ * players run answers with); this adds what's the website's own: open CORS for GET (from route()),
+ * Cache-Control, absolute links into the site, players' ratings, and a per-address rate limit
  * in the database-backed limiter the uploads use. The protocol's own conventions win over the REST API's
  * where they differ: camelCase Song fields and { items, next } bodies, because every source answers in
  * that shape (see docs/api.md).
@@ -58,3 +63,14 @@ export function readOnly() {
 }
 
 export const invalid = (errors: Record<string, string[]>) => error(422, "The given data was invalid.", { errors });
+
+/** The site's songs as a response carries them: its relative links made absolute, with players' 👍/👎. */
+export function presentFor(site: string): Present {
+  return async (hits) => {
+    const ratings = await ratingsOrEmpty(hits.map((h) => h.key));
+    return hits.map((h) => withRating(absolutize(h.song, site), ratings.get(h.key)));
+  };
+}
+
+/** A shared endpoint's answer as this API answers: the body, or its one 422 shape. */
+export const answered = (a: Answer) => (a.status === 200 ? a.body : invalid(a.errors));

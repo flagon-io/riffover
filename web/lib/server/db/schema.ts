@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, customType, index, integer, jsonb, pgSequence, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { bigint, boolean, check, index, integer, jsonb, pgSequence, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /*
  * Tables for accounts (Better Auth core + username, two-factor and database rate limiting) and the
@@ -204,65 +204,6 @@ export const submissionFile = pgTable(
   },
   (t) => [uniqueIndex("submission_file_role_idx").on(t.submissionId, t.role)],
 );
-
-const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
-
-/**
- * Explore's search index: one row per song the official source lists (catalog songs and approved
- * community uploads), rebuilt from those two by lib/server/explore-search.ts whenever either changes. It's
- * a cache, never the record: dropping every row only means the next search rebuilds it.
- *
- * `search` is Postgres full-text search over accent-folded text; `search_text` carries the same text for
- * pg_trgm's typo-tolerant similarity. `match_artist` / `match_title` are the game's track-key
- * normalization (lib/explore/track-keys.ts), for /match.
- */
-export const exploreSong = pgTable(
-  "explore_song",
-  {
-    /** "official:<catalog id>" or "community:<submission id>". */
-    id: text("id").primaryKey(),
-    source: text("source", { enum: ["official", "community"] }).notNull(),
-    refId: text("ref_id").notNull(),
-    title: text("title").notNull(),
-    artist: text("artist").notNull(),
-    titleFold: text("title_fold").notNull(),
-    artistFold: text("artist_fold").notNull(),
-    /** Album, charter and credit, folded. */
-    extraFold: text("extra_fold").notNull(),
-    searchText: text("search_text").notNull(),
-    search: tsvector("search").generatedAlwaysAs(
-      sql`setweight(to_tsvector('simple'::regconfig, title_fold), 'A') || setweight(to_tsvector('simple'::regconfig, artist_fold), 'B') || setweight(to_tsvector('simple'::regconfig, extra_fold), 'C')`,
-    ),
-    matchArtist: text("match_artist").notNull(),
-    matchTitle: text("match_title").notNull(),
-    durationSec: real("duration_sec"),
-    chartOrigin: text("chart_origin"),
-    licenseId: text("license_id").notNull(),
-    /** Creative Commons, CC0 or public domain: free to download and keep. */
-    isOpen: boolean("is_open").notNull(),
-    /** A full package (the music comes with it), not a chart only. */
-    hasAudio: boolean("has_audio").notNull(),
-    instruments: text("instruments").array().notNull(),
-    difficulties: text("difficulties").array().notNull(),
-    listedAt: timestamp("listed_at", { withTimezone: true }),
-    /** The source protocol's Song, with this site's own file links kept relative (made absolute per request). */
-    song: jsonb("song").notNull(),
-  },
-  (t) => [
-    index("explore_song_search_idx").using("gin", t.search),
-    index("explore_song_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
-    index("explore_song_match_idx").on(t.matchArtist, t.matchTitle),
-    index("explore_song_listed_idx").on(t.listedAt),
-  ],
-);
-
-/** What each part of the index was built from (a fingerprint per source), so it's only rebuilt when that changes. */
-export const exploreIndexState = pgTable("explore_index_state", {
-  source: text("source").primaryKey(),
-  fingerprint: text("fingerprint").notNull(),
-  count: integer("count").notNull(),
-  syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
-});
 
 /*
  * Signing in from the game: the OAuth 2.0 device authorization flow (RFC 8628). See lib/server/devices.ts and
@@ -490,7 +431,7 @@ export const chartVote = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** The listing: explore_song.id, as play.song_source names it. */
+    /** The listing's key in Explore's index ("official:<id>", "community:<id>"), as play.song_source names it. */
     songRef: text("song_ref").notNull(),
     vote: smallint("vote").notNull(),
     /** The chart of the voter's latest completed play of it, when they voted (for per-version ratings later). */
@@ -607,8 +548,6 @@ export const schema = {
   rateLimit,
   submission,
   submissionFile,
-  exploreSong,
-  exploreIndexState,
   usernameRedirect,
   deviceAuthorization,
   deviceSession,

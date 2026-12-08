@@ -71,6 +71,13 @@
       "when": 1796522554277,
       "tag": "0009_badges_donations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796700222351,
+      "tag": "0010_drop_explore_index",
+      "breakpoints": true
     }
   ]
 }

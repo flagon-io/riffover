@@ -1,8 +1,8 @@
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
-import type { Rating } from "@/lib/explore/ratings";
+import type { Rating } from "@riffover/source/ratings";
 import { getDb } from "./db";
-import { chartVote, exploreSong, play } from "./db/schema";
-import { ensureIndex } from "./explore-search";
+import { chartVote, play } from "./db/schema";
+import { isIndexed } from "./explore-search";
 
 /*
  * Chart ratings (👍/👎) on Explore listings of Riffover's own source. Players vote from the game after
@@ -37,13 +37,7 @@ export async function ratingsOrEmpty(ids: string[]): Promise<Map<string, Rating>
 }
 
 /** Whether the id is listed on Explore. Checks the index again (it's rebuilt at most once a minute) before saying no. */
-export async function isListed(id: string): Promise<boolean> {
-  const db = await getDb();
-  const find = async () => (await db.select({ id: exploreSong.id }).from(exploreSong).where(eq(exploreSong.id, id)).limit(1)).length > 0;
-  if (await find()) return true;
-  await ensureIndex();
-  return find();
-}
+export const isListed = (id: string) => isIndexed(id);
 
 export type RatingView = Rating & { vote: 1 | -1 | null };
 

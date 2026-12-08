@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
-import { parseSongIni } from "@/lib/explore/formats/ini";
+import { parseSongIni } from "@riffover/source/formats/ini";
 import { MAX_OPEN_SUBMISSIONS } from "./submissions";
 import { checkChart, checkSongIni, sha256Hex } from "@/lib/explore/validate";
 import { getDb } from "./db";

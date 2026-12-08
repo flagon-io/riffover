@@ -1,0 +1,23 @@
+{
+  "name": "@riffover/source",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "The Riffover source protocol: one implementation for Riffover's own Explore and the song server players run.",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./tests/*": "./tests/*.ts"
+  },
+  "scripts": {
+    "start": "bun src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

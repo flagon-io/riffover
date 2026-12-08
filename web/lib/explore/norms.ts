@@ -1,4 +1,4 @@
-import { DIFFICULTIES, type Difficulty, difficultyLabel, INSTRUMENTS } from "./chart-stats";
+import { DIFFICULTIES, type Difficulty, difficultyLabel, INSTRUMENTS } from "@riffover/source/chart-stats";
 import { formatLabel, formatShort, type ExploreItem } from "./listings";
 
 /**

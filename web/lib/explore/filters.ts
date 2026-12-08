@@ -1,4 +1,4 @@
-import { DIFFICULTIES, INSTRUMENTS } from "./chart-stats";
+import { DIFFICULTIES, INSTRUMENTS } from "@riffover/source/chart-stats";
 import { freeToKeep, kindCopy, type ExploreItem, type ExploreSort, sortListings } from "./listings";
 
 /**

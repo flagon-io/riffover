@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ProtocolSong } from "@/lib/explore/protocol";
 import { fileStorage, getStorage, setStorage } from "@/lib/server/storage";
-import { makeDotChart, makeMidi, makeSongIni } from "./fixtures";
+import { makeDotChart, makeMidi, makeSongIni } from "@riffover/source/tests/fixtures";
 import { signUp } from "./helpers";
 
 /*

@@ -8,6 +8,7 @@ The Markdown here is Riffover's documentation. It reads on GitHub as it is, and 
 - [Make songs and charts](creating-content.md): make a chart, package a song, license and credit it, and share it on Explore through Riffover's listings or a source of your own.
 - [Importing community charts](importing-charts.md): play `song.ini` + `notes.chart` / `notes.mid` folders and `.sng` files from a songs folder.
 - [Riffover keeps working without us](works-without-riffover.md): what's local, what's online, and what happens if Riffover's servers are down or gone.
+- [Share your songs with friends](song-server.md): run the song server so friends can download songs from your song folders in EXPLORE, over Tailscale, a Cloudflare Tunnel or your home network.
 - [Graphics and requirements](graphics.md): what Riffover needs, the GRAPHICS presets and settings, and what we've measured on real hardware.
 
 ## Reference

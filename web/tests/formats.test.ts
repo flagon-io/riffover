@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { chartSummary } from "@/lib/explore/chart-stats";
-import { readDotChart } from "@/lib/explore/formats/dotchart";
-import { analyzePackage, stemsOf } from "@/lib/explore/formats/folder";
-import { parseSongIni, songMeta } from "@/lib/explore/formats/ini";
-import { readMidiChart } from "@/lib/explore/formats/midi";
-import { readSng } from "@/lib/explore/formats/sng";
+import { chartSummary } from "@riffover/source/chart-stats";
+import { readDotChart } from "@riffover/source/formats/dotchart";
+import { analyzePackage, stemsOf } from "@riffover/source/formats/folder";
+import { parseSongIni, songMeta } from "@riffover/source/formats/ini";
+import { readMidiChart } from "@riffover/source/formats/midi";
+import { readSng } from "@riffover/source/formats/sng";
 import { songSummary } from "@/lib/explore/song-summary";
 import { checkChart, checkFile, checkPackage, checkSongIni, serverInflate } from "@/lib/explore/validate";
-import { makeDotChart, makeMidi, makeMidiTracks, makeOgg, makePng, makeSng, makeSongIni, makeZip, songFolder, text } from "./fixtures";
+import { makeDotChart, makeMidi, makeMidiTracks, makeOgg, makePng, makeSng, makeSongIni, makeZip, songFolder, text } from "@riffover/source/tests/fixtures";
 
 const iniPairs: [string, string][] = [
   ["name", "Feelings"],

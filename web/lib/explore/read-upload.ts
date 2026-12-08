@@ -1,9 +1,9 @@
-import { type ChartFormat, type ChartParts, chartFormatOf } from "./chart-stats";
-import { chartSongPairs, parseChartSections, readDotChart } from "./formats/dotchart";
-import { analyzePackage, isAudioFile } from "./formats/folder";
-import { parseSongIni, songIniFromPairs, type SongMeta, songMeta } from "./formats/ini";
-import { readMidiChart } from "./formats/midi";
-import type { Inflate } from "./formats/zip";
+import { type ChartFormat, type ChartParts, chartFormatOf } from "@riffover/source/chart-stats";
+import { chartSongPairs, parseChartSections, readDotChart } from "@riffover/source/formats/dotchart";
+import { analyzePackage, isAudioFile } from "@riffover/source/formats/folder";
+import { parseSongIni, songIniFromPairs, type SongMeta, songMeta } from "@riffover/source/formats/ini";
+import { readMidiChart } from "@riffover/source/formats/midi";
+import type { Inflate } from "@riffover/source/formats/zip";
 
 /**
  * The upload form's first look at the files someone picked, in the browser: the chart's parts, what a

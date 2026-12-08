@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { type Difficulty, difficultyLabel, INSTRUMENTS, STANDARD_DIFFICULTIES } from "@/lib/explore/chart-stats";
+import { type Difficulty, difficultyLabel, INSTRUMENTS, STANDARD_DIFFICULTIES } from "@riffover/source/chart-stats";
 import { freeToKeep, keepBadgeText, kindCopy, type ExploreItem } from "@/lib/explore/listings";
 import { laneColors, lanes } from "@/lib/site";
 import { cn } from "@/lib/utils";

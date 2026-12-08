@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // PGlite (local dev database) loads its WebAssembly from its own package folder, so it isn't bundled.
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
+  // The source protocol, shared with the song server players run (packages/source), is TypeScript.
+  transpilePackages: ["@riffover/source"],
+  outputFileTracingRoot: path.join(__dirname, ".."),
   // Next's own trailing-slash redirect answers with a text body. The API must only ever answer JSON (a
   // trailing slash there is a JSON 404, per "no trailing slash"), so the site's redirect is a rule below.
   skipTrailingSlashRedirect: true,
@@ -49,10 +52,10 @@ const nextConfig: NextConfig = {
     ];
   },
   turbopack: {
-    // Pin the workspace root to this app. Without it, Next walks up looking for lockfiles and
-    // warns about any it finds above the repo. (After changing root, delete .next: a stale
-    // Turbopack cache from the old root breaks prerendering with "useContext of null".)
-    root: path.join(__dirname),
+    // Pin the workspace root to the repository, so the shared package in packages/ is inside it. Without
+    // it, Next walks up looking for lockfiles and warns about any it finds above the repo. (After changing
+    // root, delete .next: a stale Turbopack cache from the old root breaks prerendering with "useContext of null".)
+    root: path.join(__dirname, ".."),
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

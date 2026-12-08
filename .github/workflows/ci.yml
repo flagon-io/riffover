@@ -93,6 +93,26 @@ jobs:
       # The core with fake connections, then both hosts with real sockets (the Cloudflare one locally in workerd).
       - run: npm test
 
+  source:
+    name: Song server and source protocol (packages/source)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/source
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: packages/source/package-lock.json
+      - uses: oven-sh/setup-bun@v2
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # The executable the game downloads: it builds, and it starts.
+      - run: node scripts/build.mjs linux-x64 && ./dist/riffover-song-server-linux-x64 --help
+
   a11y:
     name: Website accessibility (axe, WCAG 2.2 AA)
     runs-on: ubuntu-latest

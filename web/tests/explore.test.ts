@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseCatalog } from "@/lib/explore/catalog";
-import { chartStats, difficultiesOf } from "@/lib/explore/chart-stats";
+import { chartStats, difficultiesOf } from "@riffover/source/chart-stats";
 import { contentsLine, deepLink, formatLabel, freeToKeep, fromCatalog, fromCommunity, mergeListings, sortListings } from "@/lib/explore/listings";
-import { makeDotChart, makeMidi } from "./fixtures";
+import { makeDotChart, makeMidi } from "@riffover/source/tests/fixtures";
 import { activeChips, applyState, clearAll, optionCount, parseState, toggle, toParams, emptyState } from "@/lib/explore/filters";
 import { catalogSourceSong, spdxId } from "@/lib/explore/source-song";
 import type { Listing } from "@/lib/server/submissions";

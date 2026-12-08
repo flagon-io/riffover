@@ -38,6 +38,7 @@ public class SourceUrlTests
     [InlineData("https://[fd00::1]/")]
     [InlineData("https://nas.local/")]
     [InlineData("https://router.home.arpa/")]
+    [InlineData("https://sams-pc.tail1234.ts.net")]
     public void Rejects_unsafe_or_private_addresses_unless_local(string text) =>
         Assert.False(SourceUrl.TryNormalize(text, allowLocal: false, out _, out _, out _));
 
@@ -49,6 +50,7 @@ public class SourceUrlTests
     [InlineData("http://localhost:3103/api/explore")]
     [InlineData("http://192.168.1.20:8080")]
     [InlineData("https://nas.local/charts")]
+    [InlineData("https://sams-pc.tail1234.ts.net")] // a friend's song server over Tailscale (docs/song-server.md)
     public void Local_sources_are_allowed_when_added_in_settings(string text)
     {
         Assert.True(SourceUrl.TryNormalize(text, allowLocal: true, out _, out var local, out var error), error);

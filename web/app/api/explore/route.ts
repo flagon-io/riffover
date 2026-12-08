@@ -1,4 +1,5 @@
-import { PROTOCOL } from "@/lib/explore/protocol";
+import { CAPABILITIES } from "@riffover/source/endpoints";
+import { PROTOCOL } from "@riffover/source/protocol";
 import { CACHE, readOnly, sourceRoute } from "@/lib/server/explore-api";
 
 /**
@@ -12,7 +13,7 @@ export const GET = sourceRoute(CACHE.manifest, async ({ site }) => ({
   homepage: `${site}/explore`,
   contact: "https://github.com/flagon-io/riffover/issues",
   policies: { terms: `${site}/terms`, content: `${site}/content-policy` },
-  capabilities: ["search", "match", "suggest", "browse"],
+  capabilities: CAPABILITIES,
   delivers: ["chart", "package"],
 }));
 

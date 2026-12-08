@@ -7,7 +7,7 @@ order: 2
 
 # Riffover source protocol
 
-Riffover's official source implements this protocol at `https://api.riffover.com/explore` (the website's `/api/explore` routes, see [api.md](api.md)), and the game's Explore reads any source that speaks it. The protocol identifier is `riffover-source/1`.
+Riffover's official source implements this protocol at `https://api.riffover.com/explore` (the website's `/api/explore` routes, see [api.md](api.md)), and the game's Explore reads any source that speaks it. The implementation is shared: [`packages/source`](https://github.com/flagon-io/riffover/tree/main/packages/source) answers for the official source and for the [song server](song-server.md) players run to share their song folders. The protocol identifier is `riffover-source/1`.
 
 A **source** is a web service that Riffover can search for songs. Riffover's official source is one; anyone else (a charting community, a label, a store, a friend with a folder of charts) can run another. Players add a source by its URL, and its results appear in Explore next to everything else, marked with the source's name.
 

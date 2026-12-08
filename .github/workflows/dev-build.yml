@@ -444,9 +444,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  song-server:
+    name: Song server executables
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/source
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      # One executable per platform, cross-compiled; the game downloads its own only when a player turns on sharing.
+      - run: node scripts/build.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: riffover-song-server
+          path: packages/source/dist/riffover-song-server-*
+          retention-days: 14
+
   publish:
     name: Manifest and publish
-    needs: [stamp, windows, macos, linux]
+    needs: [stamp, windows, macos, linux, song-server]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -494,6 +511,12 @@ jobs:
                   {"platform": "macos", "kind": "app", **asset("Riffover-macos.zip")},
                   {"platform": "linux", "kind": "portable", **asset("Riffover-linux-x86_64.tar.gz")},
               ],
+              # The song server, which the game downloads only when a player turns on "Share my songs"
+              # (packages/source, docs/song-server.md). By "<os>-<arch>"; the game checks the sha256.
+              "songServer": {
+                  t: asset(f"riffover-song-server-{t}{'.exe' if t.startswith('windows') else ''}")
+                  for t in ["windows-x64", "linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"]
+              },
           }
           with open('build/latest.json', 'w') as f:
               json.dump(manifest, f, indent=2)
@@ -509,6 +532,7 @@ jobs:
             echo "- **Riffover-windows-portable.zip** (Windows): unzip and run; doesn't update itself."
             echo "- **Riffover-macos.zip** (macOS 11 or newer, Apple silicon and Intel): unzip, then right-click Riffover and choose Open the first time."
             echo "- **Riffover-linux-x86_64.tar.gz** (Linux, x86_64): extract and run Riffover.x86_64."
+            echo "- **riffover-song-server-*** (optional): shares your song folders with friends as a source. The game downloads it for you when you turn on sharing; run it yourself for an always-on server (see docs/song-server.md)."
             echo
             echo "Not signed by a developer: Windows SmartScreen may warn about an unrecognized app (choose *More info*, then *Run anyway*), and macOS asks you to confirm opening it. On macOS and Linux, STUDIO's music-app tools (AUTO CHART, following your music app) are coming soon; everything else works. Learned songs, scores and settings stay in your user folder across updates."
             echo
@@ -539,5 +563,5 @@ jobs:
             exit 1
           fi
           gh release edit dev --prerelease --title "Pre-alpha dev build #$BUILD" --notes-file build/notes.md
-          gh release upload dev build/RiffoverSetup.exe build/Riffover-windows-portable.zip build/Riffover-macos.zip build/Riffover-linux-x86_64.tar.gz --clobber
+          gh release upload dev build/RiffoverSetup.exe build/Riffover-windows-portable.zip build/Riffover-macos.zip build/Riffover-linux-x86_64.tar.gz build/riffover-song-server-* --clobber
           gh release upload dev build/latest.json --clobber

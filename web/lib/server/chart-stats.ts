@@ -1,5 +1,5 @@
 import { cacheLife } from "next/cache";
-import { type ChartSummary, chartFormatOf, chartSummary } from "@/lib/explore/chart-stats";
+import { type ChartSummary, chartFormatOf, chartSummary } from "@riffover/source/chart-stats";
 import { songSummary } from "@/lib/explore/song-summary";
 import { serverInflate, sha256Hex } from "@/lib/explore/validate";
 import { approvedSongFiles } from "./submissions";

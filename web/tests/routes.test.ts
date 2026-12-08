@@ -12,7 +12,7 @@ import { sha256Hex } from "@/lib/explore/validate";
 import { getDb } from "@/lib/server/db";
 import { submission, user } from "@/lib/server/db/schema";
 import { listApproved, listPending } from "@/lib/server/submissions";
-import { makeDotChart, makeMidi, makeOgg, makeSng, makeSongIni, makeZip, songFolder, text } from "./fixtures";
+import { makeDotChart, makeMidi, makeOgg, makeSng, makeSongIni, makeZip, songFolder, text } from "@riffover/source/tests/fixtures";
 import { authCall, Jar, request, sentEmails, signUp, totp } from "./helpers";
 
 let dir: string;

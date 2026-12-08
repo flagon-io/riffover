@@ -8,7 +8,7 @@ namespace Riffover.Explore;
 /// Source URLs: the base URL a source answers at (docs/search-protocol.md). Players type these or open a
 /// riffover://add-source link, so they're untrusted, and checked strictly:
 ///  - absolute https, at most 512 characters, no user info, no query, no fragment;
-///  - not a private or local address (localhost, 10.x, 192.168.x, link-local, .local …), unless the player
+///  - not a private or local address (localhost, 10.x, 192.168.x, link-local, .local, a Tailscale name …), unless the player
 ///    typed it in Settings and so explicitly added it as local; only then is plain http allowed too.
 /// The same address checks run again on every connection (<see cref="IsPublicAddress"/>), against what the
 /// host name actually resolves to.
@@ -138,12 +138,16 @@ public static class SourceUrl
         return sb.ToString();
     }
 
-    /// <summary>localhost, *.localhost, *.local, *.internal, *.lan, *.home.arpa, or a private/loopback/link-local IP literal.</summary>
+    /// <summary>
+    /// localhost, *.localhost, *.local, *.internal, *.lan, *.home.arpa, *.ts.net (Tailscale names, which only resolve
+    /// to addresses on the player's tailnet), or a private/loopback/link-local IP literal.
+    /// </summary>
     public static bool IsLocalHost(string host)
     {
         var h = host.Trim('[', ']').TrimEnd('.').ToLowerInvariant();
         if (h is "localhost" || h.EndsWith(".localhost", StringComparison.Ordinal) || h.EndsWith(".local", StringComparison.Ordinal)
-            || h.EndsWith(".internal", StringComparison.Ordinal) || h.EndsWith(".lan", StringComparison.Ordinal) || h.EndsWith(".home.arpa", StringComparison.Ordinal))
+            || h.EndsWith(".internal", StringComparison.Ordinal) || h.EndsWith(".lan", StringComparison.Ordinal) || h.EndsWith(".home.arpa", StringComparison.Ordinal)
+            || h.EndsWith(".ts.net", StringComparison.Ordinal))
         {
             return true;
         }

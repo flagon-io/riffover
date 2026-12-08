@@ -1,13 +1,8 @@
-import { absolutize, withRating } from "@/lib/explore/protocol";
-import { ratingsOrEmpty } from "@/lib/server/ratings";
-import { CACHE, readOnly, sourceRoute } from "@/lib/server/explore-api";
-import { browse } from "@/lib/server/explore-search";
+import { browseAnswer } from "@riffover/source/endpoints";
+import { answered, CACHE, presentFor, readOnly, sourceRoute } from "@/lib/server/explore-api";
+import { exploreIndex } from "@/lib/server/explore-search";
 
 /** GET api.riffover.com/explore/browse: rows for the game's Explore front page (New, Free songs, Hand-made, Generated, by instrument). */
-export const GET = sourceRoute(CACHE.listings, async ({ site }) => {
-  const rows = await browse();
-  const ratings = await ratingsOrEmpty(rows.flatMap((r) => r.items.map((h) => h.key)));
-  return { rows: rows.map((r) => ({ id: r.id, title: r.title, items: r.items.map((h) => withRating(absolutize(h.song, site), ratings.get(h.key))) })) };
-});
+export const GET = sourceRoute(CACHE.listings, async ({ site }) => answered(await browseAnswer(await exploreIndex(), { present: presentFor(site) })));
 
 export const { OPTIONS, POST, PUT, PATCH, DELETE } = readOnly();
