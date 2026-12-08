@@ -203,6 +203,8 @@ The two free packs have eight songs and no drum charts. A larger private set (84
 
 **Chords.** Ours had chords on 0.05 / 0.08 / 0.15 of medium / hard / expert notes, against the hand-made 0.25 / 0.36 / 0.38. `ChordShare` goes to 0.15 / 0.22 / 0.25, giving 0.19 / 0.23 / 0.22; note F1 and lanes are unchanged. Easy stays at 0.04.
 
+**Guitar settings checked on the bigger set.** Tuned on the eight free songs, they hold up on the 84: the lane planner's weights move contour by under 0.005 either way, and denser or sparser difficulties (each difficulty's strength percentile and minimum gap, up and down) score 0.520-0.547 against 0.544 now. Our charts have 1.24-1.42 times the hand-made notes, but cutting them loses more right notes than wrong ones: guitar F1 is limited by what the analysis hears, not by these settings.
+
 Still weak:
 
 - **Snare recall is under half.** A snare the band doesn't rise for, under loud guitars, is never found.
