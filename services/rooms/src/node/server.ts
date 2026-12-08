@@ -1,20 +1,50 @@
-/** The Node host: one process holds every room in memory, serving WebSockets on /rooms. */
-import { createServer } from "node:http";
+/** The Node host: one process holds every room and share in memory, serving WebSockets on /rooms and /shares, and shares over HTTP. */
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { Readable } from "node:stream";
 import type { AddressInfo } from "node:net";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
-import { type Connection, MAX_MESSAGE_BYTES, Relay, type RelayOptions } from "../core/index.ts";
+import {
+  type Connection,
+  MAX_MESSAGE_BYTES,
+  Relay,
+  type RelayOptions,
+  SHARE_CHUNK_BYTES,
+  ShareHub,
+  type ShareSocket,
+  type ShareVerify,
+  apiShareVerify,
+  bearer,
+  normalizeShareCode,
+  shareError,
+  shareJson,
+} from "../core/index.ts";
 
 export interface RoomServer {
   /** The port it listens on. */
   port: number;
   relay: Relay;
+  shares: Map<string, ShareHub>;
   /** Closes every socket and stops listening. */
   close(): Promise<void>;
 }
 
-export async function startServer(options: { port?: number; host?: string } & RelayOptions = {}): Promise<RoomServer> {
+export type ServerOptions = { port?: number; host?: string; shareVerify?: ShareVerify; sharesUrl?: string } & RelayOptions;
+
+export async function startServer(options: ServerOptions = {}): Promise<RoomServer> {
   const relay = new Relay(options);
+  const shares = new Map<string, ShareHub>();
+  const shareVerify = options.shareVerify ?? apiShareVerify(undefined);
+  const hub = (code: string) => {
+    let h = shares.get(code);
+    if (!h) shares.set(code, (h = new ShareHub(code, { name: "", songs: 0, lastSeenAt: null })));
+    return h;
+  };
   const http = createServer((request, response) => {
+    const path = request.url?.split("?")[0] ?? "/";
+    if (path === "/shares" || path.startsWith("/shares/")) {
+      void serveShare(request, response, shares).catch(() => response.destroy());
+      return;
+    }
     if (request.url === "/health") {
       response.writeHead(200, { "content-type": "text/plain" }).end("ok");
       return;
@@ -23,8 +53,30 @@ export async function startServer(options: { port?: number; host?: string } & Re
   });
   // ws enforces a hard cap well above the relay's, so a too-big message gets the relay's bad-message.
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * MAX_MESSAGE_BYTES });
+  const shareWss = new WebSocketServer({ noServer: true, maxPayload: SHARE_CHUNK_BYTES + 1024 });
 
   http.on("upgrade", (request, socket, head) => {
+    if (request.url?.split("?")[0] === "/shares") {
+      // A song server sharing its owner's songs: the token says whose share it is.
+      const token = bearer(request.headers.authorization ?? null);
+      void (token ? shareVerify(token) : Promise.resolve(null)).then((who) => {
+        shareWss.handleUpgrade(request, socket, head, (ws) => {
+          if (!who) {
+            ws.send(shareError("sign-in"));
+            ws.close(4000, "sign-in");
+            return;
+          }
+          const h = hub(who.code);
+          const s: ShareSocket = { sendText: (t) => ws.send(t), sendBinary: (d) => ws.send(d), close: (c, r) => ws.close(c, r) };
+          const base = options.sharesUrl ?? `http://${request.headers.host ?? "localhost"}/shares`;
+          ws.on("message", (data: RawData, isBinary: boolean) => void h.message(s, isBinary ? toBytes(data) : rawText(data)));
+          ws.on("close", () => h.detach(s));
+          ws.on("error", () => ws.terminate());
+          h.attach(s, { url: who.url ?? `${base}/${who.code}`, name: who.name });
+        });
+      });
+      return;
+    }
     if (request.url?.split("?")[0] !== "/rooms") {
       socket.end("HTTP/1.1 404 Not Found\r\n\r\n");
       return;
@@ -53,10 +105,13 @@ export async function startServer(options: { port?: number; host?: string } & Re
   return {
     port: (http.address() as AddressInfo).port,
     relay,
+    shares,
     close: () =>
       new Promise<void>((resolve) => {
         for (const ws of wss.clients) ws.terminate();
+        for (const ws of shareWss.clients) ws.terminate();
         wss.close();
+        shareWss.close();
         http.close(() => resolve());
       }),
   };
@@ -66,4 +121,33 @@ function rawText(data: RawData): string {
   if (Array.isArray(data)) return Buffer.concat(data).toString("utf8");
   if (data instanceof ArrayBuffer) return Buffer.from(data).toString("utf8");
   return data.toString("utf8");
+}
+
+function toBytes(data: RawData): Uint8Array {
+  if (Array.isArray(data)) return new Uint8Array(Buffer.concat(data));
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+}
+
+/** HTTP for /shares/<code>/…: a friend's request, answered by that share's hub. */
+async function serveShare(request: IncomingMessage, response: ServerResponse, shares: Map<string, ShareHub>) {
+  const url = new URL(request.url ?? "/", "http://relay");
+  const m = /^\/shares\/([^/]+)(\/.*)?$/.exec(url.pathname);
+  const code = m ? normalizeShareCode(decodeURIComponent(m[1])) : null;
+  let answer: Response;
+  if (!code) answer = shareJson({ message: "There's no share with that code." }, 404);
+  else {
+    // An unknown code is a share that was never here: offline, with nothing known about it.
+    const h = shares.get(code) ?? new ShareHub(code, { name: "", songs: 0, lastSeenAt: null });
+    const abort = new AbortController();
+    response.on("close", () => abort.abort());
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(request.headers)) if (typeof v === "string") headers.set(k, v);
+    answer = await h.fetch(new Request(url, { method: request.method, headers, signal: abort.signal }), m![2] || "/", url.search);
+  }
+  response.writeHead(answer.status, Object.fromEntries(answer.headers));
+  if (!answer.body || request.method === "HEAD") return void response.end();
+  const body = Readable.fromWeb(answer.body as import("node:stream/web").ReadableStream);
+  body.on("error", () => response.destroy());
+  body.pipe(response);
 }

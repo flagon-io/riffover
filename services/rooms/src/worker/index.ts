@@ -16,14 +16,25 @@ import {
   errorMessage,
   newCode,
   normalizeCode,
+  normalizeShareCode,
   parseMessage,
   readHello,
+  type ShareSocket,
+  type ShareState,
+  ShareHub,
+  apiShareVerify,
+  bearer,
+  shareError,
+  shareJson,
 } from "../core/index.ts";
 
 export interface Env {
   ROOMS: DurableObjectNamespace;
+  SHARES: DurableObjectNamespace;
   RIFFOVER_API?: string;
 }
+
+const SHARE_HEADER = "X-Riffover-Share";
 
 const ROOM_HEADER = "X-Riffover-Room";
 const CREATE_HEADER = "X-Riffover-Create";
@@ -35,6 +46,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/health") return new Response("ok");
+    if (url.pathname === "/shares" || url.pathname.startsWith("/shares/")) return shares(request, url, env);
     if (url.pathname !== "/rooms") return new Response(null, { status: 404 });
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 426 });
 
@@ -46,6 +58,104 @@ export default {
     return new Response(null, { status: 101, webSocket: client });
   },
 } satisfies ExportedHandler<Env>;
+
+/**
+ * Shares (src/core/share.ts). A song server connects to /shares with its owner's token; the API says which
+ * share is theirs, and the socket goes to that share's object. A friend's GET /shares/<code>/… goes to the
+ * same object, which passes it down the socket.
+ */
+async function shares(request: Request, url: URL, env: Env): Promise<Response> {
+  if (url.pathname === "/shares") {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 426 });
+    const token = bearer(request.headers.get("Authorization"));
+    const who = token ? await apiShareVerify(env.RIFFOVER_API)(token) : null;
+    if (!who) {
+      // Accept only to say why, so the song server can tell its player to sign in.
+      const pair = new WebSocketPair();
+      pair[1].accept();
+      pair[1].send(shareError("sign-in"));
+      pair[1].close(4000, "sign-in");
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+    const stub = env.SHARES.get(env.SHARES.idFromName(who.code));
+    const info = { code: who.code, name: who.name, url: who.url ?? `${url.origin}/shares/${who.code}` };
+    return stub.fetch("https://share/connect", { headers: { Upgrade: "websocket", [SHARE_HEADER]: JSON.stringify(info) } });
+  }
+  const m = /^\/shares\/([^/]+)(\/.*)?$/.exec(url.pathname);
+  const code = m ? normalizeShareCode(decodeURIComponent(m[1])) : null;
+  if (!code) return shareJson({ message: "There's no share with that code." }, 404);
+  const stub = env.SHARES.get(env.SHARES.idFromName(code));
+  const inner = new Request(`https://share${m![2] || "/"}${url.search}`, request);
+  inner.headers.set(SHARE_HEADER, JSON.stringify({ code }));
+  return stub.fetch(inner);
+}
+
+/** One share: its song server's socket (hibernating while idle), and friends' requests passed down it. */
+export class ShareObject implements DurableObject {
+  private readonly state: DurableObjectState;
+  private hub: ShareHub | null = null;
+  private readonly sockets = new Map<WebSocket, ShareSocket>();
+
+  constructor(state: DurableObjectState) {
+    this.state = state;
+    // Keepalive pings are answered without waking the object.
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'));
+  }
+
+  private async load(code: string): Promise<ShareHub> {
+    if (this.hub) return this.hub;
+    const saved = (await this.state.storage.get<ShareState>("share")) ?? { name: "", songs: 0, lastSeenAt: null };
+    const hub = new ShareHub(code, saved, { saved: (s) => void this.state.storage.put("share", s), now });
+    // Woken from hibernation with the song server still connected: carry on with its socket.
+    for (const ws of this.state.getWebSockets()) hub.resume(this.socketFor(ws));
+    this.hub = hub;
+    return hub;
+  }
+
+  private socketFor(ws: WebSocket): ShareSocket {
+    let s = this.sockets.get(ws);
+    if (!s) {
+      s = { sendText: (t) => ws.send(t), sendBinary: (d) => ws.send(d), close: (c, r) => closeQuietly(ws, c, r) };
+      this.sockets.set(ws, s);
+    }
+    return s;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const info = JSON.parse(request.headers.get(SHARE_HEADER) ?? "{}") as { code?: string; name?: string; url?: string };
+    if (!info.code) return new Response(null, { status: 400 });
+    const hub = await this.load(info.code);
+    if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
+      const pair = new WebSocketPair();
+      this.state.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment({ code: info.code });
+      hub.attach(this.socketFor(pair[1]), { url: info.url ?? "", name: info.name ?? "" });
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
+    const url = new URL(request.url);
+    return hub.fetch(request, url.pathname, url.search);
+  }
+
+  private async hubFor(ws: WebSocket): Promise<ShareHub> {
+    const { code } = (ws.deserializeAttachment() as { code: string } | null) ?? { code: "" };
+    return this.load(code);
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    await (await this.hubFor(ws)).message(this.socketFor(ws), message);
+  }
+
+  async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    (await this.hubFor(ws)).detach(this.socketFor(ws));
+    this.sockets.delete(ws);
+    closeQuietly(ws, code, "bye");
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    (await this.hubFor(ws)).detach(this.socketFor(ws));
+    this.sockets.delete(ws);
+  }
+}
 
 /** Waits for the PC's `hello`, connects it to its room's object, then passes frames both ways. */
 function bridge(pc: WebSocket, env: Env): void {

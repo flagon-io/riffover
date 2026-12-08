@@ -48,7 +48,7 @@ beforeAll(async () => {
       ),
     },
   ]);
-  server = await startServer({ folders: [songs], port: 0, host: "127.0.0.1", name: "Sam's songs", rescanSec: 0, data: join(dir, "data") }, () => {});
+  server = await startServer({ folders: [songs], port: 0, host: "127.0.0.1", name: "Sam's songs", rescanSec: 0, data: join(dir, "data"), share: false, unlink: false, api: "", relay: "" }, () => {});
   base = `http://127.0.0.1:${server.port}`;
 });
 

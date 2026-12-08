@@ -86,6 +86,11 @@ export async function startFakeApi(): Promise<{ url: string; close(): Promise<vo
       response.end(JSON.stringify({ username: "chase", display_name: "Chase Account" }));
       return;
     }
+    if (request.url === "/me/share" && auth === "Bearer good") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ code: "K7Q2MXW4", display_code: "K7Q2-MXW4", name: "Chase's songs", followers: true }));
+      return;
+    }
     if (request.url === "/me" && auth === "Bearer nameless") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ username: "nameless", display_name: null }));

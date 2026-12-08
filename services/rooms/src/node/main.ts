@@ -1,10 +1,10 @@
-/** `npm run dev` / `npm start`: the room relay on PORT (default 8787), at ws://localhost:PORT/rooms. */
-import { authFromApi } from "../core/index.ts";
+/** `npm run dev` / `npm start`: the room relay on PORT (default 8787), at ws://localhost:PORT/rooms, and shares at /shares. */
+import { apiShareVerify, authFromApi } from "../core/index.ts";
 import { startServer } from "./server.ts";
 
 const port = Number(process.env.PORT ?? 8787);
 const api = process.env.RIFFOVER_API;
-const server = await startServer({ port, ...authFromApi(api) });
+const server = await startServer({ port, ...authFromApi(api), shareVerify: apiShareVerify(api) });
 console.log(`Riffover rooms on ws://localhost:${server.port}/rooms (${api ? `sign-in via ${api}` : "no RIFFOVER_API: guests only, anyone may open a room"})`);
 
 const stop = () => {
