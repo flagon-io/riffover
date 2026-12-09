@@ -1,0 +1,145 @@
+using System;
+using System.IO;
+using System.Linq;
+using Godot;
+using Riffover.Game;
+
+namespace Riffover;
+
+/// <summary>
+/// A room played with nobody at the controllers, for trying multiplayer from source on one PC (docs/development.md,
+/// "Online rooms"). Dev builds only, never exported ones:
+/// <list type="bullet">
+/// <item><c>--bot</c>: every player on this PC hits every note on time.</item>
+/// <item><c>--guests=N</c>: N more players on this PC join the band (on stand-in devices nobody can press).</item>
+/// <item><c>--watch</c>: in a room, this PC watches.</item>
+/// <item><c>--start-when=N</c>: the host picks its first song once N PCs are in the room; part select confirms
+/// everyone's part, and the host starts the song when the room's ready.</item>
+/// <item><c>--snap-dir=PATH</c> with <c>--snap-every=S</c>: a screenshot every S seconds (default 10).</item>
+/// </list>
+/// </summary>
+public partial class Main
+{
+    private static readonly string[] DemoArgs = OS.HasFeature("template") ? Array.Empty<string>() : OS.GetCmdlineUserArgs();
+
+    private static string? DemoArg(string name) => DemoArgs.FirstOrDefault(a => a.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
+
+    private static readonly bool DemoBot = DemoArgs.Contains("--bot");
+    private static readonly bool DemoWatch = DemoArgs.Contains("--watch");
+    private static readonly int DemoGuests = int.TryParse(DemoArg("--guests"), out var g) ? Math.Clamp(g, 0, Lobby.MaxSeats - 1) : 0;
+    private static readonly int DemoStartWhen = int.TryParse(DemoArg("--start-when"), out var n) ? n : 0;
+    private static readonly string? DemoSnapDir = DemoArg("--snap-dir");
+    private static readonly double DemoSnapEvery = double.TryParse(DemoArg("--snap-every"), System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 10;
+
+    private static bool DemoOn => DemoBot || DemoWatch || DemoGuests > 0 || DemoStartWhen > 0 || DemoSnapDir != null;
+
+    private double _demoNext, _demoSnapAt;
+    private int _demoSnaps, _demoGuestsSeated;
+    private bool _demoWatched, _demoPicked;
+
+    /// <summary>Every frame while playing (<c>--bot</c>): each player here strums or taps the notes that have come due.</summary>
+    private void TickBot(double songTime)
+    {
+        if (!DemoBot)
+        {
+            return;
+        }
+
+        foreach (var p in LocalOnStage.Where(p => !p.Seat.Out && !Sings(p)))
+        {
+            var due = p.Judge.Notes.Where(x => !x.Resolved && x.Note.T <= songTime && x.Note.T > songTime - 0.06).GroupBy(x => x.Note.T).ToList();
+            foreach (var chord in due)
+            {
+                var t = chord.Key;
+                if (p.Seat.OnDrums)
+                {
+                    foreach (var x in chord)
+                    {
+                        if (x.Note.Open)
+                        {
+                            p.Judge.TapOpen(t);
+                        }
+                        else
+                        {
+                            p.Judge.Tap(t, x.Note.Lane);
+                        }
+                    }
+
+                    continue;
+                }
+
+                var held = new bool[Seat.LaneCount];
+                foreach (var x in chord.Where(x => !x.Note.Open))
+                {
+                    held[x.Note.Lane] = true;
+                }
+
+                p.Judge.FretsChanged(t, held);
+                p.Judge.Strum(t, held);
+            }
+        }
+    }
+
+    /// <summary>Twice a second: seat the stand-in guests, watch, pick and confirm parts, start the room's song; and screenshots.</summary>
+    private void TickDemo()
+    {
+        if (!DemoOn)
+        {
+            return;
+        }
+
+        if (DemoSnapDir != null && Now >= _demoSnapAt && _shot == null)
+        {
+            _demoSnapAt = Now + DemoSnapEvery;
+            Directory.CreateDirectory(DemoSnapDir);
+            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(DemoSnapDir, $"{_demoSnaps++:000}-{_phase}.png".ToLowerInvariant()));
+        }
+
+        if (Now < _demoNext)
+        {
+            return;
+        }
+
+        _demoNext = Now + 0.5;
+        if (_demoGuestsSeated < DemoGuests && BandLobbyOpen && (_room == null ? _devLan == null : InRoom))
+        {
+            var device = InputDevices.FirstXboxOne + 40 + _demoGuestsSeated; // past any real guitar
+            if (CanJoinHere(device))
+            {
+                JoinSeat(device);
+                _demoGuestsSeated++;
+            }
+        }
+
+        if (DemoWatch && !_demoWatched && InRoom && _phase == Phase.Room)
+        {
+            _demoWatched = true;
+            if (!_lobby.Watching)
+            {
+                WatchInRoom(full: false);
+            }
+        }
+
+        if (DemoStartWhen > 0 && !_demoPicked && _room is { InRoom: true, IsHost: true } room && _phase == Phase.Room
+            && room.Pcs.Count >= DemoStartWhen && _demoGuestsSeated >= DemoGuests && _library.Count > 0)
+        {
+            _demoPicked = true;
+            GD.Print($"[demo] {room.Pcs.Count} PCs in: picking {_library[0].TrackKey}");
+            EnterPartSelect(_library[0], Phase.Room);
+        }
+
+        if (_phase == Phase.Part && _partSong != null)
+        {
+            foreach (var p in _plays.Where(p => p.Lobby.Owner.IsLocal && p.Step < 2))
+            {
+                PartConfirm(p);
+            }
+
+            if (_room is { IsHost: true } && RoomCanStart)
+            {
+                GD.Print("[demo] everyone's ready: starting");
+                StartRoomSong();
+            }
+        }
+    }
+}

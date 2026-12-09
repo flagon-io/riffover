@@ -227,6 +227,7 @@ public partial class Main
         }
 
         TickLan(); // Main.Lan.cs
+        TickDemo(); // Main.Demo.cs: rooms with nobody at the controllers (dev builds)
         if (_room == null)
         {
             return;

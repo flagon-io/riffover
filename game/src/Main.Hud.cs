@@ -172,14 +172,14 @@ public partial class Main
         m.Recording = _rec is { Reviewing: false };
         m.RecordNotes = _rec?.Live?.Count ?? 0;
         m.RecordTake = (_rec?.Takes.Count ?? 0) + 1;
-        var p1 = P1.Seat;
+        var p1 = StateOf(P1); // player 1's own judge, or (on a PC that watches) the latest from the PC that plays them
         m.Score = p1.Score;
         m.Streak = p1.Streak;
         m.Multiplier = p1.Multiplier;
         m.SurgeMeter = p1.SurgeMeter;
         m.SurgeActive = p1.SurgeActive;
         m.AccuracyPct = p1.AccuracyPct;
-        m.Health = P1.Health.Value;
+        m.Health = p1.Health;
         m.StreakMilestone = P1.StreakMilestone;
         m.StreakSerial = P1.StreakSerial;
         m.NoFail = NoFail;

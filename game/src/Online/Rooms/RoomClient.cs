@@ -235,6 +235,14 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     /// </summary>
     public bool MySeatsSettled => _seatSeq >= 0 && Roster.SeenOf(You) >= _seatSeq;
 
+    /// <summary>
+    /// This PC's seats the host turned down: claimed in this PC's last <c>seat</c> message, read by the host, and not in
+    /// <see cref="Roster"/>. A player who joined since that message isn't here: they haven't been asked for yet.
+    /// </summary>
+    public IReadOnlyList<int> TurnedDown => MySeatsSettled
+        ? SeatsOf(You).Where(s => !IsPlaying(You, s.Seat)).Select(s => s.Seat).ToList()
+        : Array.Empty<int>();
+
     /// <summary>Every other PC's answer to the current song pick.</summary>
     public RoomHave HaveOf(int pc) => _have.GetValueOrDefault(pc);
 

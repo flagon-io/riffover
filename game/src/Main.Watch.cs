@@ -25,12 +25,13 @@ public partial class Main
     /// </summary>
     private void SettleRoomPlaces(RoomClient room)
     {
-        if (_lobby.Watching || !room.MySeatsSettled)
+        if (_lobby.Watching)
         {
             return;
         }
 
-        var refused = _lobby.Seats.Where(s => s.Owner.IsLocal && !room.IsPlaying(room.You, s.Index)).Select(s => s.Index).ToList();
+        var turnedDown = room.TurnedDown;
+        var refused = _lobby.Seats.Where(s => s.Owner.IsLocal && turnedDown.Contains(s.Index)).Select(s => s.Index).ToList();
         if (refused.Count == 0)
         {
             return;

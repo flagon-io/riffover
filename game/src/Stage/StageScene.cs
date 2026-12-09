@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Riffover.Game;
 
@@ -1319,7 +1320,17 @@ public partial class StageScene : Node3D
 
     private void FillCrowd()
     {
+        // With a full band the crowd steps out (see CrowdPush); whoever that would put through the side walls stays home.
         var people = CrowdModel.Layout(_crowdTier);
+        if (_crowdPush > 0)
+        {
+            var wall = CrowdModel.RunwayEdge + CrowdModel.SideWidth;
+            people = people
+                .Select(p => p with { X = p.X + Math.Sign(p.X) * _crowdPush })
+                .Where(p => Math.Abs(p.X) < wall)
+                .ToList();
+        }
+
         _crowdMesh.InstanceCount = 0;
         _crowdMesh.InstanceCount = people.Count;
         for (var i = 0; i < people.Count; i++)

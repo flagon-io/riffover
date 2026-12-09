@@ -10,21 +10,34 @@ namespace Riffover.Stage;
 /// <see cref="_hw"/>, so the stage's own highway (player 1's) moves aside and shrinks about its
 /// strike line (notes still cross the line on time), and each other seat's is a
 /// <see cref="HighwayOnly"/> copy of the stage with no venue, crowd or camera of its own. The venue,
-/// crowd, band and lights stay shared. The camera pulls back for more highways.
+/// crowd, band and lights stay shared; the crowd steps out so nobody stands on an outer highway, and the camera comes
+/// in closer for a band so the highways span most of the screen.
 /// </summary>
 public partial class StageScene
 {
     public const int MaxHighways = 4;
 
-    /// <summary>Each highway's size and the gap between them, by how many there are (index 0: one highway).</summary>
-    private static readonly (float Scale, float Gap)[] Layouts = { (1f, 0f), (0.66f, 0.3f), (0.52f, 0.24f), (0.43f, 0.2f) };
+    /// <summary>
+    /// Each highway's size and the gap between them, by how many there are (index 0: one highway). Like other band
+    /// games, a full band's highways take most of the screen's width with narrow gaps, rather than shrinking into the
+    /// middle; the crowd steps back to make room (<see cref="CrowdPush"/>).
+    /// </summary>
+    private static readonly (float Scale, float Gap)[] Layouts = { (1f, 0f), (0.72f, 0.25f), (0.6f, 0.16f), (0.5f, 0.12f) };
 
-    /// <summary>The camera for each count: back and up, and wider, so every highway fits with room for its meters (landscape, portrait).</summary>
+    /// <summary>How far the crowd steps out from the runway so nobody stands on a highway (meters each side).</summary>
+    private float _crowdPush;
+
+    /// <summary>
+    /// The camera for each count (landscape, portrait), then the wide view <see cref="Focus"/> uses for three or more.
+    /// A band's camera comes in closer and lower rather than pulling back, so the strike lines span most of the screen
+    /// and each highway stays big where you read it, while the far ends still meet the stage.
+    /// </summary>
     private static readonly (Vector3 Pos, float Look, float Fov, Vector3 PortraitPos, float PortraitFov)[] BandViews =
     {
         (new Vector3(0, 3.4f, 9.5f), 0.2f, 40f, new Vector3(0, 4.2f, 12f), 64f),
-        (new Vector3(0, 3.9f, 9.6f), 0.1f, 46f, new Vector3(0, 5.6f, 13.5f), 74f),
-        (new Vector3(0, 4.3f, 9.8f), 0.0f, 52f, new Vector3(0, 6.4f, 14.5f), 80f),
+        (new Vector3(0, 3.6f, 9.0f), 0.0f, 46f, new Vector3(0, 5.6f, 13.5f), 74f),
+        (new Vector3(0, 3.6f, 8.2f), -0.2f, 50f, new Vector3(0, 6.4f, 14.5f), 80f),
+        (new Vector3(0, 3.6f, 7.8f), -0.3f, 55f, new Vector3(0, 7.0f, 15.5f), 86f),
         (new Vector3(0, 4.6f, 10f), -0.1f, 57f, new Vector3(0, 7.0f, 15.5f), 86f),
     };
 
@@ -153,6 +166,17 @@ public partial class StageScene
             _deckTrims[i].Position = new Vector3((i == 0 ? -1 : 1) * (outer + 0.06f), p.Y, p.Z);
         }
 
+        // The crowd keeps a walkway clear of the outer highways.
+        var push = CrowdPush(outer);
+        if (!HighwayOnly && Math.Abs(push - _crowdPush) > 0.01f)
+        {
+            _crowdPush = push;
+            if (_crowdBuilt)
+            {
+                FillCrowd();
+            }
+        }
+
         static void Fade(Node node, float amount)
         {
             if (node is GeometryInstance3D g)
@@ -173,6 +197,12 @@ public partial class StageScene
             hw.Position = new Vector3(at.X, DeckY * (1 - at.Scale), StrikeZ * (1 - at.Scale));
         }
     }
+
+    /// <summary>How far the crowd steps out when the highways' outer edge is at <paramref name="outer"/> meters from the middle.</summary>
+    public static float CrowdPush(float outer) => Math.Max(0, outer + CrowdWalkway - (float)CrowdModel.RunwayEdge);
+
+    /// <summary>The clear walkway between the outer highway's edge and the crowd.</summary>
+    private const float CrowdWalkway = 0.6f;
 
     /// <summary>The play camera for the band on stage, eased between counts: position, look target and field of view.</summary>
     private (Vector3 Pos, Vector3 Look, float Fov) BandCamera(bool portrait)

@@ -108,6 +108,8 @@ $env:APPDATA = "$env:TEMP\riffover-b"; & $env:GODOT4 --path game -- --room=K7Q2M
 
 For a room on this network instead of the relay, start the first copy with `--room=lan` and the second with `--room=lan-join` (it joins the first room it finds); no relay needs to run.
 
+To try a full room with nobody at the controllers, add these to each copy (source builds only): `--bot` hits every note for this PC's players, `--guests=N` seats N more players on this PC, `--watch` makes this PC watch, `--start-when=N` has the host pick its first song and start it once N PCs are in, and `--snap-dir=<folder>` (with `--snap-every=<seconds>`, default 10) saves screenshots as it goes. For example, four copies on one PC: the host with `--room=lan --bot --guests=1 --start-when=4`, two with `--room=lan-join --bot`, and one with `--room=lan-join --watch`. Give each copy its own `APPDATA` folder so their settings and saves don't collide.
+
 Put a song with its own audio in each folder's `Riffover/songs` (or download the same free song in both). Add `--net-delay=120,30` to either copy to play as if far apart: 120 ms more on every round trip to the relay, plus up to 30 ms of jitter. `--room=` and `--net-delay=` only work in builds you run from source; players join with the code or a `riffover://room/CODE` link. `RIFFOVER_TEST_RELAY=ws://localhost:8787/rooms` also runs the game's `RoomRelayTests` against it.
 
 A relay with `RIFFOVER_API` set (as on Cloudflare) only lets signed-in players open rooms. To test that, and friends, against the website on `localhost:3100`:

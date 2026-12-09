@@ -1293,6 +1293,7 @@ public partial class Main : Node
         DrainPlayInputs();
 
         var songTime = SongTimeAt(now);
+        TickBot(songTime); // Main.Demo.cs: --bot plays this PC's players (dev builds)
         TickRecording(songTime);
         if (snap.State == PlaybackState.Playing)
         {
