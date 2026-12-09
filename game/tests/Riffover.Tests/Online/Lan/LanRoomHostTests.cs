@@ -173,7 +173,7 @@ public sealed class LanRoomHostTests : IDisposable
     {
         var host = OpenRoom();
         var big = "{\"type\":\"snap\",\"pad\":\"" + new string('x', LanRoomHost.MaxMessageBytes) + "\"}";
-        var (texts, status) = await Raw(Url, Hello(host.Code), big);
+        var (texts, status) = await Raw(Url, roomFirst: true, Hello(host.Code), big); // in the room before it's too big
         Assert.Contains(texts, t => t.Contains("\"type\":\"room\""));
         Assert.Equal("bad-message", Error(texts));
         Assert.Equal(WebSocketCloseStatus.MessageTooBig, status);
@@ -286,15 +286,33 @@ public sealed class LanRoomHostTests : IDisposable
     }
 
     /// <summary>Sends these messages, then reads everything until the host closes the socket.</summary>
-    private static async Task<(List<string> Texts, WebSocketCloseStatus? Status)> Raw(Uri url, params string[] messages)
+    private static Task<(List<string> Texts, WebSocketCloseStatus? Status)> Raw(Uri url, params string[] messages) => Raw(url, false, messages);
+
+    /// <summary>
+    /// Sends these messages, then reads everything until the host closes the socket. With <paramref name="roomFirst"/>,
+    /// the rest wait for the room's answer to the first (a hello), so they can't overtake it.
+    /// </summary>
+    private static async Task<(List<string> Texts, WebSocketCloseStatus? Status)> Raw(Uri url, bool roomFirst, params string[] messages)
     {
         using var ws = await Open(url);
-        var reading = ReadToClose(ws);
+        var inRoom = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reading = ReadToClose(ws, t =>
+        {
+            if (t.Contains("\"type\":\"room\""))
+            {
+                inRoom.TrySetResult();
+            }
+        });
         try
         {
-            foreach (var m in messages)
+            for (var i = 0; i < messages.Length; i++)
             {
-                await ws.SendAsync(Encoding.UTF8.GetBytes(m), WebSocketMessageType.Text, true, default);
+                if (roomFirst && i == 1)
+                {
+                    await inRoom.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                }
+
+                await ws.SendAsync(Encoding.UTF8.GetBytes(messages[i]), WebSocketMessageType.Text, true, default);
             }
         }
         catch (Exception ex) when (ex is WebSocketException or ObjectDisposedException)
@@ -305,7 +323,7 @@ public sealed class LanRoomHostTests : IDisposable
         return await reading;
     }
 
-    private static async Task<(List<string> Texts, WebSocketCloseStatus? Status)> ReadToClose(ClientWebSocket ws)
+    private static async Task<(List<string> Texts, WebSocketCloseStatus? Status)> ReadToClose(ClientWebSocket ws, Action<string>? each = null)
     {
         var texts = new List<string>();
         var buffer = new byte[64 * 1024];
@@ -323,6 +341,7 @@ public sealed class LanRoomHostTests : IDisposable
             if (r.EndOfMessage)
             {
                 texts.Add(Encoding.UTF8.GetString(message.ToArray()));
+                each?.Invoke(texts[^1]);
                 message.SetLength(0);
             }
         }
