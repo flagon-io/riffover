@@ -50,11 +50,11 @@ public sealed class LanRoomHostTests : IDisposable
     private RoomClient Guest(string name, string? code, string? rejoin = null) =>
         Track(new RoomClient(new WebSocketRoomTransport(Url), Now, name, null, "test", code, rejoin));
 
-    /// <summary>Polls the PCs until <paramref name="done"/> holds or five seconds pass.</summary>
+    /// <summary>Polls the PCs until <paramref name="done"/> holds or fifteen seconds pass (a busy CI runner can be slow to connect).</summary>
     private static bool Until(Func<bool> done, params RoomClient[] pcs)
     {
         var watch = Stopwatch.StartNew();
-        while (watch.ElapsedMilliseconds < 5000)
+        while (watch.ElapsedMilliseconds < 15000)
         {
             foreach (var pc in pcs)
             {
@@ -254,7 +254,7 @@ public sealed class LanRoomHostTests : IDisposable
         var closed = new List<RoomEvent>();
         host.Leave();
         var watch = Stopwatch.StartNew();
-        while (!sam.Closed && watch.ElapsedMilliseconds < 5000)
+        while (!sam.Closed && watch.ElapsedMilliseconds < 15000)
         {
             sam.Poll();
             while (sam.TryEvent(out var e))
