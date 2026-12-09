@@ -191,6 +191,65 @@ public class RoomRosterTests
     }
 
     [Fact]
+    public void Turned_down_only_counts_claims_the_host_has_read()
+    {
+        var host = Pc("Host");
+        Pump(host);
+        var a = Pc("A", host.Code);
+        var late = Pc("Late", host.Code);
+        Pump(host, a, late);
+        host.SendSeats(new[] { Seat(0), Seat(1) });
+        a.SendSeats(new[] { Seat(0), Seat(1) });
+        Pump(host, a, late);
+        Assert.Empty(host.TurnedDown); // a player the host adds later isn't claimed yet, so isn't turned down
+        Assert.Empty(a.TurnedDown);
+
+        late.SendSeats(new[] { Seat(0) });
+        Assert.Empty(late.TurnedDown); // not read by the host yet
+        Pump(host, a, late);
+        Assert.Equal(new[] { 0 }, late.TurnedDown);
+    }
+
+    [Fact]
+    public void A_watcher_sees_every_players_snapshot_seat_0_included()
+    {
+        var host = Pc("Host");
+        Pump(host);
+        var b = Pc("B", host.Code);
+        var c = Pc("C", host.Code);
+        var watcher = Pc("Watcher", host.Code);
+        var all = new[] { host, b, c, watcher };
+        Pump(all);
+        host.SendSeats(new[] { Seat(0), Seat(1) });
+        b.SendSeats(new[] { Seat(0) });
+        c.SendSeats(new[] { Seat(0) });
+        watcher.SendSeats(Array.Empty<RoomSeat>());
+        Pump(all);
+
+        var lobby = new Lobby();
+        lobby.Watch();
+        watcher.MapSeats(RoomSeating.Apply(lobby, watcher.You, watcher.Pcs.ToDictionary(p => p.Id, p => watcher.SeatsOf(p.Id)), watcher.NameOf, watcher.IsPlaying));
+        Assert.Equal(4, lobby.Count);
+
+        _t += 100;
+        foreach (var (pc, seats) in new[] { (host, 2), (b, 1), (c, 1) })
+        {
+            for (var seat = 0; seat < seats; seat++)
+            {
+                pc.Publish(SeatSnapshot.Empty(seat, Guitar) with { Seq = 1, Score = 100 * (pc.You * 10 + seat + 1) });
+            }
+        }
+
+        _t += 100;
+        Pump(all);
+        for (var seat = 0; seat < 4; seat++)
+        {
+            Assert.True(watcher.TryLatest(seat, out var snap), $"lobby seat {seat}");
+            Assert.True(snap.Score > 0, $"lobby seat {seat}");
+        }
+    }
+
+    [Fact]
     public void Watchers_dont_hold_up_the_song()
     {
         var host = Pc("Host");

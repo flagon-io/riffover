@@ -2,12 +2,20 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-08, after dev build #13.
+Last updated 2026-12-09, after dev build #13 and the band and rooms work since.
 
 ## Where things stand
 
 - **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). Build #13 has online rooms, invites, head to head and joining a song under way. It also has the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
-- **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-08 with eight PCs to a room.
+- **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-09 by that workflow, with eight PCs to a room. The workflow's `CLOUDFLARE_API_TOKEN` secret is a token scoped to the relay's Cloudflare account and the riffover.com zone.
+- **Multiplayer since build #13.** Not in a build yet:
+  - PLAY opens the band lobby: up to four players on one PC.
+  - Rooms hold eight PCs, and the host's PC grants the four places.
+  - The other PCs watch and can swap in (WATCH INSTEAD and PLAY).
+  - Rooms on this network need no account and no internet.
+  - The stage makes room for a full band: bigger highways, a closer camera, and the crowd kept off the outer tracks.
+
+  Checked on one PC with four game windows in one room on this network, using the dev flags in [Development](development.md) (`--bot`, `--guests`, `--watch`, `--start-when`). The host had two players, two windows had one each, and the fourth watched. The song started in every window, every window scored all four players, and the watching window followed along.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.544, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.
 
@@ -27,6 +35,8 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 - [ ] **Two on one PC, two elsewhere.** Two players join the band on one PC (PLAY, then Green on the second guitar), take it online, and two more PCs join: all four play one song, every PC shows the same four.
 - [ ] **Watching and swapping.** Six PCs in one room: the fifth and sixth watch (WATCHING: under the places), see the song's highways, and Esc only takes them back to the room. WATCH INSTEAD on a player's PC, then PLAY on a watcher's: the place moves. A watching host starts a song from the room's page.
 - [ ] **Rooms on this network.** Two or three PCs on one home network with the internet unplugged: OPEN A ROOM ON THIS NETWORK, the others see JOIN …'S ROOM, and a song plays together. Note whether Windows asked about the firewall, and what happens if it's declined.
+- [ ] **A full band on real screens.** Four highways at 16:9, 16:10 (Steam Deck), ultrawide and a portrait window: every highway, its meters and its callouts fit, and nobody in the crowd stands on a highway. Also one player per PC with three or four in the room (the wide view, with the other PCs' highways faded at the sides).
+- [ ] **Real controllers in the band lobby.** Two guitars, a drum kit and a controller on one PC: each joins with Green or Start, a guest leaves with Red or Esc on their own device, and a guest's device can't steer the menus. So far only stand-in devices have been tried.
 - [ ] **Bad networks.** A slow or lossy connection (a phone hotspot). Note what timing feels like.
 - [ ] **Offline.** With no network, everything but online play works as before ([Riffover keeps working without us](works-without-riffover.md)).
 
@@ -55,9 +65,11 @@ Once there's a certificate profile:
 
 Found in review and left on purpose for now. None of them blocks play.
 
-- **Watching a song hasn't been played live.** The roster, the watching screens and the room's lobby are tested and checked in screenshots, but no one has watched a whole song from a watching PC yet (it uses the late-join path, so it should hold up; it's in the playtest above).
+- **Watching has only been tried on one PC.** A watching window followed a whole song in the four-window test, but never on another PC over the internet relay. It's in the playtest above.
 - **A room on this network can't be rejoined** after the game closes (it lives in the host's game, and a guest isn't saved for REJOIN), and it's IPv4 only. If the firewall prompt is declined, nothing on the host says the others can't see it.
 - **The host's REMOVE rows** grow to seven with eight PCs; they'd read better folded into one REMOVE A PC row.
+- **The band layout was tuned at 1280×720.** Other shapes rely on the camera's field of view adapting; check them in the playtest.
+- **The relay deploys from the syntaqx Cloudflare account.** It lives there because riffover.com's DNS does. When the domain moves to Flagon: deploy the relay there, make a Flagon token for the workflow, and revoke the old one.
 
 - **The updater checks the signer by name.** An update must be signed with a certificate Windows trusts that names Flagon, Inc. Another company with the same name could, in principle, get such a certificate. Pin the issuer (the Artifact Signing CA) when signing goes live.
 - **Room-code limits group IPv6 by /64.** One home connection is usually a /64, but some get a /56 and cloud servers a /48, which would allow more guesses per address. Grouping wider would also limit more innocent neighbours together, so this is a trade-off, not a bug.
@@ -68,5 +80,8 @@ Found in review and left on purpose for now. None of them blocks play.
 ## Later
 
 - **STUDIO on macOS and Linux**, and STUDIO's own polish pass, wait until the rest is stable.
-- **Rooms:** setlists played as a room, and the host passing the room on ([Online multiplayer: design](online-multiplayer.md#later)).
+- **Rooms:**
+  - setlists played as a room;
+  - the host passing the room on, so a room survives its host leaving;
+  - rejoining a room on this network ([Online multiplayer: design](online-multiplayer.md#later)).
 - **Go-live** dashboard steps (Stripe, Vercel, email) are in the [Go-live checklist](go-live.md). They're not scheduled yet.
