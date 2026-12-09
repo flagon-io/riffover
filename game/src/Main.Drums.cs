@@ -16,6 +16,13 @@ public partial class Main
 {
     private string[] _midiInputs = Array.Empty<string>();
 
+    /// <summary>
+    /// On Linux, Godot's MIDI driver calls ALSA through functions only loaded when an ALSA or PulseAudio audio
+    /// driver starts: with the Dummy driver (headless, or a PC where no sound works) opening MIDI crashes the game.
+    /// </summary>
+    private static bool MidiSafe =>
+        !OperatingSystem.IsLinux() || AudioServer.GetDriverName() is "ALSA" or "PulseAudio";
+
     private void InitDrums()
     {
         _controls.IsDrums = IsDrumDevice;
@@ -26,6 +33,11 @@ public partial class Main
     private void OpenMidi(bool announce)
     {
         string[] names;
+        if (!MidiSafe)
+        {
+            return;
+        }
+
         try
         {
             if (_midiInputs.Length > 0 || announce)
