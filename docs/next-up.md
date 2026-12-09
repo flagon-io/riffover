@@ -45,13 +45,14 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 
 File what breaks as GitHub issues, with the build number and each PC's log (Godot's `user://logs/godot.log`, in the game's user folder).
 
-## 2. AUTO CHART: guitar lanes
+## 2. AUTO CHART: source separation
 
-Notes land at the right times (guitar F1 0.544), but which lane each note is on barely follows the music. Matched notes are on the hand-made chart's lane 23–37% of the time, where chance is 20%. Matched pairs move the same way as the hand-made chart's 0.445 of the time, where chance is about 0.33. Lanes are what make a chart feel played rather than generated, so they're the next charter work.
+Notes land at the right times (guitar F1 0.544), but which way the frets move barely follows the music: when both our chart and the hand-made one move, ours goes the same way 0.548 of the time, where chance is 0.5. Lanes are what make a chart feel played rather than generated.
 
-- **Measure.** `dotnet run --project tools/eval -c Release -- <songs> --pitch` shows whether the analysis' pitch moves with the hand-made lanes. `--pitchlab` scores other ways of reading pitch without charting. `--part=guitar` shows what a separated guitar would give: the upper bound for separation.
-- **Where to look.** The lane planner in [`ChartRules.cs`](../game/src/Charts/Learn/ChartRules.cs) (`LaneWrongWay`, `LaneMissedMove`, `LaneSameMove`, `LaneStepError`, `LaneRangePull`) and the pitch read in [`ChartGenerator.cs`](../game/src/Charts/Learn/ChartGenerator.cs) (`PitchMethod`). The eval README's "Lanes follow the music" and "1.3.1: root-note pitch" sections record what's been tried.
-- **Snares** have hit what band energy can tell apart (see the eval README's drums section). More needs a separated drum signal, which is a bigger piece of work than tuning.
+On 2026-12-09 the lane planner was ruled out as the cause (the eval README's "Lanes: the signal is the limit"). Learned move odds and distrusting big pitch jumps didn't beat it. Charting from the songs' own guitar stems lifts that 0.548 to 0.650 with the same planner, and repeated frets fall to the hand-made share. The pitch we read from the full mix is the limit.
+
+- **What it takes.** A source-separation model run on the player's PC before charting (the guitar for lanes, the drums for snares; see the eval README's drums section), under a license we can ship, fast enough on a CPU, and small enough to download. Measure each candidate with `--part=guitar`-style runs on its output, not the stems.
+- **Measure.** `dotnet run --project tools/eval -c Release -- <songs>`: `moves` and `same` in the means; `--part=guitar` is the upper bound.
 
 ## 3. Sign the Windows builds
 

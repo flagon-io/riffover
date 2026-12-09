@@ -62,6 +62,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `off ms` | Median timing of matched notes, ours minus hand-made |
 | `lane` | Matched notes on the same lane (0.2 is chance) |
 | `contour` | Consecutive matched notes moving the same way, up, down or same (about 0.33 is chance) |
+| `moves` | (Means only.) Of consecutive matched notes where both charts move, the share moving the same way (0.5 is chance). Unlike `contour`, staying put can't raise it |
 | `chord r/o`, `sus r/o` | Share of chords and sustains, hand-made / ours |
 | `same r/o` | Consecutive notes on the same lane, hand-made / ours |
 | `riff r/o` | When an 8-note rhythm repeats one heard earlier, the share whose frets repeat too. Hand-made charts play a returning riff the same way |
@@ -213,3 +214,40 @@ Still weak:
 - **Snare recall is under half.** `--snarediag` breaks down the 30,385 hand-made expert snares: 42% charted red, 13% heard as a snare and dropped (off the backbeat and not loud enough), 21% heard as a snare but charted on another lane (mostly yellow), and about 21% never heard as a snare at all, only as kick, hat or tom. Loosening detection trades evenly: `MinFlatness` 0.2 → 0.1 takes expert snare recall 0.44 → 0.49 and precision 0.42 → 0.39, F1 unchanged; `SnareDelta` 0.14 → 0.08 is worse (0.40). Letting off-backbeat snares through when the low mids rise with them (the drum's body) was no better. What's left needs a better signal than band energy, such as a separated drum stem.
 - **Easy and medium have more kicks than hand-made** (0.38 / 0.35 of hits, hand-made 0.07 / 0.18). See above: they're right hits on another drum.
 - **Easy and medium hold more than hand-made** (0.75 / 0.50 of notes, hand-made 0.25 / 0.21 here; the eight free songs hold far more, 0.67 / 0.59). The two sets disagree, so this is a style choice and stays as it is.
+
+## Lanes: the signal is the limit
+
+Lanes on the larger set were the next charter work (`contour` 0.445). `contour` counts staying on a fret as agreeing when the hand-made chart stays too, and hand-made charts stay about half the time, so a planner that moves less scores higher without following the music better. `moves` asks only about the pairs where both charts move: does ours go the same way?
+
+**What hand-made charts do after what we heard.** Over the 84 songs on five frets, moving down / staying / moving up:
+
+| What we heard | Down | Same | Up |
+| --- | --- | --- | --- |
+| Pitch falls 8+ semitones | 0.31 | 0.45 | 0.24 |
+| Pitch falls under 3.5 | 0.37 | 0.36 | 0.27 |
+| Pitch rises under 3.5 | 0.26 | 0.36 | 0.38 |
+| Pitch rises 8+ semitones | 0.25 | 0.44 | 0.31 |
+| The same sound struck again | 0.21 | 0.57 | 0.22 |
+
+Small moves carry a little direction; big jumps carry almost none (they're mostly the pitch read jumping between bass, chords and octaves).
+
+**Tried, none kept** (`moves`, with the share of repeated frets; hand-made repeat 0.46):
+
+| | moves | same |
+| --- | --- | --- |
+| Shipped planner | 0.548 | 0.56 |
+| Big jumps (4+ or 8+ semitones) treated as noise | 0.553-0.561 | 0.63-0.71 |
+| Move odds learned from half the songs (by pitch change, same sound and gap), scored on the other half, with a cost on staying so repeats stay near the hand-made share | 0.529-0.538 | 0.48-0.60 |
+
+Distrusting big jumps buys a point of `moves` with far more repeated frets: a stiller chart, not a better one. The learned odds are worse: the most likely move is nearly always to stay, and what's left of the direction signal is too weak to plan on.
+
+**With a clean guitar** (`--part=guitar`: the songs' own guitar stem as the charted part):
+
+| | Full mix | Separated guitar |
+| --- | --- | --- |
+| moves | 0.548 | 0.650 |
+| contour | 0.445 | 0.494 |
+| same (hand-made 0.46) | 0.56 | 0.49 |
+| Guitar F1 | 0.544 | 0.571 |
+
+On the clean guitar the shipped planner moves the right way two times in three and repeats frets about as often as the hand-made charts, and learned odds still don't beat it (0.641-0.642). So the planner is fine; what it's missing is the guitar heard on its own. This revises the eight-song finding above that separation would add little to lanes: on the larger set, and measured by `moves`, it's the one thing that helps. The next lane work is source separation, which would also help snares (see above).
