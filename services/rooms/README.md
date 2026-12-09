@@ -35,7 +35,7 @@ Point the game at it with the relay URL `ws://localhost:8787/rooms`.
 
 `fly.toml` and `wrangler.toml` set `RIFFOVER_API` to the production API. Neither host needs any secret.
 
-Trying room codes is limited per client address (`src/core/limit.ts`): 10 failed joins and 20 room opens in ten minutes, then `slow-down`. On Cloudflare the counts live in a `LimitObject` Durable Object per address, added by migration `v3` in `wrangler.toml`.
+Trying room codes is limited per client address (`src/core/limit.ts`): 10 failed joins and 20 room opens in ten minutes, then `slow-down`. An IPv6 address counts by its /64, and its /48 also counts with four times the budget (40 and 80), so a connection with many /64s can't multiply its guesses. On Cloudflare the counts live in a `LimitObject` Durable Object per address group (an IPv4 address, or an IPv6 /48 holding its /64s' counts too), added by migration `v3` in `wrangler.toml`. When a `LimitObject` can't be reached, the Worker counts in the isolate instead (`takeSlot`, tested in `tests/limit.test.ts`).
 
 ## Hosts
 

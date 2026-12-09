@@ -3,6 +3,10 @@
  * fail to join (`not-found` or `full`) `JOIN_FAILURES` times and open `ROOM_OPENS` rooms in any
  * `LIMIT_WINDOW_MS`; past that its `hello` gets `slow-down` until the oldest attempt is out of the window.
  *
+ * An IPv6 client is its /64 (see `clientKey`), and its /48 counts too, with `WIDE_LIMIT_FACTOR` times the
+ * budget: one connection given a /56 or a /48 holds many /64s, and mustn't multiply its guesses by them,
+ * while neighbours sharing a /48 only meet the looser limit together. IPv4 addresses have one tier.
+ *
  * Every join takes a slot up front and gives it back once it's known not to count (it got in, rejoined, or
  * failed for another reason), so joins sent all at once can't get past the limit before their answers come.
  * A join that's never answered (the socket closed first) keeps its slot.
@@ -15,6 +19,12 @@ export const JOIN_FAILURES = 10;
 export const ROOM_OPENS = 20;
 /** The window both limits count in: ten minutes. */
 export const LIMIT_WINDOW_MS = 600_000;
+/**
+ * How many /64s' worth of attempts a whole /48 gets. Four: a household or office on one /48 can have a few
+ * PCs on separate /64s each use its full budget, while a connection with 65,536 /64s still gets only 40
+ * failed joins in ten minutes instead of 655,360.
+ */
+export const WIDE_LIMIT_FACTOR = 4;
 
 /** A sliding-window limiter: at most `limit` slots per key in any `windowMs`. */
 export class WindowLimiter {
@@ -111,43 +121,120 @@ export function countsAsFailedJoin(outcome: ErrorCode | null): boolean {
 export interface ClientLimitsSnapshot {
   join: Record<string, number[]>;
   open: Record<string, number[]>;
+  /** The /48s' counts. */
+  wideJoin?: Record<string, number[]>;
+  wideOpen?: Record<string, number[]>;
 }
 
-/** Both limits, per client address. */
+/** Both limits, per client address (and per /48 for an IPv6 one's /64, see `wideKey`). */
 export class ClientLimits {
   readonly joins: WindowLimiter;
   readonly opens: WindowLimiter;
+  readonly wideJoins: WindowLimiter;
+  readonly wideOpens: WindowLimiter;
 
-  constructor(now: () => number = Date.now, limits: { joinFailures?: number; roomOpens?: number; windowMs?: number } = {}) {
+  constructor(
+    now: () => number = Date.now,
+    limits: { joinFailures?: number; roomOpens?: number; windowMs?: number; wideFactor?: number } = {},
+  ) {
     const windowMs = limits.windowMs ?? LIMIT_WINDOW_MS;
-    this.joins = new WindowLimiter(limits.joinFailures ?? JOIN_FAILURES, windowMs, now);
-    this.opens = new WindowLimiter(limits.roomOpens ?? ROOM_OPENS, windowMs, now);
+    const joinFailures = limits.joinFailures ?? JOIN_FAILURES;
+    const roomOpens = limits.roomOpens ?? ROOM_OPENS;
+    const wide = limits.wideFactor ?? WIDE_LIMIT_FACTOR;
+    this.joins = new WindowLimiter(joinFailures, windowMs, now);
+    this.opens = new WindowLimiter(roomOpens, windowMs, now);
+    this.wideJoins = new WindowLimiter(joinFailures * wide, windowMs, now);
+    this.wideOpens = new WindowLimiter(roomOpens * wide, windowMs, now);
   }
 
-  /** Takes a slot for an attempt; false when the client must slow down. */
+  /** Takes a slot for an attempt (in the client's /48 too, if it has one); false, taking nothing, when the client must slow down. */
   take(client: string, attempt: Attempt): boolean {
-    return (attempt === "join" ? this.joins : this.opens).take(client);
+    const [own, group] = attempt === "join" ? [this.joins, this.wideJoins] : [this.opens, this.wideOpens];
+    const wide = wideKey(client);
+    if (wide !== null && group.remaining(wide) === 0) return false;
+    if (!own.take(client)) return false;
+    if (wide !== null) group.take(wide);
+    return true;
   }
 
   /** An attempt's outcome (an error code, or null when it got in): a join that doesn't count gives its slot back. */
   settle(client: string, attempt: Attempt, outcome: ErrorCode | null): void {
-    if (attempt === "join" && !countsAsFailedJoin(outcome)) this.joins.refund(client);
+    if (attempt !== "join" || countsAsFailedJoin(outcome)) return;
+    this.joins.refund(client);
+    const wide = wideKey(client);
+    if (wide !== null) this.wideJoins.refund(wide);
   }
 
   snapshot(): ClientLimitsSnapshot {
-    return { join: this.joins.snapshot(), open: this.opens.snapshot() };
+    return {
+      join: this.joins.snapshot(),
+      open: this.opens.snapshot(),
+      wideJoin: this.wideJoins.snapshot(),
+      wideOpen: this.wideOpens.snapshot(),
+    };
   }
 
   restore(snapshot: Partial<ClientLimitsSnapshot>): void {
     this.joins.restore(snapshot.join ?? {});
     this.opens.restore(snapshot.open ?? {});
+    this.wideJoins.restore(snapshot.wideJoin ?? {});
+    this.wideOpens.restore(snapshot.wideOpen ?? {});
   }
 
   /** When every slot has left the window, or null when there are none. */
   get clearAt(): number | null {
-    const times = [this.joins.clearAt, this.opens.clearAt].filter((t): t is number => t !== null);
+    const times = [this.joins, this.opens, this.wideJoins, this.wideOpens]
+      .map((l) => l.clearAt)
+      .filter((t): t is number => t !== null);
     return times.length ? Math.max(...times) : null;
   }
+}
+
+/** Where a host's limits for a hello's slot were reached: the address's own store, this process's fallback, or neither. */
+export type SlotWhere = "object" | "local";
+
+/**
+ * Takes a slot for a hello from the address's shared store (`remote`: on Cloudflare, its `LimitObject`); when
+ * that can't be reached (it throws or rejects), counts in `local` instead: looser, as each process counts
+ * apart, but never no limit at all.
+ */
+export async function takeSlot(
+  remote: () => Promise<boolean>,
+  local: ClientLimits,
+  client: string,
+  attempt: Attempt,
+): Promise<{ ok: boolean; where: SlotWhere }> {
+  let pending: Promise<boolean>;
+  try {
+    pending = remote();
+  } catch (error) {
+    pending = Promise.reject(error);
+  }
+  return pending.then(
+    (ok) => ({ ok, where: "object" as const }),
+    () => ({ ok: local.take(client, attempt), where: "local" as const }),
+  );
+}
+
+/**
+ * Settles a hello's slot where it was taken (see `takeSlot`): a join that got in, or failed other than
+ * `not-found`/`full`, gives its slot back. Nothing to do for a slot that wasn't taken (`where` null). A
+ * failing `remote` is ignored: its slot just stays until the window passes.
+ */
+export function settleSlot(
+  where: SlotWhere | null,
+  remote: () => Promise<void>,
+  local: ClientLimits,
+  client: string,
+  attempt: Attempt,
+  outcome: ErrorCode | null,
+): Promise<void> | undefined {
+  if (attempt !== "join" || where === null || countsAsFailedJoin(outcome)) return undefined;
+  if (where === "local") {
+    local.settle(client, attempt, outcome);
+    return undefined;
+  }
+  return remote().catch(() => {});
 }
 
 /**
@@ -163,6 +250,23 @@ export function clientKey(address: string | null | undefined): string {
   if (!ip.includes(":")) return ip || "unknown";
   const groups = expandIpv6(ip);
   return groups ? `${groups.slice(0, 4).join(":")}::/64` : ip;
+}
+
+/**
+ * The /48 an IPv6 client key (`a:b:c:d::/64`, from `clientKey`) belongs to, or null for any other key (IPv4,
+ * `unknown`): the wider tier of the limits.
+ */
+export function wideKey(client: string): string | null {
+  const m = /^([0-9a-f]{1,4}:[0-9a-f]{1,4}:[0-9a-f]{1,4}):[0-9a-f]{1,4}::\/64$/.exec(client);
+  return m ? `${m[1]}::/48` : null;
+}
+
+/**
+ * Which shared store holds a client's counts, so every key its slots count under (its own and its /48) is
+ * in one place: the /48 for an IPv6 client, the client key itself otherwise.
+ */
+export function limitGroup(client: string): string {
+  return wideKey(client) ?? client;
 }
 
 function expandIpv6(ip: string): string[] | null {

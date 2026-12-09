@@ -139,6 +139,31 @@ public class ServerSupportTests
         Assert.False(a.SaysTheSameAs(null));
     }
 
+    private sealed class Answer(HttpResponseMessage response) : HttpMessageHandler
+    {
+        protected override System.Threading.Tasks.Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, System.Threading.CancellationToken ct) =>
+            System.Threading.Tasks.Task.FromResult(response);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task TheHandlerReadsEveryResponseForANotice()
+    {
+        ServerSupport.Reset();
+        try
+        {
+            var notFound = Response(("Riffover-Minimum-Build", "14"));
+            notFound.StatusCode = HttpStatusCode.NotFound; // an error answer still carries the notice
+            using var http = new HttpClient(new ServerSupportHandler(new Answer(notFound)));
+            using var res = await http.GetAsync("https://www.riffover.com/api/community/x");
+            Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+            Assert.Equal(14, ServerSupport.Notice?.MinimumBuild);
+        }
+        finally
+        {
+            ServerSupport.Reset();
+        }
+    }
+
     [Fact]
     public void NoSignerNeverMatches() => Assert.False(InstallerSignature.SignedBy("CN=\"\"", ""));
 }

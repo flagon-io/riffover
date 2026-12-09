@@ -72,9 +72,6 @@ Found in review and left on purpose for now. None of them blocks play.
 - **The relay deploys from the syntaqx Cloudflare account.** It lives there because riffover.com's DNS does. When the domain moves to Flagon: deploy the relay there, make a Flagon token for the workflow, and revoke the old one.
 
 - **The updater checks the signer by name.** An update must be signed with a certificate Windows trusts that names Flagon, Inc. Another company with the same name could, in principle, get such a certificate. Pin the issuer (the Artifact Signing CA) when signing goes live.
-- **Room-code limits group IPv6 by /64.** One home connection is usually a /64, but some get a /56 and cloud servers a /48, which would allow more guesses per address. Grouping wider would also limit more innocent neighbours together, so this is a trade-off, not a bug.
-- **The relay's fallback limiter has no automated test.** When an address's `LimitObject` can't be reached, the Worker counts in the isolate instead (`localLimits` in `services/rooms/src/worker/index.ts`). The local test setup can't make a Durable Object fail on cue.
-- **The Open in Riffover client doesn't read old-build notices.** Its calls don't go through `ServerSupportHandler`. Every other call to riffover.com does, so the notice still arrives.
 - **Dev builds aren't played before they're published.** Each build's notes say so. The online playtest above is the first deliberate pass.
 
 ## Later

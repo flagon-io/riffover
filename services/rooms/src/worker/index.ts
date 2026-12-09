@@ -7,9 +7,9 @@
  * passes frames both ways from then on, `hello` first. The relay core in the object does everything else.
  *
  * Trying room codes is limited per client address (src/core/limit.ts). A room's object only sees its own
- * room, so the counts live in one more Durable Object per address (`LimitObject`, `idFromName(address)`):
- * the Worker takes a slot there before it routes a `hello`, and gives a join's slot back once the room's first
- * answer shows it didn't fail with `not-found` or `full`.
+ * room, so the counts live in one more Durable Object per address (`LimitObject`, `idFromName(limitGroup(address))`:
+ * an IPv6 address's /48, since its /64 and its /48 both count): the Worker takes a slot there before it routes a
+ * `hello`, and gives a join's slot back once the room's first answer shows it didn't fail with `not-found` or `full`.
  */
 import { DurableObject as RpcDurableObject } from "cloudflare:workers";
 import {
@@ -35,7 +35,10 @@ import {
   apiShareVerify,
   bearer,
   clientKey,
-  countsAsFailedJoin,
+  limitGroup,
+  settleSlot,
+  type SlotWhere,
+  takeSlot,
   shareError,
   shareJson,
 } from "../core/index.ts";
@@ -194,11 +197,11 @@ function bridge(pc: WebSocket, env: Env, ctx: ExecutionContext, client: string):
   };
 
   /** The PC's slot with the limits (src/core/limit.ts) for this `hello`, taken before its room's object sees it. */
-  const limits = env.LIMITS.get(env.LIMITS.idFromName(client));
+  const limits = env.LIMITS.get(env.LIMITS.idFromName(limitGroup(client)));
   let attempt: Attempt = "open";
   /** Where this hello's slot is held, to settle it: its address's LimitObject, this isolate's fallback, or none
    * (an over-the-limit PC let through only to rejoin). */
-  let slot: "object" | "local" | null = null;
+  let slot: SlotWhere | null = null;
   /** The room's first answer to the PC settles its attempt: a join that got in, or failed otherwise, gives its slot back. */
   let answered = false;
   const settle = (data: string | ArrayBuffer) => {
@@ -207,9 +210,8 @@ function bridge(pc: WebSocket, env: Env, ctx: ExecutionContext, client: string):
     if (attempt !== "join" || slot === null) return;
     const message = parseMessage(data);
     const outcome = message?.type === "error" ? (message.code as ErrorCode) : null;
-    if (countsAsFailedJoin(outcome)) return;
-    if (slot === "local") localLimits.settle(client, attempt, outcome);
-    else ctx.waitUntil(limits.settle(attempt, outcome).catch(() => {}));
+    const pending = settleSlot(slot, () => limits.settle(client, attempt, outcome), localLimits, client, attempt, outcome);
+    if (pending) ctx.waitUntil(pending);
   };
 
   pc.addEventListener("message", (event) => {
@@ -238,11 +240,7 @@ function bridge(pc: WebSocket, env: Env, ctx: ExecutionContext, client: string):
     connecting = true;
     // If the address's LimitObject can't be reached (or is overloaded, which one address can cause on purpose),
     // this isolate counts on its own: looser, as each isolate counts apart, but never no limit at all.
-    const allowed = limits.take(attempt).then(
-      (ok) => ({ ok, where: "object" as const }),
-      () => ({ ok: localLimits.take(client, attempt), where: "local" as const }),
-    );
-    allowed
+    takeSlot(() => limits.take(client, attempt), localLimits, client, attempt)
       .then(async ({ ok, where }) => {
         if (closed) return;
         slot = ok ? where : null;
@@ -284,15 +282,13 @@ function bridge(pc: WebSocket, env: Env, ctx: ExecutionContext, client: string):
   pc.addEventListener("error", end);
 }
 
-/** The limits this isolate keeps for addresses whose `LimitObject` can't be reached (see `take` above). */
+/** The limits this isolate keeps for addresses whose `LimitObject` can't be reached (`takeSlot`, src/core/limit.ts). */
 const localLimits = new ClientLimits(now);
 
-/** The key a client's slots are kept under in its own `LimitObject`. */
-const LIMIT_KEY = "client";
-
 /**
- * One client address's room-code limits. Its slot times are stored (so they survive the object being put
- * away), and an alarm clears them once the last has left the window.
+ * One client address group's room-code limits (an IPv4 address, or an IPv6 /48 with each of its /64s; see
+ * `limitGroup`). Its slot times are stored (so they survive the object being put away), and an alarm clears
+ * them once the last has left the window.
  */
 export class LimitObject extends RpcDurableObject<Env> {
   private readonly limits = new ClientLimits(now);
@@ -306,15 +302,15 @@ export class LimitObject extends RpcDurableObject<Env> {
   }
 
   /** Takes a slot for an attempt; false when the client must slow down. */
-  async take(attempt: Attempt): Promise<boolean> {
-    if (!this.limits.take(LIMIT_KEY, attempt)) return false;
+  async take(client: string, attempt: Attempt): Promise<boolean> {
+    if (!this.limits.take(client, attempt)) return false;
     await this.save();
     return true;
   }
 
   /** A join's outcome: one that got in, or failed other than `not-found`/`full`, gives its slot back. */
-  async settle(attempt: Attempt, outcome: ErrorCode | null): Promise<void> {
-    this.limits.settle(LIMIT_KEY, attempt, outcome);
+  async settle(client: string, attempt: Attempt, outcome: ErrorCode | null): Promise<void> {
+    this.limits.settle(client, attempt, outcome);
     await this.save();
   }
 

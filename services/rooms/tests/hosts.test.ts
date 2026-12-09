@@ -4,7 +4,7 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { unstable_dev } from "wrangler";
-import { JOIN_FAILURES, MAX_PCS, ROOM_OPENS, authFromApi } from "../src/core/index.ts";
+import { JOIN_FAILURES, MAX_PCS, ROOM_OPENS, WIDE_LIMIT_FACTOR, authFromApi } from "../src/core/index.ts";
 import { startServer } from "../src/node/server.ts";
 import { TestClient, startFakeApi } from "./client.ts";
 
@@ -316,6 +316,16 @@ for (const [label, start] of hosts) {
       refused.send({ type: "hello", name: "x", token: "good", build: "0.9.0", room: null });
       expect(await refused.next("error")).toMatchObject({ code: "slow-down" });
       await open(address(2));
+    });
+
+    it("slow-down: an IPv6 address's /64s share their /48's budget", async () => {
+      const v6 = (net: number, sub: number) => `2001:db8:${(0x100 * net + test).toString(16)}:${sub.toString(16)}::1`;
+      for (let sub = 1; sub <= WIDE_LIMIT_FACTOR; sub++) {
+        for (let i = 0; i < JOIN_FAILURES; i++) expect(await joinError("222222", v6(1, sub))).toMatchObject({ code: "not-found" });
+      }
+      // A fresh /64 in that /48 is refused; another /48 isn't.
+      expect(await joinError("222222", v6(1, 0xffff))).toMatchObject({ code: "slow-down" });
+      expect(await joinError("222222", v6(2, 1))).toMatchObject({ code: "not-found" });
     });
 
     it("ping/pong: echoes t with the relay's clock", async () => {

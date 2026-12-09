@@ -6,10 +6,15 @@ import {
   MAX_PCS,
   ROOM_OPENS,
   Relay,
+  WIDE_LIMIT_FACTOR,
   WindowLimiter,
   clientKey,
   countsAsFailedJoin,
   errorMessage,
+  limitGroup,
+  settleSlot,
+  takeSlot,
+  wideKey,
 } from "../src/core/index.ts";
 import { FakeConnection } from "./fake.ts";
 
@@ -247,5 +252,157 @@ describe("Relay with limits", () => {
       await relay.message(conn, hello({ room: "222222" }));
       expect(conn.last).toMatchObject({ code: "not-found" });
     }
+  });
+});
+
+describe("IPv6 /48 tier", () => {
+  const a = clientKey("2001:db8:1:a::1"); // two /64s in one /48
+  const b = clientKey("2001:db8:1:b::1");
+  const elsewhere = clientKey("2001:db8:2:a::1"); // another /48
+
+  it("wideKey and limitGroup give an IPv6 key's /48, and leave IPv4 alone", () => {
+    expect(wideKey(a)).toBe("2001:db8:1::/48");
+    expect(wideKey(b)).toBe("2001:db8:1::/48");
+    expect(wideKey(elsewhere)).toBe("2001:db8:2::/48");
+    expect(wideKey("203.0.113.7")).toBeNull();
+    expect(wideKey("unknown")).toBeNull();
+    expect(limitGroup(a)).toBe("2001:db8:1::/48");
+    expect(limitGroup("203.0.113.7")).toBe("203.0.113.7");
+  });
+
+  it("the /64 limit still applies on its own", () => {
+    const limits = new ClientLimits(() => 0);
+    for (let i = 0; i < JOIN_FAILURES; i++) expect(limits.take(a, "join")).toBe(true);
+    expect(limits.take(a, "join")).toBe(false);
+    expect(limits.take(b, "join")).toBe(true); // a neighbouring /64 still has its own budget
+  });
+
+  it("/64s in one /48 share the /48's budget; another /48 doesn't", () => {
+    let clock = 0;
+    const limits = new ClientLimits(() => clock);
+    const wide = JOIN_FAILURES * WIDE_LIMIT_FACTOR;
+    let taken = 0;
+    for (let n = 0; n < 2 * WIDE_LIMIT_FACTOR; n++) {
+      const key = clientKey(`2001:db8:1:${(n + 16).toString(16)}::1`);
+      for (let i = 0; i < JOIN_FAILURES; i++) if (limits.take(key, "join")) taken++;
+    }
+    expect(taken).toBe(wide);
+    expect(limits.take(a, "join")).toBe(false); // a fresh /64 in that /48 is refused too
+    expect(limits.take(elsewhere, "join")).toBe(true);
+    clock = LIMIT_WINDOW_MS;
+    expect(limits.take(a, "join")).toBe(true);
+  });
+
+  it("a refusal by the /48 takes nothing from the /64; settling gives back both", () => {
+    const limits = new ClientLimits(() => 0, { joinFailures: 2, wideFactor: 2 });
+    expect(limits.take(a, "join")).toBe(true);
+    expect(limits.take(a, "join")).toBe(true);
+    expect(limits.take(b, "join")).toBe(true);
+    expect(limits.take(b, "join")).toBe(true);
+    const c = clientKey("2001:db8:1:c::1");
+    expect(limits.take(c, "join")).toBe(false);
+    expect(limits.joins.remaining(c)).toBe(2);
+    limits.settle(b, "join", null); // b's join got in
+    expect(limits.joins.remaining(b)).toBe(1);
+    expect(limits.wideJoins.remaining("2001:db8:1::/48")).toBe(1);
+    expect(limits.take(c, "join")).toBe(true);
+  });
+
+  it("opens are tiered the same way", () => {
+    const limits = new ClientLimits(() => 0, { roomOpens: 1, wideFactor: 2 });
+    expect(limits.take(a, "open")).toBe(true);
+    expect(limits.take(a, "open")).toBe(false);
+    expect(limits.take(b, "open")).toBe(true);
+    expect(limits.take(clientKey("2001:db8:1:c::1"), "open")).toBe(false);
+    expect(limits.take(elsewhere, "open")).toBe(true);
+  });
+
+  it("IPv4 addresses have no wider tier", () => {
+    const limits = new ClientLimits(() => 0);
+    for (let n = 1; n <= 2 * WIDE_LIMIT_FACTOR; n++) {
+      for (let i = 0; i < JOIN_FAILURES; i++) expect(limits.take(`203.0.113.${n}`, "join")).toBe(true);
+    }
+    expect(limits.wideJoins.snapshot()).toEqual({});
+  });
+
+  it("snapshot/restore keeps the /48 counts", () => {
+    const limits = new ClientLimits(() => 0, { joinFailures: 1, wideFactor: 2 });
+    limits.take(a, "join");
+    limits.take(b, "join");
+    const again = new ClientLimits(() => 0, { joinFailures: 1, wideFactor: 2 });
+    again.restore(limits.snapshot());
+    expect(again.take(clientKey("2001:db8:1:c::1"), "join")).toBe(false);
+  });
+});
+
+describe("takeSlot / settleSlot (the Worker's fallback when an address's LimitObject can't be reached)", () => {
+  const down = () => Promise.reject(new Error("Durable Object unreachable"));
+
+  it("uses the shared store while it answers, and never touches the local limits", async () => {
+    const local = new ClientLimits(() => 0);
+    expect(await takeSlot(async () => true, local, "203.0.113.7", "join")).toEqual({ ok: true, where: "object" });
+    expect(await takeSlot(async () => false, local, "203.0.113.7", "join")).toEqual({ ok: false, where: "object" });
+    expect(local.snapshot().join).toEqual({});
+  });
+
+  it("falls back to counting locally when the store rejects or throws", async () => {
+    const local = new ClientLimits(() => 0);
+    expect(await takeSlot(down, local, "203.0.113.7", "join")).toEqual({ ok: true, where: "local" });
+    const throws = () => {
+      throw new Error("no stub");
+    };
+    expect(await takeSlot(throws, local, "203.0.113.7", "join")).toEqual({ ok: true, where: "local" });
+    expect(local.joins.remaining("203.0.113.7")).toBe(JOIN_FAILURES - 2);
+  });
+
+  it("allows under the limit and refuses over it, per address group, until the window passes", async () => {
+    let clock = 0;
+    const local = new ClientLimits(() => clock);
+    for (let i = 0; i < JOIN_FAILURES; i++) expect((await takeSlot(down, local, "203.0.113.7", "join")).ok).toBe(true);
+    expect(await takeSlot(down, local, "203.0.113.7", "join")).toEqual({ ok: false, where: "local" });
+    expect((await takeSlot(down, local, "203.0.113.8", "join")).ok).toBe(true); // another address
+    const v6 = clientKey("2001:db8:1:2::5");
+    for (let i = 0; i < JOIN_FAILURES; i++) expect((await takeSlot(down, local, v6, "join")).ok).toBe(true);
+    expect((await takeSlot(down, local, clientKey("2001:db8:1:2::99"), "join")).ok).toBe(false); // same /64
+    for (let i = 0; i < ROOM_OPENS; i++) expect((await takeSlot(down, local, "203.0.113.7", "open")).ok).toBe(true);
+    expect((await takeSlot(down, local, "203.0.113.7", "open")).ok).toBe(false);
+    clock = LIMIT_WINDOW_MS - 1;
+    expect((await takeSlot(down, local, "203.0.113.7", "join")).ok).toBe(false);
+    clock = LIMIT_WINDOW_MS;
+    expect((await takeSlot(down, local, "203.0.113.7", "join")).ok).toBe(true);
+    expect((await takeSlot(down, local, "203.0.113.7", "open")).ok).toBe(true);
+  });
+
+  it("settles a join's slot where it was taken", async () => {
+    const local = new ClientLimits(() => 0);
+    const remoteSettles: string[] = [];
+    const remote = async () => {
+      remoteSettles.push("settled");
+    };
+    local.take("ip", "join");
+    expect(settleSlot("local", remote, local, "ip", "join", null)).toBeUndefined();
+    expect(local.joins.remaining("ip")).toBe(JOIN_FAILURES); // given back locally
+    local.take("ip", "join");
+    settleSlot("local", remote, local, "ip", "join", "not-found"); // a failed join keeps its slot
+    expect(local.joins.remaining("ip")).toBe(JOIN_FAILURES - 1);
+    await settleSlot("object", remote, local, "ip", "join", "build");
+    expect(remoteSettles).toEqual(["settled"]);
+    expect(settleSlot("object", remote, local, "ip", "join", "full")).toBeUndefined();
+    expect(settleSlot(null, remote, local, "ip", "join", null)).toBeUndefined();
+    expect(settleSlot("object", remote, local, "ip", "open", null)).toBeUndefined();
+    expect(remoteSettles).toEqual(["settled"]);
+    await expect(settleSlot("object", () => Promise.reject(new Error("gone")), local, "ip", "join", null)).resolves.toBeUndefined();
+  });
+
+  it("the local map forgets addresses whose slots have all left the window", async () => {
+    let clock = 0;
+    const local = new ClientLimits(() => clock);
+    for (let n = 0; n < 1000; n++) await takeSlot(down, local, `10.0.${n >> 8}.${n & 255}`, "join");
+    const kept = () => (local.joins as unknown as { slots: Map<string, number[]> }).slots;
+    expect(kept().size).toBe(1000);
+    clock = LIMIT_WINDOW_MS;
+    await takeSlot(down, local, "198.51.100.1", "join"); // the first take a window later sweeps the rest
+    expect([...kept().keys()]).toEqual(["198.51.100.1"]);
+    expect(local.clearAt).toBe(2 * LIMIT_WINDOW_MS);
   });
 });

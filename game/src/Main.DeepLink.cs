@@ -38,7 +38,8 @@ public partial class Main
     private string _site = SourceSong.DefaultSite;
     private bool _siteIsLocal;
 
-    private static readonly HttpClient LinkHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
+    /// <summary>Community songs from riffover.com, read for old-build notices like every other API call (ServerSupport).</summary>
+    private static readonly HttpClient LinkHttp = new(new Online.ServerSupportHandler(new System.Net.Http.HttpClientHandler())) { Timeout = TimeSpan.FromSeconds(15) };
 
     private static string[] AllCmdlineArgs() => OS.GetCmdlineArgs().Concat(OS.GetCmdlineUserArgs()).ToArray();
 
