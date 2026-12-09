@@ -870,6 +870,8 @@ public partial class Main
         {
             var p = seats[slot];
             p.Highway = _stage.HighwayAt(slot);
+            p.Highway.Dim = LooksRemote(p) ? (OnLan ? LanDim : OnlineDim) : 0;
+            p.Highway.Origin = LooksRemote(p) ? (OnLan ? Brand.Green : OnlineInk) : null;
             var state = StateOf(p);
             BuildGems(p, state, t);
             if (p == P1 && _rec != null)
@@ -1015,6 +1017,8 @@ public partial class Main
                 Seat = p.Index,
                 Lane = sings ? -1 : lane++,
                 Faded = _stage.Focus && (p.Remote || (FocusLayout && p.Index > 0)),
+                Where = WhereOf(p).Text,
+                WhereInk = WhereOf(p).Ink,
                 Label = s.Out ? $"{p.Label}  ·  FAILED" : p.Remote && _room?.IsQuiet(p.Index) == true ? $"{p.Label}  ·  OFFLINE" : $"{p.Label}  ·  {PartLabel(p.Part)}",
                 Score = s.Score,
                 Streak = s.Streak,
@@ -1035,6 +1039,34 @@ public partial class Main
             hud.RailsKnown = !sings && p.Highway.RailCapsOnScreen(out hud.RailCapLeft, out hud.RailCapRight);
             m.Seats.Add(hud);
         }
+    }
+
+    /// <summary>How faded a highway is when its player is on another PC: online, or on this network (a touch less, as they're in the same place).</summary>
+    private const float OnlineDim = 0.3f, LanDim = 0.2f;
+
+    /// <summary>The colour that marks a player online (their score card's tag and their highway's rails); on this network is green.</summary>
+    private static readonly Color OnlineInk = new("5cc8ff");
+
+    /// <summary>The room is on this network (or a shot says so).</summary>
+    private bool OnLan => RoomOnLan || _shotOrigin == "lan";
+
+    /// <summary>Where a player in a room is, for their score card: this PC, online, or on this network (empty outside a room).</summary>
+    private (string Text, Color Ink) WhereOf(SeatPlay p)
+    {
+        if (!InRoom && _shotOrigin == null)
+        {
+            return ("", Colors.White);
+        }
+
+        if (!LooksRemote(p))
+        {
+            return ("THIS PC", Brand.Dim);
+        }
+
+        // The PC's name (its player's account), not the seat's: a PC with two players is one place.
+        var pcName = p.Remote && _room != null && int.TryParse(p.Lobby.Owner.PeerId.Split(':')[0], out var pc) ? _room.NameOf(pc) : "";
+        var name = (p.Remote ? (pcName.Length > 0 ? pcName : "another PC") : ShotRemoteNames[Math.Min(p.Index, 3)]).ToUpperInvariant();
+        return OnLan ? ($"ON THIS NETWORK  ·  {name}", Brand.Green) : ($"ONLINE  ·  {name}", OnlineInk);
     }
 
     private static string PartLabel(Part part) => $"{Instruments.Info(part.Instrument).Name} {Chart.DisplayName(part.Difficulty)}".ToUpperInvariant();

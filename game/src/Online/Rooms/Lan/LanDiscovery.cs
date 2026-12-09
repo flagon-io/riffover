@@ -35,6 +35,81 @@ public static class LanDiscovery
 
     internal const string Probe = "{\"riffover\":\"find\"}";
 
+    /// <summary>
+    /// The IPv6 group beacons join and finders probe, on every link (IPv6 has no broadcast): link-local scope, so a
+    /// probe never leaves the network it's sent on.
+    /// </summary>
+    public static readonly IPAddress Group6 = IPAddress.Parse("ff02::7269:6666");
+
+    /// <summary>The IPv6 interfaces that are up (not loopback), by index: where the group is joined and probed.</summary>
+    internal static IReadOnlyList<int> Ipv6Interfaces()
+    {
+        var list = new List<int>();
+        try
+        {
+            foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback
+                    || !nic.Supports(NetworkInterfaceComponent.IPv6) || !nic.SupportsMulticast)
+                {
+                    continue;
+                }
+
+                var index = nic.GetIPProperties().GetIPv6Properties()?.Index ?? -1;
+                if (index > 0)
+                {
+                    list.Add(index);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException or NotSupportedException)
+        {
+            // none
+        }
+
+        return list;
+    }
+
+    /// <summary>An IPv6 socket on every network (the beacon's port, or any for a finder), in the group on each link; null without IPv6.</summary>
+    internal static UdpClient? OpenIpv6(int port, bool join)
+    {
+        if (!Socket.OSSupportsIPv6)
+        {
+            return null;
+        }
+
+        UdpClient? udp = null;
+        try
+        {
+            udp = new UdpClient(AddressFamily.InterNetworkV6);
+            udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            udp.Client.Bind(new IPEndPoint(IPAddress.IPv6Any, port));
+            udp.MulticastLoopback = true; // two games on one PC find each other
+            if (join)
+            {
+                foreach (var index in Ipv6Interfaces())
+                {
+                    try
+                    {
+                        udp.JoinMulticastGroup(index, Group6);
+                    }
+                    catch (SocketException)
+                    {
+                        // that link can't: the others still can
+                    }
+                }
+            }
+
+            IgnoreUnreachable(udp);
+            return udp;
+        }
+        catch (Exception ex) when (ex is SocketException or NotSupportedException or PlatformNotSupportedException)
+        {
+            udp?.Dispose();
+            return null;
+        }
+    }
+
     internal static JsonObject? Parse(byte[] datagram)
     {
         if (datagram.Length > MaxDatagram)
@@ -87,6 +162,7 @@ public sealed class LanBeacon : IDisposable
 {
     private readonly Func<LanRoomInfo?> _info;
     private readonly UdpClient? _udp;
+    private readonly UdpClient? _udp6; // IPv6 networks: probes to the group (only on every network, not when bound for tests)
     private readonly CancellationTokenSource _cts = new();
     private volatile string? _error;
 
@@ -113,7 +189,12 @@ public sealed class LanBeacon : IDisposable
             LanDiscovery.IgnoreUnreachable(udp);
             _udp = udp;
             Port = ((IPEndPoint)udp.Client.LocalEndPoint!).Port;
-            _ = Task.Run(Listen);
+            _ = Task.Run(() => Listen(udp, true));
+            if (bind == null && LanDiscovery.OpenIpv6(Port, join: true) is { } udp6)
+            {
+                _udp6 = udp6;
+                _ = Task.Run(() => Listen(udp6, false));
+            }
         }
         catch (SocketException ex)
         {
@@ -131,9 +212,11 @@ public sealed class LanBeacon : IDisposable
     {
         _cts.Cancel();
         _udp?.Dispose();
+        _udp6?.Dispose();
     }
 
-    private async Task Listen()
+    /// <param name="main">The IPv4 socket, whose trouble is the player's to know; IPv6's is quiet (IPv4 still finds the room).</param>
+    private async Task Listen(UdpClient udp, bool main)
     {
         var failures = 0;
         while (!_cts.IsCancellationRequested)
@@ -141,7 +224,7 @@ public sealed class LanBeacon : IDisposable
             UdpReceiveResult got;
             try
             {
-                got = await _udp!.ReceiveAsync(_cts.Token);
+                got = await udp.ReceiveAsync(_cts.Token);
                 failures = 0;
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
@@ -152,7 +235,11 @@ public sealed class LanBeacon : IDisposable
             {
                 if (++failures >= 50)
                 {
-                    _error = $"Other PCs can't find this room on the network ({ex.SocketErrorCode}); they can still join with its address.";
+                    if (main)
+                    {
+                        _error = $"Other PCs can't find this room on the network ({ex.SocketErrorCode}); they can still join with its address.";
+                    }
+
                     return;
                 }
 
@@ -187,7 +274,7 @@ public sealed class LanBeacon : IDisposable
             }.ToJsonString();
             try
             {
-                await _udp.SendAsync(Encoding.UTF8.GetBytes(reply), got.RemoteEndPoint, _cts.Token);
+                await udp.SendAsync(Encoding.UTF8.GetBytes(reply), got.RemoteEndPoint, _cts.Token);
             }
             catch (Exception ex) when (ex is SocketException or OperationCanceledException or ObjectDisposedException)
             {
@@ -223,6 +310,7 @@ public sealed class LanFinder : IDisposable
     private readonly TimeSpan _probeEvery;
     private readonly TimeSpan _forgetAfter;
     private readonly UdpClient? _udp;
+    private readonly UdpClient? _udp6; // IPv6 networks: probes the group on each link (not when given targets, as tests do)
     private readonly CancellationTokenSource _cts = new();
     private readonly object _gate = new();
     private readonly Dictionary<(IPAddress, int), LanRoomFound> _found = new();
@@ -257,7 +345,13 @@ public sealed class LanFinder : IDisposable
 
             LanDiscovery.IgnoreUnreachable(udp);
             _udp = udp;
-            _ = Task.Run(Listen);
+            if (targets == null && bind == null && LanDiscovery.OpenIpv6(0, join: false) is { } udp6)
+            {
+                _udp6 = udp6;
+                _ = Task.Run(() => Listen(udp6));
+            }
+
+            _ = Task.Run(() => Listen(udp));
             _ = Task.Run(Ask);
         }
         catch (SocketException ex)
@@ -276,6 +370,7 @@ public sealed class LanFinder : IDisposable
     {
         _cts.Cancel();
         _udp?.Dispose();
+        _udp6?.Dispose();
     }
 
     /// <summary>Where the probe goes: every IPv4 network this PC is on, by its broadcast address, and the everywhere address.</summary>
@@ -357,6 +452,26 @@ public sealed class LanFinder : IDisposable
                     }
                 }
 
+                if (_udp6 != null)
+                {
+                    foreach (var index in LanDiscovery.Ipv6Interfaces())
+                    {
+                        try
+                        {
+                            await _udp6.SendAsync(probe, new IPEndPoint(new IPAddress(LanDiscovery.Group6.GetAddressBytes(), index), _beaconPort), _cts.Token);
+                            sent++;
+                        }
+                        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+                        {
+                            return;
+                        }
+                        catch (SocketException)
+                        {
+                            // that link can't: IPv4 or the others still can
+                        }
+                    }
+                }
+
                 _error = sent > 0 ? null : error;
             }
 
@@ -391,7 +506,7 @@ public sealed class LanFinder : IDisposable
         }
     }
 
-    private async Task Listen()
+    private async Task Listen(UdpClient udp)
     {
         var failures = 0;
         while (!_cts.IsCancellationRequested)
@@ -399,7 +514,7 @@ public sealed class LanFinder : IDisposable
             UdpReceiveResult got;
             try
             {
-                got = await _udp!.ReceiveAsync(_cts.Token);
+                got = await udp.ReceiveAsync(_cts.Token);
                 failures = 0;
             }
             catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
@@ -408,7 +523,7 @@ public sealed class LanFinder : IDisposable
             }
             catch (SocketException ex)
             {
-                if (++failures >= 50)
+                if (++failures >= 50 && udp == _udp)
                 {
                     _error = $"Can't look for rooms on this network ({ex.SocketErrorCode}).";
                 }
@@ -443,7 +558,13 @@ public sealed class LanFinder : IDisposable
         }
     }
 
-    /// <summary>The list the game reads: a new one each time it changes, so a reader never sees it half changed. Under the lock.</summary>
-    private void Publish() => _rooms = _found.Values.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Code, StringComparer.Ordinal)
+    /// <summary>
+    /// The list the game reads: a new one each time it changes, so a reader never sees it half changed. A room that
+    /// answered on both IPv4 and IPv6 is listed once, at its IPv4 address. Under the lock.
+    /// </summary>
+    private void Publish() => _rooms = _found.Values
+        .GroupBy(r => (r.Code, r.Port, r.Name))
+        .Select(g => g.OrderBy(r => r.Address.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).First())
+        .OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Code, StringComparer.Ordinal)
         .ThenBy(r => r.Address.ToString(), StringComparer.Ordinal).ThenBy(r => r.Port).ToArray();
 }

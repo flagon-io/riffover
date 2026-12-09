@@ -1220,7 +1220,7 @@ public partial class Main
             return;
         }
 
-        if (_phase is Phase.Settings or Phase.Results || _listsOpen)
+        if (_phase is Phase.Settings or Phase.Results or Phase.Room || _listsOpen)
         {
             var i = SelectedIndex(_entries);
             if (i >= 0 && _entries[i].Adjust is { } adjust)

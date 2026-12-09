@@ -21,7 +21,8 @@ namespace Riffover.Platform;
 /// (the crashing thread's state), which Sentry reads to rebuild the stack.
 ///
 /// Builds made by hand (the editor, a local export) send nothing unless RIFFOVER_SENTRY=1 is set, so development
-/// doesn't fill the project; screenshots (--shot) never send. With the network gone, nothing waits on it
+/// doesn't fill the project; screenshots (--shot) never send, and RIFFOVER_SENTRY=0 turns any build off (CI's smoke
+/// play of each build, --smoke-play). With the network gone, nothing waits on it
 /// (docs/works-without-riffover.md): reports queue on disk and go later.
 /// </summary>
 public static class CrashReports
@@ -36,9 +37,9 @@ public static class CrashReports
     /// <summary>Sentry is running and reports go out.</summary>
     public static bool Running { get; private set; }
 
-    /// <summary>Whether this build sends at all (CI builds, or RIFFOVER_SENTRY=1), before the player's setting.</summary>
+    /// <summary>Whether this build sends at all (CI builds, or RIFFOVER_SENTRY=1; never with RIFFOVER_SENTRY=0), before the player's setting.</summary>
     public static bool Allowed(BuildInfo build, bool shot) =>
-        !shot && (build.IsDev || OS.GetEnvironment("RIFFOVER_SENTRY") == "1");
+        !shot && OS.GetEnvironment("RIFFOVER_SENTRY") != "0" && (build.IsDev || OS.GetEnvironment("RIFFOVER_SENTRY") == "1");
 
     /// <summary>Starts or stops reporting to match the setting. Safe to call again whenever the setting changes.</summary>
     public static void Apply(bool enabled, BuildInfo build, bool shot)

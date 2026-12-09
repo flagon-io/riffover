@@ -24,6 +24,10 @@ public partial class Hud
 
     // Intro
     private Control _intro = null!;
+    /// <summary>Where the intro's title starts with three or four players: under their score cards (from the top, past its usual 40).</summary>
+    private const float BandIntroTop = 170;
+
+    private Control _introPad = null!;
     private Label _introTitle = null!, _introArtist = null!, _introEyebrow = null!, _count = null!, _countSub = null!, _introCredit = null!, _resCredit = null!;
     private int _lastCount;
     private double _countAt;
@@ -194,6 +198,9 @@ public partial class Hud
         _intro = Group(root);
         var head = Col(2);
         head.Alignment = BoxContainer.AlignmentMode.Center;
+        // With three or four players their score cards fill the top: the title goes under them (ApplyIntro).
+        _introPad = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        head.AddChild(_introPad);
         _introEyebrow = Brand.Eyebrow("Now playing", null, 14);
         _introEyebrow.HorizontalAlignment = HorizontalAlignment.Center;
         head.AddChild(_introEyebrow);
@@ -259,6 +266,11 @@ public partial class Hud
         ApplyPlaySeats();
         var m = _m;
         _introEyebrow.Text = m.Resuming ? "BACK IN" : "NOW PLAYING";
+        var band = m.Seats.Count >= 3;
+        _introPad.CustomMinimumSize = new Vector2(0, band ? BandIntroTop : 0);
+        _introEyebrow.Visible = !band;
+        _introTitle.AddThemeFontSizeOverride("font_size", band ? 44 : 64);
+        _introArtist.AddThemeFontSizeOverride("font_size", band ? 18 : 22);
         _introTitle.Text = m.Title;
         _introArtist.Text = m.Artist;
         _introCredit.Text = m.Credit;
@@ -318,6 +330,10 @@ public partial class Hud
         // the crowd and Surge are beside the notes instead: on the highway's rails (Hud.Rails.cs).
         var hud = _scoreCol = Col(8);
         hud.Alignment = BoxContainer.AlignmentMode.End;
+        _scoreWhere = Brand.Text("", Brand.MonoTracked, 10, Brand.Dim);
+        Brand.Shadow(_scoreWhere, 6);
+        _scoreWhere.Visible = false; // THIS PC, in a room
+        hud.AddChild(_scoreWhere);
         _scoreTag = Brand.Text("", Brand.MonoTracked, 12, Brand.AmberHot);
         Brand.Shadow(_scoreTag, 6);
         _scoreTag.Visible = false; // "PLAYER 1 · GUITAR EXPERT", with two players

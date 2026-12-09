@@ -15,7 +15,8 @@ Last updated 2026-12-09, after dev build #13 and the band and rooms work since.
   - Rooms on this network need no account and no internet.
   - The stage makes room for a full band: bigger highways, a closer camera, and the crowd kept off the outer tracks.
 
-  Checked on one PC with four game windows in one room on this network, using the dev flags in [Development](development.md) (`--bot`, `--guests`, `--watch`, `--start-when`). The host had two players, two windows had one each, and the fourth watched. The song started in every window, every window scored all four players, and the watching window followed along.
+  Checked on one PC with four game windows in one room on this network, and again through the relay (the Node host, with 120 ms of simulated round trip and 30 ms of jitter on every window), using the dev flags in [Development](development.md) (`--bot`, `--guests`, `--watch`, `--start-when`). The host had two players, two windows had one each, and the fourth watched. The song started in every window, every window scored all four players, and the watching window followed along.
+- **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players and plays 20 seconds with a bot hitting every note, and the build is only published if both score (`game/src/Main.Smoke.cs`).
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.544, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.
 
@@ -59,20 +60,13 @@ Once there's a certificate profile:
 - [ ] Replace the PFX steps in [`dev-build.yml`](../.github/workflows/dev-build.yml) (`WINDOWS_SIGN_CERT`, `WINDOWS_SIGN_PASSWORD`) with `azure/artifact-signing-action`, signed in with GitHub OIDC (an Entra app registration with a federated credential for this repository, given the Artifact Signing Certificate Profile Signer role). Every signature needs a timestamp (`http://timestamp.acs.microsoft.com`), as the certificates last three days.
 - [ ] Keep the step that checks each signature and writes `installer.signer` into `latest.json`.
 - [ ] Update the signing paragraph in [Architecture](architecture.md) and the "Not signed by a developer" line in the release notes.
-- [ ] Consider pinning the certificate's issuer as well as its name (see Known gaps).
+- [ ] Check a signed build's chain ends at the root in `InstallerSignature.Roots` (Microsoft Identity Verification Root Certificate Authority 2020); the updater refuses updates signed under any other root.
 
 ## Known gaps
 
 Found in review and left on purpose for now. None of them blocks play.
 
-- **Watching has only been tried on one PC.** A watching window followed a whole song in the four-window test, but never on another PC over the internet relay. It's in the playtest above.
-- **A room on this network can't be rejoined** after the game closes (it lives in the host's game, and a guest isn't saved for REJOIN), and it's IPv4 only. If the firewall prompt is declined, nothing on the host says the others can't see it.
-- **The host's REMOVE rows** grow to seven with eight PCs; they'd read better folded into one REMOVE A PC row.
-- **The band layout was tuned at 1280×720.** Other shapes rely on the camera's field of view adapting; check them in the playtest.
 - **The relay deploys from the syntaqx Cloudflare account.** It lives there because riffover.com's DNS does. When the domain moves to Flagon: deploy the relay there, make a Flagon token for the workflow, and revoke the old one.
-
-- **The updater checks the signer by name.** An update must be signed with a certificate Windows trusts that names Flagon, Inc. Another company with the same name could, in principle, get such a certificate. Pin the issuer (the Artifact Signing CA) when signing goes live.
-- **Dev builds aren't played before they're published.** Each build's notes say so. The online playtest above is the first deliberate pass.
 
 ## Later
 

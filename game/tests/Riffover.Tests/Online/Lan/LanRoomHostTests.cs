@@ -212,6 +212,26 @@ public sealed class LanRoomHostTests : IDisposable
     }
 
     [Fact]
+    public void A_pc_joins_over_ipv6()
+    {
+        if (!Socket.OSSupportsIPv6)
+        {
+            return;
+        }
+
+        using var lan6 = new LanRoomHost(port: 0, bind: IPAddress.IPv6Loopback);
+        Assert.True(lan6.Listening, lan6.Error);
+        var host = new RoomClient(lan6.ConnectLocal(), Now, "Host", null, "test", null);
+        _clients.Add(host);
+        Assert.True(Until(() => host.InRoom, host));
+        var found = new LanRoomFound(IPAddress.IPv6Loopback, lan6.Port, host.Code, "Host", 0, 1, "test", DateTime.UtcNow);
+        Assert.Equal($"ws://[::1]:{lan6.Port}/rooms", found.Url.ToString());
+        var sam = new RoomClient(new WebSocketRoomTransport(found.Url), Now, "Sam", null, "test", host.Code);
+        _clients.Add(sam);
+        Assert.True(Until(() => sam.InRoom && host.Pcs.Count == 2, host, sam));
+    }
+
+    [Fact]
     public void Dispose_closes_the_network_pcs()
     {
         var host = OpenRoom();

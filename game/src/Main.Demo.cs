@@ -40,7 +40,7 @@ public partial class Main
     /// <summary>Every frame while playing (<c>--bot</c>): each player here strums or taps the notes that have come due.</summary>
     private void TickBot(double songTime)
     {
-        if (!DemoBot)
+        if (!DemoBot && !SmokeOn)
         {
             return;
         }

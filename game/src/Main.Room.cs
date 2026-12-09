@@ -228,6 +228,7 @@ public partial class Main
 
         TickLan(); // Main.Lan.cs
         TickDemo(); // Main.Demo.cs: rooms with nobody at the controllers (dev builds)
+        TickSmoke(); // Main.Smoke.cs: --smoke-play
         if (_room == null)
         {
             return;
@@ -263,7 +264,8 @@ public partial class Main
         TickRoomCatchUp(room);
         var (what, detail) = RoomDoingNow();
         room.SetDoing(what, detail, RoomAvatarSeed, _account.SignedIn ? _account.Picture : "", room.IsHost && _settings.RoomFriendsJoin);
-        if (room.RejoinToken.Length > 0 && !RoomOnLan && Now - _roomSavedAt > 30)
+        // A room hosted here ends with this game, so only a guest keeps its place (online, or on this network).
+        if (room.RejoinToken.Length > 0 && _lanHost == null && Now - _roomSavedAt > 30)
         {
             _roomSavedAt = Now;
             SaveRoomPlace(room);
@@ -945,7 +947,8 @@ public partial class Main
     // --- Coming back after the game closed ---------------------------------------------------------------------
 
     /// <summary>The room this PC is in, kept on disk (user://room.json) so the next launch can come back after a crash.</summary>
-    private sealed record SavedRoom(string Code, string Token, string Relay, long At);
+    /// <summary><paramref name="Relay"/>: the relay's address, or for a room on this network (<paramref name="Lan"/>) the host PC's.</summary>
+    private sealed record SavedRoom(string Code, string Token, string Relay, long At, bool Lan = false);
 
     private static string SavedRoomPath => ProjectSettings.GlobalizePath("user://room.json");
 
@@ -965,7 +968,9 @@ public partial class Main
     {
         try
         {
-            File.WriteAllText(SavedRoomPath, JsonSerializer.Serialize(new SavedRoom(room.Code, room.RejoinToken, RelayUrl, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())));
+            var lan = RoomOnLan && _lanJoined != null;
+            File.WriteAllText(SavedRoomPath, JsonSerializer.Serialize(new SavedRoom(room.Code, room.RejoinToken, lan ? _lanJoined!.ToString() : RelayUrl,
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), lan)));
         }
         catch (Exception ex)
         {
@@ -989,7 +994,7 @@ public partial class Main
     /// <summary>On the first main menu: the game closed in a room a moment ago, so offer to go back (the relay keeps the place a few minutes).</summary>
     private void OfferRejoin()
     {
-        if (!RoomsOffered || _room != null || !File.Exists(SavedRoomPath))
+        if (_room != null || !File.Exists(SavedRoomPath))
         {
             return;
         }
@@ -1006,8 +1011,21 @@ public partial class Main
 
         ForgetRoomPlace();
         var age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - (saved?.At ?? 0);
-        if (saved is not { Code.Length: 6, Token.Length: > 0 } || saved.Relay != RelayUrl || age > LoopbackRelay.AwayMs - 15_000)
+        if (saved is not { Code.Length: 6, Token.Length: > 0 } || age > LoopbackRelay.AwayMs - 15_000
+            || (saved.Lan ? !Uri.TryCreate(saved.Relay, UriKind.Absolute, out _) : !RoomsOffered || saved.Relay != RelayUrl))
         {
+            return;
+        }
+
+        if (saved.Lan)
+        {
+            GD.Print($"[room] the game closed in {saved.Code} on this network {age / 1000:0} s ago: offering to rejoin");
+            AskFirst(new ConfirmQuestion("REJOIN THE ROOM?", "Riffover closed while you were in a room on this network. If its host is still playing, your place is kept for a few minutes: rejoin and you're back in.",
+                "REJOIN", "", "Room"), () =>
+            {
+                EnterRoomScreen();
+                RejoinLanRoom(new Uri(saved.Relay), saved.Code, saved.Token);
+            });
             return;
         }
 
@@ -1095,6 +1113,39 @@ public partial class Main
     private string? _guestAvatar;
 
     /// <summary>The host's MODE row: one band, or head to head. A song already picked is picked again in the new mode.</summary>
+    /// <summary>The PC the host's REMOVE A PC row points at (left and right pick another).</summary>
+    private int _removePick = -1;
+
+    /// <summary>
+    /// One row for taking a PC out of the room, however many there are: left and right pick the PC, and choosing it
+    /// asks first. Null when the host is alone.
+    /// </summary>
+    private MenuEntry? RemoveEntry(RoomClient room)
+    {
+        var others = room.Pcs.Where(p => p.Id != room.You).ToList();
+        if (others.Count == 0)
+        {
+            return null;
+        }
+
+        var at = Math.Max(0, others.FindIndex(p => p.Id == _removePick));
+        var pick = others[at];
+        _removePick = pick.Id;
+        var name = pick.Name.ToUpperInvariant();
+        var hint = (others.Count > 1 ? "Left and right pick the PC. " : "")
+            + (RoomOnLan ? "Takes this PC out of the room. They can find it again on this network." : "Takes this PC out of the room. They can rejoin with the code; open a new room for a fresh one.");
+        return new MenuEntry("remove", new MenuItem("REMOVE A PC", name, hint, Adjustable: others.Count > 1),
+            () =>
+            {
+                var id = pick.Id;
+                AskFirst(new ConfirmQuestion($"REMOVE {name}?", "Their PC leaves the room.", "REMOVE", "", "Room"), () => _room?.Remove(id));
+            },
+            step =>
+            {
+                _removePick = others[((at + step) % others.Count + others.Count) % others.Count].Id;
+            });
+    }
+
     private MenuEntry RoomModeEntry() => new("mode", new MenuItem("MODE", _settings.RoomVersus ? "HEAD TO HEAD" : "BAND",
         _settings.RoomVersus
             ? "Everyone's score side by side, and a winner at the end. Pick the same part and difficulty to make it a fair fight."
@@ -1196,7 +1247,8 @@ public partial class Main
         }
 
         return new RoomLobby(head, detail, seats.Take(Lobby.MaxSeats).ToList(),
-            room.IsHost ? "Everyone plays the song you pick, on their own PC. Friends who don't have it can get it while the room waits."
+            LanHostAloneHint(room) is { } lanHint ? lanHint
+            : room.IsHost ? "Everyone plays the song you pick, on their own PC. Friends who don't have it can get it while the room waits."
                 : "Each PC plays the song from its own copy and judges its own players, so the network never touches your timing.", watching);
     }
 
@@ -1288,11 +1340,9 @@ public partial class Main
                 list.Add(RoomPrivacyEntry());
             }
 
-            foreach (var pc in room.Pcs.Where(p => p.Id != room.You))
+            if (RemoveEntry(room) is { } remove)
             {
-                var id = pc.Id;
-                list.Add(new MenuEntry($"remove{id}", new MenuItem($"REMOVE {pc.Name.ToUpperInvariant()}", Hint: "Takes this PC out of the room. They can rejoin with the code; open a new room for a fresh one."),
-                    () => AskFirst(new ConfirmQuestion($"REMOVE {pc.Name.ToUpperInvariant()}?", "Their PC leaves the room.", "REMOVE", "", "Room"), () => _room?.Remove(id))));
+                list.Add(remove);
             }
         }
 

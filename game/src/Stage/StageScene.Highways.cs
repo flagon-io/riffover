@@ -76,6 +76,19 @@ public partial class StageScene
         return (side * x, FocusSide);
     }
 
+    /// <summary>
+    /// How see-through this highway is for where its player is (0 solid): a player on another PC is a little faded, so
+    /// the highways played here stand out. Focus fades the side highways further.
+    /// </summary>
+    public float Dim { get; set; }
+
+    /// <summary>The colour of this highway's rails when its player is on another PC (online, or on this network); null for a player here.</summary>
+    public Color? Origin { get; set; }
+
+    private float _dimShown = -1;
+    private Color? _originShown;
+    private bool _originSet;
+
     /// <summary>Only the highway: another seat's, added under the main stage, sharing its world and camera.</summary>
     public bool HighwayOnly { get; init; }
 
@@ -134,6 +147,12 @@ public partial class StageScene
         }
 
         var focus = Focus && count > 1;
+        FadeTo(this, focus ? 0 : Dim);
+        for (var i = 0; i < _others.Count; i++)
+        {
+            FadeTo(_others[i], focus ? Math.Max(FocusFade, _others[i].Dim) : _others[i].Dim);
+        }
+
         if (count == _placed && focus == _placedFocus)
         {
             return;
@@ -145,7 +164,6 @@ public partial class StageScene
         for (var i = 0; i < _others.Count; i++)
         {
             Place(_others[i]._hw, focus ? FocusPlace(i + 1) : HighwayPlace(i + 1, count));
-            Fade(_others[i]._hw, focus ? FocusFade : 0);
         }
 
         // The runway under them widens to carry them all.
@@ -177,9 +195,28 @@ public partial class StageScene
             }
         }
 
+        static void FadeTo(StageScene s, float amount)
+        {
+            if (!s._originSet || s._originShown != s.Origin)
+            {
+                s._originSet = true;
+                s._originShown = s.Origin;
+                s._board.SetShaderParameter("origin_k", s.Origin.HasValue ? 1f : 0f);
+                s._board.SetShaderParameter("origin_tint", (s.Origin ?? Colors.White).SrgbToLinear());
+            }
+
+            if (Math.Abs(amount - s._dimShown) > 0.001f)
+            {
+                s._dimShown = amount;
+                Fade(s._hw, amount);
+            }
+        }
+
         static void Fade(Node node, float amount)
         {
-            if (node is GeometryInstance3D g)
+            // The notes (instanced gems, tails, sparks) stay solid: see-through, they'd sort against the board (which is
+            // always see-through at its far end) by distance and could vanish under it.
+            if (node is GeometryInstance3D g and not MultiMeshInstance3D)
             {
                 g.Transparency = amount;
             }
@@ -204,12 +241,36 @@ public partial class StageScene
     /// <summary>The clear walkway between the outer highway's edge and the crowd.</summary>
     private const float CrowdWalkway = 0.6f;
 
-    /// <summary>The play camera for the band on stage, eased between counts: position, look target and field of view.</summary>
-    private (Vector3 Pos, Vector3 Look, float Fov) BandCamera(bool portrait)
+    /// <summary>
+    /// The play camera for the band on stage, eased between counts: position, look target and field of view. A band's
+    /// views are framed at 16:9; on a narrower screen (4:3, 16:10, a portrait window) the band keeps that view's width
+    /// and sees more above and below, so the outer highways and their meters stay on screen.
+    /// </summary>
+    private (Vector3 Pos, Vector3 Look, float Fov) BandCamera(float aspect)
+    {
+        var (pos, look, fov) = BandView(aspect < 1);
+        var band = Math.Clamp(_bandView, 0, 1); // 0 with one highway, which keeps its own framings
+        if (band > 0 && aspect < 16f / 9)
+        {
+            var (lPos, lLook, lFov) = BandView(false, ease: false);
+            var keepWidth = 2 * Mathf.RadToDeg(MathF.Atan(MathF.Tan(Mathf.DegToRad(lFov) / 2) * (16f / 9) / aspect));
+            pos = pos.Lerp(lPos, band);
+            look = look.Lerp(lLook, band);
+            fov = Mathf.Lerp(fov, Math.Min(keepWidth, 120), band);
+        }
+
+        return (pos, look, fov);
+    }
+
+    private (Vector3 Pos, Vector3 Look, float Fov) BandView(bool portrait, bool ease = true)
     {
         // In Focus the middle highway is bigger and the sides go further out: three or more need the wider view.
         var view = Focus && HighwaysOn > 2 ? BandViews.Length - 1 : HighwaysOn - 1;
-        _bandView += (view - _bandView) * 0.06f;
+        if (ease)
+        {
+            _bandView += (view - _bandView) * 0.06f;
+        }
+
         var i = Math.Clamp((int)_bandView, 0, BandViews.Length - 2);
         var f = _bandView - i;
         var w = f * f * (3 - 2 * f);

@@ -30,6 +30,8 @@ uniform float fog_density;
 // Where the board's mesh sits in its highway: lanes and beat lines are laid out in the highway's
 // own space, so a highway can move and shrink (two players side by side) and still line up.
 uniform vec3 mesh_origin;
+uniform vec3 origin_tint = vec3(1.0); // a player on another PC: their rails take this colour (online or on this network)
+uniform float origin_k = 0.0;         // 0 for a player here, 1 for another PC's
 
 varying vec3 world;
 varying vec3 lane_pos;
@@ -235,7 +237,10 @@ void fragment() {
 	col = mix(col, vec3(0.07, 0.07, 0.08), rail);
 	float inner = line(ax - half5, 0.025);
 	vec3 rail_col = mix(vec3(1.0, 0.75, 0.35), vec3(0.3, 0.85, 1.0), step(0.0, x));
+	rail_col = mix(rail_col, origin_tint, origin_k);
 	col += rail_col * inner * (1.3 + energy * 1.5);
+	// Another PC's highway: its lines a little quieter, and a faint wash of its colour.
+	col = mix(col, col * 0.7 + origin_tint * 0.035, origin_k * step(ax, half5));
 
 	// Surge on: electricity on, around and under the lanes (see surge_layers).
 	if (surge > 0.001 || surge_flash > 0.001) {

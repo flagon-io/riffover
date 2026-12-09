@@ -399,6 +399,10 @@ public sealed class SeatHud
     public int Lane = -1;
     public string Label = "";
 
+    /// <summary>In a room, where this player is (THIS PC, ONLINE · SAM, ON THIS NETWORK · SAM), in its own colour; empty otherwise.</summary>
+    public string Where = "";
+    public Color WhereInk = Colors.White;
+
     /// <summary>Another PC's player at the side in a room (StageScene.Focus): a quieter score panel, no callouts or multiplier box.</summary>
     public bool Faded;
 

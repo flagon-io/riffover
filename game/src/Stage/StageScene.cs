@@ -462,7 +462,7 @@ public partial class StageScene : Node3D
         // Hero (web "hero" variant) and play (web "feature" variant, centered) framings.
         var heroPos = portrait ? new Vector3(0, 4.9f, 10.8f) : new Vector3(0, 4.6f, 10.5f);
         var heroLook = new Vector3(0, portrait ? -3.4f : -1.5f, -14);
-        var (playPos, playLook, playFov) = BandCamera(portrait); // one highway, or a band's (StageScene.Highways.cs)
+        var (playPos, playLook, playFov) = BandCamera(size.X / Math.Max(1, size.Y)); // one highway, or a band's (StageScene.Highways.cs)
 
         _camera.Fov = Mathf.Lerp(portrait ? 68 : 48, playFov, v);
 

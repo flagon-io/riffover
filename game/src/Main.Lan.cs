@@ -31,6 +31,42 @@ public partial class Main
 
     private bool RoomOnLan => _room != null && _roomOnLan;
 
+    /// <summary>When this PC opened its room on this network (Now), to say why nobody's come if they haven't.</summary>
+    private double _lanOpenedAt;
+
+    /// <summary>How long the host waits alone before the room's page says why the others might not see it.</summary>
+    private const double LanAloneHintAfter = 20;
+
+    /// <summary>
+    /// Hosting on this network with nobody else in: what to check, since a host can't tell whether a firewall keeps the
+    /// others out (Windows asks the first time; declined, the room is invisible). Null otherwise.
+    /// </summary>
+    private string? LanHostAloneHint(RoomClient room)
+    {
+        if (_lanHost == null || !room.IsHost || room.Pcs.Count > 1)
+        {
+            return null;
+        }
+
+        if (_lanBeacon?.Error is { } error)
+        {
+            return $"Other PCs can't find this room by themselves: {error}";
+        }
+
+        if (Now - _lanOpenedAt < LanAloneHintAfter)
+        {
+            return null;
+        }
+
+        var firewall = OS.GetName() == "Windows"
+            ? "Riffover is allowed through the firewall (Windows Security, Firewall & network protection, Allow an app through firewall: tick Private for Riffover)"
+            : "no firewall blocks Riffover (it uses UDP port 47820 and TCP port 47821)";
+        return $"Nobody yet? PCs on this network see JOIN {(room.NameOf(room.You) is { Length: > 0 } me ? Short(me).ToUpperInvariant() : "A PLAYER")}'S ROOM on their PLAY ONLINE page. If they don't, check they're on the same network (guest Wi-Fi keeps PCs apart) and that {firewall}.";
+    }
+
+    /// <summary>The host PC's address of the room on this network this PC joined (kept for REJOIN); null when hosting or online.</summary>
+    private Uri? _lanJoined;
+
     /// <summary>OPEN A ROOM ON THIS NETWORK: this PC hosts, and PCs on the network see it on their PLAY ONLINE page.</summary>
     private void OpenLanRoom()
     {
@@ -52,6 +88,7 @@ public partial class Main
         }
 
         _roomOnLan = true;
+        _lanOpenedAt = Now;
         _roomStatus = "Opening a room on this network…";
         StartRoom(host.ConnectLocal(), null, null);
         GD.Print($"[lan] hosting on port {host.Port}");
@@ -63,8 +100,20 @@ public partial class Main
         LeaveRoom(quiet: true);
         _roomOnLan = true;
         _roomStatus = $"Joining {found.Name}'s room…";
+        _lanJoined = found.Url;
         StartRoom(new WebSocketRoomTransport(found.Url), null, found.Code);
         GD.Print($"[lan] joining {found.Code} at {found.Url}");
+    }
+
+    /// <summary>Back into a room on this network after the game closed (REJOIN), at the address it was joined at.</summary>
+    private void RejoinLanRoom(Uri url, string code, string token)
+    {
+        LeaveRoom(quiet: true);
+        _roomOnLan = true;
+        _roomStatus = "Rejoining the room on this network…";
+        _lanJoined = url;
+        StartRoom(new WebSocketRoomTransport(url), null, code, token);
+        GD.Print($"[lan] rejoining {code} at {url}");
     }
 
     /// <summary>A room client on any line: the relay's (Connect), or this network's.</summary>
@@ -80,6 +129,7 @@ public partial class Main
     private void StopLan()
     {
         _roomOnLan = false;
+        _lanJoined = null;
         _lanInfo = null;
         _lanBeacon?.Dispose();
         _lanBeacon = null;

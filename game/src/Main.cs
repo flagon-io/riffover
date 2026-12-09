@@ -202,6 +202,7 @@ public partial class Main : Node
         system.Start();
         InitCatalog(system);
         InitExplore();
+        PrepareSmoke(); // Main.Smoke.cs: --smoke-play, CI playing a build before it's published
         InitImport();
         _bridge = _switch; // the music app, or the game's own player for downloaded songs
         _recorder = AudioRecorderFactory.Create();

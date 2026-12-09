@@ -60,10 +60,9 @@ public sealed class LanRoomHost : IDisposable
     public LanRoomHost(LoopbackRelay? relay = null, int port = DefaultPort, IPAddress? bind = null)
     {
         Relay = relay ?? new LoopbackRelay();
-        var address = bind ?? IPAddress.Any;
         foreach (var p in port == 0 ? new[] { 0 } : new[] { port, 0 })
         {
-            var listener = new TcpListener(address, p);
+            var listener = Listener(bind, p);
             try
             {
                 listener.Start(MaxConnections);
@@ -83,6 +82,28 @@ public sealed class LanRoomHost : IDisposable
         {
             _ = Task.Run(AcceptLoop);
         }
+    }
+
+    /// <summary>
+    /// Every network by default, IPv4 and IPv6 on one socket (dual mode) where the OS has IPv6; IPv4 alone otherwise.
+    /// </summary>
+    private static TcpListener Listener(IPAddress? bind, int port)
+    {
+        if (bind == null && Socket.OSSupportsIPv6)
+        {
+            try
+            {
+                var dual = new TcpListener(IPAddress.IPv6Any, port);
+                dual.Server.DualMode = true;
+                return dual;
+            }
+            catch (Exception ex) when (ex is SocketException or NotSupportedException)
+            {
+                // IPv4 alone
+            }
+        }
+
+        return new TcpListener(bind ?? IPAddress.Any, port);
     }
 
     /// <summary>The relay this host serves. The host's own game connects to it with <see cref="ConnectLocal"/>.</summary>

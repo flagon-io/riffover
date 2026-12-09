@@ -18,6 +18,17 @@ public partial class Main
     private string? _shotBand;
     private int _shotSeats;
 
+    /// <summary>
+    /// --shot=Np-playing-online or -lan: players 3 and 4 look like they're on other PCs (online, or on this network),
+    /// to see how their highways and score cards are marked. Null otherwise.
+    /// </summary>
+    private string? _shotOrigin;
+
+    /// <summary>Another PC's player, or one a shot dresses up as one.</summary>
+    private bool LooksRemote(SeatPlay p) => p.Remote || (_shotOrigin != null && p.Index >= 2);
+
+    private static readonly string[] ShotRemoteNames = { "", "", "SAM", "ALEX" };
+
     /// <summary>Who's in a band shot: the device each seat plays on, and its part.</summary>
     private static readonly (int Device, Part Part)[] ShotBand =
     {
@@ -42,8 +53,10 @@ public partial class Main
             "join" => "part",
             "part-ready" => "part",
             "results-unranked" => "results",
+            "playing-online" or "playing-lan" => "playing",
             _ => _shotBand,
         };
+        _shotOrigin = _shotBand switch { "playing-online" => "online", "playing-lan" => "lan", _ => null };
         if (_shotBand == "join")
         {
             return;

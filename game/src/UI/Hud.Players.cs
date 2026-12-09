@@ -44,7 +44,7 @@ public partial class Hud
     {
         public Control Hud = null!;
         public VBoxContainer Col = null!;
-        public Label Tag = null!, Score = null!, Streak = null!, Accuracy = null!, Judge = null!, JudgeSub = null!, Banner = null!;
+        public Label Where = null!, Tag = null!, Score = null!, Streak = null!, Accuracy = null!, Judge = null!, JudgeSub = null!, Banner = null!;
         public Control StreakBox = null!;
         public StreakPop Pop = null!;
         public Drawn RailMult = null!;
@@ -68,7 +68,7 @@ public partial class Hud
 
     private readonly SeatWidgets?[] _seatW = new SeatWidgets?[4];
     private VBoxContainer _songCol = null!, _scoreCol = null!;
-    private Label _scoreTag = null!;
+    private Label _scoreTag = null!, _scoreWhere = null!;
     private StreakPop _p1Pop = null!;
     private Vector2? _bannerAnchor;
     private int _layoutSeats = 1;
@@ -283,6 +283,10 @@ public partial class Hud
             var w = _seatW[seat] = new SeatWidgets();
             var hud = w.Col = Col(8);
             hud.Alignment = BoxContainer.AlignmentMode.End;
+            w.Where = Brand.Text("", Brand.MonoTracked, 10, Brand.Dim, HorizontalAlignment.Right);
+            Brand.Shadow(w.Where, 6);
+            w.Where.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+            hud.AddChild(w.Where);
             w.Tag = Brand.Text("", Brand.MonoTracked, 12, ink, HorizontalAlignment.Right);
             Brand.Shadow(w.Tag, 6);
             w.Tag.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
@@ -519,6 +523,10 @@ public partial class Hud
 
         _scoreTag.Visible = count > 1 && !m.Editing && !m.Recording;
         _scoreTag.Text = p1?.Label ?? "";
+        _scoreWhere.Text = p1?.Where ?? "";
+        _scoreWhere.Visible = _scoreTag.Visible && _scoreWhere.Text.Length > 0;
+        _scoreWhere.AddThemeColorOverride("font_color", p1?.WhereInk ?? Brand.Dim);
+        _scoreWhere.HorizontalAlignment = _scoreTag.HorizontalAlignment;
 
         for (var seat = 1; seat < _seatW.Length; seat++)
         {
@@ -548,6 +556,10 @@ public partial class Hud
             }
 
             w.Tag.Text = s.Label;
+            w.Where.Text = s.Where;
+            w.Where.Visible = s.Where.Length > 0;
+            w.Where.AddThemeColorOverride("font_color", s.WhereInk);
+            w.Where.HorizontalAlignment = w.Tag.HorizontalAlignment;
             w.Score.Text = s.Score.ToString("N0").PadLeft(7, '0');
             w.Streak.Text = s.Streak.ToString();
             w.Accuracy.Text = s.AccuracyPct > 0 ? $"{s.AccuracyPct}% ACCURACY" : "";

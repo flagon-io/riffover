@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography.X509Certificates;
 
@@ -8,10 +9,20 @@ namespace Riffover.Update;
 /// Checks a downloaded installer's Authenticode signature before the updater runs it. CI publishes the signer's name
 /// with each signed build (latest.json, installer.signer); from then on an installer runs only when Windows trusts its
 /// signature (WinVerifyTrust, the same check SmartScreen and the shell make) and the signing certificate names that
-/// signer. Unsigned builds carry no signer and are checked by their SHA-256 alone, as before. Engine-free.
+/// signer, issued under the certificate authority Flagon signs with (<see cref="Roots"/>), so another company that got a
+/// certificate with the same name elsewhere can't sign an update. Unsigned builds carry no signer and are checked by
+/// their SHA-256 alone, as before. Engine-free.
 /// </summary>
 public static class InstallerSignature
 {
+    /// <summary>
+    /// The root certificate authorities an update's signing certificate may chain to, by common name: Microsoft's
+    /// identity-verified code signing, which Azure Artifact Signing issues under (docs/next-up.md, "Sign the Windows
+    /// builds"). WinVerifyTrust has already checked that the chain is trusted, so a name can't be faked by a root
+    /// Windows doesn't trust.
+    /// </summary>
+    public static readonly string[] Roots = { "Microsoft Identity Verification Root Certificate Authority 2020" };
+
     /// <summary>Null when the file is signed by <paramref name="signer"/> and Windows trusts the signature; otherwise why not.</summary>
     public static string? Check(string path, string signer)
     {
@@ -33,13 +44,50 @@ public static class InstallerSignature
             using var cert = X509Certificate.CreateFromSignedFile(path);
 #pragma warning restore SYSLIB0057
             subject = cert.Subject;
+            if (!SignedBy(subject, signer))
+            {
+                return $"it's signed by someone else ({subject})";
+            }
+
+            using var leaf = X509CertificateLoader.LoadCertificate(cert.GetRawCertData());
+            var root = RootOf(leaf);
+            return root != null && Roots.Contains(root, StringComparer.Ordinal) ? null : $"its certificate comes from another authority ({root ?? "unknown"})";
         }
         catch (Exception e) when (e is System.Security.Cryptography.CryptographicException or System.IO.IOException)
         {
             return "it isn't signed";
         }
+    }
 
-        return SignedBy(subject, signer) ? null : $"it's signed by someone else ({subject})";
+    /// <summary>
+    /// The common name of the root <paramref name="leaf"/> chains to (self-signed, at the top), or null. Expiry is
+    /// ignored: Artifact Signing certificates last days, and a timestamped signature outlives them. Revocation was
+    /// WinVerifyTrust's to check. <paramref name="extra"/> and <paramref name="trust"/> are for tests (a chain of their own).
+    /// </summary>
+    public static string? RootOf(X509Certificate2 leaf, X509Certificate2Collection? extra = null, X509Certificate2Collection? trust = null)
+    {
+        using var chain = new X509Chain();
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.VerificationFlags = X509VerificationFlags.IgnoreNotTimeValid;
+        if (extra != null)
+        {
+            chain.ChainPolicy.ExtraStore.AddRange(extra);
+        }
+
+        if (trust != null)
+        {
+            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+            chain.ChainPolicy.CustomTrustStore.AddRange(trust);
+        }
+
+        chain.Build(leaf);
+        if (chain.ChainElements.Count == 0)
+        {
+            return null;
+        }
+
+        var top = chain.ChainElements[^1].Certificate;
+        return top.SubjectName.RawData.AsSpan().SequenceEqual(top.IssuerName.RawData) ? top.GetNameInfo(X509NameType.SimpleName, false) : null;
     }
 
     /// <summary>
