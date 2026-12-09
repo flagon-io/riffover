@@ -7,7 +7,7 @@ Last updated 2026-12-08, after dev build #13.
 ## Where things stand
 
 - **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). Build #13 has online rooms, invites, head to head and joining a song under way. It also has the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
-- **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deployed by hand: `npx wrangler deploy` from `services/rooms` (see [its README](../services/rooms/README.md)). Pushing to `main` doesn't deploy it.
+- **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-08 with eight PCs to a room.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.544, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.
 
@@ -55,7 +55,6 @@ Once there's a certificate profile:
 
 Found in review and left on purpose for now. None of them blocks play.
 
-- **The relay on Cloudflare still holds four PCs** until it's deployed again (`npx wrangler deploy` from `services/rooms`): the game and the relay's code allow eight. The roster itself works on the deployed relay, which forwards any message type.
 - **Watching a song hasn't been played live.** The roster, the watching screens and the room's lobby are tested and checked in screenshots, but no one has watched a whole song from a watching PC yet (it uses the late-join path, so it should hold up; it's in the playtest above).
 - **A room on this network can't be rejoined** after the game closes (it lives in the host's game, and a guest isn't saved for REJOIN), and it's IPv4 only. If the firewall prompt is declined, nothing on the host says the others can't see it.
 - **The host's REMOVE rows** grow to seven with eight PCs; they'd read better folded into one REMOVE A PC row.

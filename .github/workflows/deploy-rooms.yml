@@ -1,0 +1,51 @@
+name: Deploy room relay
+
+# The room relay (services/rooms) goes to Cloudflare whenever a push to main changes it, once its tests pass.
+# Only then: a deploy restarts every room's Durable Object, which drops the rooms' sockets (games rejoin by themselves,
+# but there's no reason to do it for pushes that don't touch the relay). Run it by hand from the Actions tab too.
+# Needs the CLOUDFLARE_API_TOKEN secret: a Cloudflare API token with the "Edit Cloudflare Workers" template, for the
+# account in services/rooms/wrangler.toml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - services/rooms/**
+      - .github/workflows/deploy-rooms.yml
+  workflow_dispatch:
+
+# One deploy at a time, in order; a newer push never cancels a deploy that's under way.
+concurrency:
+  group: deploy-rooms
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Test and deploy (rooms.riffover.com)
+    runs-on: ubuntu-latest
+    environment: rooms
+    defaults:
+      run:
+        working-directory: services/rooms
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: services/rooms/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::The CLOUDFLARE_API_TOKEN secret isn't set, so the relay can't deploy. See the top of this workflow."
+            exit 1
+          fi
+          npx wrangler deploy

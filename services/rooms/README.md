@@ -48,7 +48,7 @@ fly launch --no-deploy --copy-config   # once, to create the riffover-rooms app
 fly deploy
 ```
 
-**Cloudflare (Worker + Durable Objects):** needs a Workers paid plan for Durable Objects.
+**Cloudflare (Worker + Durable Objects):** needs a Workers paid plan for Durable Objects. `rooms.riffover.com` deploys by itself: the [Deploy room relay](../../.github/workflows/deploy-rooms.yml) workflow tests and deploys whenever a push to `main` changes `services/rooms` (it needs the `CLOUDFLARE_API_TOKEN` secret, a token from the "Edit Cloudflare Workers" template), and it can be run by hand from the Actions tab. Pushes that don't touch the relay don't deploy it, since a deploy restarts every room's Durable Object and drops its sockets (games rejoin by themselves). By hand:
 
 ```sh
 npx wrangler login

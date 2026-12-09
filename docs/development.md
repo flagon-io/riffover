@@ -147,6 +147,8 @@ npm run build
 
 ## Dev builds
 
+`.github/workflows/deploy-rooms.yml` deploys the room relay to Cloudflare (`rooms.riffover.com`) whenever a push to `main` changes `services/rooms`, after running its tests; it needs the `CLOUDFLARE_API_TOKEN` secret. See [its README](../services/rooms/README.md).
+
 `.github/workflows/dev-build.yml` cuts a dev build, only when started by hand (Actions → Dev build → Run workflow, or `gh workflow run dev-build.yml -f notes="what changed"`):
 
 1. Stamps one version, build number (the run number), commit and time for every platform.
