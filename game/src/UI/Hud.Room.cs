@@ -71,7 +71,7 @@ public partial class Hud
         _lobbyWatching = Lines(Brand.Text("", Brand.Tracked, 11, Brand.Dim), ColumnWidth, 2);
         col.AddChild(_lobbyWatching);
         col.AddChild(Gap(6));
-        _lobbyHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 3);
+        _lobbyHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 4);
         col.AddChild(_lobbyHint);
         box.Visible = false;
         Place(group, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);
@@ -81,7 +81,8 @@ public partial class Hud
     {
         _lobbyHead.Text = lobby.Headline;
         _lobbyDetail.Text = lobby.Detail;
-        _lobbyHint.Text = selectedHint.Length > 0 ? selectedHint : lobby.Hint;
+        _lobbyHint.Text = lobby.Notice.Length > 0 ? lobby.Notice : selectedHint.Length > 0 ? selectedHint : lobby.Hint;
+        _lobbyHint.AddThemeColorOverride("font_color", lobby.Notice.Length > 0 ? Brand.AmberHot : Brand.Faint);
         _lobbyWatching.Text = lobby.Watching;
         _lobbyWatching.Visible = lobby.Watching.Length > 0;
         for (var i = 0; i < LobbyRows; i++)

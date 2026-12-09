@@ -1247,9 +1247,8 @@ public partial class Main
         }
 
         return new RoomLobby(head, detail, seats.Take(Lobby.MaxSeats).ToList(),
-            LanHostAloneHint(room) is { } lanHint ? lanHint
-            : room.IsHost ? "Everyone plays the song you pick, on their own PC. Friends who don't have it can get it while the room waits."
-                : "Each PC plays the song from its own copy and judges its own players, so the network never touches your timing.", watching);
+            room.IsHost ? "Everyone plays the song you pick, on their own PC. Friends who don't have it can get it while the room waits."
+                : "Each PC plays the song from its own copy and judges its own players, so the network never touches your timing.", watching, LanHostAloneHint(room) ?? "");
     }
 
     // --- The room screen ---------------------------------------------------------------------------------------

@@ -59,9 +59,10 @@ public partial class Main
         }
 
         var firewall = OS.GetName() == "Windows"
-            ? "Riffover is allowed through the firewall (Windows Security, Firewall & network protection, Allow an app through firewall: tick Private for Riffover)"
-            : "no firewall blocks Riffover (it uses UDP port 47820 and TCP port 47821)";
-        return $"Nobody yet? PCs on this network see JOIN {(room.NameOf(room.You) is { Length: > 0 } me ? Short(me).ToUpperInvariant() : "A PLAYER")}'S ROOM on their PLAY ONLINE page. If they don't, check they're on the same network (guest Wi-Fi keeps PCs apart) and that {firewall}.";
+            ? "allow Riffover through Windows Firewall on private networks"
+            : "let Riffover through any firewall (UDP 47820, TCP 47821)";
+        var me = room.NameOf(room.You) is { Length: > 0 } n ? Short(n).ToUpperInvariant() : "A PLAYER";
+        return $"Nobody yet? The others should see JOIN {me}'S ROOM on PLAY ONLINE. If not: be on the same network (not guest Wi-Fi), and {firewall}.";
     }
 
     /// <summary>The host PC's address of the room on this network this PC joined (kept for REJOIN); null when hosting or online.</summary>

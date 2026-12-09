@@ -131,7 +131,8 @@ public sealed record RoomPlace(string Name, string Avatar, string Tag, string Li
 
 /// <summary>An online room's lobby: what the host is up to (so nobody stares at an empty room), and its four places.</summary>
 /// <param name="Watching">Who in the room is watching rather than playing ("WATCHING: SAM · KIM"), or "".</param>
-public sealed record RoomLobby(string Headline, string Detail, IReadOnlyList<RoomPlace> Seats, string Hint, string Watching = "");
+/// <param name="Notice">Something to act on (a host on this network that nobody can find): shown in the hint's place, over the selected row's hint.</param>
+public sealed record RoomLobby(string Headline, string Detail, IReadOnlyList<RoomPlace> Seats, string Hint, string Watching = "", string Notice = "");
 
 public sealed class HudModel
 {

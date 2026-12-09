@@ -373,21 +373,6 @@ jobs:
           if kill -0 $pid 2>/dev/null; then echo "::warning::Godot didn't exit after exporting; stopping it"; kill -9 $pid; fi
           test -f build/macos/godot.zip || { echo "export produced no zip"; exit 1; }
 
-      # Play the build before publishing it (game/src/Main.Smoke.cs; see the Windows job's Smoke play).
-      - name: Smoke play
-        run: |
-          mkdir -p "$RUNNER_TEMP/smoke-app" "$RUNNER_TEMP/smoke-home"
-          ditto -x -k build/macos/godot.zip "$RUNNER_TEMP/smoke-app"
-          app=$(find "$RUNNER_TEMP/smoke-app" -maxdepth 1 -name '*.app' | head -1)
-          exe=$(find "$app/Contents/MacOS" -maxdepth 1 -type f -perm -u+x | head -1)
-          # macOS has no timeout(1): run it in the background and stop it after four minutes, as the export does.
-          HOME="$RUNNER_TEMP/smoke-home" RIFFOVER_SENTRY=0 "$exe" --headless --log-file "$RUNNER_TEMP/smoke.log" -- --smoke-play=20 &
-          pid=$!
-          for _ in $(seq 240); do kill -0 $pid 2>/dev/null || break; sleep 1; done
-          if kill -0 $pid 2>/dev/null; then echo "::warning::the smoke play didn't exit; stopping it"; kill -9 $pid; fi
-          tail -40 "$RUNNER_TEMP/smoke.log" || true
-          grep -q '\[smoke\] PASS' "$RUNNER_TEMP/smoke.log" || { echo "::error::the build didn't pass its smoke play"; exit 1; }
-
       # Unsigned by any developer (no Apple account, no notarization), but Apple silicon only runs signed code, so
       # the whole app gets an ad-hoc signature. Players open it once with right-click → Open (docs/getting-started.md).
       - name: Sign ad hoc and zip the app
@@ -415,6 +400,20 @@ jobs:
           path: build/Riffover-macos.zip
           if-no-files-found: error
           retention-days: 14
+
+      # Play the build before publishing it (game/src/Main.Smoke.cs; see the Windows job's Smoke play), after its
+      # files are kept (a failure still stops the publish), and signed: Apple silicon only runs signed code.
+      - name: Smoke play
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke-home"
+          exe=build/macos/out/Riffover.app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" build/macos/out/Riffover.app/Contents/Info.plist)
+          # macOS has no timeout(1): run it in the background and stop it after four minutes, as the export does.
+          HOME="$RUNNER_TEMP/smoke-home" RIFFOVER_SENTRY=0 "$exe" --headless --log-file "$RUNNER_TEMP/smoke.log" -- --smoke-play=20 &
+          pid=$!
+          for _ in $(seq 240); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          if kill -0 $pid 2>/dev/null; then echo "::warning::the smoke play didn't exit; stopping it"; kill -9 $pid; fi
+          tail -60 "$RUNNER_TEMP/smoke.log" || true
+          grep -q '\[smoke\] PASS' "$RUNNER_TEMP/smoke.log" || { echo "::error::the build didn't pass its smoke play"; exit 1; }
 
   linux:
     name: Linux dev build
@@ -515,14 +514,6 @@ jobs:
           cp game/THIRD_PARTY_NOTICES.txt build/linux/Riffover/
           ls -la build/linux/Riffover
 
-      # Play the build before publishing it (game/src/Main.Smoke.cs; see the Windows job's Smoke play).
-      - name: Smoke play
-        run: |
-          mkdir -p "$RUNNER_TEMP/smoke-home"
-          HOME="$RUNNER_TEMP/smoke-home" XDG_DATA_HOME="$RUNNER_TEMP/smoke-home/data" RIFFOVER_SENTRY=0 timeout -s KILL 240             build/linux/Riffover/Riffover.x86_64 --headless --log-file "$RUNNER_TEMP/smoke.log" -- --smoke-play=20             || echo "the game exited with $?"
-          tail -40 "$RUNNER_TEMP/smoke.log" || true
-          grep -q '\[smoke\] PASS' "$RUNNER_TEMP/smoke.log" || { echo "::error::the build didn't pass its smoke play"; exit 1; }
-
       - name: Tarball
         run: |
           # tar keeps the binary's executable bit, which a zip made here might not.
@@ -536,6 +527,17 @@ jobs:
           path: build/Riffover-linux-x86_64.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+      # Play the build before publishing it (game/src/Main.Smoke.cs; see the Windows job's Smoke play), after its
+      # files are kept, so a failure can be looked into (it still stops the publish).
+      - name: Smoke play
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke-home"
+          ulimit -c 0
+          HOME="$RUNNER_TEMP/smoke-home" XDG_DATA_HOME="$RUNNER_TEMP/smoke-home/data" RIFFOVER_SENTRY=0 timeout -s KILL 240 build/linux/Riffover/Riffover.x86_64 --headless --verbose --log-file "$RUNNER_TEMP/smoke.log" -- --smoke-play=20 > "$RUNNER_TEMP/smoke.out" 2>&1 || echo "the game exited with $?"
+          tail -80 "$RUNNER_TEMP/smoke.out" || true
+          tail -60 "$RUNNER_TEMP/smoke.log" || true
+          grep -q '\[smoke\] PASS' "$RUNNER_TEMP/smoke.log" || { echo "::error::the build didn't pass its smoke play"; exit 1; }
 
   song-server:
     name: Song server executables
