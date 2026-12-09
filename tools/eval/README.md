@@ -46,6 +46,8 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--pitchlab` | Scores several ways of reading pitch (root, top line, centroids, what's newly struck) against the hand-made expert lanes, without charting. Add `--stem=guitar` for the clean guitar |
 | `--stem=guitar` | Analyze one stem alone |
 | `--part=guitar` | Analyze the full mix with that stem as the separated charted part: tempo from the mix, notes and pitch from the part. What a perfect source-separation model would give |
+| `--partdir=DIR` | With `--part=NAME`, read the part from `DIR/<song>/NAME.wav` (a separation model's output) instead of the song's stem |
+| `--writemix=DIR` | Write each song's mix, as the charter hears it, to `DIR/<song>/mix.wav` for a separation model, and stop |
 | `--fresh` | Ignore the analysis cache. The cache knows the audio, not the code: use it after changing the analysis |
 | `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
 | `--set=SameRiff=0.8` | Set a numeric `ChartRules`, `ChartGenerator` or `DrumCharter` setting (`KickPeakRatio`, `DecayingKickRatio`, `KickDecayDb`, `PeakWindowSec`, `OffBackbeatSnarePct`, `MinFlatness`, `SnareDelta`, `SameRiff`, `RiffRhythm`, `RiffNoteMatch`, `SameSound`, `LaneWrongWay`, `LaneMissedMove`, `LaneSameMove`, `LaneStepError`, `LaneRangePull`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings (`ChartGenerator`'s, `MinFlatness`, `SnareDelta`) re-analyze and aren't cached |
@@ -251,3 +253,21 @@ Distrusting big jumps buys a point of `moves` with far more repeated frets: a st
 | Guitar F1 | 0.544 | 0.571 |
 
 On the clean guitar the shipped planner moves the right way two times in three and repeats frets about as often as the hand-made charts, and learned odds still don't beat it (0.641-0.642). So the planner is fine; what it's missing is the guitar heard on its own. This revises the eight-song finding above that separation would add little to lanes: on the larger set, and measured by `moves`, it's the one thing that helps. The next lane work is source separation, which would also help snares (see above).
+
+## Separation models on the larger set
+
+Which models we could ship was checked first (2026-12-09, from each project's license, model card and paper). Only **Spleeter 4-stem** has weights its authors call MIT, trained on their own catalogue rather than MUSDB18 (whose terms are research-only); it has no guitar stem, only drums, bass, vocals and "other". Demucs v4's weights are "not clear" in its author's words (htdemucs_6s, the one with a guitar stem, "likely CC-NC-BY"); Open-Unmix's large model is CC BY-NC-SA; the community RoFormer guitar models state no license. The Demucs models were measured below as a ceiling only.
+
+Each song's mix (`--writemix`) was separated outside the game: Spleeter through a community ONNX export on 8 CPU threads (365 minutes of audio in 30 minutes, 12× real time; its stems add back up to the mix at −154 dB), Demucs on a GPU. Then charted with `--partdir`:
+
+| Charted from | moves | same (hand-made 0.46) | Guitar F1 |
+| --- | --- | --- | --- |
+| The mix (shipped) | 0.548 | 0.56 | 0.544 |
+| Spleeter "other" | 0.561 | 0.46 | 0.482 |
+| Demucs htdemucs "other" | 0.575 | 0.47 | 0.515 |
+| Demucs htdemucs_6s guitar | 0.586 | 0.47 | 0.501 |
+| The songs' own guitar stems | 0.650 | 0.49 | 0.571 |
+| Spleeter "other", pitch only (notes from the mix) | 0.540 | 0.45 | 0.543 |
+| htdemucs_6s guitar, pitch only | 0.563 | 0.47 | 0.543 |
+
+A separated part as the charted part lifts `moves` a little and costs note timing: separation artifacts become notes, and expert riff repeats fall from 0.63 to 0.35-0.37. Taking only pitch from the part keeps the timing but loses most of the gain (Spleeter's `moves` drops below the mix's): the gain came from which notes were picked, not from better pitch. No model we may ship comes near the clean stems, so separation isn't worth its download (about 80 MB of models plus ONNX Runtime) for lanes today. A model of our own, trained on audio we have the rights to, is the only route to a shippable guitar stem.

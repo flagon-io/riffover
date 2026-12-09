@@ -80,6 +80,8 @@ string? stems = args.FirstOrDefault(a => a.StartsWith("--stem="))?[7..];
 // --part=guitar analyzes the full mix with that stem as the separated charted part (tempo from the
 // mix, notes from the part): what a perfect source-separation model would give.
 string? part = args.FirstOrDefault(a => a.StartsWith("--part="))?[7..];
+// --partdir=DIR with --part=NAME reads the part from DIR/<song>/NAME.wav (a separation model's output) instead of the song's stem.
+string? partDir = args.FirstOrDefault(a => a.StartsWith("--partdir="))?[10..];
 var JsonOpts = new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
 string cacheDir = Path.Combine(AppContext.BaseDirectory, "analysis-cache");
 Directory.CreateDirectory(cacheDir);
@@ -88,6 +90,28 @@ var songs = Directory.EnumerateFiles(root, "notes.mid", SearchOption.AllDirector
     .Select(Path.GetDirectoryName).OfType<string>()
     .Where(d => only is null || Path.GetFileName(d).Contains(only, StringComparison.OrdinalIgnoreCase))
     .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase).ToList();
+
+if (args.FirstOrDefault(a => a.StartsWith("--writemix="))?[11..] is { } mixDir)
+{
+    // Each song's mix (what the player hears), for a separation model to split: DIR/<song>/mix.wav.
+    foreach (var dir in songs)
+    {
+        var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("crowd", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f).ToArray();
+        try
+        {
+            var (mono, rate) = Mix(oggs);
+            var outDir = Path.Combine(mixDir, Path.GetFileName(dir));
+            Directory.CreateDirectory(outDir);
+            WavFile.WritePcm16(Path.Combine(outDir, "mix.wav"), mono, rate);
+        }
+        catch (InvalidDataException err)
+        {
+            Console.Error.WriteLine($"skipped {Path.GetFileName(dir)}: {err.Message}");
+        }
+    }
+
+    return 0;
+}
 
 if (args.Contains("--pitchlab"))
 {
@@ -239,7 +263,7 @@ LearnAnalysis LoadOrAnalyze(string dir, string name)
     var oggs = Directory.GetFiles(dir, "*.ogg").Where(f => !Path.GetFileName(f).StartsWith("preview", StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(f).StartsWith("crowd", StringComparison.OrdinalIgnoreCase))
         .Where(f => stems is null || Path.GetFileNameWithoutExtension(f).Equals(stems, StringComparison.OrdinalIgnoreCase)).OrderBy(f => f).ToArray();
     long stamp = oggs.Sum(f => new FileInfo(f).Length);
-    string cache = Path.Combine(cacheDir, $"{string.Concat(name.Split(Path.GetInvalidFileNameChars()))}-{stems ?? "mix"}{(part is null ? "" : "+" + part)}-{stamp}.json");
+    string cache = Path.Combine(cacheDir, $"{string.Concat(name.Split(Path.GetInvalidFileNameChars()))}-{stems ?? "mix"}{(part is null ? "" : "+" + part)}{(partDir is null ? "" : "@" + Path.GetFileName(Path.TrimEndingDirectorySeparator(partDir)))}-{stamp}.json");
     if (!fresh && File.Exists(cache))
     {
         var c = JsonSerializer.Deserialize<CachedAnalysis>(File.ReadAllText(cache), JsonOpts)!;
@@ -249,9 +273,17 @@ LearnAnalysis LoadOrAnalyze(string dir, string name)
     Console.Error.Write($"analyzing {name} ({string.Join(" + ", oggs.Select(Path.GetFileName))}{(part is null ? "" : $", part {part}")})... ");
     var started = DateTime.UtcNow;
     var (mono, rate) = Mix(oggs);
-    var partFile = part is null ? null : oggs.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(part, StringComparison.OrdinalIgnoreCase));
+    var partFile = part is null || partDir is not null ? null : oggs.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Equals(part, StringComparison.OrdinalIgnoreCase));
     LearnAnalysis a;
-    if (partFile is null)
+    if (partDir is not null && part is not null)
+    {
+        var sep = Path.Combine(partDir, name, part + ".wav");
+        if (!File.Exists(sep)) throw new IOException($"no {sep}");
+        var (sepMono, sepRate) = WavFile.ReadMono(sep);
+        var resampled = sepRate == rate ? sepMono : Array.ConvertAll(Resampler.Resample(sepMono, sepRate, rate), x => (float)x);
+        a = ChartGenerator.Analyze(mono, resampled.AsSpan(0, Math.Min(resampled.Length, mono.Length)), rate);
+    }
+    else if (partFile is null)
     {
         a = ChartGenerator.Analyze(mono, rate);
     }

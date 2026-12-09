@@ -45,14 +45,14 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 
 File what breaks as GitHub issues, with the build number and each PC's log (Godot's `user://logs/godot.log`, in the game's user folder).
 
-## 2. AUTO CHART: source separation
+## 2. AUTO CHART: lanes stay as they are for now
 
-Notes land at the right times (guitar F1 0.544), but which way the frets move barely follows the music: when both our chart and the hand-made one move, ours goes the same way 0.548 of the time, where chance is 0.5. Lanes are what make a chart feel played rather than generated.
+Notes land at the right times (guitar F1 0.544), but which way the frets move barely follows the music: when both our chart and the hand-made one move, ours goes the same way 0.548 of the time, where chance is 0.5. On 2026-12-09 both fixes were measured and neither is worth shipping (the eval README's "Lanes: the signal is the limit" and "Separation models on the larger set"):
 
-On 2026-12-09 the lane planner was ruled out as the cause (the eval README's "Lanes: the signal is the limit"). Learned move odds and distrusting big pitch jumps didn't beat it. Charting from the songs' own guitar stems lifts that 0.548 to 0.650 with the same planner, and repeated frets fall to the hand-made share. The pitch we read from the full mix is the limit.
+- **The planner isn't the limit.** Learned move odds and distrusting big pitch jumps didn't beat it, and on the songs' own guitar stems it reaches 0.650 unchanged.
+- **No separation model we may ship gets near that.** Spleeter 4-stem (the only one with weights we may ship) gives 0.561 at a cost in note timing (F1 0.482), or 0.540 used for pitch alone. Even Demucs' guitar stem, which we may not ship, reaches only 0.586.
 
-- **What it takes.** A source-separation model run on the player's PC before charting (the guitar for lanes, the drums for snares; see the eval README's drums section), under a license we can ship, fast enough on a CPU, and small enough to download. Measure each candidate with `--part=guitar`-style runs on its output, not the stems.
-- **Measure.** `dotnet run --project tools/eval -c Release -- <songs>`: `moves` and `same` in the means; `--part=guitar` is the upper bound.
+What would move it: a separation model of our own, trained on audio we have the rights to. That's a project of its own, not release-candidate work.
 
 ## 3. Sign the Windows builds
 
