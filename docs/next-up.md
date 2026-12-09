@@ -2,21 +2,23 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-09, after dev build #13 and the band and rooms work since.
+Last updated 2026-12-09, after dev build #18.
 
 ## Where things stand
 
-- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). Build #13 has online rooms, invites, head to head and joining a song under way. It also has the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
+- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #18 (2026-12-09); #14–17 were dry runs and a failed attempt, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
 - **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-09 by that workflow, with eight PCs to a room. The workflow's `CLOUDFLARE_API_TOKEN` secret is a token scoped to the relay's Cloudflare account and the riffover.com zone.
-- **Multiplayer since build #13.** Not in a build yet:
+- **Multiplayer in build #18.** New since build #13:
   - PLAY opens the band lobby: up to four players on one PC.
   - Rooms hold eight PCs, and the host's PC grants the four places.
   - The other PCs watch and can swap in (WATCH INSTEAD and PLAY).
-  - Rooms on this network need no account and no internet.
+  - Rooms on this network need no account and no internet, work over IPv4 and IPv6, can be rejoined after a crash (REJOIN), and tell a host who's been alone for 20 seconds what to check (same network, the firewall).
   - The stage makes room for a full band: bigger highways, a closer camera, and the crowd kept off the outer tracks.
+  - Other PCs' highways are slightly faded and tinted (blue online, green on this network), and each player's name says where they are (THIS PC, ONLINE · NAME, ON THIS NETWORK · NAME).
+  - The host removes a PC from the room's page (REMOVE A PC).
 
   Checked on one PC with four game windows in one room on this network, and again through the relay (the Node host, with 120 ms of simulated round trip and 30 ms of jitter on every window), using the dev flags in [Development](development.md) (`--bot`, `--guests`, `--watch`, `--start-when`). The host had two players, two windows had one each, and the fourth watched. The song started in every window, every window scored all four players, and the watching window followed along.
-- **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players and plays 20 seconds with a bot hitting every note, and the build is only published if both score (`game/src/Main.Smoke.cs`).
+- **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players and plays 20 seconds with a bot hitting every note, and the build is only published if both score (`game/src/Main.Smoke.cs`). It caught a Linux crash before build #18: opening MIDI drum kits with Godot's Dummy audio driver (no working sound) crashed at startup, so the game now skips MIDI there.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.544, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.
 
@@ -35,8 +37,8 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 - [ ] **Leaving.** LEAVE ROOM, the host leaving (the room closes and says so), and a removed PC.
 - [ ] **Two on one PC, two elsewhere.** Two players join the band on one PC (PLAY, then Green on the second guitar), take it online, and two more PCs join: all four play one song, every PC shows the same four.
 - [ ] **Watching and swapping.** Six PCs in one room: the fifth and sixth watch (WATCHING: under the places), see the song's highways, and Esc only takes them back to the room. WATCH INSTEAD on a player's PC, then PLAY on a watcher's: the place moves. A watching host starts a song from the room's page.
-- [ ] **Rooms on this network.** Two or three PCs on one home network with the internet unplugged: OPEN A ROOM ON THIS NETWORK, the others see JOIN …'S ROOM, and a song plays together. Note whether Windows asked about the firewall, and what happens if it's declined.
-- [ ] **A full band on real screens.** Four highways at 16:9, 16:10 (Steam Deck), ultrawide and a portrait window: every highway, its meters and its callouts fit, and nobody in the crowd stands on a highway. Also one player per PC with three or four in the room (the wide view, with the other PCs' highways faded at the sides).
+- [ ] **Rooms on this network.** Two or three PCs on one home network with the internet unplugged: OPEN A ROOM ON THIS NETWORK, the others see JOIN …'S ROOM, and a song plays together. Note whether Windows asked about the firewall, what happens if it's declined, and whether the host's notice after 20 seconds alone helps.
+- [ ] **A full band on real screens.** Four highways at 16:9, 16:10 (Steam Deck), ultrawide and a portrait window: every highway, its meters and its callouts fit, and nobody in the crowd stands on a highway. Also one player per PC with three or four in the room (the wide view, with the other PCs' highways faded at the sides). The other PCs' highways should read as someone else's (faded and tinted, blue online, green on this network) without being hard to follow.
 - [ ] **Real controllers in the band lobby.** Two guitars, a drum kit and a controller on one PC: each joins with Green or Start, a guest leaves with Red or Esc on their own device, and a guest's device can't steer the menus. So far only stand-in devices have been tried.
 - [ ] **Bad networks.** A slow or lossy connection (a phone hotspot). Note what timing feels like.
 - [ ] **Offline.** With no network, everything but online play works as before ([Riffover keeps working without us](works-without-riffover.md)).
@@ -73,6 +75,5 @@ Found in review and left on purpose for now. None of them blocks play.
 - **STUDIO on macOS and Linux**, and STUDIO's own polish pass, wait until the rest is stable.
 - **Rooms:**
   - setlists played as a room;
-  - the host passing the room on, so a room survives its host leaving;
-  - rejoining a room on this network ([Online multiplayer: design](online-multiplayer.md#later)).
+  - the host passing the room on, so a room survives its host leaving ([Online multiplayer: design](online-multiplayer.md#later)).
 - **Go-live** dashboard steps (Stripe, Vercel, email) are in the [Go-live checklist](go-live.md). They're not scheduled yet.
