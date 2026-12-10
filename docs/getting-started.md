@@ -197,11 +197,11 @@ Extra players stay in the band from song to song, through the menus, until they 
 
 Friends on their own PCs can play a song with you: four players at a time, any mix of guitar, bass, drums and vocals, with two of you on one PC if you like. Up to eight PCs fit in a room: the others watch, and anyone can swap in between songs with **PLAY** or out with **WATCH INSTEAD** on the room's page.
 
-On the same network you don't need the internet or an account: **OPEN A ROOM ON THIS NETWORK** on PLAY ONLINE, and the others see **JOIN …'S ROOM** on theirs. If Windows asks whether Riffover may use the network, allow it. In **BAND** mode you play as one band and results come at the end for the whole band; in **HEAD TO HEAD** everyone's scores go side by side and the results name a winner. The host sets **MODE** on the room's page.
+On the same network you don't need the internet or an account: **OPEN A ROOM ON THIS NETWORK** on PLAY → PLAY ONLINE, and the others see **JOIN …'S ROOM** on theirs. If Windows asks whether Riffover may use the network, allow it. In **BAND** mode you play as one band and results come at the end for the whole band; in **HEAD TO HEAD** everyone's scores go side by side and the results name a winner. The host sets **MODE** on the room's page.
 
 - **Open a room:** choose **PLAY**, then **PLAY ONLINE** → **OPEN A ROOM**. It needs a Riffover account (**Settings → ACCOUNT → SIGN IN**). You get a short code like `K7Q-2MX`: send it, or the invite link (`riffover://room/K7Q2MX`), to your friends.
 - **Join a room:** choose **PLAY → PLAY ONLINE → JOIN A ROOM** and type the code, or open the invite link. No account needed: you join as a guest.
-- **Join a friend:** signed in, choose **FRIENDS** on the main menu, pick a friend who's in a room, and choose **JOIN THEIR ROOM**. **PLAY ONLINE → JOIN A FRIEND** lists the same rooms.
+- **Join a friend:** signed in, choose **FRIENDS** on the main menu, pick a friend who's in a room, and choose **JOIN THEIR ROOM**. **PLAY → PLAY ONLINE → JOIN A FRIEND** lists the same rooms.
 - **Invite a friend:** in a room, choose **INVITE A FRIEND**, pick a friend and **INVITE TO MY ROOM**. Their game asks them to join; the invite lasts 10 minutes.
 - **Who can join:** **WHO CAN JOIN MY ROOMS** (on the room's page, and in **Settings → PRIVACY**) is **FRIENDS + CODE** (friends join from their list, anyone else needs the code) or **CODE ONLY**. Rooms are never public.
 

@@ -21,7 +21,7 @@ Support is optional for the site too. With no Stripe key, the card is the free d
 | Tests (Stripe stubbed, or test-signed webhook events) | `web/tests/payments.test.ts`, `web/tests/donations.test.ts` |
 
 1. The player presses **Support & download · $10** on the card, or picks an amount in the Support Riffover section and presses **Chip in $N**. Both are the same form POST.
-2. The route checks the request is from our own site, the amount (whole dollars, $1 to $250) and a rate limit (20 an hour per address). Signed in, it fills in the account's email (`customer_email`) and attaches the account's id (`client_reference_id`, and `metadata.user_id`). Then it creates a Stripe Checkout Session (`metadata.kind = "support"`) and redirects to Stripe's page. Card details only ever go to Stripe.
+2. The route checks the request is from our own site, the amount (whole dollars, $1 to $5,000) and a rate limit (20 an hour per address). Signed in, it fills in the account's email (`customer_email`) and attaches the account's id (`client_reference_id`, and `metadata.user_id`). Then it creates a Stripe Checkout Session (`metadata.kind = "support"`) and redirects to Stripe's page. Card details only ever go to Stripe.
 3. Stripe sends the player to `/download/thanks?session_id=…`, which reads the session back for the thank-you line, records the donation if the webhook hasn't yet, and shows the download again. If the session can't be read (an old link, Stripe down, no key), the page still says thanks and still has the download. Cancelling on Stripe's page returns to `/download#get`, the download card, where Download free still is.
 4. Stripe sends `checkout.session.completed` to the webhook, which records the donation. Stripe emails the receipt.
 

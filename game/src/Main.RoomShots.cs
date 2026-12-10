@@ -24,10 +24,10 @@ public partial class Main
         {
             case "band":
                 _lobby.Join(InputDevices.FirstXboxOne); // a guest on a guitar beside player 1
-                EnterRoomScreen();
+                EnterRoomScreen(online: false);
                 return true;
             case "room-join":
-                EnterRoomScreen();
+                EnterRoomScreen(online: true);
                 AskRoomCode();
                 _ask!.Question.Paste("K7Q-2");
                 return true;

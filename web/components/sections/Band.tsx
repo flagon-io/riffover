@@ -84,7 +84,7 @@ export default function Band() {
             kicker="Online"
             color={lanes.blue}
             title="Four PCs. One band."
-            body="Choose PLAY ONLINE and open a room. Send friends its code or invite link, or invite them from FRIENDS. The host picks the song, everyone picks a part and sees the others', and the host starts the song."
+            body="Choose PLAY, then PLAY ONLINE, and open a room. Send friends its code or invite link, or invite them from FRIENDS. The host picks the song, everyone picks a part and sees the others', and the host starts the song."
             points={online}
             visual={<RoomScreen />}
             link={{ href: "/docs/getting-started#online-play", label: "Play online" }}

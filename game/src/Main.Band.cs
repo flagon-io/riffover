@@ -10,8 +10,9 @@ namespace Riffover;
 /// The band: PLAY's lobby (docs/getting-started.md, "Playing together"). PLAY opens the room screen, which outside a
 /// room shows this PC's four places: any guitar, drum kit, controller or the keyboard takes the next one with Green,
 /// Start or Enter, and a guest leaves with Red or Esc on their own device. Players stay in the band from song to song
-/// (and through the menus) until they leave. PICK A SONG plays on this PC; the online rows below take the band into a
-/// room, where the same screen is the room's lobby and this PC's players join it the same way while it has places.
+/// (and through the menus) until they leave. PICK A SONG plays on this PC; PLAY ONLINE opens the online rows beside the
+/// same band and takes it into a room, where the screen is the room's lobby and this PC's players join it the same way
+/// while it has places.
 /// </summary>
 public partial class Main
 {
@@ -48,7 +49,7 @@ public partial class Main
         return name.Length == 0 ? "CONTROLLER" : Short(name, 24).ToUpperInvariant();
     }
 
-    /// <summary>The band's rows above PLAY ONLINE's: PICK A SONG, and a row for each guest to leave by.</summary>
+    /// <summary>PLAY's first rows: PICK A SONG, and a row for each guest to leave by.</summary>
     private void BandEntries(List<MenuEntry> list)
     {
         var count = _library.Count;
@@ -86,7 +87,9 @@ public partial class Main
         return new RoomLobby(players == 1 ? "YOUR BAND" : $"A BAND OF {players}",
             players == 1 ? "Just you so far. Friends on this PC join with their own controller." : "Pick a song: everyone chooses a part.",
             places,
-            "Each player plays on their own guitar, drum kit, controller or the keyboard. Take the band online and friends on other PCs fill the open places.");
+            _onlinePage
+                ? "Your band comes along: open a room or join one, and friends on other PCs fill the open places."
+                : "Each player plays on their own guitar, drum kit, controller or the keyboard. PLAY ONLINE takes the band into a room with friends on other PCs.");
     }
 
     /// <summary>An open place's line: what a device without a place presses to take it.</summary>

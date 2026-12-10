@@ -175,24 +175,20 @@ public partial class Main
                 $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
         }
 
-        // PLAY (and PLAY ONLINE), EXPLORE, STUDIO: songs Riffover knows, charts other people made, and songs it doesn't know yet.
+        // PLAY (with PLAY ONLINE inside it), EXPLORE, STUDIO: songs Riffover knows, charts other people made, and songs it doesn't know yet.
         // The main menu never shows what the music app is playing: that's STUDIO's business, entered on purpose.
         var count = _library.Count;
         // In a room, PLAY goes back to the room too, so nobody starts a song on their own by accident.
-        list.Add(new MenuEntry("setlist", new MenuItem("PLAY", Badge: count == 0 ? "NO SONGS YET" : $"{count} SONG{(count == 1 ? "" : "S")}",
+        list.Add(new MenuEntry("setlist", new MenuItem("PLAY",
+            Badge: InRoom ? RoomOnLan ? "IN A ROOM" : $"ROOM {RoomClient.Pretty(_room!.Code)}" : count == 0 ? "NO SONGS YET" : $"{count} SONG{(count == 1 ? "" : "S")}",
             Hint: InRoom
                 ? "You're in a room, so this goes back to it: songs are played with the room. LEAVE ROOM there to play on your own."
                 : count == 0
                 ? "No songs yet. Grab free songs from EXPLORE, or chart one in STUDIO."
+                : RoomsOffered
+                ? "Your band, then your setlist. Up to four players on this PC, each on their own controller; PLAY ONLINE in there brings friends on other PCs."
                 : "Your band, then your setlist. Up to four players on this PC: each joins with Green, Start or Enter on their own controller."),
-            EnterRoomScreen));
-        // PLAY ONLINE right under PLAY: playing, with friends on their own PCs.
-        if (RoomsOffered)
-        {
-            list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE", Badge: InRoom ? $"ROOM {RoomClient.Pretty(_room!.Code)}" : "",
-                Hint: InRoom ? "Back to your room." : "Play one song together with friends on their own PCs: open a room and give them the code, join theirs, or play with PCs on this network."),
-                () => { EnterRoomScreen(); if (!InRoom) { _menuSel[Phase.Room] = "open"; } }));
-        }
+            () => EnterRoomScreen(online: false)));
 
         if (_account.SignedIn)
         {
@@ -472,6 +468,21 @@ public partial class Main
                     s.VideoOffsetMs += d * 5;
                     Save();
                 }),
+            new("resetoffsets", new MenuItem("RESET OFFSETS", "",
+                    s.AudioOffsetMs == 0 && s.VideoOffsetMs == 0
+                        ? "Both offsets are at 0 MS, where a new install starts."
+                        : "Puts the audio and video offsets back to 0 MS, where a new install starts. CALIBRATE again any time.",
+                    Enabled: s.AudioOffsetMs != 0 || s.VideoOffsetMs != 0),
+                () => AskFirst(new ConfirmQuestion("RESET BOTH OFFSETS?",
+                        $"Audio {s.AudioOffsetMs:+0;-0;0} MS and video {s.VideoOffsetMs:+0;-0;0} MS go back to 0 MS.",
+                        "RESET", "CALIBRATE sets them again for your setup.", "Timing & sync"),
+                    () =>
+                    {
+                        s.AudioOffsetMs = 0;
+                        s.VideoOffsetMs = 0;
+                        Save();
+                        Toast("Offsets reset", "Audio and video are both at 0 MS.");
+                    })),
             !HasMusicApp
                 ? SoonEntry("player", "MUSIC APP", $"Following your music app is coming to {Capabilities.OsName}. Songs with their own audio play right here.")
                 : new("player", new MenuItem("MUSIC APP", PlayerLabel(),

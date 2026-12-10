@@ -78,8 +78,20 @@ public partial class Main
             ? DelayedRoomTransport.Parse(arg["--net-delay=".Length..])
             : null;
 
-    private void EnterRoomScreen()
+    /// <summary>
+    /// Which page the room screen shows outside a room: PLAY's (the band and PICK A SONG) or PLAY ONLINE's, a row on
+    /// it (open, join, this network, friends). Both have the band's lobby beside them; in a room it's the room's page.
+    /// </summary>
+    private bool _onlinePage;
+
+    /// <summary>The room screen; <paramref name="online"/> picks PLAY ONLINE's page or PLAY's, left out it stays as it was.</summary>
+    private void EnterRoomScreen(bool? online = null)
     {
+        if (online is { } o)
+        {
+            _onlinePage = o;
+        }
+
         _phase = Phase.Room;
         _menuSel.Remove(Phase.Room);
     }
@@ -124,7 +136,7 @@ public partial class Main
             _partSong = null;
         }
 
-        EnterRoomScreen();
+        EnterRoomScreen(online: true);
         if (_room is { } current && current.Code == code)
         {
             return;
@@ -754,7 +766,7 @@ public partial class Main
 
         if (_phase is not (Phase.Room or Phase.Results or Phase.Menu or Phase.Setlist or Phase.Part))
         {
-            Toast($"{_room?.NameOf(_room.Host)} picked “{Short(song.Title)}”", "Open PLAY ONLINE to play it with the room.");
+            Toast($"{_room?.NameOf(_room.Host)} picked “{Short(song.Title)}”", "Open PLAY to play it with the room.");
             return;
         }
 
@@ -1256,9 +1268,22 @@ public partial class Main
     private List<MenuEntry> RoomMenu()
     {
         var list = new List<MenuEntry>();
-        if (_room == null)
+        if (_room == null && !_onlinePage)
         {
             BandEntries(list); // Main.Band.cs: PICK A SONG for this PC's band, and its guests
+            if (RoomsOffered)
+            {
+                list.Add(new MenuEntry("online", new MenuItem("PLAY ONLINE",
+                    Hint: "Take the band into a room with friends on their own PCs: open one and give them the code, join theirs, or play with PCs on this network."),
+                    () => EnterRoomScreen(online: true)));
+            }
+
+            list.Add(new MenuEntry("back", new MenuItem("BACK"), RoomBack));
+            return list;
+        }
+
+        if (_room == null)
+        {
             list.Add(new MenuEntry("open", new MenuItem("OPEN A ROOM", Badge: _account.SignedIn ? "" : "SIGN IN",
                 Hint: _account.SignedIn
                     ? "Get a code to give friends: four play a song together, and up to eight PCs can hang out, watch and swap in."
@@ -1277,7 +1302,7 @@ public partial class Main
                     "Your friends, who's online, and the rooms they're in: Enter on one to join."), () => EnterFriends(Phase.Room)));
             }
 
-            list.Add(new MenuEntry("back", new MenuItem("BACK"), () => { _phase = Phase.Menu; _menuSel[Phase.Menu] = "setlist"; }));
+            list.Add(new MenuEntry("back", new MenuItem("BACK"), RoomBack));
             return list;
         }
 
@@ -1405,8 +1430,16 @@ public partial class Main
     private void RoomBack()
     {
         _crowd.MenuBack();
+        if (_room == null && _onlinePage)
+        {
+            // PLAY ONLINE's page is a row on PLAY's: back to the band.
+            EnterRoomScreen(online: false);
+            _menuSel[Phase.Room] = "online";
+            return;
+        }
+
         _phase = Phase.Menu;
-        _menuSel[Phase.Menu] = "online";
+        _menuSel[Phase.Menu] = "setlist";
     }
 
     // --- Pause and results in a room ---------------------------------------------------------------------------

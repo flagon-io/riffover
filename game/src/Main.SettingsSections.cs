@@ -20,7 +20,7 @@ public partial class Main
         new("play", "GAMEPLAY", "The timing window, no fail, Auto Surge, keyboard play and local players.",
             new[] { "timing", "nofail", "autosurge", "keyboard", "localplayers" }),
         new("sync", "TIMING & SYNC", "Calibrate, and the audio and video offsets it sets. Start delay for your music app.",
-            new[] { "calibrate", "offset", "video", "latency" }),
+            new[] { "calibrate", "offset", "video", "resetoffsets", "latency" }),
         new("sound", "SOUND", "How loud the crowd is, and miss sounds.",
             new[] { "crowd", "misses" }),
         new("controllers", "CONTROLLERS", "Bind a guitar or a drum kit, and look for USB-MIDI drum kits.",

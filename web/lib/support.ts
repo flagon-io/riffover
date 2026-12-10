@@ -12,8 +12,8 @@ export const support = {
   picks: [5, 10, 20],
   /** The slider's top end. The number field goes higher, up to `max`. */
   sliderMax: 30,
-  /** The most one checkout takes, in dollars. */
-  max: 250,
+  /** The most one checkout takes, in dollars: generous, so anyone can give what they like. Card testing is held off by the rate limit, not this. */
+  max: 5000,
   /** The smallest tip: card fees eat anything under a dollar, and Stripe won't charge under $0.50. */
   minPaid: 1,
 } as const;

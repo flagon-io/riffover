@@ -119,7 +119,7 @@ public partial class Main
         switch (_smokeStep)
         {
             case 0 when _phase == Phase.Menu && song != null:
-                EnterRoomScreen(); // PLAY: the band lobby
+                EnterRoomScreen(online: false); // PLAY: the band lobby
                 _smokeStep = 1;
                 break;
             case 1 when BandLobbyOpen && song != null:

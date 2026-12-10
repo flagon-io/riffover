@@ -62,7 +62,7 @@ public partial class Main
             ? "allow Riffover through Windows Firewall on private networks"
             : "let Riffover through any firewall (UDP 47820, TCP 47821)";
         var me = room.NameOf(room.You) is { Length: > 0 } n ? Short(n).ToUpperInvariant() : "A PLAYER";
-        return $"Nobody yet? The others should see JOIN {me}'S ROOM on PLAY ONLINE. If not: be on the same network (not guest Wi-Fi), and {firewall}.";
+        return $"Nobody yet? The others should see JOIN {me}'S ROOM on PLAY → PLAY ONLINE. If not: be on the same network (not guest Wi-Fi), and {firewall}.";
     }
 
     /// <summary>The host PC's address of the room on this network this PC joined (kept for REJOIN); null when hosting or online.</summary>
@@ -121,6 +121,7 @@ public partial class Main
     private void StartRoom(IRoomTransport transport, string? token, string? code, string? rejoin = null)
     {
         var name = _account.SignedIn && _account.DisplayName.Length > 0 ? _account.DisplayName : "";
+        _onlinePage = true; // leaving the room comes back to PLAY ONLINE's page
         _room = new RoomClient(transport, () => Now * 1000, name, token, GameVersion, code, rejoin);
         _roomSeatsSent = "";
         _feed = _room;
@@ -149,7 +150,7 @@ public partial class Main
     {
         if (_devLan != null && _phase == Phase.Menu && _shot == null)
         {
-            EnterRoomScreen();
+            EnterRoomScreen(online: true);
             if (_devLan == "lan")
             {
                 _devLan = null;
@@ -171,7 +172,7 @@ public partial class Main
             }
         }
 
-        var looking = _phase == Phase.Room && _room == null;
+        var looking = _phase == Phase.Room && _room == null && _onlinePage;
         if (looking && _lanFinder == null)
         {
             _lanFinder = new LanFinder();
