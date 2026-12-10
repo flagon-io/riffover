@@ -381,6 +381,11 @@ public partial class Main
                     _rowsAt = -1;
                 }
             }
+            else if (done.Exception?.GetBaseException() is { } error && error is not OperationCanceledException)
+            {
+                // Reading Exception observes it: a refused or offline check isn't a crash. What's shown stays, and the next check tries again.
+                GD.PrintErr($"[shares] couldn't read who you follow: {error.Message}");
+            }
         }
 
         if (!_account.SignedIn)

@@ -4,7 +4,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import * as Sentry from "@sentry/nextjs";
 import { Bloom, EffectComposer, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import Scene, { type Variant } from "./Scene";
 import { useMediaQuery } from "./useMediaQuery";
 import { Song } from "./song";
@@ -23,6 +23,42 @@ const devAtParam = process.env.NODE_ENV !== "production" && typeof window !== "u
 const devAt = devAtParam ? Number(devAtParam) : undefined;
 // Development only: ?phone=1 runs the stage as it runs on a phone (lighter, and one live stage at a time).
 const devPhone = process.env.NODE_ENV !== "production" && typeof window !== "undefined" && new URLSearchParams(window.location.search).has("phone");
+
+/**
+ * Whether this browser can make a WebGL context at all (some phones and locked-down browsers can't). Asked once,
+ * and the test context is handed straight back so it doesn't count against the phone's few live contexts.
+ */
+let webgl: boolean | undefined;
+function canWebGL() {
+  if (webgl !== undefined) return webgl;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2") ?? document.createElement("canvas").getContext("webgl");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    webgl = !!gl;
+  } catch {
+    webgl = false;
+  }
+  return webgl;
+}
+
+/**
+ * The canvas failing to start (no WebGL context, say, when a phone has run out) stays on the poster instead of
+ * reaching the page's error boundary, which swapped the whole homepage for the error page.
+ */
+class StageBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: Error) {
+    this.props.onFail();
+    // The browser saying no to WebGL is expected on some devices; anything else is a real bug.
+    if (!/WebGL/i.test(error.message)) Sentry.captureException(error);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 /** A moment in the loop with plenty happening, used as the still frame for reduced motion. */
 const STILL_AT = 9.35;
@@ -111,7 +147,13 @@ export default function StageCanvas({ variant, onSong, onReady, onGone }: StageC
 
   return (
     <div ref={wrap} className="absolute inset-0" aria-hidden="true">
-      {mounted && !lost && (
+      {mounted && !lost && canWebGL() && (
+      <StageBoundary
+        onFail={() => {
+          setLost(true);
+          onGone?.();
+        }}
+      >
       <Canvas
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", () => {
@@ -139,6 +181,7 @@ export default function StageCanvas({ variant, onSong, onReady, onGone }: StageC
           <SMAA />
         </EffectComposer>
       </Canvas>
+      </StageBoundary>
       )}
     </div>
   );

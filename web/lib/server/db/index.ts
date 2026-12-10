@@ -28,7 +28,11 @@ async function open(): Promise<Db> {
   if (url) {
     const { Pool } = await import("pg");
     const { drizzle } = await import("drizzle-orm/node-postgres");
-    const pool = new Pool({ connectionString: url, max: 5 });
+    // Idle connections are let go after 10 s, before the database's pooler closes them on us.
+    const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 10_000 });
+    // An idle connection the server dropped anyway arrives here. Without a listener node-postgres rethrows it as an
+    // uncaught exception and takes the function down; the pool has already discarded that client and opens a new one.
+    pool.on("error", (e) => console.warn(`[db] idle connection closed: ${e.message}`));
     return drizzle(pool, { schema }) as unknown as Db;
   }
   if (env.isProd()) throw new Error("DATABASE_URL is not set. See web/.env.example.");
