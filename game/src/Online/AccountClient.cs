@@ -211,8 +211,13 @@ public sealed class AccountClient
         _store.Save(tokens);
     }
 
-    /// <summary>Trade the refresh token for a new pair (the old one stops working). Signed out for good on invalid_grant.</summary>
-    public async Task<RefreshOutcome> RefreshAsync(CancellationToken ct)
+    /// <summary>
+    /// Trade the refresh token for a new pair (the old one stops working). Signed out for good on invalid_grant.
+    /// <paramref name="stale"/>: the access token the caller found wanting. The API keeps one access token a device,
+    /// and each refresh replaces it, so when another request already refreshed while this one waited, its new token is
+    /// used as it is: refreshing again would cancel it under that request's retry, which then got a 401.
+    /// </summary>
+    public async Task<RefreshOutcome> RefreshAsync(CancellationToken ct, string? stale = null)
     {
         await _refreshLock.WaitAsync(ct);
         try
@@ -221,6 +226,11 @@ public sealed class AccountClient
             if (current == null)
             {
                 return RefreshOutcome.SignedOut;
+            }
+
+            if (stale != null && current.AccessToken != stale)
+            {
+                return RefreshOutcome.Ok;
             }
 
             HttpResponseMessage res;
@@ -270,7 +280,7 @@ public sealed class AccountClient
             return null;
         }
 
-        if (_tokens.AccessExpiresAt - _now() < TimeSpan.FromMinutes(1) && await RefreshAsync(ct) != RefreshOutcome.Ok)
+        if (_tokens.AccessExpiresAt - _now() < TimeSpan.FromMinutes(1) && await RefreshAsync(ct, _tokens.AccessToken) != RefreshOutcome.Ok)
         {
             return null;
         }
@@ -332,7 +342,7 @@ public sealed class AccountClient
         }
 
         res.Dispose();
-        if (await RefreshAsync(ct) != RefreshOutcome.Ok || _tokens == null)
+        if (await RefreshAsync(ct, token) != RefreshOutcome.Ok || _tokens == null)
         {
             return null;
         }

@@ -124,6 +124,27 @@ public class AccountClientTests
     }
 
     [Fact]
+    public async Task Requests_that_find_the_token_stale_together_refresh_it_once()
+    {
+        // The API keeps one access token a device: a second refresh would cancel the first's under its retry.
+        var refreshes = 0;
+        var (client, http, _, _) = Make(req => req.Path switch
+        {
+            "/devices/tokens" => ++refreshes == 1 ? FakeHttp.Tokens("rva_2", "rvr_2") : FakeHttp.Tokens("rva_3", "rvr_3"),
+            _ => req.Bearer == (refreshes == 1 ? "rva_2" : "rva_3") ? FakeHttp.Json(HttpStatusCode.OK, "{}") : new HttpResponseMessage(HttpStatusCode.Unauthorized),
+        }, SignedIn());
+
+        // Both were sent with rva_old and turned away; the second gets to refresh after the first already has.
+        Assert.Equal(RefreshOutcome.Ok, await client.RefreshAsync(CancellationToken.None, "rva_old"));
+        Assert.Equal(RefreshOutcome.Ok, await client.RefreshAsync(CancellationToken.None, "rva_old"));
+        Assert.Equal(1, refreshes);
+
+        using var res = await client.SendAuthorized(() => new HttpRequestMessage(HttpMethod.Get, $"{Api}/me/following/shares"), CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, res!.StatusCode);
+        Assert.Equal("rva_2", http.Requests.Last().Bearer);
+    }
+
+    [Fact]
     public async Task Refresh_rotates_and_stores_the_new_pair()
     {
         var store = SignedIn();
