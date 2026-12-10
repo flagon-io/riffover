@@ -7,7 +7,7 @@ namespace Riffover;
 
 /// <summary>
 /// Drum kits. USB-MIDI kits are opened at startup (OS.OpenMidiInputs) and again from Settings → DRUM KITS
-/// and on the main menu, so a kit plugged in later is found; each MIDI input is its own device
+/// and on the main menu, so a kit plugged in later is found (not on macOS: see <see cref="MidiReopens"/>); each MIDI input is its own device
 /// (<see cref="InputDevices.FirstMidi"/> + its index). Joypad kits are told apart by name. Controls turns
 /// their hits into drum lanes (<see cref="DrumPads"/>); here they also drive the menus the Rock Band way:
 /// green picks, red backs out, yellow and blue move up and down.
@@ -29,6 +29,15 @@ public partial class Main
         OpenMidi(announce: false);
     }
 
+    /// <summary>
+    /// On macOS Godot's CoreMIDI driver opens once only: after CloseMidiInputs it refuses to open again
+    /// ("MIDIDriverCoreMidi cannot be reopened", RIFFOVER-GAME-2) and MIDI stays off. There it's opened at
+    /// startup and never closed, and a rescan just reads the list again.
+    /// </summary>
+    private static bool MidiReopens => !OperatingSystem.IsMacOS();
+
+    private bool _midiOpened;
+
     /// <summary>(Re)opens every MIDI input. Reopening renumbers them, so it's done only where no guest owns one.</summary>
     private void OpenMidi(bool announce)
     {
@@ -40,12 +49,17 @@ public partial class Main
 
         try
         {
-            if (_midiInputs.Length > 0 || announce)
+            if (!_midiOpened)
+            {
+                OS.OpenMidiInputs();
+                _midiOpened = true;
+            }
+            else if (MidiReopens)
             {
                 OS.CloseMidiInputs();
+                OS.OpenMidiInputs();
             }
 
-            OS.OpenMidiInputs();
             names = OS.GetConnectedMidiInputs();
         }
         catch (Exception ex)
@@ -122,16 +136,22 @@ public partial class Main
         var n => $"{n} MIDI KITS",
     };
 
+    private static string LookAgain => MidiReopens
+        ? "press Enter to look again"
+        : "restart Riffover to find it (macOS only looks at startup)";
+
     private string DrumKitsHint() => _midiInputs.Length == 0
-        ? $"Plug a USB-MIDI drum kit in and press Enter to look again. Joypad drum kits work without this. {Platform.Untested.DrumKits}"
-        : $"{string.Join(", ", _midiInputs)}. Press Enter to look again. {Platform.Untested.DrumKits}";
+        ? $"Plug a USB-MIDI drum kit in and {LookAgain}. Joypad drum kits work without this. {Platform.Untested.DrumKits}"
+        : $"{string.Join(", ", _midiInputs)}. To add another, plug it in and {LookAgain}. {Platform.Untested.DrumKits}";
 
     private void RescanDrumKits()
     {
         OpenMidi(announce: true);
         if (_midiInputs.Length == 0)
         {
-            Toast("No MIDI drum kit found", "Check it's plugged in by USB and switched on, then try again.");
+            Toast("No MIDI drum kit found", MidiReopens
+                ? "Check it's plugged in by USB and switched on, then try again."
+                : "Check it's plugged in by USB and switched on, then restart Riffover.");
         }
     }
 }
