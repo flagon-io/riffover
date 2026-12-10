@@ -12,7 +12,8 @@ namespace Riffover.Tests.Online.Lan;
 /// <summary>Finding rooms on the network: a beacon and a finder on loopback, the finder probing 127.0.0.1 instead of broadcasting.</summary>
 public class LanDiscoveryTests
 {
-    private static bool Until(Func<bool> done, int ms = 5000)
+    // Up to 15 s: a busy Windows runner took over 5 s to answer on loopback (CI after dev build #18). Returns as soon as it's true.
+    private static bool Until(Func<bool> done, int ms = 15000)
     {
         var watch = Stopwatch.StartNew();
         while (watch.ElapsedMilliseconds < ms)
