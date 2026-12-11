@@ -29,6 +29,12 @@ public sealed class MacMediaBridge : IMediaBridge
     private const string Osascript = "/usr/bin/osascript";
     private const int RecheckSeconds = 5;
 
+    /// <summary>A player that hasn't answered in this long is taken as hung: the monitor restarts without it.</summary>
+    public const double HangSeconds = 3;
+
+    /// <summary>How long a hung player is left out before the monitor asks it again.</summary>
+    public const double BenchSeconds = 30;
+
     /// <summary>Each player's process, by bundle id, for the recorder (<see cref="Audio.MacAudioRecorder"/>).</summary>
     private static readonly ConcurrentDictionary<string, int> Pids = new(StringComparer.OrdinalIgnoreCase);
 
@@ -54,7 +60,12 @@ public sealed class MacMediaBridge : IMediaBridge
     private volatile string? _following;
     private volatile IReadOnlyList<MacPlayer> _players = Array.Empty<MacPlayer>();
     private int _asking;
+    private volatile string? _askingId;
+    private long _askingSince;
+    private volatile bool _restartNow;
 
+    /// <summary>Players that stopped answering, and until when they're left out.</summary>
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _benched = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>A player's process, or null. Set once the bridge has seen the player.</summary>
     public static int? ProcessOf(string? appId) => appId != null && Pids.TryGetValue(appId, out var pid) ? pid : null;
 
@@ -132,6 +143,12 @@ public sealed class MacMediaBridge : IMediaBridge
                 break;
             }
 
+            if (_restartNow)
+            {
+                _restartNow = false; // a hung player: straight back without it (its error is already set)
+                continue;
+            }
+
             _lastError = string.IsNullOrWhiteSpace(error) ? "Lost touch with the music apps; trying again." : $"Can't follow the music app: {error}";
             // Quickly back after a hiccup, slowly if it keeps failing at once.
             var wait = DateTimeOffset.UtcNow - started < TimeSpan.FromSeconds(5) ? 10_000 : 1_000;
@@ -175,13 +192,30 @@ public sealed class MacMediaBridge : IMediaBridge
             };
             process.BeginErrorReadLine();
             using var stop = ct.Register(() => Kill(process));
-            while (await process.StandardOutput.ReadLineAsync(ct) is { } line)
+            _askingId = null;
+            using var watch = new CancellationTokenSource();
+            var watchdog = Task.Run(() => WatchForHangAsync(process, watch.Token));
+            try
             {
-                if (MacPlayers.Parse(line) is { } tick)
+                while (await process.StandardOutput.ReadLineAsync(ct) is { } line)
                 {
-                    _running = true;
-                    OnTick(tick, DateTimeOffset.UtcNow);
+                    if (MacPlayers.AskingOf(line) is { } asking)
+                    {
+                        Interlocked.Exchange(ref _askingSince, Stopwatch.GetTimestamp());
+                        _askingId = asking;
+                    }
+                    else if (MacPlayers.Parse(line) is { } tick)
+                    {
+                        _askingId = null;
+                        _running = true;
+                        OnTick(tick, DateTimeOffset.UtcNow);
+                    }
                 }
+            }
+            finally
+            {
+                watch.Cancel();
+                await watchdog;
             }
 
             await process.WaitForExitAsync(CancellationToken.None);
@@ -201,8 +235,54 @@ public sealed class MacMediaBridge : IMediaBridge
         }
     }
 
+    /// <summary>
+    /// Watches the monitor while it asks a player: one that hasn't answered in <see cref="HangSeconds"/> (a hung app;
+    /// Apple events wait up to two minutes) is left out for <see cref="BenchSeconds"/>, and the monitor restarts without
+    /// it, so the other players are still followed.
+    /// </summary>
+    private async Task WatchForHangAsync(Process process, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(250, ct);
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
+
+            if (_askingId is not { } id || Stopwatch.GetElapsedTime(Interlocked.Read(ref _askingSince)).TotalSeconds < HangSeconds)
+            {
+                continue;
+            }
+
+            _benched[id] = DateTimeOffset.UtcNow.AddSeconds(BenchSeconds);
+            _askingId = null;
+            WriteAllowed();
+            if (string.Equals(_following, id, StringComparison.OrdinalIgnoreCase))
+            {
+                _current = MediaSnapshot.None;
+            }
+
+            _lastError = $"{PlayerApps.DisplayName(id)} isn't answering. Riffover tries it again in half a minute.";
+            _restartNow = true;
+            Kill(process);
+            return;
+        }
+    }
+
     private void OnTick(MacTick tick, DateTimeOffset now)
     {
+        foreach (var (id, until) in _benched)
+        {
+            if (now >= until && _benched.TryRemove(id, out _))
+            {
+                WriteAllowed(); // back on the list: the next read asks it again
+            }
+        }
+
         _players = tick.Players;
         _appIds = tick.Players.Select(p => p.Id).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (var p in tick.Players)
@@ -242,6 +322,13 @@ public sealed class MacMediaBridge : IMediaBridge
         {
             _current = MediaSnapshot.None;
             _lastError = WhyNone(tick.Players, missing);
+            return;
+        }
+
+        if (_benched.ContainsKey(appId))
+        {
+            _current = MediaSnapshot.None;
+            _lastError = $"{PlayerApps.DisplayName(appId)} isn't answering. Riffover tries it again in half a minute.";
             return;
         }
 
@@ -310,7 +397,7 @@ public sealed class MacMediaBridge : IMediaBridge
         try
         {
             var tmp = _allowedFile + ".tmp";
-            File.WriteAllText(tmp, string.Join('\n', _allowed));
+            File.WriteAllText(tmp, string.Join('\n', _allowed.Where(id => !_benched.ContainsKey(id))));
             File.Move(tmp, _allowedFile, overwrite: true);
         }
         catch (IOException ex)

@@ -85,6 +85,15 @@ public class DeepLinkTests
         Assert.Null(DeepLink.FindIn(new[] { "--path", "C:/game", "res://main.tscn" }));
     }
 
+    [Theory]
+    [InlineData("--uri=\"riffover://room/K7Q2MX\"")] // as Godot writes it on macOS, quotes included
+    [InlineData("--uri=riffover://room/K7Q2MX")]
+    public void Finds_the_link_macos_passes_as_a_uri_argument(string arg)
+    {
+        Assert.Equal(new DeepLink(DeepLinkKind.Room, "K7Q2MX"), DeepLink.FindIn(new[] { "--path", "/Applications/Riffover.app", arg }));
+        Assert.Null(DeepLink.FindIn(new[] { "--uri=\"https://example.com/room/K7Q2MX\"" }));
+    }
+
     [Fact]
     public void Url_protocol_command_quotes_the_exe_and_the_link()
     {

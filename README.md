@@ -54,7 +54,7 @@ Then open `game/project.godot` in Godot and run it, or press F5 in VS Code. The 
 - [ ] Tested microphones and drum kits, and Xbox One/Series guitars off Windows
 - [ ] Signed builds and a stable release channel
 - [x] Follow your music app on macOS and Linux
-- [ ] `riffover://` links on macOS
+- [x] `riffover://` links on macOS
 
 ## License
 

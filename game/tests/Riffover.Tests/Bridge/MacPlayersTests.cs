@@ -80,4 +80,13 @@ public class MacPlayersTests
             Assert.Contains("function run(argv)", new StreamReader(stream!).ReadToEnd());
         }
     }
+
+    [Fact]
+    public void The_monitor_says_which_player_it_is_asking()
+    {
+        Assert.Equal("com.example.player", MacPlayers.AskingOf("{\"asking\":\"com.example.player\"}"));
+        Assert.Null(MacPlayers.AskingOf("{\"players\":[],\"states\":{}}"));
+        Assert.Null(MacPlayers.AskingOf("{\"asking\":"));
+        Assert.Null(MacPlayers.AskingOf("{\"asking\":\"\"}"));
+    }
 }

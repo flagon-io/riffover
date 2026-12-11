@@ -1,6 +1,8 @@
 // The macOS music-app monitor (game/src/Bridge/MacMediaBridge.cs runs it: osascript -l JavaScript mac-monitor.js <file>).
 // <file>: the bundle ids it may ask, one a line; it rereads it on every read. Each line it prints:
 //   {"players": [{id, name, pid}], "states": {id: {state, pos, dur, title, artist, album} or {error}}}
+// Before asking each player it prints {"asking": id}: a player that doesn't answer within a few seconds (a hung app)
+// gets the monitor restarted without it for a while.
 // A player is a regular running app whose scripting dictionary (its .sdef) names a player state, a player position and a
 // current track. It never sends an Apple event to an app that isn't running (that would launch it), nor to one it isn't
 // allowed to ask (that would show macOS's consent dialog). It spins the run loop between reads so the list of running
@@ -17,11 +19,16 @@ function run(argv) {
     var allowed = readAllowed();
     var states = {};
     for (var i = 0; i < players.length; i++) {
-      if (allowed.indexOf(players[i].id) >= 0) states[players[i].id] = ask(players[i].id);
+      if (allowed.indexOf(players[i].id) < 0) continue;
+      emit({ asking: players[i].id }); // so the game can tell which player stopped answering
+      states[players[i].id] = ask(players[i].id);
     }
-    var line = JSON.stringify({ players: players, states: states }) + '\n';
-    out.writeData($(line).dataUsingEncoding($.NSUTF8StringEncoding));
+    emit({ players: players, states: states });
     $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.2));
+  }
+
+  function emit(value) {
+    out.writeData($(JSON.stringify(value) + '\n').dataUsingEncoding($.NSUTF8StringEncoding));
   }
 
   function listPlayers() {

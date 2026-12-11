@@ -171,11 +171,16 @@ public sealed record DeepLink(DeepLinkKind Kind, string Id)
         return true;
     }
 
-    /// <summary>The first valid link among command-line arguments, if any (the OS passes it as its own argument).</summary>
+    /// <summary>
+    /// The first valid link among command-line arguments, if any. Windows and Linux pass it as its own argument; on macOS,
+    /// Godot turns the open-URL Apple event into <c>--uri="riffover://…"</c> (quotes included), at launch and for the new
+    /// copy it starts when the game is already running (which hands the link over, as on the others).
+    /// </summary>
     public static DeepLink? FindIn(IEnumerable<string> args)
     {
-        foreach (var a in args)
+        foreach (var arg in args)
         {
+            var a = arg.StartsWith("--uri=", StringComparison.Ordinal) ? arg["--uri=".Length..].Trim().Trim('"') : arg;
             if (TryParse(a, out var link))
             {
                 return link;

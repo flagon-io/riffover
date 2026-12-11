@@ -55,7 +55,7 @@ Everything works on all three systems, STUDIO with your music app included. What
 - **Linux:** Riffover follows any player that shows up in your desktop's media controls (MPRIS: most desktop players, and browsers), and listens to it through PulseAudio or PipeWire.
 - **macOS:** Riffover follows desktop players that let other apps control them; browser players can't be followed on a Mac. The first time STUDIO needs your player, macOS asks whether Riffover may control it: choose **OK** (it's under System Settings → Privacy & Security → Automation). The first AUTO CHART asks to let Riffover hear your music app: turn Riffover on under System Settings → Privacy & Security → Screen & System Audio Recording, then open Riffover again. AUTO CHART needs macOS 13 (Ventura) or later; on macOS 11 and 12 everything else works. The builds aren't signed by a developer yet, so macOS may ask again after an update.
 - Xbox One and Series guitars read through their wireless dongle are Windows-only.
-- `riffover://` links from the website open the game on Linux; on macOS they don't yet.
+- `riffover://` links from the website open the game on macOS and Linux too.
 
 ## Your first song
 

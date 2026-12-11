@@ -45,9 +45,14 @@ public static class UrlProtocol
             return EnsureDesktopEntry(exePath);
         }
 
+        if (OperatingSystem.IsMacOS())
+        {
+            return "registered by the app (CFBundleURLTypes in its Info.plist)";
+        }
+
         if (!OperatingSystem.IsWindows())
         {
-            return "not registered on this OS yet";
+            return "not registered on this OS";
         }
 
         try

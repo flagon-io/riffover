@@ -47,6 +47,7 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 - [ ] **Bad networks.** A slow or lossy connection (a phone hotspot). Note what timing feels like.
 - [ ] **Offline.** With no network, everything but online play works as before ([Riffover keeps working without us](works-without-riffover.md)).
 - [ ] **A songlist as a room.** PLAY A SONGLIST: the first song opens part select everywhere; after it, the results count down 15 seconds, the next song opens with everyone ready on their part, and it starts by itself. A guest backs out of READY to change part. NEXT, STOP THE LIST, a guest missing one of the songs, and the host leaving mid-list (the new host's room page offers CONTINUE).
+- [ ] **Links on a Mac** (pre-release feedback). Open in Riffover on riffover.com opens the game, both when it's closed and when it's running (the running one comes to the front with the link).
 - [ ] **STUDIO on a Mac** (pre-release feedback: we have no Mac). In STUDIO, macOS asks to let Riffover control the player; OK, and CREATE shows the song. AUTO CHART asks for Screen & System Audio Recording; after allowing it and reopening Riffover, a song charts. PLAY IT pauses, rewinds and plays along. Try the system's own player and a third-party desktop player; macOS 12 says AUTO CHART needs 13.
 - [ ] **STUDIO on Linux** (pre-release feedback). A desktop player and a browser tab on GNOME or KDE, PipeWire and PulseAudio: CREATE shows the song, AUTO CHART charts it hearing only the player, PLAY IT plays along. A Flatpak player too (its stream may not carry its process id; the name match should find it).
 
@@ -79,9 +80,7 @@ Once there's a certificate profile:
 Everything else on the [README](../README.md) roadmap is built. These are what's left that can be built without anything outside our hands (as of 2026-12-10, after build #23):
 
 1. **Harmonies with more than one singer, online.** A PC has one microphone input, so several singers means one per PC, each on their own harmony line of the same song. Rooms already carry each seat's vocal line (`RoomSeat.Line`, `SeatPlay.VocalLine`); what's missing is part select letting singers on different PCs take different lines (and saying when two picked the same one), the stage showing every singer's line, and the band's results scoring the harmony. Tests over `LoopbackRelay`, then a live check with the demo flags (a bot that sings is needed: `TickBot` skips singers today).
-2. **`riffover://` links on macOS.** Windows and Linux open the game from website links; a Mac doesn't. It needs `CFBundleURLTypes` for `riffover` in the app's Info.plist (add it in `dev-build.yml` next to `NSAppleEventsUsageDescription`), and the game to take the link from the open-URL Apple event, which Godot doesn't pass as an argument (`Platform/UrlProtocol.cs`, `Main.DeepLink.cs`). Untestable here: pre-release feedback, like STUDIO on a Mac.
-3. **A timeout for a hung player on a Mac.** `mac-monitor.js` asks players one after another, and an Apple event to a hung app waits up to two minutes (see Known gaps). Ask each player with a short timeout, or run one monitor per player.
-4. **Xbox One/Series guitars off Windows.** macOS and Linux don't hand their wireless dongle's guitars to Godot as joypads (`Capabilities` `XboxOneGuitars`/`GuitarExtras` are Windows-only). A raw USB/HID reader behind `IXboxOneGuitars` could do it, but needs the hardware to build against; do it only with a tester who has one.
+2. **Xbox One/Series guitars off Windows.** macOS and Linux don't hand their wireless dongle's guitars to Godot as joypads (`Capabilities` `XboxOneGuitars`/`GuitarExtras` are Windows-only). A raw USB/HID reader behind `IXboxOneGuitars` could do it, but needs the hardware to build against; do it only with a tester who has one.
 
 Not building work, and waiting on others: the online playtest with people (1), Mac and Linux STUDIO reports (1), signing (3), Steamworks, moving the relay to Flagon's Cloudflare (Known gaps), tested microphones and drum kits (people with the hardware), better AUTO CHART notes (2: a separation model of our own), STUDIO's polish pass and go-live (Later).
 
@@ -89,7 +88,7 @@ Not building work, and waiting on others: the online playtest with people (1), M
 
 Found in review and left on purpose for now. None of them blocks play.
 
-- **On a Mac, a player that hangs holds up following it.** The monitor asks players one after another; an Apple event to a hung app waits (up to two minutes) before the next read. Browser players can't be followed on a Mac at all (they have no scripting dictionary for playback).
+- **Browser players can't be followed on a Mac** (they have no scripting dictionary for playback). A hung player is left out for 30 seconds after 3 without an answer, so it no longer stalls the rest.
 - **macOS permissions reset with each build.** Builds are signed ad hoc, so macOS may ask again for Automation and Screen & System Audio Recording after an update, until there's a Developer ID.
 
 - **The relay deploys from the syntaqx Cloudflare account.** It lives there because riffover.com's DNS does. When the domain moves to Flagon: deploy the relay there, make a Flagon token for the workflow, and revoke the old one.

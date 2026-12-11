@@ -82,6 +82,25 @@ public static class MacPlayers
         }
     }
 
+    /// <summary>The player a monitor line says it's about to ask (<c>{"asking": id}</c>), or null for any other line.</summary>
+    public static string? AskingOf(string line)
+    {
+        if (!line.StartsWith("{\"asking\"", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(line);
+            return Str(doc.RootElement, "asking") is { Length: > 0 } id ? id : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public static PlaybackState StateOf(string state) => state.ToLowerInvariant() switch
     {
         "playing" or "fast forwarding" or "rewinding" => PlaybackState.Playing,
