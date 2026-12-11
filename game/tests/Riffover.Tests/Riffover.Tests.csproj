@@ -6,6 +6,7 @@
   -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <!-- A null where the code says there can't be one fails the build instead of warning. -->
@@ -17,6 +18,13 @@
     <Compile Include="../../src/Bridge/MediaSnapshot.cs" Link="Linked/MediaSnapshot.cs" />
     <Compile Include="../../src/Bridge/PlayerApps.cs" Link="Linked/PlayerApps.cs" />
     <Compile Include="../../src/Bridge/TimelineCheck.cs" Link="Linked/TimelineCheck.cs" />
+    <Compile Include="../../src/Bridge/Mpris.cs" Link="Linked/Mpris.cs" />
+    <Compile Include="../../src/Bridge/MprisMediaBridge.cs" Link="Linked/MprisMediaBridge.cs" />
+    <Compile Include="../../src/Bridge/MediaRestart.cs" Link="Linked/MediaRestart.cs" />
+    <Compile Include="../../src/Bridge/IMediaBridge.cs" Link="Linked/IMediaBridge.cs" />
+    <Compile Include="../../src/Audio/AudioRecorder.cs" Link="Linked/AudioRecorder.cs" />
+    <Compile Include="../../src/Audio/LearnClip.cs" Link="Linked/LearnClip.cs" />
+    <Compile Include="../../src/Audio/PulseRecorder.cs" Link="Linked/PulseRecorder.cs" />
     <Compile Include="../../src/Charts/TrackKeys.cs" Link="Linked/TrackKeys.cs" />
     <Compile Include="../../src/Charts/Chart.cs" Link="Linked/Chart.cs" />
     <Compile Include="../../src/Charts/MidiChart.cs" Link="Linked/MidiChart.cs" />
@@ -103,6 +111,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <!-- Opus decoding for imported songs' stems (same packages as the game). -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <PackageReference Include="Concentus" Version="2.2.3" />
     <PackageReference Include="Concentus.Oggfile" Version="1.0.7" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />

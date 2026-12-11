@@ -22,14 +22,14 @@ public readonly record struct OsFeatures(bool MusicApp, bool SystemAudio, bool X
 /// The one place that says what this OS can do. Everything else (the menus, the factories that pick a media bridge, a
 /// recorder or a guitar reader) asks here instead of checking the OS itself, so turning a feature on for an OS is one
 /// line in <see cref="For"/> plus its implementation behind the same interface:
-///   music app       Windows: the system media controls (WindowsMediaBridge). Linux: MPRIS over D-Bus would do it.
-///                   macOS: no public now-playing API yet; to be worked out.
-///   system audio    Windows: WASAPI process loopback (AudioRecorder). Linux: a PipeWire monitor stream of the
-///                   player's node. macOS: a ScreenCaptureKit audio-only capture (macOS 13+).
+///   music app       Windows: the system media controls (WindowsMediaBridge). Linux: MPRIS over D-Bus
+///                   (MprisMediaBridge). macOS: no public now-playing API yet; to be worked out.
+///   system audio    Windows: WASAPI process loopback (AudioRecorder). Linux: libpulse, on PulseAudio or PipeWire,
+///                   recording the player's own stream (PulseRecorder). macOS: a ScreenCaptureKit audio-only capture (macOS 13+).
 ///   Xbox guitars    Windows: Windows.Gaming.Input and GameInput. Linux's xone driver and macOS show them to Godot
 ///                   as ordinary joypads, if at all; their extras would need the raw report there too.
 /// A feature is on only when this OS supports it and this build has the code for it (the Windows parts are compiled
-/// only into the Windows build, which defines WINDOWS).
+/// only into the Windows build, which defines WINDOWS; the Linux ones are managed code in every build).
 ///
 /// Engine-free, so tests can check the table. Debug runs can pretend to be another OS (--pretend-os=macos) to see the
 /// game the way players there do; exported builds never do.
@@ -57,17 +57,17 @@ public static class Capabilities
     public static OsFeatures For(OsKind os) => os switch
     {
         OsKind.Windows => new OsFeatures(MusicApp: true, SystemAudio: true, XboxOneGuitars: true, GuitarExtras: true),
-        OsKind.Linux => new OsFeatures(MusicApp: false, SystemAudio: false, XboxOneGuitars: false, GuitarExtras: false),
+        OsKind.Linux => new OsFeatures(MusicApp: true, SystemAudio: true, XboxOneGuitars: false, GuitarExtras: false),
         OsKind.MacOS => new OsFeatures(MusicApp: false, SystemAudio: false, XboxOneGuitars: false, GuitarExtras: false),
         _ => default,
     };
 
-    /// <summary>What this build has code for. Only the Windows build carries the Windows implementations.</summary>
+    /// <summary>What this build has code for. Only the Windows build carries the Windows implementations; every build has the Linux ones.</summary>
     public static OsFeatures Built =>
 #if WINDOWS
         new(MusicApp: true, SystemAudio: true, XboxOneGuitars: true, GuitarExtras: true);
 #else
-        default;
+        new(MusicApp: true, SystemAudio: true, XboxOneGuitars: false, GuitarExtras: false);
 #endif
 
     /// <summary>What <paramref name="os"/> supports and a build with <paramref name="built"/> can do: both have to agree.</summary>

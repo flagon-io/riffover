@@ -7,11 +7,11 @@ namespace Riffover.Tests.Platform;
 public class CapabilitiesTests
 {
     [Fact]
-    public void Windows_has_every_feature_and_macos_and_linux_none_yet()
+    public void Windows_has_every_feature_and_linux_the_music_app()
     {
         Assert.Equal(new OsFeatures(true, true, true, true), Capabilities.For(OsKind.Windows));
+        Assert.Equal(new OsFeatures(MusicApp: true, SystemAudio: true, XboxOneGuitars: false, GuitarExtras: false), Capabilities.For(OsKind.Linux));
         Assert.Equal(default, Capabilities.For(OsKind.MacOS));
-        Assert.Equal(default, Capabilities.For(OsKind.Linux));
         Assert.Equal(default, Capabilities.For(OsKind.Other));
     }
 
@@ -20,17 +20,17 @@ public class CapabilitiesTests
     {
         var all = new OsFeatures(true, true, true, true);
         Assert.Equal(all, Capabilities.Effective(OsKind.Windows, all));
-        Assert.Equal(default, Capabilities.Effective(OsKind.Windows, default)); // a non-Windows build can't follow the music app
-        Assert.Equal(default, Capabilities.Effective(OsKind.MacOS, all)); // nor can a Windows build pretending to be macOS
+        Assert.Equal(default, Capabilities.Effective(OsKind.Windows, default));
+        Assert.Equal(default, Capabilities.Effective(OsKind.MacOS, all)); // a Windows build pretending to be macOS
+        Assert.Equal(new OsFeatures(true, true, false, false), Capabilities.Effective(OsKind.Linux, all)); // the guitars' extras are Windows-only
     }
 
     [Fact]
-    public void Tests_build_without_the_windows_parts()
+    public void Tests_build_without_the_windows_parts_but_with_the_linux_ones()
     {
         // The test project targets plain net11.0, like a macOS or Linux build of the game.
-        Assert.Equal(default, Capabilities.Built);
-        Assert.False(Capabilities.MusicApp);
-        Assert.False(Capabilities.LearnsFromMusicApp);
+        Assert.Equal(new OsFeatures(MusicApp: true, SystemAudio: true, XboxOneGuitars: false, GuitarExtras: false), Capabilities.Built);
+        Assert.False(Capabilities.XboxOneGuitars);
     }
 
     [Theory]

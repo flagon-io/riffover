@@ -54,21 +54,33 @@ public static class AudioRecorderFactory
 {
     public static IAudioRecorder Create()
     {
+        if (!Riffover.Platform.Capabilities.SystemAudio)
+        {
+            return new NullAudioRecorder();
+        }
+
 #if WINDOWS
-        if (Riffover.Platform.Capabilities.SystemAudio)
+        if (Riffover.Platform.Capabilities.Actual == Riffover.Platform.OsKind.Windows)
         {
             return new WasapiLoopbackRecorder();
         }
 #endif
+        if (Riffover.Platform.Capabilities.Actual == Riffover.Platform.OsKind.Linux)
+        {
+            return PulseRecorder.LibraryPresent
+                ? new PulseRecorder()
+                : new NullAudioRecorder("Hearing your music app needs libpulse (PulseAudio, or PipeWire's pipewire-pulse), which isn't on this system.");
+        }
+
         return new NullAudioRecorder();
     }
 }
 
-public sealed class NullAudioRecorder : IAudioRecorder
+public sealed class NullAudioRecorder(string? why = null) : IAudioRecorder
 {
     public bool IsAvailable => false;
     public bool IsRecording => false;
-    public string? LastError => $"Hearing your music app is coming to {Riffover.Platform.Capabilities.OsName}.";
+    public string? LastError => why ?? $"Hearing your music app is coming to {Riffover.Platform.Capabilities.OsName}.";
     public string Source => "none";
     public string Listening => "";
     public double RecordedSeconds => 0;

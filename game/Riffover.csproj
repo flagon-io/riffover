@@ -31,6 +31,7 @@
          codec's license) and its Ogg container reader Concentus.Oggfile (MIT). -->
     <PackageReference Include="Concentus" Version="2.2.3" />
     <PackageReference Include="Concentus.Oggfile" Version="1.0.7" />
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
   </ItemGroup>
 
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
@@ -56,12 +57,10 @@
   </PropertyGroup>
 
   <Target Name="FetchSentryGodot" BeforeTargets="BeforeBuild" Condition="!Exists('$(SentryGodotStamp)')">
-    <DownloadFile SourceUrl="https://github.com/getsentry/sentry-godot/releases/download/$(SentryGodotVersion)/$(SentryGodotAsset)"
-                  DestinationFolder="$(SentryGodotWork)" DestinationFileName="sentry-godot.zip" Retries="3" />
+    <DownloadFile SourceUrl="https://github.com/getsentry/sentry-godot/releases/download/$(SentryGodotVersion)/$(SentryGodotAsset)" DestinationFolder="$(SentryGodotWork)" DestinationFileName="sentry-godot.zip" Retries="3" />
     <VerifyFileHash File="$(SentryGodotWork)/sentry-godot.zip" Algorithm="SHA256" Hash="$(SentryGodotSha256)" />
     <RemoveDir Directories="$(SentryGodotWork)/x;$(SentryGodotBin)" />
-    <Unzip SourceFiles="$(SentryGodotWork)/sentry-godot.zip" DestinationFolder="$(SentryGodotWork)/x"
-           Include="addons/sentry/bin/windows/x86_64/*;addons/sentry/bin/linux/x86_64/*;addons/sentry/bin/macos/*" />
+    <Unzip SourceFiles="$(SentryGodotWork)/sentry-godot.zip" DestinationFolder="$(SentryGodotWork)/x" Include="addons/sentry/bin/windows/x86_64/*;addons/sentry/bin/linux/x86_64/*;addons/sentry/bin/macos/*" />
     <ItemGroup>
       <SentryGodotFiles Include="$(SentryGodotWork)/x/addons/sentry/bin/**/*" />
     </ItemGroup>

@@ -112,7 +112,9 @@ The session list refreshes on `SessionsChanged` / `CurrentSessionChanged`, with 
 
 - **Timeline check** (`TimelineCheck`): flags a session when it reports no length, when its position stamp isn't refreshed after playback starts, when it restamps but the position barely moves, or when extrapolating runs far past the end. Browser players often do one of these.
 - **App names** (`PlayerApps`): turns `SourceAppUserModelId` into the name Windows gives the app (`WindowsAppNames`: a packaged app's display name via `AppInfo`, or an exe's product name from its version resource; else a cleaned-up id) and a stable key for per-app settings (the exe or package name, lowercased). Riffover keeps no list of apps or brands.
-- **Restart** (`RestartAsync`): seek to 0 if the app allows it and check that it landed; otherwise send Previous. Most apps restart the song once it's a few seconds in; if the title changes instead (it went back a track), send Next to get back to the song from the top. True only when the same track ends up near 0:00.
+- **Restart** (`RestartAsync`, shared by every bridge in `MediaRestart`): seek to 0 if the app allows it and check that it landed; otherwise send Previous. Most apps restart the song once it's a few seconds in; if the title changes instead (it went back a track), send Next to get back to the song from the top. True only when the same track ends up near 0:00.
+
+On Linux, `MprisMediaBridge` follows players through MPRIS, the D-Bus interface Linux media players share (`Tmds.DBus.Protocol`, managed code, so it's in every build). It polls the followed player's properties every 100 ms and lists the players on the session bus once a second. The engine-free half (`Mpris`) turns bus names into app ids (`org.mpris.MediaPlayer2.firefox.instance_1_23` → `firefox`, so a pin holds across launches) and picks the player: the locked app, then the pinned one (missing means none, as on Windows), then the one that most recently started playing, then the one that played last. Seeking uses `SetPosition` on the track id, or a relative `Seek` when the player gives none. App names come from the player's `Identity`.
 
 ## Songs and charts
 
@@ -124,6 +126,8 @@ Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normaliz
 
 `WasapiLoopbackRecorder` captures the now-playing app's process tree (found by exe name, or by package app id for Store apps), falling back to the whole system mix. It downmixes to mono floats in memory (`MonoAccumulator` → `LearnClip`); no audio is written to disk. When the song ends, `LearnRunner` passes the clip to `ChartGenerator` (`game/src/Charts/Learn/`, engine-free; the only charter, tuned with `tools/eval`) and writes the chart through a temp file and a rename, so a crash never leaves half a chart. Startup sweeps WAVs older builds left in `%TEMP%\Riffover\learn\`, `%TEMP%\Overdub\learn\` (before the rename to Riffover) and `user://recordings`.
 
+On Linux, `PulseRecorder` does the same through libpulse, which speaks to PulseAudio and to PipeWire (through pipewire-pulse) alike. It records only the player's own stream (`pa_stream_set_monitor_stream` on its sink input), found by the process that owns the player's MPRIS name or one of its children (browsers play from a child), else by the stream's app name or binary; failing that, the default output's monitor (the whole system mix). Without libpulse on the system, AUTO CHART says system audio isn't available.
+
 `Settings.KeepRecordings` is a **dev flag**, off by default and not shown in the settings menu: set `"keepRecordings": true` in `settings.json` and each pass's audio is also saved to `%TEMP%\Riffover\recordings\`, for debugging the chart generator.
 
 ## Threads
@@ -131,9 +135,9 @@ Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normaliz
 | Thread | What runs there |
 | --- | --- |
 | Godot main | Everything in `Main`, `Judge`, `StageScene`, `Crowd`, `Hud` |
-| Bridge poller | `WindowsMediaBridge` polls SMTC every 50ms and publishes immutable `MediaSnapshot`s |
+| Bridge poller | `WindowsMediaBridge` polls SMTC every 50ms (`MprisMediaBridge` polls D-Bus every 100ms) and publishes immutable `MediaSnapshot`s |
 | WinRT/thread pool | play, pause, skip and seek commands; `RestartAsync` |
-| NAudio capture | `WasapiLoopbackRecorder.OnDataAvailable` appends to the in-memory clip under a lock |
+| NAudio capture | `WasapiLoopbackRecorder.OnDataAvailable` (libpulse's thread for `PulseRecorder`) appends to the in-memory clip under a lock |
 | Learn task | `LearnRunner` runs `ChartGenerator` in a `Task` (it parallelizes the heavy DSP internally); `Main` polls `IsCompleted` each frame |
 | Catalog | `SongCatalog` fetches the catalog and downloads songs on the thread pool; finished downloads are queued for `Main`, which registers their charts |
 | Import | `ImportScanner` walks the songs folders and reads new or changed songs in a `Task`; `Main` polls it each frame |
@@ -246,7 +250,7 @@ Crashes and errors go to Sentry (project `flagon-io/riffover-game`; the website 
 
 ## Platform seams
 
-`IMediaBridge` and `IAudioRecorder` are the main OS-specific pieces, with the Xbox One guitar readers (`IXboxOneGuitars`, `IGuitarExtras`), the token store and the link registration. Everything else is plain Godot and C#. Non-Windows builds compile without the Windows parts (no `WINDOWS` symbol) and use null implementations.
+`IMediaBridge` and `IAudioRecorder` are the main OS-specific pieces, with the Xbox One guitar readers (`IXboxOneGuitars`, `IGuitarExtras`), the token store and the link registration. Everything else is plain Godot and C#. Non-Windows builds compile without the Windows parts (no `WINDOWS` symbol); the Linux parts are managed code (D-Bus, P/Invoke into libpulse) and are in every build.
 
 ### Capabilities (`game/src/Platform/Capabilities.cs`)
 
@@ -254,14 +258,14 @@ One static class says what this OS can do, so nothing else checks the OS itself:
 
 | Capability | What it means | Windows | macOS | Linux |
 | --- | --- | --- | --- | --- |
-| `MusicApp` | Follow and control the music app: now playing, position, play/pause/seek | yes (SMTC) | coming | coming |
-| `SystemAudio` | Hear the music app, for AUTO CHART | yes (WASAPI loopback) | coming | coming |
+| `MusicApp` | Follow and control the music app: now playing, position, play/pause/seek | yes (SMTC) | coming | yes (MPRIS over D-Bus) |
+| `SystemAudio` | Hear the music app, for AUTO CHART | yes (WASAPI loopback) | coming | yes (libpulse: PulseAudio or PipeWire) |
 | `XboxOneGuitars` | Read Xbox One and Series guitars Godot doesn't see | yes (Windows.Gaming.Input) | no | no |
 | `GuitarExtras` | Their tilt, whammy and Share button | yes (GameInput) | no | no |
 
-`Capabilities.For(os)` is the table; a feature is on when the OS supports it **and** the build has the code (`Capabilities.Built`, all on only in the Windows build). `MediaBridgeFactory`, `AudioRecorderFactory`, `XboxOneGuitarsFactory` and `GuitarExtrasFactory` pick the real implementation or the null one from it. Turning a feature on for an OS is its implementation behind the same interface plus one line in `For`.
+`Capabilities.For(os)` is the table; a feature is on when the OS supports it **and** the build has the code (`Capabilities.Built`: everything in the Windows build, the music app and system audio in the others). `MediaBridgeFactory`, `AudioRecorderFactory`, `XboxOneGuitarsFactory` and `GuitarExtrasFactory` pick the real implementation or the null one from it. Turning a feature on for an OS is its implementation behind the same interface plus one line in `For`.
 
-Where `MusicApp` is off, the menus (`Main.Platform.cs`) show everything that needs it as a disabled row with a **COMING SOON ON MACOS** / **ON LINUX** badge (`Capabilities.Soon`) and one line (`Capabilities.MusicAppSoon`): STUDIO's CREATE (AUTO CHART, RECORD over what's playing, GET CHART for it), AUTO CHART AGAIN (except a free song, which charts again from its own audio), RECORD and EDIT on songs without their own audio, Settings → MUSIC APP, START DELAY and SONG AUDIO. Songs with their own audio always play it there (`ImportedStemsFor` ignores SONG AUDIO), a song without any can't be picked (part select and `BeginCue` say why instead of waiting on a cue screen), and STUDIO adds RECORD A CHART. A pinned music app in Settings is kept but ignored. PLAY, EXPLORE, RECORD, EDIT, versions, PUBLISH, local multiplayer, drum kits and accounts work the same everywhere.
+Where `MusicApp` is off, the menus (`Main.Platform.cs`) show everything that needs it as a disabled row with a **COMING SOON ON MACOS** badge (`Capabilities.Soon`) and one line (`Capabilities.MusicAppSoon`): STUDIO's CREATE (AUTO CHART, RECORD over what's playing, GET CHART for it), AUTO CHART AGAIN (except a free song, which charts again from its own audio), RECORD and EDIT on songs without their own audio, Settings → MUSIC APP, START DELAY and SONG AUDIO. Songs with their own audio always play it there (`ImportedStemsFor` ignores SONG AUDIO), a song without any can't be picked (part select and `BeginCue` say why instead of waiting on a cue screen), and STUDIO adds RECORD A CHART. A pinned music app in Settings is kept but ignored. PLAY, EXPLORE, RECORD, EDIT, versions, PUBLISH, local multiplayer, drum kits and accounts work the same everywhere.
 
 Debug runs (never an exported build) take `--pretend-os=macos` or `--pretend-os=linux`: the game behaves like it does there, Windows parts left out, so its menus can be shot on Windows (`-- --shot=studio --pretend-os=macos`).
 
