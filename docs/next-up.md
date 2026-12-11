@@ -74,6 +74,17 @@ Once there's a certificate profile:
 - [ ] Update the signing paragraph in [Architecture](architecture.md) and the "Not signed by a developer" line in the release notes.
 - [ ] Check a signed build's chain ends at the root in `InstallerSignature.Roots` (Microsoft Identity Verification Root Certificate Authority 2020); the updater refuses updates signed under any other root.
 
+## 4. Left to build, in this order
+
+Everything else on the [README](../README.md) roadmap is built. These are what's left that can be built without anything outside our hands (as of 2026-12-10, after build #23):
+
+1. **Harmonies with more than one singer, online.** A PC has one microphone input, so several singers means one per PC, each on their own harmony line of the same song. Rooms already carry each seat's vocal line (`RoomSeat.Line`, `SeatPlay.VocalLine`); what's missing is part select letting singers on different PCs take different lines (and saying when two picked the same one), the stage showing every singer's line, and the band's results scoring the harmony. Tests over `LoopbackRelay`, then a live check with the demo flags (a bot that sings is needed: `TickBot` skips singers today).
+2. **`riffover://` links on macOS.** Windows and Linux open the game from website links; a Mac doesn't. It needs `CFBundleURLTypes` for `riffover` in the app's Info.plist (add it in `dev-build.yml` next to `NSAppleEventsUsageDescription`), and the game to take the link from the open-URL Apple event, which Godot doesn't pass as an argument (`Platform/UrlProtocol.cs`, `Main.DeepLink.cs`). Untestable here: pre-release feedback, like STUDIO on a Mac.
+3. **A timeout for a hung player on a Mac.** `mac-monitor.js` asks players one after another, and an Apple event to a hung app waits up to two minutes (see Known gaps). Ask each player with a short timeout, or run one monitor per player.
+4. **Xbox One/Series guitars off Windows.** macOS and Linux don't hand their wireless dongle's guitars to Godot as joypads (`Capabilities` `XboxOneGuitars`/`GuitarExtras` are Windows-only). A raw USB/HID reader behind `IXboxOneGuitars` could do it, but needs the hardware to build against; do it only with a tester who has one.
+
+Not building work, and waiting on others: the online playtest with people (1), Mac and Linux STUDIO reports (1), signing (3), Steamworks, moving the relay to Flagon's Cloudflare (Known gaps), tested microphones and drum kits (people with the hardware), better AUTO CHART notes (2: a separation model of our own), STUDIO's polish pass and go-live (Later).
+
 ## Known gaps
 
 Found in review and left on purpose for now. None of them blocks play.
