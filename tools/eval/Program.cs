@@ -82,6 +82,9 @@ string? stems = args.FirstOrDefault(a => a.StartsWith("--stem="))?[7..];
 string? part = args.FirstOrDefault(a => a.StartsWith("--part="))?[7..];
 // --partdir=DIR with --part=NAME reads the part from DIR/<song>/NAME.wav (a separation model's output) instead of the song's stem.
 string? partDir = args.FirstOrDefault(a => a.StartsWith("--partdir="))?[10..];
+// --drumsfrom=stems hears the drums from the song's own drum stems (drums*.ogg, summed): what a perfectly separated drum
+// track would give. --drumsfrom=DIR reads DIR/<song>/drums.wav (a separation model's output). Tempo and the rest still come from the mix.
+string? drumsFrom = args.FirstOrDefault(a => a.StartsWith("--drumsfrom="))?[12..];
 var JsonOpts = new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
 string cacheDir = Path.Combine(AppContext.BaseDirectory, "analysis-cache");
 Directory.CreateDirectory(cacheDir);
@@ -147,6 +150,10 @@ foreach (var dir in songs)
     {
         reference = Midi.Read(Path.Combine(dir, "notes.mid"));
         analysis = LoadOrAnalyze(dir, name);
+        if (drumsFrom is not null)
+        {
+            analysis = WithDrumsFrom(analysis, dir, name, drumsFrom);
+        }
     }
     catch (Exception err) when (err is InvalidDataException or IOException)
     {
@@ -257,6 +264,29 @@ if (all.Count > 0)
 }
 
 return 0;
+
+LearnAnalysis WithDrumsFrom(LearnAnalysis a, string dir, string name, string from)
+{
+    float[] drums;
+    int rate;
+    if (from == "stems")
+    {
+        var files = Directory.GetFiles(dir, "drums*.ogg").OrderBy(f => f).ToArray();
+        if (files.Length == 0) throw new IOException($"no drum stems in {name}");
+        (drums, rate) = Mix(files);
+    }
+    else
+    {
+        var sep = Path.Combine(from, name, "drums.wav");
+        if (!File.Exists(sep)) throw new IOException($"no {sep}");
+        (drums, rate) = WavFile.ReadMono(sep);
+    }
+
+    var y = Resampler.Resample(drums, rate, ChartGenerator.SampleRate);
+    var c = CachedAnalysis.From(a);
+    c.DrumHits = DrumCharter.Detect(y, ChartGenerator.SampleRate).ToList();
+    return c.ToAnalysis();
+}
 
 LearnAnalysis LoadOrAnalyze(string dir, string name)
 {

@@ -47,6 +47,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--stem=guitar` | Analyze one stem alone |
 | `--part=guitar` | Analyze the full mix with that stem as the separated charted part: tempo from the mix, notes and pitch from the part. What a perfect source-separation model would give |
 | `--partdir=DIR` | With `--part=NAME`, read the part from `DIR/<song>/NAME.wav` (a separation model's output) instead of the song's stem |
+| `--drumsfrom=stems` | Hear the drums from the song's own drum stems (`drums*.ogg`, summed) instead of the mix: what a perfectly separated drum track would give. `--drumsfrom=DIR` reads `DIR/<song>/drums.wav` (a separation model's output) |
 | `--writemix=DIR` | Write each song's mix, as the charter hears it, to `DIR/<song>/mix.wav` for a separation model, and stop |
 | `--fresh` | Ignore the analysis cache. The cache knows the audio, not the code: use it after changing the analysis |
 | `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
@@ -271,3 +272,17 @@ Each song's mix (`--writemix`) was separated outside the game: Spleeter through 
 | htdemucs_6s guitar, pitch only | 0.563 | 0.47 | 0.543 |
 
 A separated part as the charted part lifts `moves` a little and costs note timing: separation artifacts become notes, and expert riff repeats fall from 0.63 to 0.35-0.37. Taking only pitch from the part keeps the timing but loses most of the gain (Spleeter's `moves` drops below the mix's): the gain came from which notes were picked, not from better pitch. No model we may ship comes near the clean stems, so separation isn't worth its download (about 80 MB of models plus ONNX Runtime) for lanes today. A model of our own, trained on audio we have the rights to, is the only route to a shippable guitar stem.
+
+## Drums: separation isn't worth it either
+
+Measured 2026-12-10 on the 84 songs, with the drum charter unchanged (`--drums --drumsfrom=stems`):
+
+| Drums from | Drum F1 | Kick F1 | Snare F1 |
+|---|---|---|---|
+| The mix (shipped) | 0.672 | 0.317 | 0.414 |
+| The songs' own drum stems | 0.711 | 0.369 | 0.501 |
+
+A perfectly clean drum track lifts drum F1 by 0.04, most of it on snares, and Spleeter's drum stem (the only one we may ship) would get only part of that, for about 80 MB of models and ONNX Runtime. Not worth it.
+
+Easy and medium chart far more kicks than hand-made charts (kick share 0.38 against 0.07 on easy, 0.42 against 0.18 on medium), but every rule tried for that loses more than it gains: kicks only where no pad plays (drum F1 0.671), lone kicks moved to the hi-hat and the rest dropped (0.670, kick F1 0.23), or kicks only on a bar's first beat (0.658). The kicks we chart on easy do land on real kicks often enough that dropping them costs hits. The drum charter stays as it is.
+
