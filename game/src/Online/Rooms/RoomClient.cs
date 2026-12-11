@@ -59,6 +59,16 @@ public sealed record RoomRosterChanged : RoomEvent;
 
 public sealed record RoomSongPicked(RoomSong Song) : RoomEvent;
 
+/// <summary>The host took back its pick (a new host that can't play the last one): no song is picked.</summary>
+public sealed record RoomSongCleared : RoomEvent;
+
+/// <summary>
+/// The room passed to another PC (<see cref="RoomClient.Host"/>): the host left, was away too long, or passed it on.
+/// <paramref name="From"/> is the old host, who may still be in the room, and <paramref name="FromName"/> their name (also
+/// when they've left). Comes after the <see cref="RoomChanged"/>.
+/// </summary>
+public sealed record RoomHostChanged(int From, string FromName) : RoomEvent;
+
 public sealed record RoomHaveChanged(int Pc, string Key, RoomHave Answer) : RoomEvent;
 
 /// <summary>A PC said yes to the host's chart (only the host hears it).</summary>
@@ -138,7 +148,10 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     private RoomDoing? _doingSent;
     private double _nextDoing;
 
-    /// <summary>The host's song under way, for a PC that comes back: song time 0 on the relay's clock, and where it's paused (or -1).</summary>
+    /// <summary>
+    /// The song under way, for a PC that comes back: song time 0 on the relay's clock, and where it's paused (or -1). Every PC
+    /// keeps it, so one that becomes the host mid-song can still send it.
+    /// </summary>
     private (string Key, double ZeroRelayMs, double PausedAtSec)? _run;
     private readonly Queue<RoomEvent> _events = new();
     private readonly Dictionary<int, List<RoomSeat>> _seats = new();
@@ -149,6 +162,9 @@ public sealed class RoomClient : ISeatFeed, IDisposable
 
     /// <summary>The host's claims, oldest first: who asked for a place first gets it.</summary>
     private readonly List<RosterPlace> _claimOrder = new();
+
+    /// <summary>This PC just became the host: it tells the room who plays even if nothing changed.</summary>
+    private bool _sendRoster;
 
     /// <summary>The other PCs this one has seen join (a new one is sent what it missed).</summary>
     private readonly HashSet<int> _known = new();
@@ -374,11 +390,12 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         }
 
         var next = RoomRoster.Grant(Roster, claimed, _claimOrder, _seatSeen);
-        if (next.SameAs(Roster))
+        if (next.SameAs(Roster) && !_sendRoster)
         {
             return;
         }
 
+        _sendRoster = false;
         Roster = next;
         Send(RosterMessage(null));
         _events.Enqueue(new RoomRosterChanged());
@@ -413,6 +430,17 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         _have.Clear();
         Send(SongMessage(song, null));
     }
+
+    /// <summary>The host takes back its pick: no song is picked (a new host that can't play the last host's).</summary>
+    public void ClearSong()
+    {
+        Song = null;
+        _have.Clear();
+        Send(new JsonObject { ["type"] = "song", ["key"] = "" });
+    }
+
+    /// <summary>The host passes the room to another PC that's here (signed in, on Riffover's relay). The relay says when it has: <see cref="RoomHostChanged"/>.</summary>
+    public void PassHost(int pc) => Send(new JsonObject { ["type"] = "host", ["pc"] = pc });
 
     private static JsonObject SongMessage(RoomSong song, int? to)
     {
@@ -582,16 +610,16 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         Paused(atSec);
     }
 
-    /// <summary>The host keeps where the room paused (the earliest stop), for a PC that comes back.</summary>
+    /// <summary>Where the room paused (the earliest stop), for a PC that comes back.</summary>
     private void Paused(double atSec)
     {
-        if (IsHost && _run is { } run)
+        if (_run is { } run)
         {
             _run = run with { PausedAtSec = run.PausedAtSec < 0 ? atSec : Math.Min(run.PausedAtSec, atSec) };
         }
     }
 
-    /// <summary>The host's song is over (results, or back to the room): a PC that comes back now isn't sent into it.</summary>
+    /// <summary>The song is over (results, or back to the room): a PC that comes back now isn't sent into it.</summary>
     public void EndRun() => _run = null;
 
     /// <summary>The host resumes everyone from a song position, this many ms from now. Returns that local time.</summary>
@@ -728,6 +756,8 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             case "room":
                 Code = (string?)m["code"] ?? Code;
                 You = (int?)m["you"] ?? You;
+                var oldHost = Host;
+                var oldHostName = NameOf(oldHost);
                 Host = (int?)m["host"] ?? Host;
                 RejoinToken = (string?)m["rejoin"] ?? RejoinToken;
                 Pcs = (m["pcs"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
@@ -790,6 +820,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
 
                 _known.IntersectWith(Pcs.Select(p => p.Id));
                 _events.Enqueue(new RoomChanged());
+                if (oldHost != 0 && Host != oldHost)
+                {
+                    HostChanged(oldHost, oldHostName);
+                }
+
                 Regrant(); // a PC that left gives up its places
                 break;
             case "pong":
@@ -819,6 +854,11 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                         .ToDictionary(kv => int.Parse(kv.Key, System.Globalization.CultureInfo.InvariantCulture), kv => (long)kv.Value!));
                 _events.Enqueue(new RoomRosterChanged());
                 break;
+            case "song" when ((string?)m["key"] ?? "").Length == 0:
+                Song = null;
+                _have.Clear();
+                _events.Enqueue(new RoomSongCleared());
+                break;
             case "song":
                 Song = new RoomSong((string?)m["key"] ?? "", (string?)m["title"] ?? "", (string?)m["artist"] ?? "", (string?)m["chart"] ?? "", (string?)m["catalog"] ?? "",
                     Math.Max(0, (long?)m["send"] ?? 0), m["versus"]?.GetValueKind() == System.Text.Json.JsonValueKind.True);
@@ -844,6 +884,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 AddChartPiece((string?)m["key"] ?? "", (int?)m["part"] ?? 0, (int?)m["of"] ?? 1, (string?)m["data"] ?? "");
                 break;
             case "start":
+                _run = ((string?)m["key"] ?? "", (double?)m["at"] ?? 0, -1);
                 _events.Enqueue(new RoomStart((string?)m["key"] ?? "", Clock.ToLocal((double?)m["at"] ?? 0)));
                 break;
             case "pause":
@@ -862,9 +903,19 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                     : new JsonObject { ["type"] = "catch-up", ["key"] = "", ["to"] = from });
                 break;
             case "catch-up" when from == Host:
+                if (((string?)m["key"] ?? "") is { Length: > 0 } running)
+                {
+                    _run = (running, (double?)m["zero"] ?? 0, (double?)m["paused"] ?? -1);
+                }
+
                 _events.Enqueue(new RoomCatchUp((string?)m["key"] ?? "", (double?)m["zero"] ?? 0, (double?)m["paused"] ?? -1));
                 break;
             case "resume":
+                if (_run is { } resumed)
+                {
+                    _run = resumed with { ZeroRelayMs = ((double?)m["at"] ?? 0) - ((double?)m["position"] ?? 0) * 1000, PausedAtSec = -1 };
+                }
+
                 _events.Enqueue(new RoomResumed((double?)m["position"] ?? 0, Clock.ToLocal((double?)m["at"] ?? 0)));
                 break;
             case "resume-request":
@@ -874,6 +925,31 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 Snap(m, from);
                 break;
         }
+    }
+
+    /// <summary>
+    /// The room passed from <paramref name="oldHost"/> to <see cref="Host"/>. A new host takes over who plays from the last
+    /// roster (its players keep their places, in order, and later claims queue after them) and says so; an old host still
+    /// here stops sending its song folder and answers its own pick, which it has, so the new host can start it.
+    /// </summary>
+    private void HostChanged(int oldHost, string oldHostName)
+    {
+        if (IsHost)
+        {
+            _claimOrder.Clear();
+            _claimOrder.AddRange(Roster.Players);
+            _sendRoster = true;
+        }
+        else if (You == oldHost)
+        {
+            _filesOut.Clear();
+            if (Song is { } mine)
+            {
+                Answer(mine.Key, RoomHave.Have);
+            }
+        }
+
+        _events.Enqueue(new RoomHostChanged(oldHost, oldHostName));
     }
 
     private void AddChartPiece(string key, int part, int of, string data)

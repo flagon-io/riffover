@@ -14,9 +14,14 @@ export const RATE_BURST = 240;
 export const MAX_NAME_LENGTH = 24;
 /** A PC whose socket closed without `bye` stays in its room as away this long, so it can rejoin. */
 export const AWAY_MS = 180_000;
+/**
+ * A host away this long passes the room to a PC that's here and may host (see `Relay`), so the room isn't stuck
+ * without anyone to pick songs. Back after that, it's an ordinary PC.
+ */
+export const HOST_AWAY_MS = 30_000;
 
 /** Only the host may send these; the relay drops them from anyone else. */
-export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set(["song", "start", "chart", "resume", "remove", "roster"]);
+export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set(["song", "start", "chart", "resume", "remove", "roster", "host"]);
 
 export type ErrorCode = "not-found" | "full" | "build" | "bad-message" | "rate" | "removed" | "host-left" | "sign-in" | "slow-down";
 
@@ -27,7 +32,7 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
   "bad-message": "The relay couldn't read a message.",
   rate: "Too many messages.",
   removed: "The host removed this PC from the room.",
-  "host-left": "The host left, so the room closed.",
+  "host-left": "The host left and nobody here could take over, so the room closed.",
   "sign-in": "Opening a room needs a signed-in Riffover account.",
   "slow-down": "Too many room codes tried. Wait a few minutes.",
 };

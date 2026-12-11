@@ -9,7 +9,8 @@ namespace Riffover.Online.Rooms;
 /// <summary>
 /// The room relay in memory, following the same rules as services/rooms (docs/online-multiplayer.md, "Wire
 /// format"): hello and room, ping and pong, forwarding with <c>from</c> and <c>to</c>, host-only messages,
-/// remove, and the room closing when its host leaves. Tests run several <see cref="RoomClient"/>s through one
+/// remove, and what happens when its host leaves: with <see cref="PassesHost"/> the room passes on as the relay's
+/// does (to the PC that joined first among those that may host); without it, it closes. Tests run several <see cref="RoomClient"/>s through one
 /// (two games on one PC talk through the Node relay run locally instead). Thread-safe; no Godot.
 /// Message size and rate limits are left to the real relay.
 /// </summary>
@@ -20,7 +21,7 @@ public sealed class LoopbackRelay
 
     private const string CodeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-    private static readonly HashSet<string> HostOnly = new() { "song", "start", "chart", "resume", "remove", "roster" };
+    private static readonly HashSet<string> HostOnly = new() { "song", "start", "chart", "resume", "remove", "roster", "host" };
 
     private readonly object _gate = new();
     private readonly Dictionary<string, Room> _rooms = new();
@@ -35,6 +36,13 @@ public sealed class LoopbackRelay
 
     /// <summary>Opening a room needs a token (any token stands for an account here; the real relay asks the API).</summary>
     public bool RequireAccountToOpen { get; init; }
+
+    /// <summary>
+    /// The room outlives its host, as on the relay: the host leaving, running out of time, or away
+    /// <see cref="HostAwayMs"/> passes it on, and the host may pass it with <c>host</c>. Off for a room on this network,
+    /// which this PC's game serves: it ends with the host's game.
+    /// </summary>
+    public bool PassesHost { get; init; }
 
     /// <summary>A new connection to this relay, as a PC would open one.</summary>
     public IRoomTransport Connect() => new Socket(this);
@@ -53,6 +61,9 @@ public sealed class LoopbackRelay
     /// <summary>How long a PC whose connection closed without a goodbye keeps its place (its game crashed): as the relay's AWAY_MS.</summary>
     public const double AwayMs = 180_000;
 
+    /// <summary>A host away this long passes the room on (with <see cref="PassesHost"/>): as the relay's HOST_AWAY_MS.</summary>
+    public const double HostAwayMs = 30_000;
+
     private sealed class Room
     {
         public required string Code;
@@ -61,13 +72,48 @@ public sealed class LoopbackRelay
         public readonly List<Socket> Pcs = new();
 
         /// <summary>PCs whose connection closed without a goodbye: their place, until they come back with their token or time's up.</summary>
-        public readonly List<(int Id, string Name, string Token, double Until)> Away = new();
+        public readonly List<(int Id, string Name, string Token, double Until, bool SignedIn)> Away = new();
+    }
+
+    /// <summary>Whether a PC may host: signed in (has a token), where opening a room needs an account.</summary>
+    private bool MayHost(bool signedIn) => signedIn || !RequireAccountToOpen;
+
+    /// <summary>Who takes the room from its host: the first to join of the PCs that may host, one that's here before one that's away. 0: nobody.</summary>
+    private int Successor(Room room, bool hereOnly)
+    {
+        var here = room.Pcs.Where(p => p.Id != room.Host && MayHost(p.SignedIn)).Select(p => p.Id).DefaultIfEmpty().Min();
+        if (here != 0 || hereOnly)
+        {
+            return here;
+        }
+
+        return room.Away.Where(a => a.Id != room.Host && MayHost(a.SignedIn)).Select(a => a.Id).DefaultIfEmpty().Min();
+    }
+
+    /// <summary>The host left for good: pass the room on, or close it. False when it closed.</summary>
+    private bool HostGone(Room room)
+    {
+        var next = PassesHost ? Successor(room, hereOnly: false) : 0;
+        if (next == 0)
+        {
+            CloseRoom(room);
+            return false;
+        }
+
+        room.Host = next;
+        return true;
     }
 
     /// <summary>Away PCs whose time is up leave; the host's leaving closes the room. False when the room closed.</summary>
     private bool Expire(Room room)
     {
         var now = _nowMs();
+        if (PassesHost && room.Away.Any(a => a.Id == room.Host && a.Until - AwayMs + HostAwayMs <= now) && Successor(room, hereOnly: true) is > 0 and var next)
+        {
+            room.Host = next;
+            Broadcast(room);
+        }
+
         var gone = room.Away.Where(a => a.Until <= now).ToList();
         if (gone.Count == 0)
         {
@@ -75,15 +121,14 @@ public sealed class LoopbackRelay
         }
 
         room.Away.RemoveAll(a => a.Until <= now);
-        if (gone.Any(a => a.Id == room.Host))
-        {
-            CloseRoom(room);
-            return false;
-        }
-
         if (room.Pcs.Count == 0 && room.Away.Count == 0)
         {
             _rooms.Remove(room.Code);
+            return false;
+        }
+
+        if (gone.Any(a => a.Id == room.Host) && !HostGone(room))
+        {
             return false;
         }
 
@@ -115,7 +160,7 @@ public sealed class LoopbackRelay
         }
 
         pc.Room = null;
-        room.Away.Add((pc.Id, pc.Name, pc.Token, _nowMs() + AwayMs));
+        room.Away.Add((pc.Id, pc.Name, pc.Token, _nowMs() + AwayMs, pc.SignedIn));
         Broadcast(room);
     }
 
@@ -178,6 +223,18 @@ public sealed class LoopbackRelay
                 return; // dropped: only the host may
             }
 
+            if (type == "host")
+            {
+                var heir = room.Pcs.FirstOrDefault(p => p.Id == (int?)msg["pc"] && p != from);
+                if (PassesHost && heir != null && MayHost(heir.SignedIn))
+                {
+                    room.Host = heir.Id;
+                    Broadcast(room);
+                }
+
+                return;
+            }
+
             if (type == "remove")
             {
                 var target = room.Pcs.FirstOrDefault(p => p.Id == (int?)msg["pc"] && p != from);
@@ -234,6 +291,7 @@ public sealed class LoopbackRelay
 
         var name = ((string?)msg["name"] ?? "").Trim();
         from.Token = Guid.NewGuid().ToString("N");
+        from.SignedIn = !string.IsNullOrEmpty((string?)msg["token"]);
         from.Id = room.NextId++;
         from.Name = name.Length == 0 ? $"Player {from.Id}" : name[..Math.Min(24, name.Length)];
         from.Room = room;
@@ -256,11 +314,11 @@ public sealed class LoopbackRelay
             room.Pcs.Remove(open);
             open.Room = null;
             open.CloseFromRelay("replaced");
-            (from.Id, from.Name) = (open.Id, open.Name);
+            (from.Id, from.Name, from.SignedIn) = (open.Id, open.Name, open.SignedIn);
         }
         else if (away >= 0)
         {
-            (from.Id, from.Name) = (room.Away[away].Id, room.Away[away].Name);
+            (from.Id, from.Name, from.SignedIn) = (room.Away[away].Id, room.Away[away].Name, room.Away[away].SignedIn);
             room.Away.RemoveAt(away);
         }
         else
@@ -303,15 +361,14 @@ public sealed class LoopbackRelay
         }
 
         pc.Room = null;
-        if (pc.Id == room.Host)
-        {
-            CloseRoom(room);
-            return;
-        }
-
         if (room.Pcs.Count == 0 && room.Away.Count == 0)
         {
             _rooms.Remove(room.Code);
+            return;
+        }
+
+        if (pc.Id == room.Host && !HostGone(room))
+        {
             return;
         }
 
@@ -348,6 +405,7 @@ public sealed class LoopbackRelay
         public int Id;
         public string Name = "";
         public string Token = "";
+        public bool SignedIn;
 
         public RoomTransportState State { get; private set; } = RoomTransportState.Open;
 

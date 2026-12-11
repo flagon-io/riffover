@@ -13,7 +13,7 @@ Playing one song together from several PCs (four players at a time, up to eight 
 - **Co-op first.** Everyone plays in one band, and the band's results come at the end: what local multiplayer has today. A head-to-head mode (same part, scores side by side) is a small step after that and is listed under [Later](#later).
 - **Online play never changes offline play.** With no room open, the game doesn't touch the network. A room that can't be reached says so ([Riffover keeps working without us](works-without-riffover.md)).
 
-Not in v1: a host migrating mid-song, spectators, joining a song already underway, ranked online play, cross-room leaderboards.
+Not in v1: ranked online play, cross-room leaderboards.
 
 ## What's already there
 
@@ -36,7 +36,8 @@ The cost is trust: a PC could lie about its players' scores. That's fine for fri
 
 ## Rooms and seats
 
-- **The host** is the PC that opened the room. It picks the song, starts it, and decides who sits where. If the host leaves between songs, the room closes and everyone gets a clear message; there's no migration in v1.
+- **The host** is the PC that opened the room. It picks the song, starts it, and decides who sits where.
+- **The room outlives its host.** When the host leaves (LEAVE ROOM, or its game closes and doesn't come back within 30 seconds), the room passes to the PC that joined first among the signed-in ones that are still here; opening a room takes an account, so hosting one does too. Everyone is told who hosts now. A song under way plays on, and the new host answers RESUME and sends PCs that come back into the song. Between songs, the new host keeps the pick if it has the same chart, and otherwise takes it back so it can pick again. Who plays doesn't change: the players with places keep them, in order. The host can also hand the room over from the room's page (MAKE HOST, signed-in PCs only), and stays in the room as an ordinary PC. With nobody signed in left to take over, the room closes and everyone is told why. A room on this network runs inside its host's game, so it still ends with the host.
 - **Seats:** a room plays up to four players. Each PC seats its own players as it does locally (one per guitar, drum kit or microphone) and shares their parts and ready; every PC shows its own players first and the others after them, as remote seats with the owner's name.
 - **Names:** an account's display name, or "Player 3" for a guest. Guests can join without an account (a room code is enough), so a friend can try it before signing up; opening a room takes an account. Only signed-in players' replays upload. Removing a guest from a room lasts only until they rejoin with the code; the host can open a new room for a fresh code. The host removes a PC from one REMOVE A PC row (left and right pick the PC, and it asks first).
 - **Who's where, in a song:** each player's score card says THIS PC, ONLINE · SAM (blue) or ON THIS NETWORK · SAM (green), named by their PC. Another PC's highway has rails in that colour, a faint wash of it and quieter lines, and is a little see-through (more online than on this network); its notes stay solid. Players on this PC keep the plain highway.
@@ -137,6 +138,8 @@ So the relay is written once and hosted either way. `services/rooms/` holds the 
 | `start` | Host | Start time on the host's clock |
 | `snap` | PC | A seat's snapshot, with marks as a delta |
 | `pause` / `resume` | Any / host | Stopped position; resume start time |
+| `remove` | Host | Takes a PC out of the room (the relay closes it) |
+| `host` | Host | Hands the room to another PC (the relay passes it on) |
 | `bye` | PC | Leaving |
 
 The service answers `hello` and `ping` itself and forwards the rest. It enforces a message rate per PC and a size cap, and rejects a room that's full or a game build it doesn't speak to.
@@ -167,17 +170,17 @@ If it matches a PC in that room, this socket becomes that PC again: the same id,
 |---|---|
 | `room` | `{ code, you, host, pcs: [{ id, name, signedIn, away }], rejoin }`: sent to everyone on joining and whenever the PCs change. `you` is this PC's id (1, 2, … in join order, never reused in a room). `away` is `true` for a PC whose socket dropped and may still rejoin, and absent for a PC that's here. `rejoin` is this PC's own secret for rejoining (32 hex characters, the same for as long as the PC is in the room); each PC gets only its own |
 | `pong` | `{ t, relay }`: the `t` of the PC's `ping`, and the relay's clock (ms since the Unix epoch) when it answered |
-| `error` | `{ code, message }` then the socket closes. Codes: `not-found` (no such room), `full` (eight PCs), `build` (a build the relay doesn't accept), `bad-message` (not JSON, no type, `hello` twice, too big), `rate` (too many messages), `removed` (the host removed this PC), `host-left` (the room closed), `sign-in` (opening a room needs a signed-in account), `slow-down` (too many room codes tried or rooms opened from this address; wait a few minutes) |
+| `error` | `{ code, message }` then the socket closes. Codes: `not-found` (no such room), `full` (eight PCs), `build` (a build the relay doesn't accept), `bad-message` (not JSON, no type, `hello` twice, too big), `rate` (too many messages), `removed` (the host removed this PC), `host-left` (the host left and nobody could take over, so the room closed), `sign-in` (opening a room needs a signed-in account), `slow-down` (too many room codes tried or rooms opened from this address; wait a few minutes) |
 
 **The shared clock** is the relay's. A PC sends `{ "type": "ping", "t": <its clock> }`, and from each `pong` takes the round trip and the offset (`relay - (t + rtt / 2)`), keeping the offset from the shortest round trip of its last eight. The host's `start` and `resume` give times on the relay's clock, so every PC converts them with its own offset. A relay is one hop from every PC, so this is more even than syncing through the host.
 
-**Between PCs.** Every other message is forwarded: the relay adds `"from": <id>` (overwriting any `from` the PC sent, so no message uses `from` for anything else) and sends it to every other PC, or only to `to` when the message has one. Only the host may send `song`, `start`, `chart`, `resume`, `remove` and `roster`; the relay drops those from anyone else. `remove` (`{ "type": "remove", "pc": 3 }`) is handled by the relay: that PC gets `error` `removed` and leaves.
+**Between PCs.** Every other message is forwarded: the relay adds `"from": <id>` (overwriting any `from` the PC sent, so no message uses `from` for anything else) and sends it to every other PC, or only to `to` when the message has one. Only the host may send `song`, `start`, `chart`, `resume`, `remove`, `roster` and `host`; the relay drops those from anyone else. `remove` (`{ "type": "remove", "pc": 3 }`) is handled by the relay: that PC gets `error` `removed` and leaves. So is `host` (`{ "type": "host", "pc": 3 }`): that PC becomes the host if it's here and may host (see below), and everyone gets `room` with the new `host`; otherwise nothing happens.
 
 | Type | Carries |
 |---|---|
 | `seat` | `{ seq, seats: [{ seat, part, difficulty, ready, name, line }] }`: this PC's seats, all of them, whenever one changes (none while it watches). `seq` counts this PC's `seat` messages up from 0. `seat` is the PC's own seat number (its player 1 is 0): a player is known by their PC and that number, and each PC shows other PCs' players with places in its own open seats, after its own |
 | `roster` | `{ players: [{ pc, seat }], seen: { "<pc>": seq } }` (host only): the players with the room's four places, in order, and the newest `seat` message the host had read from each PC. Sent to everyone when either changes, and to a PC that joins |
-| `song` | `{ key, title, artist, chart }`: `chart` is the fingerprint of the host's chart (SHA-256 of its note files): a PC whose chart for the song has another answers `different` |
+| `song` | `{ key, title, artist, chart }`: `chart` is the fingerprint of the host's chart (SHA-256 of its note files): a PC whose chart for the song has another answers `different`. An empty `key` takes the pick back: no song is picked (a new host that can't play the last one) |
 | `have` | `{ key, answer: "have" \| "get" \| "different" \| "cant" }`; then `"getting"` while a catalog song downloads or a chart is sent, and `"have"` when ready |
 | `chart-request` | `{ key }`: this PC said yes to the host's chart |
 | `chart` | `{ key, to, part: n, of: m, data }`: the host's chart (song.ini and notes.mid as a zip, base64), in pieces of at most 48 kB |
@@ -188,7 +191,9 @@ If it matches a PC in that room, this socket becomes that PC again: the same id,
 | `resume-request` | A guest pressed RESUME: sent `to` the host, who answers with `resume` for everyone |
 | `bye` | Leaving for good |
 
-**Leaving and dropping out.** A PC that sends `bye` leaves for good, and so does one the relay closes with an error (including `removed`). A socket that closes without `bye` (the game crashed, the network dropped) leaves its PC in the room as away for three minutes (`AWAY_MS`, 180000 ms), even mid-song. An away PC keeps its place: it counts toward the room's eight PCs and keeps its places in the roster, the host stays the host, and the room doesn't close while the host is away. The relay forwards nothing to an away PC; messages for it are dropped. The host may `remove` an away PC. When an away PC's time is up it is removed and everyone gets `room`; if it was the host, every PC gets `error` `host-left` and the room is gone. A room whose PCs are all away stays open until their time is up. When the host leaves with `bye`, every PC gets `error` `host-left` and the room is gone. A PC that comes back without its `rejoin` secret, or after its time is up, joins as a new PC.
+**Leaving and dropping out.** A PC that sends `bye` leaves for good, and so does one the relay closes with an error (including `removed`). A socket that closes without `bye` (the game crashed, the network dropped) leaves its PC in the room as away for three minutes (`AWAY_MS`, 180000 ms), even mid-song. An away PC keeps its place: it counts toward the room's eight PCs and keeps its places in the roster. The relay forwards nothing to an away PC; messages for it are dropped. The host may `remove` an away PC. When an away PC's time is up it is removed and everyone gets `room`. A room whose PCs are all away stays open until their time is up. A PC that comes back without its `rejoin` secret, or after its time is up, joins as a new PC.
+
+**A new host.** The room passes on when its host leaves for good, when an away host's time is up, and when the host has been away 30 seconds (`HOST_AWAY_MS`) while a PC that may host is here; the old host, back after that, is an ordinary PC. It passes to the PC that joined first among those that may host, one that's here before one that's away. A PC may host when it's signed in, wherever opening a room needs an account (a relay with no API lets any PC host). Everyone gets `room` with the new `host`. With nobody who may host, every PC gets `error` `host-left` and the room is gone (an away host keeps the room until its time is up instead). The new host's game takes over from the last `roster` (its players keep their places, in order), sends `roster` straight away, and keeps the `start`, `pause` and `resume` it heard, so it can send `catch-up` to a PC that comes back mid-song.
 
 **Limits.** A message is at most 64 kB. A PC may send 120 messages a second on average (bursts of 240). A room holds eight PCs, away ones included, and the relay keeps no room once its last PC leaves or runs out of time. Room codes are six characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0/O, 1/I/L), shown as `K7Q-2MX`.
 
@@ -215,9 +220,9 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 
 ## Later
 
-- **Setlists played as a room, and the host passing the room on.**
+- **Setlists played as a room.**
 
-Built since this was written: head to head (the room's MODE), invites (INVITE TO MY ROOM, and JOIN SAM'S ROOM? on the friend's side) and joining a song under way (JOIN THE SONG).
+Built since this was written: head to head (the room's MODE), invites (INVITE TO MY ROOM, and JOIN SAM'S ROOM? on the friend's side), joining a song under way (JOIN THE SONG), watching, and the room passing to a new host.
 
 ## Decided
 

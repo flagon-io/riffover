@@ -6,6 +6,11 @@
  * A socket that closes without `bye` leaves its PC in the room as away for `AWAY_MS`, holding its place (and
  * the host's role), so a game that crashed can rejoin with the `rejoin` secret from its last `room` message.
  * Away PCs whose time is up are removed lazily, whenever the relay next handles an event for their room.
+ *
+ * The room outlives its host: when the host leaves, runs out of time, or has been away `HOST_AWAY_MS` while
+ * another PC is here, the room passes to the PC that joined first among those that may host (signed in, where
+ * opening a room needs an account; any PC otherwise), preferring one that's here. With none, it closes
+ * (`host-left`). The host can also pass it on itself with `host`.
  */
 import { TokenBucket } from "./bucket.ts";
 import { newCode as randomCode, normalizeCode } from "./codes.ts";
@@ -16,6 +21,7 @@ import {
   type PcInfo,
   type RoomMessage,
   AWAY_MS,
+  HOST_AWAY_MS,
   HOST_ONLY_TYPES,
   MAX_PCS,
   RATE_BURST,
@@ -55,7 +61,7 @@ export interface RelayHooks {
   joined?(conn: Connection, code: string, pc: SavedPc): void;
   /** A room opened, its next PC id moved on, or a PC went away, rejoined or ran out of time. */
   roomSaved?(meta: RoomMeta): void;
-  /** A room is gone: its last PC or its host left. */
+  /** A room is gone: its last PC left, or its host left with nobody to take over. */
   roomDropped?(code: string): void;
 }
 
@@ -201,8 +207,8 @@ export class Relay {
   /**
    * Rebuilds a room from what was kept (Durable Object hibernation): its code, host and next id, its away PCs,
    * and each socket still open with the PC it belongs to (a PC kept without a rejoin secret gets a new one).
-   * Away PCs whose time is up are removed; a room whose host is neither here nor away closes as if the host
-   * just left.
+   * Away PCs whose time is up are removed; a room whose host is neither here nor away passes on (or closes) as if
+   * the host just left.
    */
   restore(meta: RoomMeta, pcs: { conn: Connection; pc: PcInfo & { token?: string } }[]): void {
     const room: Room = { code: meta.code, host: meta.host, nextId: meta.nextId, members: new Map() };
@@ -219,8 +225,7 @@ export class Relay {
       if (!room.members.has(id)) room.members.set(id, { id, name, signedIn, token, conn: null, until });
     }
     this.rooms.set(room.code, room);
-    if (!room.members.has(room.host)) this.closeRoom(room);
-    else this.expireRoom(room);
+    this.expireRoom(room);
   }
 
   /** How many rooms are open. */
@@ -356,6 +361,16 @@ export class Relay {
         else if (!target.conn) this.removeMember(room, target.id);
         return;
       }
+      case "host": {
+        // The host passes the room on: only to a PC that's here and may host.
+        if (id !== room.host) return;
+        const target = typeof message.pc === "number" ? room.members.get(message.pc) : undefined;
+        if (!target || target.id === id || !target.conn || !this.mayHost(target)) return;
+        room.host = target.id;
+        this.save(room);
+        this.broadcastRoom(room);
+        return;
+      }
       case "bye":
         this.forward(room, id, message);
         this.drop(peer, "bye");
@@ -417,28 +432,61 @@ export class Relay {
     const member = room.members.get(id);
     room.members.delete(id);
     if (this.rooms.get(room.code) !== room) return;
-    if (id === room.host || room.members.size === 0) return this.closeRoom(room);
-    if (member && !member.conn) this.save(room);
+    if (room.members.size === 0) return this.closeRoom(room);
+    if (id === room.host) {
+      const next = this.successor(room);
+      if (!next) return this.closeRoom(room);
+      room.host = next.id;
+      this.save(room);
+    } else if (member && !member.conn) this.save(room);
     this.broadcastRoom(room);
   }
 
-  /** Removes a room's away PCs whose time is up: the room closes if that was its host or its last PC. */
+  /**
+   * Removes a room's away PCs whose time is up, and passes the room on from a host that's gone or has been away
+   * `HOST_AWAY_MS` while a PC that may host is here. The room closes when it's empty, or its host is gone with
+   * nobody to take over.
+   */
   private expireRoom(room: Room): void {
     if (this.rooms.get(room.code) !== room) return;
     const now = this.now();
-    let removed = false;
+    let changed = false;
     for (const member of [...room.members.values()]) {
       if (member.conn || member.until > now) continue;
       room.members.delete(member.id);
-      removed = true;
+      changed = true;
     }
-    if (!removed) return;
-    if (!room.members.has(room.host) || room.members.size === 0) return this.closeRoom(room);
+    if (room.members.size === 0) return this.closeRoom(room);
+    const host = room.members.get(room.host);
+    if (!host) {
+      const next = this.successor(room);
+      if (!next) return this.closeRoom(room);
+      room.host = next.id;
+      changed = true;
+    } else if (!host.conn && host.until - AWAY_MS + HOST_AWAY_MS <= now) {
+      const next = this.successor(room);
+      if (next?.conn) {
+        room.host = next.id;
+        changed = true;
+      }
+    }
+    if (!changed) return;
     this.save(room);
     this.broadcastRoom(room);
   }
 
-  /** Closes a room: every connected PC still in it gets `host-left`. */
+  /** Whether a PC may host: signed in, where opening a room needs an account. */
+  private mayHost(member: Member): boolean {
+    return member.signedIn || !this.requireAccountToOpen;
+  }
+
+  /** Who takes the room from its host: the first to join of the PCs that may host, one that's here before one that's away. */
+  private successor(room: Room): Member | undefined {
+    const can = [...room.members.values()].filter((m) => m.id !== room.host && this.mayHost(m)).sort((a, b) => a.id - b.id);
+    return can.find((m) => m.conn) ?? can[0];
+  }
+
+  /** Closes a room: every connected PC still in it gets `host-left` (its host left, and nobody could take over). */
   private closeRoom(room: Room): void {
     this.rooms.delete(room.code);
     const error = JSON.stringify(errorMessage("host-left"));

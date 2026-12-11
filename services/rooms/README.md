@@ -2,7 +2,7 @@
 
 The relay for online rooms: every PC in a room connects to it over a WebSocket at `/rooms`, and it forwards each message to the other PCs. It checks room codes, membership and limits, and holds no game logic and stores nothing once a room closes. The design and the wire format are in [docs/online-multiplayer.md](../../docs/online-multiplayer.md).
 
-A PC whose socket closes without `bye` stays in its room as away for three minutes (`AWAY_MS`), so a game that crashed can rejoin as the same PC, host included, with the `rejoin` secret from its last `room` message. Away PCs whose time is up are removed the next time the relay handles anything for their room (on Cloudflare, the room's object also sets an alarm for it).
+A PC whose socket closes without `bye` stays in its room as away for three minutes (`AWAY_MS`), so a game that crashed can rejoin as the same PC, host included, with the `rejoin` secret from its last `room` message. Away PCs whose time is up are removed the next time the relay handles anything for their room (on Cloudflare, the room's object also sets an alarm for it). The room outlives its host: when the host leaves, runs out of time or has been away 30 seconds (`HOST_AWAY_MS`), it passes to the first PC that joined among the signed-in ones, and the host can pass it on with `host` ([design](../../docs/online-multiplayer.md#wire-format)).
 
 ## Layout
 

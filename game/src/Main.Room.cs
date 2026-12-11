@@ -314,6 +314,18 @@ public partial class Main
             case RoomSongPicked picked:
                 OnSongPicked(picked.Song);
                 break;
+            case RoomSongCleared when _room is { IsHost: false }:
+                _roomReadyKey = "";
+                if (_phase == Phase.Part)
+                {
+                    _partSong = null;
+                    EnterRoomScreen(); // the song this part select was for isn't the room's any more
+                }
+
+                break;
+            case RoomHostChanged changed when _room is { } room:
+                OnRoomHostChanged(room, changed);
+                break;
             case RoomHaveChanged { Answer: RoomHave.Getting } have when _room is { IsHost: true } room && room.ProgressOf(have.Pc) == 0:
                 Toast($"{room.NameOf(have.Pc)} is getting “{Short(room.Song?.Title ?? "")}”", room.Song?.SendBytes > 0 && room.Song.Catalog.Length == 0
                     ? "Your PC is sending it. The song can start once it's in." : "From Explore. The song can start once it's in.");
@@ -375,7 +387,8 @@ public partial class Main
 
         var (title, body) = closed.Code switch
         {
-            "host-left" => ("The host left, so the room closed", "Open your own room, or join another with its code."),
+            "host-left" => ("The host left, so the room closed", RoomOnLan ? "A room on this network ends with its host's game. Open your own, or join another."
+                : "Nobody left in it was signed in to take over. Open your own room, or join another with its code."),
             "removed" => ("The host removed you from the room", ""),
             "not-found" => ("No room with that code", "Check the code with the host: it's six letters and numbers, like K7Q-2MX."),
             "full" => ("That room is full", "A room holds eight PCs."),
@@ -396,6 +409,48 @@ public partial class Main
             EnterRoomScreen();
         }
     }
+
+    /// <summary>
+    /// The room passed to another PC. A new host that isn't in a song keeps the last pick when it can play the same chart,
+    /// and takes it back otherwise (everyone's part select for it closes). In a song, the song plays on and the new host
+    /// answers RESUME.
+    /// </summary>
+    private void OnRoomHostChanged(RoomClient room, RoomHostChanged changed)
+    {
+        GD.Print($"[room] host passed from PC {changed.From} to PC {room.Host}");
+        var old = room.Pcs.FirstOrDefault(p => p.Id == changed.From);
+        var why = old == null ? $"{changed.FromName} left" : old.Away ? $"{changed.FromName} dropped out" : $"{changed.FromName} handed it over";
+        if (!room.IsHost)
+        {
+            if (room.You == changed.From && room.Song is { } mine)
+            {
+                _roomReadyKey = mine.Key; // the old host has its own pick: the room page still offers it
+            }
+
+            Toast($"{room.NameOf(room.Host)} is the host now", room.You == changed.From ? "They pick the songs and start them. You're still in the room." : $"{why}. {room.NameOf(room.Host)} picks the songs now.");
+            return;
+        }
+
+        var inSong = _phase is Phase.Intro or Phase.Playing or Phase.Paused;
+        if (!inSong)
+        {
+            room.EndRun();
+            if (room.Song is { } pick && !(SongByKey(pick.Key) is { } song && CanPlayHere(song) && (pick.Chart.Length == 0 || SafeHash(song.Path) == pick.Chart)))
+            {
+                room.ClearSong(); // this PC can't play the last host's pick: the room picks again
+            }
+        }
+
+        Toast("You're the host now", $"{why}. You pick the songs and start them{(inSong ? ", and RESUME counts everyone back in" : "")}.");
+    }
+
+    /// <summary>
+    /// Who the room would pass to if its host left now: the first to join of the signed-in PCs, one that's here before one
+    /// that's away (the relay's rule, where opening a room needs an account). Null on this network, where the room ends with
+    /// the host's game, or when there's nobody.
+    /// </summary>
+    private RoomPc? NextHost(RoomClient room) => RoomOnLan ? null
+        : room.Pcs.Where(p => p.Id != room.Host && p.SignedIn).OrderBy(p => p.Away).ThenBy(p => p.Id).FirstOrDefault();
 
     // --- The song ----------------------------------------------------------------------------------------------
 
@@ -1158,6 +1213,36 @@ public partial class Main
             });
     }
 
+    private int _hostPick = -1;
+
+    /// <summary>MAKE HOST: the host hands the room to another signed-in PC that's here (not on this network).</summary>
+    private MenuEntry? MakeHostEntry(RoomClient room)
+    {
+        var others = RoomOnLan ? new List<RoomPc>() : room.Pcs.Where(p => p.Id != room.You && p.SignedIn && !p.Away).ToList();
+        if (others.Count == 0)
+        {
+            return null;
+        }
+
+        var at = Math.Max(0, others.FindIndex(p => p.Id == _hostPick));
+        var pick = others[at];
+        _hostPick = pick.Id;
+        var name = pick.Name.ToUpperInvariant();
+        return new MenuEntry("host", new MenuItem("MAKE HOST", name,
+            (others.Count > 1 ? "Left and right pick the PC. " : "") + "They pick the songs and start them from then on. You stay in the room. Only signed-in players can host.",
+            Adjustable: others.Count > 1),
+            () =>
+            {
+                var id = pick.Id;
+                AskFirst(new ConfirmQuestion($"MAKE {name} THE HOST?", "They pick the songs and start them from now on. You stay in the room.", "MAKE HOST", "", "Room"),
+                    () => _room?.PassHost(id));
+            },
+            step =>
+            {
+                _hostPick = others[((at + step) % others.Count + others.Count) % others.Count].Id;
+            });
+    }
+
     private MenuEntry RoomModeEntry() => new("mode", new MenuItem("MODE", _settings.RoomVersus ? "HEAD TO HEAD" : "BAND",
         _settings.RoomVersus
             ? "Everyone's score side by side, and a winner at the end. Pick the same part and difficulty to make it a fair fight."
@@ -1245,7 +1330,9 @@ public partial class Main
         else if (room.Pcs.FirstOrDefault(p => p.Id == room.Host)?.Away == true)
         {
             head = $"{host} DROPPED OUT";
-            detail = "Their place is kept a few minutes while they come back.";
+            detail = NextHost(room) is { Away: false } heir
+                ? $"If they're not back in half a minute, {(heir.Id == room.You ? "you host" : $"{heir.Name} hosts")}."
+                : "Their place is kept a few minutes while they come back.";
         }
         else if (hostDoing.What.Length > 0)
         {
@@ -1364,18 +1451,31 @@ public partial class Main
                 list.Add(RoomPrivacyEntry());
             }
 
+            if (MakeHostEntry(room) is { } makeHost)
+            {
+                list.Add(makeHost);
+            }
+
             if (RemoveEntry(room) is { } remove)
             {
                 list.Add(remove);
             }
         }
 
-        list.Add(new MenuEntry("leave", new MenuItem("LEAVE ROOM", Hint: room.IsHost ? "Closes the room for everyone." : "Back to playing on your own."),
+        var heir = room.IsHost ? NextHost(room) : null;
+        list.Add(new MenuEntry("leave", new MenuItem("LEAVE ROOM", Hint: !room.IsHost ? "Back to playing on your own."
+                : heir != null ? $"The room stays open, and {heir.Name} becomes the host." : "Closes the room for everyone."),
             () =>
             {
-                if (_room is { IsHost: true, Pcs.Count: > 1 })
+                if (_room is { IsHost: true, Pcs.Count: > 1 } && NextHost(_room) is { } next)
                 {
-                    AskFirst(new ConfirmQuestion("CLOSE THE ROOM?", "You're the host: leaving closes the room for everyone in it.", "LEAVE", "", "Room"), () => LeaveRoom());
+                    AskFirst(new ConfirmQuestion("LEAVE THE ROOM?", $"The room stays open for everyone else, and {next.Name} becomes the host.", "LEAVE", "", "Room"), () => LeaveRoom());
+                }
+                else if (_room is { IsHost: true, Pcs.Count: > 1 })
+                {
+                    AskFirst(new ConfirmQuestion("CLOSE THE ROOM?", RoomOnLan
+                        ? "You're the host, and the room runs on this PC: leaving closes it for everyone in it."
+                        : "You're the host, and nobody else here is signed in to take over: leaving closes the room for everyone in it.", "LEAVE", "", "Room"), () => LeaveRoom());
                 }
                 else
                 {

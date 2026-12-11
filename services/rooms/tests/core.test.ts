@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   AWAY_MS,
   CODE_ALPHABET,
+  HOST_AWAY_MS,
   MAX_MESSAGE_BYTES,
   MAX_PCS,
   Relay,
@@ -504,10 +505,42 @@ describe("leaving", () => {
     ]);
   });
 
-  it("the host leaving (bye) closes the room: everyone gets host-left", async () => {
-    const dropped: string[] = [];
-    const { relay, host, join } = setup({ hooks: { roomDropped: (c) => dropped.push(c) } });
+  it("the host leaving (bye) passes the room to the PC that joined first", async () => {
+    const { relay, host, join } = setup();
     const a = await host();
+    const b = await join(a.code, "B");
+    const c = await join(a.code, "C");
+    b.clear();
+    c.clear();
+    await relay.message(a.conn, bye);
+    relay.close(a.conn);
+    expect(c.messages).toEqual([
+      { type: "bye", from: 1 },
+      { type: "room", code: a.code, you: 3, host: 2, pcs: [{ id: 2, name: "B", signedIn: false }, { id: 3, name: "C", signedIn: false }], rejoin: expect.any(String) },
+    ]);
+    expect(relay.room(a.code)!.host).toBe(2);
+    // The new host's host-only messages go through.
+    await relay.message(b, JSON.stringify({ type: "start", key: "k", at: 5 }));
+    expect(c.last).toEqual({ type: "start", key: "k", at: 5, from: 2 });
+  });
+
+  it("the host leaving passes the room to a PC that's here before one that's away", async () => {
+    const { relay, host, join } = setup();
+    const a = await host();
+    const b = await join(a.code, "B");
+    const c = await join(a.code, "C");
+    relay.close(b);
+    await relay.message(a.conn, bye);
+    expect(c.last).toMatchObject({ type: "room", host: 3, pcs: [{ id: 2, away: true }, { id: 3 }] });
+  });
+
+  it("the host leaving with nobody here who may host closes the room: everyone gets host-left", async () => {
+    const dropped: string[] = [];
+    const verify: Verify = async (token) => (token === "good" ? { name: "Account" } : null);
+    const { relay, connect, join } = setup({ verify, requireAccountToOpen: true, hooks: { roomDropped: (c) => dropped.push(c) } });
+    const conn = connect();
+    await relay.message(conn, hello({ token: "good" }));
+    const a = { conn, code: conn.last!.code as string };
     const b = await join(a.code);
     const c = await join(a.code);
     b.clear();
@@ -618,8 +651,16 @@ describe("hooks and restore (Durable Object hibernation)", () => {
     expect(relay.room("ABCDEF")!.pcs.map((p) => p.id)).toEqual([1, 2, 3]);
   });
 
-  it("a restored room whose host is gone closes with host-left", () => {
+  it("a restored room whose host is gone passes to the next PC that may host", () => {
     const relay = new Relay();
+    const b = new FakeConnection();
+    relay.restore({ code: "ABCDEF", host: 1, nextId: 3 }, [{ conn: b, pc: { id: 2, name: "B", signedIn: false } }]);
+    expect(b.last).toMatchObject({ type: "room", you: 2, host: 2 });
+    expect(relay.room("ABCDEF")!.host).toBe(2);
+  });
+
+  it("a restored room whose host is gone, with nobody who may host, closes with host-left", () => {
+    const relay = new Relay({ requireAccountToOpen: true });
     const b = new FakeConnection();
     relay.restore({ code: "ABCDEF", host: 1, nextId: 3 }, [{ conn: b, pc: { id: 2, name: "B", signedIn: false } }]);
     expect(b.last).toMatchObject({ type: "error", code: "host-left" });
@@ -680,11 +721,11 @@ describe("hooks and restore (Durable Object hibernation)", () => {
   });
 
   it("a restored room with only away PCs stays open; one whose host is out of time closes", () => {
-    const relay = new Relay({ now: () => 100 });
+    const relay = new Relay({ now: () => 100, requireAccountToOpen: true });
     relay.restore({ code: "ABCDEF", host: 1, nextId: 2, away: [{ id: 1, name: "A", signedIn: false, token: "t", until: 200 }] }, []);
     expect(relay.room("ABCDEF")!.pcs).toEqual([{ id: 1, name: "A", signedIn: false, away: true }]);
     const dropped: string[] = [];
-    const later = new Relay({ now: () => 300, hooks: { roomDropped: (c) => dropped.push(c) } });
+    const later = new Relay({ now: () => 300, requireAccountToOpen: true, hooks: { roomDropped: (c) => dropped.push(c) } });
     const b = new FakeConnection();
     later.restore(
       { code: "ABCDEF", host: 1, nextId: 3, away: [{ id: 1, name: "A", signedIn: false, token: "t", until: 200 }] },
@@ -827,10 +868,13 @@ describe("away and rejoin", () => {
     expect(late.last).toMatchObject({ type: "room", you: 4 });
   });
 
-  it("an away host whose time is up closes the room with host-left", async () => {
+  it("an away host whose time is up closes the room with host-left when nobody may take over", async () => {
     const dropped: string[] = [];
-    const s = setup({ hooks: { roomDropped: (code) => dropped.push(code) } });
-    const a = await s.host();
+    const verify: Verify = async (token) => (token === "good" ? { name: "Account" } : null);
+    const s = setup({ verify, requireAccountToOpen: true, hooks: { roomDropped: (code) => dropped.push(code) } });
+    const conn = s.connect();
+    await s.relay.message(conn, hello({ token: "good" }));
+    const a = { conn, code: conn.last!.code as string };
     const b = await s.join(a.code);
     s.relay.close(a.conn);
     b.clear();
@@ -933,5 +977,94 @@ describe("apiVerify", () => {
     expect(await apiVerify(undefined, fetchImpl)("t")).toBeNull();
     expect(await apiVerify("", fetchImpl)("t")).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("passing the room on", () => {
+  const verify: Verify = async (token) => (token === "good" ? { name: "Account" } : null);
+
+  async function room3(options: RelayOptions = {}, tokens: (string | null)[] = [null, null]) {
+    const s = setup({ verify, ...options });
+    const conn = s.connect();
+    await s.relay.message(conn, hello({ name: "A", token: "good" }));
+    const code = conn.last!.code as string;
+    const b = await s.join(code, "B", { token: tokens[0] });
+    const c = await s.join(code, "C", { token: tokens[1] });
+    const secretA = conn.last!.rejoin as string;
+    for (const x of [conn, b, c]) x.clear();
+    return { ...s, a: conn, b, c, code, secretA };
+  }
+
+  it("host from the host gives the room to that PC; everyone gets the room", async () => {
+    const saved: RoomMeta[] = [];
+    const { relay, a, b, c, code } = await room3({ hooks: { roomSaved: (m) => saved.push(m) } });
+    await relay.message(a, JSON.stringify({ type: "host", pc: 3 }));
+    for (const conn of [a, b, c]) expect(conn.messages).toEqual([expect.objectContaining({ type: "room", code, host: 3 })]);
+    expect(saved.at(-1)).toMatchObject({ host: 3 });
+    // The old host is an ordinary PC now.
+    await relay.message(a, JSON.stringify({ type: "start", key: "k", at: 1 }));
+    expect(b.last).toMatchObject({ type: "room" });
+    await relay.message(c, JSON.stringify({ type: "start", key: "k", at: 2 }));
+    expect(a.last).toEqual({ type: "start", key: "k", at: 2, from: 3 });
+  });
+
+  it("host from anyone else, to the host itself, to nobody or to an away PC does nothing", async () => {
+    const { relay, a, b, c, code } = await room3();
+    await relay.message(b, JSON.stringify({ type: "host", pc: 2 }));
+    await relay.message(a, JSON.stringify({ type: "host", pc: 1 }));
+    await relay.message(a, JSON.stringify({ type: "host", pc: 9 }));
+    await relay.message(a, JSON.stringify({ type: "host", pc: "2" }));
+    relay.close(c);
+    a.clear();
+    await relay.message(a, JSON.stringify({ type: "host", pc: 3 }));
+    expect(a.sent).toEqual([]);
+    expect(relay.room(code)!.host).toBe(1);
+  });
+
+  it("where opening a room needs an account, only a signed-in PC may host", async () => {
+    const { relay, a, b, code } = await room3({ requireAccountToOpen: true }, [null, "good"]);
+    await relay.message(a, JSON.stringify({ type: "host", pc: 2 }));
+    expect(relay.room(code)!.host).toBe(1);
+    await relay.message(a, JSON.stringify({ type: "host", pc: 3 }));
+    expect(relay.room(code)!.host).toBe(3);
+    expect(b.last).toMatchObject({ type: "room", host: 3 });
+  });
+
+  it("the host leaving passes over guests to a signed-in PC, where opening a room needs an account", async () => {
+    const { relay, a, b, code } = await room3({ requireAccountToOpen: true }, [null, "good"]);
+    await relay.message(a, bye);
+    expect(relay.room(code)!.host).toBe(3);
+    expect(b.last).toMatchObject({ type: "room", host: 3 });
+  });
+
+  it("a host away for HOST_AWAY_MS passes the room on; back after that, it's an ordinary PC", async () => {
+    const { relay, a, b, c, code, join, tick, secretA } = await room3();
+    relay.close(a);
+    b.clear();
+    tick(HOST_AWAY_MS - 1);
+    await relay.message(c, JSON.stringify({ type: "ping", t: 1 }));
+    expect(b.sent).toEqual([]);
+    expect(relay.room(code)!.host).toBe(1);
+    tick(1);
+    await relay.message(c, JSON.stringify({ type: "ping", t: 2 }));
+    expect(relay.room(code)!.host).toBe(2);
+    expect(b.last).toMatchObject({ type: "room", host: 2, pcs: [{ id: 1, away: true }, { id: 2 }, { id: 3 }] });
+    const back = await join(code, "A", { rejoin: secretA });
+    expect(back.last).toMatchObject({ type: "room", you: 1, host: 2 });
+    c.clear();
+    await relay.message(back, JSON.stringify({ type: "start", key: "k", at: 1 }));
+    expect(c.sent).toEqual([]);
+  });
+
+  it("an away host keeps the room while nobody here may take over", async () => {
+    const { relay, a, c, code, tick } = await room3({ requireAccountToOpen: true });
+    relay.close(a);
+    tick(HOST_AWAY_MS * 2);
+    await relay.message(c, JSON.stringify({ type: "ping", t: 1 }));
+    expect(relay.room(code)!.host).toBe(1);
+    tick(AWAY_MS);
+    await relay.message(c, JSON.stringify({ type: "ping", t: 2 }));
+    expect(relay.roomCount).toBe(0);
+    expect(c.last).toMatchObject({ type: "error", code: "host-left" });
   });
 });

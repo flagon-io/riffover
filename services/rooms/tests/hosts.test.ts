@@ -184,6 +184,21 @@ for (const [label, start] of hosts) {
       expect(await late.next("error")).toMatchObject({ code: "not-found" });
     });
 
+    it("passing on: the host leaving gives the room to a signed-in PC, over a guest", async () => {
+      const a = await open();
+      const b = await join(a.code);
+      await b.next("room");
+      const c = await join(a.code, "ignored", "good");
+      await c.next("room");
+      await b.next("room"); // C joined
+      a.client.send({ type: "bye" });
+      expect(await b.next("room")).toMatchObject({ host: 3, pcs: [{ id: 2 }, { id: 3 }] });
+      expect(await c.next("room")).toMatchObject({ you: 3, host: 3 });
+      c.send({ type: "host", pc: 2 }); // a guest can't host here
+      c.send({ type: "start", key: "k", at: 5 });
+      expect(await b.next("start")).toEqual({ type: "start", key: "k", at: 5, from: 3 });
+    });
+
     it("away and rejoin: a dropped socket leaves the PC away, and its secret brings it back as the same PC", async () => {
       const a = await open();
       const b = await join(a.code, "Bea");
