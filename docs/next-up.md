@@ -2,11 +2,11 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-10, after dev build #19.
+Last updated 2026-12-10, after dev build #21.
 
 ## Where things stand
 
-- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #19 (2026-12-10); #14–17 were dry runs and a failed attempt, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
+- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #21 (2026-12-10; #20 was the macOS drum-kit fix); #14–17 were dry runs and a failed attempt, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
 - **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-09 by that workflow, with eight PCs to a room. The workflow's `CLOUDFLARE_API_TOKEN` secret is a token scoped to the relay's Cloudflare account and the riffover.com zone.
 - **Multiplayer in build #18.** New since build #13:
   - PLAY opens the band lobby: up to four players on one PC.
@@ -19,7 +19,7 @@ Last updated 2026-12-10, after dev build #19.
 
   Checked on one PC with four game windows in one room on this network, and again through the relay (the Node host, with 120 ms of simulated round trip and 30 ms of jitter on every window), using the dev flags in [Development](development.md) (`--bot`, `--guests`, `--watch`, `--start-when`). The host had two players, two windows had one each, and the fourth watched. The song started in every window, every window scored all four players, and the watching window followed along.
 - **Build #19.** One PLAY on the main menu: its page is the band (PICK A SONG, guests) with a PLAY ONLINE row that opens the room rows beside the same band (the main menu's PLAY ONLINE opened the same page, so it's gone). Settings → TIMING & SYNC has RESET OFFSETS (the arrows step 5 ms, so an offset CALIBRATE set to +1 ms couldn't get back to 0). Sign-in no longer refreshes twice when two background checks find the token stale together, which cancelled the first refresh's token and got a 401 (Sentry RIFFOVER-GAME-1). The website keeps the stage's poster when a phone can't make a WebGL context, no longer crashes when the database drops an idle connection, and lets a supporter type any amount up to $5,000.
-- **Since build #19.** A room outlives its host: when the host leaves, or its game closes and isn't back within 30 seconds, the room passes to the first signed-in PC that joined, the song under way plays on, and everyone is told who hosts now. The host can hand it over with MAKE HOST on the room's page. Only a room with nobody signed in left to take over closes, and rooms on this network still end with their host's game.
+- **Build #21.** A room outlives its host: when the host leaves, or its game closes and isn't back within 30 seconds, the room passes to the first signed-in PC that joined, the song under way plays on, and everyone is told who hosts now. The host can hand it over with MAKE HOST on the room's page. Only a room with nobody signed in left to take over closes, and rooms on this network still end with their host's game.
 - **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players and plays 20 seconds with a bot hitting every note, and the build is only published if both score (`game/src/Main.Smoke.cs`). It caught a Linux crash before build #18: opening MIDI drum kits with Godot's Dummy audio driver (no working sound) crashed at startup, so the game now skips MIDI there.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.544, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.
@@ -47,12 +47,14 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 
 File what breaks as GitHub issues, with the build number and each PC's log (Godot's `user://logs/godot.log`, in the game's user folder).
 
-## 2. AUTO CHART: lanes stay as they are for now
+## 2. AUTO CHART: lanes and drums stay as they are for now
 
 Notes land at the right times (guitar F1 0.544), but which way the frets move barely follows the music: when both our chart and the hand-made one move, ours goes the same way 0.548 of the time, where chance is 0.5. On 2026-12-09 both fixes were measured and neither is worth shipping (the eval README's "Lanes: the signal is the limit" and "Separation models on the larger set"):
 
 - **The planner isn't the limit.** Learned move odds and distrusting big pitch jumps didn't beat it, and on the songs' own guitar stems it reaches 0.650 unchanged.
 - **No separation model we may ship gets near that.** Spleeter 4-stem (the only one with weights we may ship) gives 0.561 at a cost in note timing (F1 0.482), or 0.540 used for pitch alone. Even Demucs' guitar stem, which we may not ship, reaches only 0.586.
+
+Drums are at the same limit (2026-12-10, the eval README's "Drums: separation isn't worth it either"): charting from the songs' own clean drum stems only lifts drum F1 from 0.672 to 0.711, and charting fewer kicks on easy and medium loses more than it gains.
 
 What would move it: a separation model of our own, trained on audio we have the rights to. That's a project of its own, not release-candidate work.
 
