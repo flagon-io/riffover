@@ -8,6 +8,7 @@ namespace Riffover.Bridge;
 /// Reads and controls whichever music app is playing, through the OS media controls (the same
 /// ones your keyboard's media keys and the volume flyout use). No app-specific APIs or logins.
 /// Windows: SMTC (GlobalSystemMediaTransportControls). Linux: MPRIS over D-Bus (<see cref="MprisMediaBridge"/>).
+/// macOS: Apple events to scriptable players (<see cref="MacMediaBridge"/>).
 /// Platform/Capabilities.cs says what each OS can do; where it can't, the game uses <see cref="NullMediaBridge"/> and
 /// plays only songs with their own audio.
 /// </summary>
@@ -55,6 +56,14 @@ public interface IMediaBridge : IDisposable
     /// True only when the same track ends up near 0:00.
     /// </summary>
     Task<bool> RestartAsync();
+
+    /// <summary>
+    /// The game needs the music app now (STUDIO, a cue screen). Where the OS asks the player before an app may control
+    /// another (macOS), this is when that's asked; never at launch. Cheap to call every frame.
+    /// </summary>
+    void Engage()
+    {
+    }
 }
 
 public static class MediaBridgeFactory
@@ -72,7 +81,12 @@ public static class MediaBridgeFactory
             return new WindowsMediaBridge();
         }
 #endif
-        return Riffover.Platform.Capabilities.Actual == Riffover.Platform.OsKind.Linux ? new MprisMediaBridge() : new NullMediaBridge();
+        return Riffover.Platform.Capabilities.Actual switch
+        {
+            Riffover.Platform.OsKind.Linux => new MprisMediaBridge(),
+            Riffover.Platform.OsKind.MacOS => new MacMediaBridge(),
+            _ => new NullMediaBridge(),
+        };
     }
 }
 

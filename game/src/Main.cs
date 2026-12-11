@@ -576,6 +576,11 @@ public partial class Main : Node
         TickGraphics(delta);
         TickCrashReports();
         var snap = _bridge.Current;
+        if (_phase is Phase.Studio or Phase.Cue)
+        {
+            _switch.Engage(); // where the music app is needed: macOS asks the player's OK here, never at launch
+        }
+
         TickExplore(snap);
         if (_libraryDirty && IsMenuPhase)
         {

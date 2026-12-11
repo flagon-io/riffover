@@ -25,6 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The macOS bridge's scripts (osascript, JavaScript for Automation), read from the assembly. -->
+    <EmbeddedResource Include="src/Bridge/mac-*.js" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Ogg Vorbis decoding (MIT), to chart downloaded songs straight from their files. -->
     <PackageReference Include="NVorbis" Version="0.10.5" />
     <!-- Opus decoding, to play imported songs' .opus stems: Concentus (BSD 3-clause, the Opus

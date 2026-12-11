@@ -50,6 +50,43 @@ jobs:
       - run: dotnet build game/Riffover.csproj -c Debug -warnaserror
       - run: dotnet test game/tests/Riffover.Tests -c Debug -warnaserror
 
+  # STUDIO on a Mac: the listening helper has to compile, and the music-app monitor has to run on a real macOS (its
+  # ObjC bridge calls only fail there). Neither needs a permission for this: the monitor asks no player it isn't
+  # allowed to, and the helper reports the missing Screen & System Audio Recording permission instead of crashing.
+  game-macos:
+    name: Game (macOS music app and listening helper)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the listening helper
+        run: tools/macos-listen/build.sh "$RUNNER_TEMP/riffover-listen"
+      - name: The monitor lists players
+        run: |
+          # A player to find: the system's own, if it opens on this runner.
+          open -gj -a Music || echo "::warning::Music didn't open; checking the monitor without a player"
+          sleep 5
+          : > "$RUNNER_TEMP/allowed.txt"
+          osascript -l JavaScript game/src/Bridge/mac-monitor.js "$RUNNER_TEMP/allowed.txt" > "$RUNNER_TEMP/monitor.txt" 2> "$RUNNER_TEMP/monitor-err.txt" &
+          pid=$!
+          sleep 4
+          kill $pid || true
+          cat "$RUNNER_TEMP/monitor-err.txt"
+          head -n 3 "$RUNNER_TEMP/monitor.txt"
+          head -n 1 "$RUNNER_TEMP/monitor.txt" | python3 -c 'import json,sys; t=json.loads(sys.stdin.read()); assert "players" in t and "states" in t, t; print("players:", [p["id"] for p in t["players"]])'
+          if pgrep -xq Music; then grep -q '"com.apple.Music"' "$RUNNER_TEMP/monitor.txt" || { echo "::error::Music is open but the monitor didn't list it as a player"; exit 1; }; fi
+          osascript -e 'tell application "Music" to quit' 2>/dev/null || true
+      - name: The helper runs (and says what it needs)
+        run: |
+          # Standard input stays open (and quiet) for the sleep: the helper runs until it closes or it's stopped.
+          (sleep 8) | "$RUNNER_TEMP/riffover-listen" --bundle com.example.none > /dev/null 2> "$RUNNER_TEMP/listen.txt" &
+          sleep 5
+          code=0
+          if pgrep -xq riffover-listen; then pkill -x riffover-listen; else wait $! || code=$?; fi
+          cat "$RUNNER_TEMP/listen.txt"
+          # It captures (started), or says why not (error ... and exit 1). Anything else that ends it is a crash.
+          if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then echo "::error::the helper crashed (exit $code)"; exit 1; fi
+          grep -Eq '^(started|error )' "$RUNNER_TEMP/listen.txt" || echo "::warning::the helper said neither started nor error in 5 s (waiting on a permission?)"
+
   web:
     name: Website (Next.js)
     runs-on: ubuntu-latest

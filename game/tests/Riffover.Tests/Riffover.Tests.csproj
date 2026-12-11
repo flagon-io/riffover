@@ -25,6 +25,11 @@
     <Compile Include="../../src/Audio/AudioRecorder.cs" Link="Linked/AudioRecorder.cs" />
     <Compile Include="../../src/Audio/LearnClip.cs" Link="Linked/LearnClip.cs" />
     <Compile Include="../../src/Audio/PulseRecorder.cs" Link="Linked/PulseRecorder.cs" />
+    <Compile Include="../../src/Audio/MacAudioRecorder.cs" Link="Linked/MacAudioRecorder.cs" />
+    <Compile Include="../../src/Bridge/MacPlayers.cs" Link="Linked/MacPlayers.cs" />
+    <Compile Include="../../src/Bridge/MacMediaBridge.cs" Link="Linked/MacMediaBridge.cs" />
+    <Compile Include="../../src/Platform/MacAutomation.cs" Link="Linked/MacAutomation.cs" />
+    <EmbeddedResource Include="../../src/Bridge/mac-*.js" LogicalName="%(Filename)%(Extension)" />
     <Compile Include="../../src/Charts/TrackKeys.cs" Link="Linked/TrackKeys.cs" />
     <Compile Include="../../src/Charts/Chart.cs" Link="Linked/Chart.cs" />
     <Compile Include="../../src/Charts/MidiChart.cs" Link="Linked/MidiChart.cs" />

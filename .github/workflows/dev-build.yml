@@ -383,6 +383,12 @@ jobs:
           app=$(find out -maxdepth 1 -name "*.app" | head -n 1)
           test -n "$app" || { echo "no .app in the export"; ls -la out; exit 1; }
           if [ "$(basename "$app")" != "Riffover.app" ]; then mv "$app" out/Riffover.app; fi
+          # STUDIO: the helper that hears the music app (tools/macos-listen), and the line macOS shows when Riffover asks
+          # to control a player (game/src/Bridge/MacMediaBridge.cs). Both before signing, which covers them.
+          ../../tools/macos-listen/build.sh out/Riffover.app/Contents/MacOS/riffover-listen
+          codesign --force --sign - out/Riffover.app/Contents/MacOS/riffover-listen
+          plutil -replace NSAppleEventsUsageDescription -string "Riffover follows the song your music app plays, and plays, pauses and rewinds it, so you can chart it and play along." out/Riffover.app/Contents/Info.plist
+          plutil -extract NSAppleEventsUsageDescription raw out/Riffover.app/Contents/Info.plist
           codesign --force --deep --sign - out/Riffover.app
           codesign --verify --deep --strict --verbose=2 out/Riffover.app
           cp ../../game/THIRD_PARTY_NOTICES.txt out/

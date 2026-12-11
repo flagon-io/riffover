@@ -70,5 +70,8 @@ public sealed class SwitchableBridge : IMediaBridge
 
     public Task<bool> RestartAsync() => Active.RestartAsync();
 
+    /// <summary>Always the music app's: the in-game player needs nobody's OK.</summary>
+    public void Engage() => System.Engage();
+
     public void Dispose() => System.Dispose();
 }

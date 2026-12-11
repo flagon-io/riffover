@@ -72,6 +72,18 @@ public static class AudioRecorderFactory
                 : new NullAudioRecorder("Hearing your music app needs libpulse (PulseAudio, or PipeWire's pipewire-pulse), which isn't on this system.");
         }
 
+        if (Riffover.Platform.Capabilities.Actual == Riffover.Platform.OsKind.MacOS)
+        {
+            if (!OperatingSystem.IsMacOSVersionAtLeast(13))
+            {
+                return new NullAudioRecorder(MacAudioRecorder.ErrorText("macOS 13"));
+            }
+
+            return MacAudioRecorder.HelperPath != null
+                ? new MacAudioRecorder()
+                : new NullAudioRecorder("This build can't listen to your music app (its listening helper is missing). Get the latest build from riffover.com/download.");
+        }
+
         return new NullAudioRecorder();
     }
 }
