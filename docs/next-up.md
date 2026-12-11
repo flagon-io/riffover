@@ -2,11 +2,11 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-10, after dev build #21.
+Last updated 2026-12-10, after dev build #23.
 
 ## Where things stand
 
-- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #21 (2026-12-10; #20 was the macOS drum-kit fix); #14–17 were dry runs and a failed attempt, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
+- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #23 (2026-12-10; #22 brought STUDIO to macOS and Linux, #20 was the macOS drum-kit fix); #14–17 were dry runs and a failed attempt, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
 - **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-09 by that workflow, with eight PCs to a room. The workflow's `CLOUDFLARE_API_TOKEN` secret is a token scoped to the relay's Cloudflare account and the riffover.com zone.
 - **Multiplayer in build #18.** New since build #13:
   - PLAY opens the band lobby: up to four players on one PC.
@@ -20,6 +20,8 @@ Last updated 2026-12-10, after dev build #21.
   Checked on one PC with four game windows in one room on this network, and again through the relay (the Node host, with 120 ms of simulated round trip and 30 ms of jitter on every window), using the dev flags in [Development](development.md) (`--bot`, `--guests`, `--watch`, `--start-when`). The host had two players, two windows had one each, and the fourth watched. The song started in every window, every window scored all four players, and the watching window followed along.
 - **Build #19.** One PLAY on the main menu: its page is the band (PICK A SONG, guests) with a PLAY ONLINE row that opens the room rows beside the same band (the main menu's PLAY ONLINE opened the same page, so it's gone). Settings → TIMING & SYNC has RESET OFFSETS (the arrows step 5 ms, so an offset CALIBRATE set to +1 ms couldn't get back to 0). Sign-in no longer refreshes twice when two background checks find the token stale together, which cancelled the first refresh's token and got a 401 (Sentry RIFFOVER-GAME-1). The website keeps the stage's poster when a phone can't make a WebGL context, no longer crashes when the database drops an idle connection, and lets a supporter type any amount up to $5,000.
 - **Build #21.** A room outlives its host: when the host leaves, or its game closes and isn't back within 30 seconds, the room passes to the first signed-in PC that joined, the song under way plays on, and everyone is told who hosts now. The host can hand it over with MAKE HOST on the room's page. Only a room with nobody signed in left to take over closes, and rooms on this network still end with their host's game.
+- **Build #22.** STUDIO on macOS and Linux: AUTO CHART, playing along with your music app, MUSIC APP, START DELAY and SONG AUDIO work there. Linux follows MPRIS players over D-Bus and hears them through libpulse (PulseAudio or PipeWire); checked in a container on both sound servers with a real player. macOS asks scriptable players with Apple events (a JavaScript for Automation monitor) and hears them with a ScreenCaptureKit helper (`tools/macos-listen`, macOS 13+); CI builds the helper and runs the monitor on a Mac, but nobody has played it on a Mac yet (see 1).
+- **Build #23.** Songlists played as a room: PLAY A SONGLIST on the room's page, song after song, parts kept, each song after the first starting by itself ([design](online-multiplayer.md#songlists)). Checked live with three copies on the local relay.
 - **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players and plays 20 seconds with a bot hitting every note, and the build is only published if both score (`game/src/Main.Smoke.cs`). It caught a Linux crash before build #18: opening MIDI drum kits with Godot's Dummy audio driver (no working sound) crashed at startup, so the game now skips MIDI there.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.544, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.
@@ -44,6 +46,9 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 - [ ] **Real controllers in the band lobby.** Two guitars, a drum kit and a controller on one PC: each joins with Green or Start, a guest leaves with Red or Esc on their own device, and a guest's device can't steer the menus. So far only stand-in devices have been tried.
 - [ ] **Bad networks.** A slow or lossy connection (a phone hotspot). Note what timing feels like.
 - [ ] **Offline.** With no network, everything but online play works as before ([Riffover keeps working without us](works-without-riffover.md)).
+- [ ] **A songlist as a room.** PLAY A SONGLIST: the first song opens part select everywhere; after it, the results count down 15 seconds, the next song opens with everyone ready on their part, and it starts by itself. A guest backs out of READY to change part. NEXT, STOP THE LIST, a guest missing one of the songs, and the host leaving mid-list (the new host's room page offers CONTINUE).
+- [ ] **STUDIO on a Mac** (pre-release feedback: we have no Mac). In STUDIO, macOS asks to let Riffover control the player; OK, and CREATE shows the song. AUTO CHART asks for Screen & System Audio Recording; after allowing it and reopening Riffover, a song charts. PLAY IT pauses, rewinds and plays along. Try the system's own player and a third-party desktop player; macOS 12 says AUTO CHART needs 13.
+- [ ] **STUDIO on Linux** (pre-release feedback). A desktop player and a browser tab on GNOME or KDE, PipeWire and PulseAudio: CREATE shows the song, AUTO CHART charts it hearing only the player, PLAY IT plays along. A Flatpak player too (its stream may not carry its process id; the name match should find it).
 
 File what breaks as GitHub issues, with the build number and each PC's log (Godot's `user://logs/godot.log`, in the game's user folder).
 
@@ -73,11 +78,12 @@ Once there's a certificate profile:
 
 Found in review and left on purpose for now. None of them blocks play.
 
+- **On a Mac, a player that hangs holds up following it.** The monitor asks players one after another; an Apple event to a hung app waits (up to two minutes) before the next read. Browser players can't be followed on a Mac at all (they have no scripting dictionary for playback).
+- **macOS permissions reset with each build.** Builds are signed ad hoc, so macOS may ask again for Automation and Screen & System Audio Recording after an update, until there's a Developer ID.
+
 - **The relay deploys from the syntaqx Cloudflare account.** It lives there because riffover.com's DNS does. When the domain moves to Flagon: deploy the relay there, make a Flagon token for the workflow, and revoke the old one.
 
 ## Later
 
-- **STUDIO on macOS and Linux**, and STUDIO's own polish pass, wait until the rest is stable.
-- **Rooms:**
-  - setlists played as a room ([Online multiplayer: design](online-multiplayer.md#later)).
+- **STUDIO's own polish pass** waits until the rest is stable.
 - **Go-live** dashboard steps (Stripe, Vercel, email) are in the [Go-live checklist](go-live.md). They're not scheduled yet.

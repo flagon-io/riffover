@@ -233,9 +233,7 @@ Once Steamworks is set up, Steam's friends list and invites become another way i
 
 ## Later
 
-- **Setlists played as a room.**
-
-Built since this was written: head to head (the room's MODE), invites (INVITE TO MY ROOM, and JOIN SAM'S ROOM? on the friend's side), joining a song under way (JOIN THE SONG), watching, and the room passing to a new host.
+Nothing planned. Built since this was written: head to head (the room's MODE), invites (INVITE TO MY ROOM, and JOIN SAM'S ROOM? on the friend's side), joining a song under way (JOIN THE SONG), watching, the room passing to a new host, and [songlists played as a room](#songlists).
 
 ## Decided
 
