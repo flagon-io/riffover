@@ -422,7 +422,7 @@ describe("forwarding", () => {
     ]);
   });
 
-  for (const type of ["song", "start", "chart", "resume"]) {
+  for (const type of ["song", "start", "chart", "resume", "setlist"]) {
     it(`forwards ${type} from the host and drops it from anyone else`, async () => {
       const { relay, a, b, c } = await room3();
       await relay.message(b, JSON.stringify({ type, key: "k" }));

@@ -84,6 +84,17 @@ The song picker in a room marks songs everyone has, and the host can filter to j
 
 **Sending the chart.** When a PC has the song's audio but not the host's chart (a different version, or an AUTO CHART of their own), that player is asked first: "Your chart for this song is different from the host's. Get the host's chart?" (GET CHART / NOT NOW). Their own chart is never replaced without asking. NOT NOW leaves them not ready, and the host sees why and can pick another song. On GET CHART, the host's PC sends the chart through the room: its `song.ini` and `notes.mid`, a few hundred kB at most, never any audio. The receiving PC checks the fingerprints, keeps it in the library as another version of the song (marked as from the room and who sent it, like any chart's provenance), and plays it. A chart is sent only to PCs in the room, only for the song being played, and the receiving player sees whose chart it is. A song that's only a chart on the host's PC, with no audio on the guest's, is still "Can't play it".
 
+## Songlists
+
+The host can play one of their songlists with the room (PLAY A SONGLIST on the room's page): the room plays its songs one after another. Only songs the host can play go on it, in the list's order. Each PC treats each song like any pick: a PC without it gets it, gets the host's chart, or sits it out, as above.
+
+- **The first song** opens part select as usual, and the host starts it.
+- **After each song** the results stay up for 15 seconds, then the next song opens on every PC. The host can go sooner (NEXT) or STOP THE LIST; guests see what's up next. A PC on the results when the pick comes goes straight to part select.
+- **Every song after the first** opens with each player on the part they played, already ready, where the song has that part at that difficulty and they can still play it. Anyone else picks as usual, and a player who wants another part backs out of ready. Once everyone's ready, the host's game starts the song itself three seconds later.
+- **At the end of the list** the host is back on the room's page, picking songs one at a time.
+
+Every PC keeps the list (`setlist`), so a new host carries on with it: CONTINUE on the room's page picks the song the list is on. Code: `Main.RoomSetlist.cs`.
+
 ## Starting together
 
 Every PC plays its own audio, so starting together means every PC's song time 0 falls at the same moment.
@@ -140,6 +151,7 @@ So the relay is written once and hosted either way. `services/rooms/` holds the 
 | `pause` / `resume` | Any / host | Stopped position; resume start time |
 | `remove` | Host | Takes a PC out of the room (the relay closes it) |
 | `host` | Host | Hands the room to another PC (the relay passes it on) |
+| `setlist` | Host | The songlist the room is playing through, and the song it's on |
 | `bye` | PC | Leaving |
 
 The service answers `hello` and `ping` itself and forwards the rest. It enforces a message rate per PC and a size cap, and rejects a room that's full or a game build it doesn't speak to.
@@ -174,13 +186,14 @@ If it matches a PC in that room, this socket becomes that PC again: the same id,
 
 **The shared clock** is the relay's. A PC sends `{ "type": "ping", "t": <its clock> }`, and from each `pong` takes the round trip and the offset (`relay - (t + rtt / 2)`), keeping the offset from the shortest round trip of its last eight. The host's `start` and `resume` give times on the relay's clock, so every PC converts them with its own offset. A relay is one hop from every PC, so this is more even than syncing through the host.
 
-**Between PCs.** Every other message is forwarded: the relay adds `"from": <id>` (overwriting any `from` the PC sent, so no message uses `from` for anything else) and sends it to every other PC, or only to `to` when the message has one. Only the host may send `song`, `start`, `chart`, `resume`, `remove`, `roster` and `host`; the relay drops those from anyone else. `remove` (`{ "type": "remove", "pc": 3 }`) is handled by the relay: that PC gets `error` `removed` and leaves. So is `host` (`{ "type": "host", "pc": 3 }`): that PC becomes the host if it's here and may host (see below), and everyone gets `room` with the new `host`; otherwise nothing happens.
+**Between PCs.** Every other message is forwarded: the relay adds `"from": <id>` (overwriting any `from` the PC sent, so no message uses `from` for anything else) and sends it to every other PC, or only to `to` when the message has one. Only the host may send `song`, `start`, `chart`, `resume`, `remove`, `roster`, `host` and `setlist`; the relay drops those from anyone else. `remove` (`{ "type": "remove", "pc": 3 }`) is handled by the relay: that PC gets `error` `removed` and leaves. So is `host` (`{ "type": "host", "pc": 3 }`): that PC becomes the host if it's here and may host (see below), and everyone gets `room` with the new `host`; otherwise nothing happens.
 
 | Type | Carries |
 |---|---|
 | `seat` | `{ seq, seats: [{ seat, part, difficulty, ready, name, line }] }`: this PC's seats, all of them, whenever one changes (none while it watches). `seq` counts this PC's `seat` messages up from 0. `seat` is the PC's own seat number (its player 1 is 0): a player is known by their PC and that number, and each PC shows other PCs' players with places in its own open seats, after its own |
 | `roster` | `{ players: [{ pc, seat }], seen: { "<pc>": seq } }` (host only): the players with the room's four places, in order, and the newest `seat` message the host had read from each PC. Sent to everyone when either changes, and to a PC that joins |
 | `song` | `{ key, title, artist, chart }`: `chart` is the fingerprint of the host's chart (SHA-256 of its note files): a PC whose chart for the song has another answers `different`. An empty `key` takes the pick back: no song is picked (a new host that can't play the last one) |
+| `setlist` | `{ name, at, songs: [{ key, title, artist }] }` (host only): the songlist the room plays through (at most 200 songs) and the index of the song it's on; with no `songs`, no list. Sent before the `song` it picks, and to a PC that joins |
 | `have` | `{ key, answer: "have" \| "get" \| "different" \| "cant" }`; then `"getting"` while a catalog song downloads or a chart is sent, and `"have"` when ready |
 | `chart-request` | `{ key }`: this PC said yes to the host's chart |
 | `chart` | `{ key, to, part: n, of: m, data }`: the host's chart (song.ini and notes.mid as a zip, base64), in pieces of at most 48 kB |

@@ -35,6 +35,24 @@ public sealed record RoomDoing(string What, string Detail, string Avatar, string
 /// <param name="Versus">Head to head: everyone's score side by side and a winner at the end, instead of one band's result.</param>
 public sealed record RoomSong(string Key, string Title, string Artist, string Chart, string Catalog = "", long SendBytes = 0, bool Versus = false);
 
+/// <summary>One song of a songlist the room plays through.</summary>
+public sealed record RoomSetlistSong(string Key, string Title, string Artist);
+
+/// <summary>
+/// A songlist the host plays with the room, song after song: its songs in order and the one the room is on. Every PC
+/// keeps it, so a new host carries on with it.
+/// </summary>
+public sealed record RoomSetlist(string Name, IReadOnlyList<RoomSetlistSong> Songs, int At)
+{
+    /// <summary>The most songs a list sends (a message is at most 64 kB).</summary>
+    public const int MaxSongs = 200;
+
+    public RoomSetlistSong? Current => At >= 0 && At < Songs.Count ? Songs[At] : null;
+
+    /// <summary>The song after the current one, or null on the last.</summary>
+    public RoomSetlistSong? Next => At + 1 >= 0 && At + 1 < Songs.Count ? Songs[At + 1] : null;
+}
+
 /// <summary>A PC's answer to the song pick (docs/online-multiplayer.md, "Agreeing on the song").</summary>
 public enum RoomHave
 {
@@ -61,6 +79,9 @@ public sealed record RoomSongPicked(RoomSong Song) : RoomEvent;
 
 /// <summary>The host took back its pick (a new host that can't play the last one): no song is picked.</summary>
 public sealed record RoomSongCleared : RoomEvent;
+
+/// <summary>The host started, moved along or stopped a songlist (<see cref="RoomClient.Setlist"/>).</summary>
+public sealed record RoomSetlistChanged : RoomEvent;
 
 /// <summary>
 /// The room passed to another PC (<see cref="RoomClient.Host"/>): the host left, was away too long, or passed it on.
@@ -429,6 +450,34 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         Song = song;
         _have.Clear();
         Send(SongMessage(song, null));
+    }
+
+    /// <summary>The songlist the room is playing through, or null. The host sets it with <see cref="SetSetlist"/>.</summary>
+    public RoomSetlist? Setlist { get; private set; }
+
+    /// <summary>The host starts a songlist, moves it along, or stops it (null). Send before picking the song it's on.</summary>
+    public void SetSetlist(RoomSetlist? list)
+    {
+        Setlist = list is { Songs.Count: > 0 } ? list with { Songs = list.Songs.Take(RoomSetlist.MaxSongs).ToList() } : null;
+        Send(SetlistMessage(Setlist, null));
+    }
+
+    private static JsonObject SetlistMessage(RoomSetlist? list, int? to)
+    {
+        var msg = new JsonObject { ["type"] = "setlist" };
+        if (list != null)
+        {
+            msg["name"] = list.Name;
+            msg["at"] = list.At;
+            msg["songs"] = new JsonArray(list.Songs.Select(x => (JsonNode)new JsonObject { ["key"] = x.Key, ["title"] = x.Title, ["artist"] = x.Artist }).ToArray());
+        }
+
+        if (to != null)
+        {
+            msg["to"] = to;
+        }
+
+        return msg;
     }
 
     /// <summary>The host takes back its pick: no song is picked (a new host that can't play the last host's).</summary>
@@ -806,6 +855,14 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                     }
                 }
 
+                if (IsHost && Setlist is { } list)
+                {
+                    foreach (var pc in joined)
+                    {
+                        Send(SetlistMessage(list, pc)); // before the pick, so it knows the pick is the list's
+                    }
+                }
+
                 if (IsHost && Song is { } picked)
                 {
                     foreach (var pc in joined)
@@ -853,6 +910,13 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                     (m["seen"] as JsonObject ?? new JsonObject()).Where(kv => int.TryParse(kv.Key, out _) && kv.Value?.GetValueKind() == System.Text.Json.JsonValueKind.Number)
                         .ToDictionary(kv => int.Parse(kv.Key, System.Globalization.CultureInfo.InvariantCulture), kv => (long)kv.Value!));
                 _events.Enqueue(new RoomRosterChanged());
+                break;
+            case "setlist" when from == Host:
+                var songs = (m["songs"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
+                    .Select(x => new RoomSetlistSong((string?)x["key"] ?? "", (string?)x["title"] ?? "", (string?)x["artist"] ?? ""))
+                    .Where(x => x.Key.Length > 0).Take(RoomSetlist.MaxSongs).ToList();
+                Setlist = songs.Count > 0 ? new RoomSetlist((string?)m["name"] ?? "", songs, Math.Clamp((int?)m["at"] ?? 0, 0, songs.Count - 1)) : null;
+                _events.Enqueue(new RoomSetlistChanged());
                 break;
             case "song" when ((string?)m["key"] ?? "").Length == 0:
                 Song = null;

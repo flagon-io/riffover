@@ -21,7 +21,7 @@ public sealed class LoopbackRelay
 
     private const string CodeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-    private static readonly HashSet<string> HostOnly = new() { "song", "start", "chart", "resume", "remove", "roster", "host" };
+    private static readonly HashSet<string> HostOnly = new() { "song", "start", "chart", "resume", "remove", "roster", "host", "setlist" };
 
     private readonly object _gate = new();
     private readonly Dictionary<string, Room> _rooms = new();

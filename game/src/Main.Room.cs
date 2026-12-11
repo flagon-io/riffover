@@ -94,6 +94,7 @@ public partial class Main
 
         _phase = Phase.Room;
         _menuSel.Remove(Phase.Room);
+        _roomListPick = false;
     }
 
     // --- Opening and joining ----------------------------------------------------------------------------------
@@ -291,6 +292,8 @@ public partial class Main
         {
             TryStartAll(); // remote players' ready arrives any time
         }
+
+        TickRoomSetlist(room); // Main.RoomSetlist.cs: a songlist played as a room moves on by itself
     }
 
     private void OnRoomEvent(RoomEvent e)
@@ -313,6 +316,18 @@ public partial class Main
                 break;
             case RoomSongPicked picked:
                 OnSongPicked(picked.Song);
+                break;
+            case RoomSetlistChanged when _room is { IsHost: false } room:
+                if (room.Setlist is { At: 0 } started && started.Name != _roomListHeard)
+                {
+                    Toast($"{room.NameOf(room.Host)} is playing “{Short(started.Name)}”", $"{started.Songs.Count} songs, one after another. After the first, you keep your part: back out of READY on part select to change it.");
+                }
+                else if (room.Setlist == null && _roomListHeard.Length > 0)
+                {
+                    Toast($"{room.NameOf(room.Host)} stopped the list", "The host picks songs one at a time again.");
+                }
+
+                _roomListHeard = room.Setlist?.Name ?? "";
                 break;
             case RoomSongCleared when _room is { IsHost: false }:
                 _roomReadyKey = "";
@@ -1270,6 +1285,9 @@ public partial class Main
     /// <summary>The room's pick this PC has, ready to play (its own copy, or one it got for the room).</summary>
     private string _roomReadyKey = "";
 
+    /// <summary>The name of the room's songlist this guest last heard of, to say when one starts or stops.</summary>
+    private string _roomListHeard = "";
+
     /// <summary>Players' riffover.com pictures for the lobby.</summary>
     private readonly PictureCache _pictures = new();
 
@@ -1394,6 +1412,11 @@ public partial class Main
         }
 
         var room = _room;
+        if (_roomListPick && room is { InRoom: true, IsHost: true })
+        {
+            return RoomListPickMenu(); // Main.RoomSetlist.cs: the host's songlists
+        }
+
         if (!room.InRoom)
         {
             list.Add(new MenuEntry("cancel", new MenuItem("CANCEL", Hint: $"{(_roomStatus.Length > 0 ? _roomStatus : "Connecting…")} {(_roomOnLan ? "On this network." : $"Riffover's room service: {RelayUrl}")}"), () => LeaveRoom(quiet: true)));
@@ -1424,6 +1447,8 @@ public partial class Main
             list.Add(new MenuEntry("pick", new MenuItem(room.Song != null ? "PICK ANOTHER SONG" : "PICK A SONG", Hint: "Your setlist: everyone plays the song you pick. Songs they don't have can't be played together."),
                 () => { EnterSetlist(); }));
         }
+
+        RoomSetlistEntries(room, list); // Main.RoomSetlist.cs: PLAY A SONGLIST, or where the room is in one
 
         if (!Spectating && room.Pcs.Count > 1)
         {
@@ -1529,6 +1554,12 @@ public partial class Main
 
     private void RoomBack()
     {
+        if (_roomListPick)
+        {
+            CloseRoomListPick();
+            return;
+        }
+
         _crowd.MenuBack();
         if (_room == null && _onlinePage)
         {
@@ -1573,7 +1604,12 @@ public partial class Main
     private List<MenuEntry> RoomResultsMenu()
     {
         var list = new List<MenuEntry>();
-        if (_room is { IsHost: true } && SongByKey(_songKey) is { } played)
+        if (_room is { } inRoom)
+        {
+            RoomSetlistResultsEntries(inRoom, list); // Main.RoomSetlist.cs: the list's next song
+        }
+
+        if (_room is { IsHost: true, Setlist: null } && SongByKey(_songKey) is { } played)
         {
             list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", Hint: "The same song for the whole room: part select opens on every PC."),
                 () => EnterPartSelect(played, Phase.Room)));

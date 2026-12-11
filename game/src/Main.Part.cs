@@ -80,6 +80,8 @@ public partial class Main
             EnterPartSelectFor(p);
         }
 
+        KeepRoomListParts(song); // Main.RoomSetlist.cs: a songlist played as a room keeps everyone's part
+
         GD.Print($"[flow] part select for {song.TrackKey} (last {MyPart}{(_lobby.Multiplayer ? $", {_lobby.Count} players" : "")})");
     }
 
@@ -252,7 +254,8 @@ public partial class Main
             var ready = RoomCanStart;
             if (ready && !_roomAllReady)
             {
-                Toast("Everyone's ready", "Press Green or Enter to start the song for the room.");
+                Toast("Everyone's ready", _partSong is { } next && RoomListKeepsParts(next)
+                    ? "The song starts in a moment (or press Green or Enter)." : "Press Green or Enter to start the song for the room.");
             }
 
             _roomAllReady = ready;

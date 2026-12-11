@@ -15,6 +15,8 @@ namespace Riffover;
 /// <item><c>--watch</c>: in a room, this PC watches.</item>
 /// <item><c>--start-when=N</c>: the host picks its first song once N PCs are in the room; part select confirms
 /// everyone's part, and the host starts the song when the room's ready.</item>
+/// <item><c>--list=N</c>: with <c>--start-when</c>, the host plays its N shortest songs as a room songlist instead
+/// (Main.RoomSetlist.cs); after the first, the list starts each song by itself.</item>
 /// <item><c>--snap-dir=PATH</c> with <c>--snap-every=S</c>: a screenshot every S seconds (default 10).</item>
 /// </list>
 /// </summary>
@@ -28,6 +30,7 @@ public partial class Main
     private static readonly bool DemoWatch = DemoArgs.Contains("--watch");
     private static readonly int DemoGuests = int.TryParse(DemoArg("--guests"), out var g) ? Math.Clamp(g, 0, Lobby.MaxSeats - 1) : 0;
     private static readonly int DemoStartWhen = int.TryParse(DemoArg("--start-when"), out var n) ? n : 0;
+    private static readonly int DemoList = int.TryParse(DemoArg("--list"), out var l) ? l : 0;
     private static readonly string? DemoSnapDir = DemoArg("--snap-dir");
     private static readonly double DemoSnapEvery = double.TryParse(DemoArg("--snap-every"), System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 10;
 
@@ -124,6 +127,19 @@ public partial class Main
             && room.Pcs.Count >= DemoStartWhen && _demoGuestsSeated >= DemoGuests && _library.Count > 0)
         {
             _demoPicked = true;
+            if (DemoList > 0)
+            {
+                var id = _songlists.CreateList($"Demo list {DateTime.Now:HHmmss}");
+                foreach (var song in _library.OrderBy(x => x.DurationSec).ThenBy(x => x.Title, StringComparer.Ordinal).Take(DemoList)) // the shortest, for a quick run
+                {
+                    _songlists.Add(id, RefOf(song));
+                }
+
+                GD.Print($"[demo] {room.Pcs.Count} PCs in: playing a list of {Math.Min(DemoList, _library.Count)}");
+                StartRoomSetlist(id);
+                return;
+            }
+
             GD.Print($"[demo] {room.Pcs.Count} PCs in: picking {_library[0].TrackKey}");
             EnterPartSelect(_library[0], Phase.Room);
         }
@@ -135,7 +151,7 @@ public partial class Main
                 PartConfirm(p);
             }
 
-            if (_room is { IsHost: true } && RoomCanStart)
+            if (_room is { IsHost: true } && RoomCanStart && !RoomListKeepsParts(_partSong)) // a list's later songs start themselves
             {
                 GD.Print("[demo] everyone's ready: starting");
                 StartRoomSong();

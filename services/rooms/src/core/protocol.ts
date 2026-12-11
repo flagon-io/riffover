@@ -21,7 +21,7 @@ export const AWAY_MS = 180_000;
 export const HOST_AWAY_MS = 30_000;
 
 /** Only the host may send these; the relay drops them from anyone else. */
-export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set(["song", "start", "chart", "resume", "remove", "roster", "host"]);
+export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set(["song", "start", "chart", "resume", "remove", "roster", "host", "setlist"]);
 
 export type ErrorCode = "not-found" | "full" | "build" | "bad-message" | "rate" | "removed" | "host-left" | "sign-in" | "slow-down";
 
