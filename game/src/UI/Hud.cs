@@ -353,6 +353,12 @@ public sealed class HudModel
     /// <summary>How many highways are on stage (a singer has none, so it can be fewer than the seats).</summary>
     public int HighwayCount = 1;
 
+    /// <summary>
+    /// Harmonies sung by several players (one a PC, in a room): the other singers on the vocal track's guides, by guide
+    /// (<see cref="Game.Vocals.VocalTrackView.GuideOf"/>), drawn in their seat's colour with their name; else empty.
+    /// </summary>
+    public Dictionary<int, (int Seat, string Name)> VocalGuideSingers = new();
+
     /// <summary>The singer's meters and feedback, drawn on the vocal track (they have no highway).</summary>
     public VocalSeatHud? VocalSeat;
     public double SongDuration;
@@ -440,7 +446,7 @@ public sealed class PartSeatHud
 {
     public int Seat;
 
-    /// <summary>The vocal line this seat is picking, on a song with harmonies; else empty.</summary>
+    /// <summary>On a song with harmonies, the vocal line this seat is picking (◀ ▶) or will sing; else empty.</summary>
     public string Line = "";
 
     /// <summary>"KEYBOARD", "GUITAR", or a remote player's name.</summary>

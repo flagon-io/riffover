@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Godot;
+using Riffover.Charts;
 using Riffover.Game;
 
 namespace Riffover;
@@ -17,6 +18,8 @@ namespace Riffover;
 /// everyone's part, and the host starts the song when the room's ready.</item>
 /// <item><c>--list=N</c>: with <c>--start-when</c>, the host plays its N shortest songs as a room songlist instead
 /// (Main.RoomSetlist.cs); after the first, the list starts each song by itself.</item>
+/// <item><c>--sing</c> or <c>--sing=LINE</c>: this PC's player 1 sings, with the virtual singer, on a line nobody else
+/// has (or that line: 0 the lead, 1-3 a harmony), for trying harmonies across PCs.</item>
 /// <item><c>--snap-dir=PATH</c> with <c>--snap-every=S</c>: a screenshot every S seconds (default 10).</item>
 /// </list>
 /// </summary>
@@ -31,10 +34,12 @@ public partial class Main
     private static readonly int DemoGuests = int.TryParse(DemoArg("--guests"), out var g) ? Math.Clamp(g, 0, Lobby.MaxSeats - 1) : 0;
     private static readonly int DemoStartWhen = int.TryParse(DemoArg("--start-when"), out var n) ? n : 0;
     private static readonly int DemoList = int.TryParse(DemoArg("--list"), out var l) ? l : 0;
+    private static readonly bool DemoSing = DemoArgs.Any(a => a == "--sing" || a.StartsWith("--sing=", StringComparison.Ordinal));
+    private static readonly int? DemoSingLine = int.TryParse(DemoArg("--sing"), out var sl) ? sl : null;
     private static readonly string? DemoSnapDir = DemoArg("--snap-dir");
     private static readonly double DemoSnapEvery = double.TryParse(DemoArg("--snap-every"), System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 10;
 
-    private static bool DemoOn => DemoBot || DemoWatch || DemoGuests > 0 || DemoStartWhen > 0 || DemoSnapDir != null;
+    private static bool DemoOn => DemoBot || DemoSing || DemoWatch || DemoGuests > 0 || DemoStartWhen > 0 || DemoSnapDir != null;
 
     private double _demoNext, _demoSnapAt;
     private int _demoSnaps, _demoGuestsSeated;
@@ -148,7 +153,18 @@ public partial class Main
         {
             foreach (var p in _plays.Where(p => p.Lobby.Owner.IsLocal && p.Step < 2))
             {
+                var vocals = _partChoices.FindIndex(i => i.Instrument == Instrument.Vocals);
+                if (DemoSing && p == P1 && p.Step == 0 && vocals >= 0)
+                {
+                    _settings.VoiceInput = "virtual";
+                    p.Instrument = vocals;
+                }
+
                 PartConfirm(p);
+                if (DemoSing && p == P1 && p.Step == 1 && DemoSingLine is { } line && _partLines.Contains(line))
+                {
+                    p.VocalLine = line;
+                }
             }
 
             if (_room is { IsHost: true } && RoomCanStart && !RoomListKeepsParts(_partSong)) // a list's later songs start themselves

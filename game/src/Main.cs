@@ -1070,6 +1070,7 @@ public partial class Main : Node
     private void StartIntro(Chart chart, string key, MediaSnapshot snap)
     {
         _chart = chart;
+        _songVocalLines = chart.VocalLines().Count; // kept past the song, so results can name each singer's line
         _songKey = key;
         _songSnap = snap;
         _bridge.LockedAppId = snap.AppId;

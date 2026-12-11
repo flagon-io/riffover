@@ -38,6 +38,9 @@ public sealed class VocalTrackView
     /// <summary>The song's other vocal lines in view (harmonies around the line being sung), drawn faintly as a guide.</summary>
     public List<VocalTrackNote> Guides { get; } = new();
 
+    /// <summary>For each of <see cref="Guides"/>, which of the lines passed in it's from (another singer may be on it).</summary>
+    public List<int> GuideOf { get; } = new();
+
     /// <summary>Phrase ends in view, across the track (a faint line marks each).</summary>
     public List<double> PhraseEnds { get; } = new();
 
@@ -132,8 +135,9 @@ public static class VocalTrack
                 judge?.NoteFill(i) ?? 0, judge?.Mark(i) ?? NoteMark.Pending));
         }
 
-        foreach (var g in guides ?? Array.Empty<VocalPart>())
+        for (var gi = 0; gi < (guides?.Count ?? 0); gi++)
         {
+            var g = guides![gi];
             if (ReferenceEquals(g, part))
             {
                 continue;
@@ -155,6 +159,7 @@ public static class VocalTrack
 
                 var fromY = n.Slide && i > 0 && !g.Notes[i - 1].Spoken ? Y(g.Notes[i - 1].Pitch) : Y(n.Pitch);
                 view.Guides.Add(new VocalTrackNote(i, (n.T - from) / span, (n.T + n.Len - from) / span, Y(n.Pitch), fromY, false, n.Slide, 0, NoteMark.Pending));
+                view.GuideOf.Add(gi);
             }
         }
 

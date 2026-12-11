@@ -50,4 +50,16 @@ public class RoomSeatingTests
         Assert.Equal(3, map.Count);
         Assert.Equal(4, lobby.Count);
     }
+
+    [Fact]
+    public void Each_remote_singer_brings_the_vocal_line_their_pc_picked()
+    {
+        var vocals = new Part(Instrument.Vocals, Difficulty.Expert);
+        var lobby = new Lobby();
+        var claims = Claims((2, new RoomSeat(0, vocals, true, "Kim", Line: 2)), (3, new RoomSeat(0, vocals, false, "Sam", Line: 1)), (3, new RoomSeat(1, Drums, false, "Lee")));
+        var map = RoomSeating.Apply(lobby, 1, claims, _ => "?");
+
+        var lines = RoomSeating.Lines(map, claims);
+        Assert.Equal(new Dictionary<int, int> { [1] = 2, [2] = 1, [3] = 0 }, lines);
+    }
 }

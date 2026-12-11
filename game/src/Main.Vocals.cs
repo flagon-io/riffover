@@ -160,9 +160,20 @@ public partial class Main
         }
 
         var s = StateOf(singer);
-        // The song's other lines show faintly around the one being sung.
-        var guides = _chart.VocalLines().Count > 1 ? _chart.VocalLines().Select(_chart.VocalLine).OfType<VocalPart>().ToList() : null;
+        // The song's other lines show faintly around the one being sung, and the band's other singers on theirs.
+        var lines = _chart.VocalLines();
+        var guides = lines.Count > 1 ? lines.Select(l => _chart.VocalLine(l) ?? new VocalPart()).ToList() : null;
         m.Vocals = VocalTrack.At(part, m.SongTime, singer.Remote ? null : singer.Vocal, guides);
+        m.VocalGuideSingers.Clear();
+        foreach (var other in OnStage.Where(o => o != singer && Sings(o) && o.VocalLine != singer.VocalLine))
+        {
+            var at = lines.IndexOf(other.VocalLine);
+            if (guides != null && at >= 0)
+            {
+                m.VocalGuideSingers.TryAdd(at, (other.Index, other.Remote ? other.Lobby.Owner.Name.ToUpperInvariant() : other.Label));
+            }
+        }
+
         m.VocalSeat = new VocalSeatHud
         {
             Health = s.Health,
@@ -235,6 +246,34 @@ public partial class Main
             p.VocalLine = _partLines[i];
             _crowd.MenuMove();
         }
+    }
+
+    /// <summary>
+    /// Whether a seat is down to sing the song on part select: one of this PC's that picked vocals, or a player elsewhere in
+    /// the room whose PC says vocals (each PC has its own singer, so harmonies split across PCs).
+    /// </summary>
+    private bool SingsOnPart(SeatPlay o) =>
+        o.Lobby.Occupied && (o.Remote ? o.Part.Instrument == Instrument.Vocals
+            : o.Step >= 1 && _partChoices.Count > 0 && _partChoices[System.Math.Clamp(o.Instrument, 0, _partChoices.Count - 1)].Instrument == Instrument.Vocals);
+
+    /// <summary>The lines the band's other singers have, on part select.</summary>
+    private IEnumerable<int> LinesTaken(SeatPlay except) => _plays.Where(o => o != except && SingsOnPart(o)).Select(o => o.VocalLine);
+
+    /// <summary>What a seat's panel says about its line: ◀ ▶ while it picks one, the line once it sings one, else nothing.</summary>
+    private string PartLineOf(SeatPlay p) =>
+        PicksLine(p) ? SingerLines.Picking(p.VocalLine, LinesTaken(p).Contains(p.VocalLine))
+        : SingsOnPart(p) ? SingerLines.Label(p.VocalLine, _partLines.Count)
+        : "";
+
+    /// <summary>How many vocal lines the song last played has (the lead and its harmonies).</summary>
+    private int _songVocalLines;
+
+    /// <summary>A seat's part as the stage and results label it: with harmonies, which line a singer sang.</summary>
+    private string PartLabelOf(SeatPlay p)
+    {
+        var line = p.Part.Instrument == Instrument.Vocals ? SingerLines.Label(p.VocalLine, _songVocalLines) : "";
+        var difficulty = Chart.DisplayName(p.Part.Difficulty).ToUpperInvariant();
+        return line == "" ? PartLabel(p.Part) : p.VocalLine <= 0 ? $"LEAD VOCALS {difficulty}" : $"{line} {difficulty}"; // short: "HARMONY 2 EXPERT"
     }
 
     /// <summary>Where a seat's bests live: the song's, or the song's for a harmony line, so a harmony never beats the lead's best.</summary>

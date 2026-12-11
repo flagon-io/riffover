@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Riffover.Charts;
 using Riffover.Game;
+using Riffover.Game.Vocals;
 using Riffover.UI;
 
 namespace Riffover;
@@ -172,6 +173,11 @@ public partial class Main
 
             _crowd.MenuConfirm();
             p.Step = 1;
+            if (info.Instrument == Instrument.Vocals)
+            {
+                p.VocalLine = SingerLines.Free(_partLines, p.VocalLine, LinesTaken(p)); // a line nobody else in the band sings
+            }
+
             var wanted = info.Instrument == p.Part.Instrument ? p.Part.Difficulty : p == P1 ? _settings.DifficultyOf(info.Instrument) : Difficulty.Medium;
             p.Difficulty = PartRowOf(p, wanted);
             return;
@@ -390,7 +396,7 @@ public partial class Main
 
         var instrument = _partChoices[Math.Clamp(P1.Instrument, 0, _partChoices.Count - 1)].Instrument;
         var counts = LineNoteCounts(P1) ?? song?.NotesFor(instrument) ?? new int[Chart.DifficultyCount];
-        m.PartLine = PicksLine(P1) ? $"◀ {Chart.VocalLineName(P1.VocalLine)} ▶" : "";
+        m.PartLine = PicksLine(P1) ? PartLineOf(P1) : "";
         m.PartRows = PartDifficulties(P1).Select(d =>
         {
             var b = song == null ? null : _scores.Get(ScoreKeyFor(P1, song.TrackKey), instrument, d);
@@ -419,7 +425,7 @@ public partial class Main
                 Step = p.Remote ? (RemoteReady(p) ? 2 : 0) : p.Step,
                 Index = p.Remote ? Math.Max(0, _partChoices.FindIndex(i => i.Instrument == p.Part.Instrument)) : p.Instrument,
                 Difficulty = p.Remote ? Math.Max(0, PartDifficulties(p).IndexOf(p.Part.Difficulty)) : p.Difficulty,
-                Line = PicksLine(p) ? $"◀ {Chart.VocalLineName(p.VocalLine)} ▶" : "",
+                Line = PartLineOf(p),
                 Rows = PartDifficulties(p).Select(d => new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < notes.Length ? notes[(int)d] : 0, "", (int)d)).ToList(),
                 CanPlay = _partChoices.Select(i => SeatCanPlay(p, i.Instrument)).ToList(),
             });

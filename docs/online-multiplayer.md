@@ -95,6 +95,16 @@ The host can play one of their songlists with the room (PLAY A SONGLIST on the r
 
 Every PC keeps the list (`setlist`), so a new host carries on with it: CONTINUE on the room's page picks the song the list is on. Code: `Main.RoomSetlist.cs`.
 
+## Harmonies
+
+A PC has one microphone input, so it has one singer. On a song with harmonies, several singers means one on each PC, each singing a different line of the same song (the lead, or harmony 1-3).
+
+- **Part select.** Each seat's line goes out with its part (`line` in `seats`), so every PC knows who sings what. A singer starts on a line nobody else in the band sings (the lead first, then the harmonies in order) and can still pick any line with ◀ ▶. A line someone else already has shows TAKEN; two singers can share one. Every singer's panel says their line: READY · HARMONY 2.
+- **On stage.** Each PC's vocal track is its own singer's line. The band's other singers' lines are drawn in their colour with their name, and the song's lines nobody sings stay faint. A PC with no singer shows a singer from another PC.
+- **Results** name each singer's line: LEAD VOCALS EXPERT, HARMONY 2 EXPERT. Each line keeps its own bests on the singer's PC.
+
+Code: `Game/Vocals/SingerLines.cs` (which line a singer starts on), `RoomSeating.Lines` (the lines other PCs' seats picked), `Main.Vocals.cs`.
+
 ## Starting together
 
 Every PC plays its own audio, so starting together means every PC's song time 0 falls at the same moment.

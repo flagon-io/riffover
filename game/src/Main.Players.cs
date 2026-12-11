@@ -1019,7 +1019,7 @@ public partial class Main
                 Faded = _stage.Focus && (p.Remote || (FocusLayout && p.Index > 0)),
                 Where = WhereOf(p).Text,
                 WhereInk = WhereOf(p).Ink,
-                Label = s.Out ? $"{p.Label}  ·  FAILED" : p.Remote && _room?.IsQuiet(p.Index) == true ? $"{p.Label}  ·  OFFLINE" : $"{p.Label}  ·  {PartLabel(p.Part)}",
+                Label = s.Out ? $"{p.Label}  ·  FAILED" : p.Remote && _room?.IsQuiet(p.Index) == true ? $"{p.Label}  ·  OFFLINE" : $"{p.Label}  ·  {PartLabelOf(p)}",
                 Score = s.Score,
                 Streak = s.Streak,
                 Multiplier = s.Multiplier,
@@ -1124,7 +1124,7 @@ public partial class Main
                 : p.Remote ? "SAVED ON THEIR PC"
                 : p == AccountPlay ? AccountLine()
                 : RunRules.SavedHereLine;
-            m.ResultSeats.Add(new SeatResultHud(p.Index, $"{p.Label}  ·  {PartLabel(p.Part)}", r, saved));
+            m.ResultSeats.Add(new SeatResultHud(p.Index, $"{p.Label}  ·  {PartLabelOf(p)}", r, saved));
         }
 
         m.ResultsVersus = _resultsVersus;

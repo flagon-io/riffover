@@ -72,4 +72,22 @@ public static class RoomSeating
 
         return map;
     }
+
+    /// <summary>
+    /// The vocal line each remote seat picked on its PC (<see cref="RoomSeat.Line"/>), by lobby seat: with harmonies,
+    /// singers on different PCs sing different lines of the same song, and every PC shows who sings which.
+    /// </summary>
+    public static Dictionary<int, int> Lines(IReadOnlyDictionary<int, (int Pc, int Seat)> map, IReadOnlyDictionary<int, IReadOnlyList<RoomSeat>> claims)
+    {
+        var lines = new Dictionary<int, int>();
+        foreach (var (seat, (pc, theirs)) in map)
+        {
+            if (claims.TryGetValue(pc, out var seats) && seats.FirstOrDefault(s => s.Seat == theirs) is { } claim)
+            {
+                lines[seat] = claim.Line;
+            }
+        }
+
+        return lines;
+    }
 }

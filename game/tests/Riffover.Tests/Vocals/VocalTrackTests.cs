@@ -157,6 +157,8 @@ public class VocalTrackTests
         Assert.Empty(resting.Notes);
         Assert.InRange(resting.Low, 30, 48); // framed on the lead's low line, not a default range
         Assert.Contains(resting.Guides, g => g.Index == 4);
+        Assert.Equal(resting.Guides.Count, resting.GuideOf.Count);
+        Assert.All(resting.GuideOf, at => Assert.Equal(0, at)); // every guide here is the lead's: the first line passed
     }
 }
 

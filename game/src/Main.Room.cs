@@ -261,7 +261,14 @@ public partial class Main
         // Players the host gave a place, from other PCs, into this PC's open seats, and this PC's own seats out to them when
         // they change. A seat of this PC's the host turned down goes first (the room's places were taken).
         SettleRoomPlaces(room); // Main.Watch.cs
-        room.MapSeats(RoomSeating.Apply(_lobby, room.You, room.Pcs.ToDictionary(p => p.Id, p => room.SeatsOf(p.Id)), room.NameOf, room.IsPlaying));
+        var claims = room.Pcs.ToDictionary(p => p.Id, p => room.SeatsOf(p.Id));
+        var remoteSeats = RoomSeating.Apply(_lobby, room.You, claims, room.NameOf, room.IsPlaying);
+        room.MapSeats(remoteSeats);
+        foreach (var (seat, line) in RoomSeating.Lines(remoteSeats, claims))
+        {
+            _plays[seat].VocalLine = line; // the line each singer elsewhere picked: harmonies split across PCs
+        }
+
         var mine = _lobby.Seats.Where(s => s.Owner.IsLocal).Select(s => new RoomSeat(s.Index, _plays[s.Index].Part,
             _phase == Phase.Part ? _plays[s.Index].Step == 2 : s.Ready, s.Index == _lobby.AccountSeat ? "" : $"{room.NameOf(room.You)} {s.Index + 1}",
             _plays[s.Index].VocalLine)).ToList();

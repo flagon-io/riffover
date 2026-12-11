@@ -228,7 +228,7 @@ public partial class Hud
         var ink = Brand.SeatInk(s.Seat);
         var keyboard = s.Device == "KEYBOARD";
         var choosing = s.Step == 0;
-        panel.Eyebrow.Text = $"{Who(s.Seat)}  ·  {(choosing ? "INSTRUMENT" : s.Step == 1 ? (s.Line.Length > 0 ? s.Line : "DIFFICULTY") : "READY")}";
+        panel.Eyebrow.Text = $"{Who(s.Seat)}  ·  {(choosing ? "INSTRUMENT" : s.Step == 1 ? (s.Line.Length > 0 ? s.Line : "DIFFICULTY") : s.Line.Length > 0 ? $"READY · {s.Line}" : "READY")}";
         panel.DeviceLabel.Text = s.Remote ? s.Device : keyboard ? "ON THE KEYBOARD" : "ON A GUITAR";
         var focused = s.Index < m.PartCards.Count ? m.PartCards[s.Index] : null;
         panel.Name.Visible = !choosing;

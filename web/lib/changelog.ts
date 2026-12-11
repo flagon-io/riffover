@@ -31,6 +31,7 @@ export const releases: Release[] = [
           "Every PC judges its own players against its own audio, so the network never touches your timing. Your friends' highways sit beside yours, and the room screen shows everyone's avatar and part.",
           "Once everyone has chosen a part, the host starts the song. Missed the start? JOIN THE SONG brings you in where it is. A game that closes while in a room offers REJOIN the next time it starts.",
           "MODE: play as one BAND, or HEAD TO HEAD with everyone's scores side by side and a winner at the end.",
+          "Harmonies online: on a song with harmonies, singers on different PCs each sing their own line. A singer starts on a line nobody else has, part select shows who sings which, the stage draws the other singers' lines in their colour with their name, and results name each line.",
           "PLAY A SONGLIST: the host plays one of their lists with the room, song after song. After the first, everyone keeps their part and the next song starts by itself once everyone's ready.",
           "Rooms outlive their host: when the host leaves, or their game is gone half a minute, the room passes to a signed-in player in it. MAKE HOST hands it over on purpose.",
           "WHO CAN JOIN MY ROOMS: friends and anyone with the code, or only people with the code. Rooms are never public.",

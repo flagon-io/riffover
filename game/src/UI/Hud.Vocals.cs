@@ -265,17 +265,30 @@ public partial class Hud
         var nowX = X(v.NowX);
         var left = _m.VocalSeat != null ? VocalMeterRoom : 0; // past notes slide under the meters
 
-        // The other vocal lines (harmonies), thin and faint behind the one being sung.
-        foreach (var g in v.Guides)
+        // The other vocal lines (harmonies), thin and faint behind the one being sung; one another singer has is in their
+        // colour, a little stronger, with their name at its next note.
+        var named = new HashSet<int>();
+        for (var i = 0; i < v.Guides.Count; i++)
         {
+            var g = v.Guides[i];
             var x0 = Math.Max(left, X(g.X0));
             var x1 = Math.Min(w, X(g.X1));
-            if (x1 > x0)
+            if (x1 <= x0)
             {
-                var gh = VocalNoteThick / 4;
-                var gy0 = Y(g.FromY);
-                var gy1 = Y(g.Y);
-                d.DrawColoredPolygon(new[] { new Vector2(x0, gy0 - gh), new Vector2(x1, gy1 - gh), new Vector2(x1, gy1 + gh), new Vector2(x0, gy0 + gh) }, new Color(Brand.Amber, 0.22f));
+                continue;
+            }
+
+            (int Seat, string Name) who = default;
+            var sung = i < v.GuideOf.Count && _m.VocalGuideSingers.TryGetValue(v.GuideOf[i], out who);
+            var gh = VocalNoteThick / (sung ? 3 : 4);
+            var gy0 = Y(g.FromY);
+            var gy1 = Y(g.Y);
+            var color = sung ? new Color(Brand.SeatInk(who.Seat), 0.5f) : new Color(Brand.Amber, 0.22f);
+            d.DrawColoredPolygon(new[] { new Vector2(x0, gy0 - gh), new Vector2(x1, gy1 - gh), new Vector2(x1, gy1 + gh), new Vector2(x0, gy0 + gh) }, color);
+            if (sung && g.X1 >= v.NowX && named.Add(v.GuideOf[i]))
+            {
+                d.DrawString(Brand.MonoTracked, new Vector2(Math.Max(x0, nowX + 4), gy0 - gh - 4), who.Name, HorizontalAlignment.Left, -1, 10,
+                    new Color(Brand.SeatInk(who.Seat), 0.85f));
             }
         }
 
