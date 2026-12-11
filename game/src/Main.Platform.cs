@@ -8,9 +8,9 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// What this OS can do (<see cref="Capabilities"/>), as the menus show it. Where the game can't follow the music app yet
-/// (macOS and Linux for now), everything that needs it is a disabled row with a COMING SOON ON MACOS / LINUX badge and a
-/// line saying so: CREATE (AUTO CHART, RECORD over what's playing, GET CHART for it), AUTO CHART AGAIN, RECORD and EDIT
+/// What this OS can do (<see cref="Capabilities"/>), as the menus show it. Where the game can't follow the music app (an
+/// OS it doesn't ship for; Windows, macOS and Linux all can), everything that needs it is a disabled row with a COMING
+/// SOON badge and a line saying so: CREATE (AUTO CHART, RECORD over what's playing, GET CHART for it), AUTO CHART AGAIN, RECORD and EDIT
 /// on songs without their own audio, MUSIC APP, START DELAY and SONG AUDIO in Settings, and playing a song that has no
 /// audio of its own. Everything else works the same: PLAY and EXPLORE with songs that have their own audio, RECORD,
 /// EDIT, versions, YOUR CHARTS and PUBLISH on those songs, local multiplayer, drum kits and the account.

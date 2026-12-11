@@ -36,7 +36,7 @@ export const featureChapters: FeatureChapter[] = [
         visual: "stage",
         eyebrow: "Any song · guitar or drums",
         title: "Any song you can play",
-        body: "Riffover follows along with your music app and charts whatever you pick, from deep cuts to this week's releases. Then pick your part and your difficulty: shred guitar on one track and hold down the beat on drums on the next. Each part keeps its own best scores. On songs whose chart has vocals, grab a microphone and sing, scored on pitch. Following your music app works on Windows today and is coming soon to macOS and Linux; free songs from EXPLORE and your own song folders play on all three.",
+        body: "Riffover follows along with your music app and charts whatever you pick, from deep cuts to this week's releases. Then pick your part and your difficulty: shred guitar on one track and hold down the beat on drums on the next. Each part keeps its own best scores. On songs whose chart has vocals, grab a microphone and sing, scored on pitch. Following your music app works on Windows, macOS and Linux, and free songs from EXPLORE and your own song folders play on all three.",
       },
       {
         visual: "surge",
@@ -376,7 +376,7 @@ export const howChapters = [
 ] as const;
 
 export const worksWith = [
-  { label: "Any music on your computer", sub: "On Windows today; macOS and Linux coming soon", icon: "disc" },
+  { label: "Any music on your computer", sub: "On Windows, macOS and Linux", icon: "disc" },
   { label: "Windows, macOS & Linux", sub: "Pick yours on the download page", icon: "window" },
   { label: "Guitars & drum kits", sub: "Xbox guitars with no setup; USB-MIDI kits, still untested", icon: "guitar" },
   { label: "Your keyboard", sub: "Guitar on A S D F G, drums on D F J K", icon: "keys" },
@@ -385,13 +385,13 @@ export const worksWith = [
 export const requirements = [
   {
     label: "Windows, macOS or Linux",
-    sub: "Windows 10 (2004 or later) or 11; macOS 11 or later, Apple silicon or Intel; or Linux (x86_64). Following your music app is Windows-only for now; the rest plays on all three.",
+    sub: "Windows 10 (2004 or later) or 11; macOS 11 or later, Apple silicon or Intel; or Linux (x86_64). AUTO CHART on a Mac needs macOS 13 or later.",
     short: "Windows 10 (2004+) or 11, macOS 11+, Linux x86_64",
   },
   {
     label: "Music to play along with",
-    sub: "On Windows, any app that shows up in its media controls with a song position: desktop players work best, browser players are hit or miss. Everywhere, songs that come with their own audio, like the free ones on Explore.",
-    short: "Any app in Windows' media controls; desktop players work best",
+    sub: "Any app Riffover can follow that reports a song position: on Windows and Linux, any app in the media controls; on a Mac, desktop players. Desktop players work best, browser players are hit or miss. Everywhere, songs that come with their own audio, like the free ones on Explore.",
+    short: "Your music app; desktop players work best",
   },
   {
     label: "Laptop graphics are enough",
@@ -432,11 +432,11 @@ export const faqs: Faq[] = [
   },
   {
     q: "Which music apps work?",
-    a: "Riffover plays along with whatever's playing on Windows (following your music app is coming soon to macOS and Linux). It works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is. Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, open CREATE and choose AUTO CHART.",
+    a: "Riffover plays along with whatever's playing. On Windows it works with any app that shows up in Windows' media controls (the panel that pops up when you press a media or volume key) and reports where the song is; on Linux, any app in your desktop's media controls; on a Mac, desktop players that let other apps control them (macOS asks you first). Desktop players work best. Browser players are hit or miss: many don't report the song's position, and Riffover tells you when an app can't be used. To get going: play a song through your speakers or headphones, open Riffover, then STUDIO, open CREATE and choose AUTO CHART.",
   },
   {
     q: "Is Riffover affiliated with any music service?",
-    a: "No. Riffover is an independent game by Flagon, Inc., not affiliated with or endorsed by any music service or app. It doesn't use any service's API and never touches your accounts. It reads the \"now playing\" information Windows already shows in its media controls, and sends the same play and pause commands as your keyboard's media keys.",
+    a: "No. Riffover is an independent game by Flagon, Inc., not affiliated with or endorsed by any music service or app. It doesn't use any service's API and never touches your accounts. It reads the \"now playing\" information your system already shows in its media controls (on a Mac, what the player tells other apps), and sends the same play and pause commands as your keyboard's media keys.",
   },
   {
     q: "Does my audio get uploaded anywhere?",
@@ -516,6 +516,6 @@ export const faqs: Faq[] = [
   },
   {
     q: "Mac? Linux? Phones?",
-    a: "Riffover has pre-alpha builds for Windows, macOS and Linux, and the aim is every system, phones and tablets included. Everything plays on all three: PLAY, EXPLORE's free songs and community charts, RECORD, the editor, local and online multiplayer, friends, drum kits and accounts. One part of STUDIO is Windows-only for now: following your music app (AUTO CHART, recording over what's playing, and PLAY IT along with your music app) needs each system's media controls and audio capture, and it's coming soon to macOS and Linux.",
+    a: "Riffover has pre-alpha builds for Windows, macOS and Linux, and the aim is every system, phones and tablets included. Everything plays on all three: PLAY, EXPLORE's free songs and community charts, RECORD, the editor, local and online multiplayer, friends, drum kits and accounts, and STUDIO with your music app: AUTO CHART, recording over what's playing, and PLAY IT along with it. On a Mac, AUTO CHART needs macOS 13 or later, and macOS asks once before Riffover may control your player and hear it.",
   },
 ];

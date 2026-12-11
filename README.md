@@ -11,7 +11,7 @@ Riffover is an open-source rhythm game for the music you already love, and the p
 - **Friends.** See who's online, playing or in a room, invite them to yours, and share your songs folders with them through Riffover's relay (SHARE MY SONGS).
 - **Yours to keep.** No account needed to play and no online check to launch. A free account adds verified scores from re-judged replays, leaderboards, profiles, friends and opening online rooms. The game keeps working if our servers go away, and your files stay plain files on your PC.
 
-> **Pre-alpha.** Unstable dev builds for Windows, macOS and Linux, earlier than early access. Following your music app is Windows-only for now and coming to macOS and Linux. [Report what breaks.](https://github.com/flagon-io/riffover/issues)
+> **Pre-alpha.** Unstable dev builds for Windows, macOS and Linux, earlier than early access. [Report what breaks.](https://github.com/flagon-io/riffover/issues)
 
 No music-service APIs or logins: on Windows, Riffover reads the "now playing" state apps publish to the system media controls and listens to that app's audio locally. Riffover is an independent game by Flagon, Inc., not affiliated with or endorsed by any music service or app.
 
@@ -53,7 +53,8 @@ Then open `game/project.godot` in Godot and run it, or press F5 in VS Code. The 
 - [ ] Better notes from the charter, and tighter sync from the song's own audio
 - [ ] Tested microphones and drum kits, and Xbox One/Series guitars off Windows
 - [ ] Signed builds and a stable release channel
-- [ ] Follow your music app on macOS and Linux (`game/src/Platform/Capabilities.cs`), and `riffover://` links on macOS
+- [x] Follow your music app on macOS and Linux
+- [ ] `riffover://` links on macOS
 
 ## License
 

@@ -116,6 +116,10 @@ The session list refreshes on `SessionsChanged` / `CurrentSessionChanged`, with 
 
 On Linux, `MprisMediaBridge` follows players through MPRIS, the D-Bus interface Linux media players share (`Tmds.DBus.Protocol`, managed code, so it's in every build). It polls the followed player's properties every 100 ms and lists the players on the session bus once a second. The engine-free half (`Mpris`) turns bus names into app ids (`org.mpris.MediaPlayer2.firefox.instance_1_23` → `firefox`, so a pin holds across launches) and picks the player: the locked app, then the pinned one (missing means none, as on Windows), then the one that most recently started playing, then the one that played last. Seeking uses `SetPosition` on the track id, or a relative `Seek` when the player gives none. App names come from the player's `Identity`.
 
+On macOS, which has no public now-playing API for other apps, `MacMediaBridge` asks players with Apple events. A monitor (`mac-monitor.js`, JavaScript for Automation under `/usr/bin/osascript`, embedded in the assembly) lists the running players every second and reads the ones Riffover may control every 200 ms, one JSON line per read (`MacPlayers.Parse`). A player is any regular app whose scripting dictionary names a player state, a player position and a current track, so there's no list of apps; the app id is its bundle id. Play, pause, seek and skip each run a short `mac-command.js`. Choosing the player is `Mpris.Choose`, as on Linux. Lengths over 36,000 are taken as milliseconds (some players give those).
+
+macOS asks the player before Riffover may control an app (Privacy & Security → Automation). `MacAutomation.Check` asks macOS whether it's allowed without showing anything (`AEDeterminePermissionToAutomateTarget`), so the monitor only ever reads allowed players, and the game never prompts at launch. `IMediaBridge.Engage`, called each frame in STUDIO and on the cue screen, shows macOS's dialog for the rest, once per app. The dev build adds `NSAppleEventsUsageDescription` to the app's Info.plist. Builds are signed ad hoc, so macOS may ask again after an update.
+
 ## Songs and charts
 
 Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normalized artist + title + length in seconds (`"queen|bohemian rhapsody|355"`). Normalization folds case, Unicode forms, curly quotes, dashes and whitespace. `SongLibrary.Find` matches artist and title exactly (after normalization) and lengths within 2s, since apps often disagree by a second; `Main.KeyOf` resolves every snapshot through it. Charts and scores saved under the older `"Artist — Title"` key are migrated when the library is scanned.
@@ -128,6 +132,8 @@ Charts and scores are keyed by song, not by app: `TrackKeys.Make` gives normaliz
 
 On Linux, `PulseRecorder` does the same through libpulse, which speaks to PulseAudio and to PipeWire (through pipewire-pulse) alike. It records only the player's own stream (`pa_stream_set_monitor_stream` on its sink input), found by the process that owns the player's MPRIS name or one of its children (browsers play from a child), else by the stream's app name or binary; failing that, the default output's monitor (the whole system mix). Without libpulse on the system, AUTO CHART says system audio isn't available.
 
+On macOS, `MacAudioRecorder` runs `riffover-listen` (`tools/macos-listen`, Swift, built for macOS 13 or later by the dev build and placed in `Riffover.app/Contents/MacOS`), which captures with ScreenCaptureKit: only the player's app (by process id or bundle id), else everything except Riffover. It writes 48 kHz stereo float32 to its output, with silence where the capture skipped, reports on its error output (`source app …`, `source system`, `started`, `error …`), and stops when its input closes. macOS asks once to allow Riffover under Screen & System Audio Recording; until then AUTO CHART says where to turn it on. On macOS 11 and 12, AUTO CHART says it needs macOS 13. CI builds the helper and runs the monitor on a Mac (`game-macos` in `ci.yml`).
+
 `Settings.KeepRecordings` is a **dev flag**, off by default and not shown in the settings menu: set `"keepRecordings": true` in `settings.json` and each pass's audio is also saved to `%TEMP%\Riffover\recordings\`, for debugging the chart generator.
 
 ## Threads
@@ -135,9 +141,9 @@ On Linux, `PulseRecorder` does the same through libpulse, which speaks to PulseA
 | Thread | What runs there |
 | --- | --- |
 | Godot main | Everything in `Main`, `Judge`, `StageScene`, `Crowd`, `Hud` |
-| Bridge poller | `WindowsMediaBridge` polls SMTC every 50ms (`MprisMediaBridge` polls D-Bus every 100ms) and publishes immutable `MediaSnapshot`s |
+| Bridge poller | `WindowsMediaBridge` polls SMTC every 50ms (`MprisMediaBridge` polls D-Bus every 100ms; `MacMediaBridge` reads its monitor's lines, every 200ms) and publishes immutable `MediaSnapshot`s |
 | WinRT/thread pool | play, pause, skip and seek commands; `RestartAsync` |
-| NAudio capture | `WasapiLoopbackRecorder.OnDataAvailable` (libpulse's thread for `PulseRecorder`) appends to the in-memory clip under a lock |
+| NAudio capture | `WasapiLoopbackRecorder.OnDataAvailable` (libpulse's thread for `PulseRecorder`, a reader thread on the helper's output for `MacAudioRecorder`) appends to the in-memory clip under a lock |
 | Learn task | `LearnRunner` runs `ChartGenerator` in a `Task` (it parallelizes the heavy DSP internally); `Main` polls `IsCompleted` each frame |
 | Catalog | `SongCatalog` fetches the catalog and downloads songs on the thread pool; finished downloads are queued for `Main`, which registers their charts |
 | Import | `ImportScanner` walks the songs folders and reads new or changed songs in a `Task`; `Main` polls it each frame |
@@ -250,7 +256,7 @@ Crashes and errors go to Sentry (project `flagon-io/riffover-game`; the website 
 
 ## Platform seams
 
-`IMediaBridge` and `IAudioRecorder` are the main OS-specific pieces, with the Xbox One guitar readers (`IXboxOneGuitars`, `IGuitarExtras`), the token store and the link registration. Everything else is plain Godot and C#. Non-Windows builds compile without the Windows parts (no `WINDOWS` symbol); the Linux parts are managed code (D-Bus, P/Invoke into libpulse) and are in every build.
+`IMediaBridge` and `IAudioRecorder` are the main OS-specific pieces, with the Xbox One guitar readers (`IXboxOneGuitars`, `IGuitarExtras`), the token store and the link registration. Everything else is plain Godot and C#. Non-Windows builds compile without the Windows parts (no `WINDOWS` symbol); the macOS and Linux parts are managed code (osascript and a helper process on macOS, D-Bus and P/Invoke into libpulse on Linux) and are in every build.
 
 ### Capabilities (`game/src/Platform/Capabilities.cs`)
 
@@ -258,14 +264,14 @@ One static class says what this OS can do, so nothing else checks the OS itself:
 
 | Capability | What it means | Windows | macOS | Linux |
 | --- | --- | --- | --- | --- |
-| `MusicApp` | Follow and control the music app: now playing, position, play/pause/seek | yes (SMTC) | coming | yes (MPRIS over D-Bus) |
-| `SystemAudio` | Hear the music app, for AUTO CHART | yes (WASAPI loopback) | coming | yes (libpulse: PulseAudio or PipeWire) |
+| `MusicApp` | Follow and control the music app: now playing, position, play/pause/seek | yes (SMTC) | yes (Apple events) | yes (MPRIS over D-Bus) |
+| `SystemAudio` | Hear the music app, for AUTO CHART | yes (WASAPI loopback) | yes (ScreenCaptureKit, macOS 13+) | yes (libpulse: PulseAudio or PipeWire) |
 | `XboxOneGuitars` | Read Xbox One and Series guitars Godot doesn't see | yes (Windows.Gaming.Input) | no | no |
 | `GuitarExtras` | Their tilt, whammy and Share button | yes (GameInput) | no | no |
 
-`Capabilities.For(os)` is the table; a feature is on when the OS supports it **and** the build has the code (`Capabilities.Built`: everything in the Windows build, the music app and system audio in the others). `MediaBridgeFactory`, `AudioRecorderFactory`, `XboxOneGuitarsFactory` and `GuitarExtrasFactory` pick the real implementation or the null one from it. Turning a feature on for an OS is its implementation behind the same interface plus one line in `For`.
+`Capabilities.For(os)` is the table; a feature is on when the OS supports it **and** the build has the code (`Capabilities.Built`: everything in the Windows build, the music app and system audio in the others). Every OS Riffover ships for has both now; the rest of this section is for an OS that doesn't (`OsKind.Other`, or a debug run pretending). `MediaBridgeFactory`, `AudioRecorderFactory`, `XboxOneGuitarsFactory` and `GuitarExtrasFactory` pick the real implementation or the null one from it. Turning a feature on for an OS is its implementation behind the same interface plus one line in `For`.
 
-Where `MusicApp` is off, the menus (`Main.Platform.cs`) show everything that needs it as a disabled row with a **COMING SOON ON MACOS** badge (`Capabilities.Soon`) and one line (`Capabilities.MusicAppSoon`): STUDIO's CREATE (AUTO CHART, RECORD over what's playing, GET CHART for it), AUTO CHART AGAIN (except a free song, which charts again from its own audio), RECORD and EDIT on songs without their own audio, Settings → MUSIC APP, START DELAY and SONG AUDIO. Songs with their own audio always play it there (`ImportedStemsFor` ignores SONG AUDIO), a song without any can't be picked (part select and `BeginCue` say why instead of waiting on a cue screen), and STUDIO adds RECORD A CHART. A pinned music app in Settings is kept but ignored. PLAY, EXPLORE, RECORD, EDIT, versions, PUBLISH, local multiplayer, drum kits and accounts work the same everywhere.
+Where `MusicApp` is off, the menus (`Main.Platform.cs`) show everything that needs it as a disabled row with a **COMING SOON** badge (`Capabilities.Soon`) and one line (`Capabilities.MusicAppSoon`): STUDIO's CREATE (AUTO CHART, RECORD over what's playing, GET CHART for it), AUTO CHART AGAIN (except a free song, which charts again from its own audio), RECORD and EDIT on songs without their own audio, Settings → MUSIC APP, START DELAY and SONG AUDIO. Songs with their own audio always play it there (`ImportedStemsFor` ignores SONG AUDIO), a song without any can't be picked (part select and `BeginCue` say why instead of waiting on a cue screen), and STUDIO adds RECORD A CHART. A pinned music app in Settings is kept but ignored. PLAY, EXPLORE, RECORD, EDIT, versions, PUBLISH, local multiplayer, drum kits and accounts work the same everywhere.
 
 Debug runs (never an exported build) take `--pretend-os=macos` or `--pretend-os=linux`: the game behaves like it does there, Windows parts left out, so its menus can be shot on Windows (`-- --shot=studio --pretend-os=macos`).
 

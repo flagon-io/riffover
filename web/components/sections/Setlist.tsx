@@ -83,7 +83,7 @@ export default function Setlist() {
         </p>
         <p className="mx-auto mt-6 max-w-xl text-sm leading-relaxed text-white/75">
           No music app needed for the free songs in EXPLORE or the song folders you already have. Following your music app works on
-          Windows today, and it&apos;s coming soon to macOS and Linux.
+          Windows, macOS and Linux.
         </p>
       </div>
     </section>

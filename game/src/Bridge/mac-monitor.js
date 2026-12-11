@@ -30,7 +30,7 @@ function run(argv) {
     for (var i = 0; i < running.count; i++) {
       try {
         var a = running.objectAtIndex(i);
-        if (a.activationPolicy !== 0 || a.isTerminated) continue;
+        if (Number(a.activationPolicy) !== 0) continue; // regular apps (in the Dock) only
         var id = ObjC.unwrap(a.bundleIdentifier);
         var url = a.bundleURL;
         if (!id || url.isNil()) continue;

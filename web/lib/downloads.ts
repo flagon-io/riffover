@@ -33,8 +33,8 @@ export function filesFor(build: DownloadBuild, platform: BuildPlatform): OfferFi
   return build ? build.files.filter((f) => f.platform === platform) : [];
 }
 
-/** Where the docs say what works on macOS and Linux today. */
-export const comingToMacLinux = "/docs/getting-started#whats-coming-to-macos-and-linux";
+/** Where the docs say what differs on macOS and Linux. */
+export const onMacLinux = "/docs/getting-started#on-macos-and-linux";
 
 /** "Windows", "Windows and macOS", "Windows, macOS and Linux". */
 export const listOf = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);

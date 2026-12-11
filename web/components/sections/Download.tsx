@@ -10,7 +10,7 @@ import { latest } from "@/lib/changelog";
 import { requirements } from "@/lib/content";
 import type { BuildPlatform } from "@/lib/builds";
 import { downloadBuild, pageDownloads } from "@/lib/download-build";
-import { comingToMacLinux, downloadPlatforms, fileLabel, listOf, platformNames } from "@/lib/downloads";
+import { downloadPlatforms, fileLabel, listOf, onMacLinux, platformNames } from "@/lib/downloads";
 import { paymentsEnabled } from "@/lib/server/payments";
 import { laneColors, site } from "@/lib/site";
 import { formatDollars, support } from "@/lib/support";
@@ -29,11 +29,11 @@ const comingSoon: Record<BuildPlatform, string> = {
   linux: "The Linux build is coming in the next dev build.",
 };
 
-/** What each system's row adds once it has a build: what's still to come there. */
+/** What each system's row adds once it has a build: how to open it. */
 const availableNote: Record<BuildPlatform, string | null> = {
   windows: null,
-  macos: "Apple silicon and Intel. It's unsigned, so the first time, right-click Riffover and choose Open. Following your music app comes later.",
-  linux: "Extract it and run Riffover.x86_64 (needs Vulkan). Following your music app comes later.",
+  macos: "Apple silicon and Intel. It's unsigned, so the first time, right-click Riffover and choose Open.",
+  linux: "Extract it and run Riffover.x86_64 (needs Vulkan).",
 };
 
 const platformIcons: Record<BuildPlatform, () => ReactNode> = { windows: WindowsIcon, macos: LaptopIcon, linux: TerminalIcon };
@@ -265,8 +265,8 @@ export default async function Download() {
                       {availableNote[p] && (
                         <span className="mt-1 block">
                           {availableNote[p]}{" "}
-                          <Link href={comingToMacLinux} className={link}>
-                            What works today
+                          <Link href={onMacLinux} className={link}>
+                            What to know
                           </Link>
                         </span>
                       )}

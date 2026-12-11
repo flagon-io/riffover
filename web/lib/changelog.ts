@@ -126,6 +126,8 @@ export const releases: Release[] = [
         area: "Music apps",
         items: [
           "Follows any app in Windows' media controls.",
+          "On Linux too: any player in your desktop's media controls, heard through PulseAudio or PipeWire, so AUTO CHART and playing along with your music app work there.",
+          "And on a Mac: desktop players that let other apps control them, heard with macOS's own screen and audio capture (AUTO CHART needs macOS 13 or later). macOS asks once before Riffover may control your player, and before it may hear it.",
           "Charts and scores belong to the song, not the app, so a song learned in one app plays from another.",
         ],
       },
@@ -133,7 +135,7 @@ export const releases: Release[] = [
         area: "Builds",
         items: [
           "Pre-alpha dev builds for Windows, straight from the work in progress: an installer (per user, no admin) and a portable zip.",
-          "Pre-alpha dev builds for macOS (Apple silicon and Intel) and Linux too. Free songs, community charts with their music, RECORD, EDIT, publishing, local and online multiplayer, friends, drum kits and accounts all work there; STUDIO's music-app tools (AUTO CHART, playing along with your music app) say COMING SOON ON MACOS or ON LINUX.",
+          "Pre-alpha dev builds for macOS (Apple silicon and Intel) and Linux too. Free songs, community charts with their music, RECORD, EDIT, publishing, local and online multiplayer, friends, drum kits and accounts all work there; and so does STUDIO with your music app. Xbox One and Series guitars through their wireless dongle are Windows-only.",
           "The download page offers your system's build first, with the others listed. It suggests $10 to support Riffover right at the button, on through to the download, and Download free sits beside it: the file, straight away.",
           "The installed game updates itself: UPDATE shows up on the main menu when a newer build is out.",
           "The title screen says which development build you're on, and which controller it sees.",
@@ -181,12 +183,6 @@ export const releases: Release[] = [
         items: [
           "Report a bug in the footer opens a short form right on the page: what happened, your email if you'd like a reply, and a screenshot if it helps.",
           "riffover.com tells the whole story: a Bring the band section for local and online multiplayer, drum kits, CALIBRATE and the timing windows, electric Surge and AUTO SURGE, RECORD, the editor and PUBLISH, Open in Riffover, and profiles with badges.",
-        ],
-      },
-      {
-        area: "Coming",
-        items: [
-          "Following your music app and AUTO CHART on macOS and Linux.",
         ],
       },
     ],

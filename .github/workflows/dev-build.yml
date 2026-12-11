@@ -649,9 +649,9 @@ jobs:
             echo "- **riffover-song-server-*** (optional): shares your song folders with friends as a source. The game downloads it for you when you turn on sharing; run it yourself for an always-on server (see docs/song-server.md)."
             echo
             if [ -n "$SIGNER" ]; then
-              echo "Windows builds are signed by $SIGNER. macOS asks you to confirm opening it. On macOS and Linux, STUDIO's music-app tools (AUTO CHART, following your music app) are coming soon; everything else works. Learned songs, scores and settings stay in your user folder across updates."
+              echo "Windows builds are signed by $SIGNER. macOS asks you to confirm opening it. STUDIO follows your music app on macOS and Linux too: on a Mac, macOS asks once to let Riffover control your player and hear it, and AUTO CHART needs macOS 13 or later. Learned songs, scores and settings stay in your user folder across updates."
             else
-            echo "Not signed by a developer: Windows SmartScreen may warn about an unrecognized app (choose *More info*, then *Run anyway*), and macOS asks you to confirm opening it. On macOS and Linux, STUDIO's music-app tools (AUTO CHART, following your music app) are coming soon; everything else works. Learned songs, scores and settings stay in your user folder across updates."
+            echo "Not signed by a developer: Windows SmartScreen may warn about an unrecognized app (choose *More info*, then *Run anyway*), and macOS asks you to confirm opening it. STUDIO follows your music app on macOS and Linux too: on a Mac, macOS asks once to let Riffover control your player and hear it, and AUTO CHART needs macOS 13 or later. Learned songs, scores and settings stay in your user folder across updates."
             fi
             echo
             echo "**What's new:** $notes"

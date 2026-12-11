@@ -4,7 +4,7 @@ import { type MouseEvent, type ReactNode, useRef, useState, useSyncExternalStore
 import InstallGuide from "@/components/sections/InstallGuide";
 import { SupportNotice } from "@/components/sections/SupportAmount";
 import type { BuildPlatform } from "@/lib/builds";
-import { type DownloadBuild, type OfferFile, comingToMacLinux, downloadPlatforms, filesFor, listOf, platformNames } from "@/lib/downloads";
+import { type DownloadBuild, type OfferFile, downloadPlatforms, filesFor, listOf, onMacLinux, platformNames } from "@/lib/downloads";
 import { showInstallGuide } from "@/lib/install-guide";
 import { formatDollars, support } from "@/lib/support";
 
@@ -31,8 +31,8 @@ export function detectOs(ua: string, touchPoints = 0): Os {
 /** What to expect the first time it runs (the builds are unsigned), per system. */
 const firstLaunch: Record<BuildPlatform, string> = {
   windows: "Unsigned for now: if SmartScreen warns you, choose More info, then Run anyway.",
-  macos: "Unsigned for now: the first time, right-click Riffover and choose Open. Following your music app is coming to the Mac.",
-  linux: "Extract it and run Riffover.x86_64 (needs Vulkan). Following your music app is coming to Linux.",
+  macos: "Unsigned for now: the first time, right-click Riffover and choose Open.",
+  linux: "Extract it and run Riffover.x86_64 (needs Vulkan).",
 };
 
 /** macOS and Linux have builds; one the dev release is missing is only waiting for the next build. */
@@ -191,8 +191,8 @@ export default function DownloadCard({ build, support: asking = false, plain = f
           {offer.platform !== "windows" && (
             <>
               {" "}
-              <a href={comingToMacLinux} className={quiet}>
-                What works today
+              <a href={onMacLinux} className={quiet}>
+                What to know
               </a>
             </>
           )}

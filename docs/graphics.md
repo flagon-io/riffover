@@ -11,7 +11,7 @@ order: 4
 
 - **Windows 10 or 11, macOS 11 or later (Apple silicon or Intel), or Linux (x86_64).**
 - **A graphics chip with Vulkan or Direct3D 12 support** (on macOS, Godot draws through Metal, or Vulkan via MoltenVK). Riffover's stage is built to run on the graphics built into ordinary laptops, not only on gaming cards. On Linux, install your distro's Vulkan driver (Mesa covers Intel and AMD).
-- **A keyboard or a guitar controller.** To chart and play along with your own music on Windows, music playing in an app that shows up in Windows' media controls (see the [FAQ](https://www.riffover.com/faq)); on macOS and Linux that's coming, and songs with their own audio play right away.
+- **A keyboard or a guitar controller.** To chart and play along with your own music, music playing in an app Riffover can follow (see the [FAQ](https://www.riffover.com/faq)); songs with their own audio play right away.
 
 The numbers below were measured on Windows; macOS and Linux haven't been measured yet.
 

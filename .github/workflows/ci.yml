@@ -73,7 +73,23 @@ jobs:
           cat "$RUNNER_TEMP/monitor-err.txt"
           head -n 3 "$RUNNER_TEMP/monitor.txt"
           head -n 1 "$RUNNER_TEMP/monitor.txt" | python3 -c 'import json,sys; t=json.loads(sys.stdin.read()); assert "players" in t and "states" in t, t; print("players:", [p["id"] for p in t["players"]])'
-          if pgrep -xq Music; then grep -q '"com.apple.Music"' "$RUNNER_TEMP/monitor.txt" || { echo "::error::Music is open but the monitor didn't list it as a player"; exit 1; }; fi
+          if pgrep -xq Music && ! grep -q '"com.apple.Music"' "$RUNNER_TEMP/monitor.txt"; then
+            # What the monitor sees of it, to say which check turned it away.
+            osascript -l JavaScript -e '
+              ObjC.import("AppKit");
+              var r = $.NSWorkspace.sharedWorkspace.runningApplications, o = [];
+              for (var i = 0; i < r.count; i++) {
+                var a = r.objectAtIndex(i), id = ObjC.unwrap(a.bundleIdentifier);
+                if (!id || id.indexOf("Music") < 0) continue;
+                var b = $.NSBundle.bundleWithPath(a.bundleURL.path), named = b.objectForInfoDictionaryKey("OSAScriptingDefinition");
+                o.push(JSON.stringify({ id: id, policy: String(a.activationPolicy), policyType: typeof a.activationPolicy, terminated: String(a.isTerminated),
+                  path: ObjC.unwrap(a.bundleURL.path), resources: ObjC.unwrap(b.resourcePath), definition: named.isNil() ? null : ObjC.unwrap(named) }));
+              }
+              o.join("\n")' || true
+            ls /System/Applications/Music.app/Contents/Resources | grep -i -E "sdef|script" || true
+            grep -l "player position" /System/Applications/Music.app/Contents/Resources/*.sdef || true
+            echo "::error::Music is open but the monitor didn't list it as a player"; exit 1
+          fi
           osascript -e 'tell application "Music" to quit' 2>/dev/null || true
       - name: The helper runs (and says what it needs)
         run: |
