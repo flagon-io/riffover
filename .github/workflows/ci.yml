@@ -90,6 +90,19 @@ jobs:
             grep -l "player position" /System/Applications/Music.app/Contents/Resources/*.sdef || true
             echo "::error::Music is open but the monitor didn't list it as a player"; exit 1
           fi
+      - name: The monitor reads a player it may ask (if this Mac lets it)
+        # The runner may or may not have Riffover-style Automation consent for Music; this shows what reading gives, and
+        # never fails the run (a consent prompt nobody answers just times out).
+        continue-on-error: true
+        run: |
+          pgrep -xq Music || { echo "Music isn't open"; exit 0; }
+          echo com.apple.Music > "$RUNNER_TEMP/allowed.txt"
+          osascript -l JavaScript game/src/Bridge/mac-monitor.js "$RUNNER_TEMP/allowed.txt" > "$RUNNER_TEMP/monitor.txt" 2>&1 &
+          pid=$!
+          sleep 8
+          kill $pid || true
+          head -n 3 "$RUNNER_TEMP/monitor.txt"
+          timeout 8 osascript -l JavaScript game/src/Bridge/mac-command.js com.apple.Music pause && echo "pause: ok" || echo "pause: failed ($?)"
           osascript -e 'tell application "Music" to quit' 2>/dev/null || true
       - name: The helper runs (and says what it needs)
         run: |
