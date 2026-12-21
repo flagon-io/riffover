@@ -3,6 +3,16 @@ import { sentryDataCollection, sentryDsn, sentryEnabled, sentryEnvironment, sent
 
 // The browser's half of the site's error reports (lib/sentry.ts). Events go through the site's own tunnel, so ad
 // blockers don't drop them.
+
+/**
+ * Whether the browser's translator has rewritten the page. Edge and Chrome wrap text in <font> tags and change
+ * <html lang>, often before React hydrates, so React reports a hydration mismatch that isn't ours: the site always
+ * renders lang="en" and never renders <font>.
+ */
+const translated = () => document.documentElement.lang !== "en" || document.querySelector("font") !== null;
+
+const hydrationError = /hydrat/i;
+
 Sentry.init({
   dsn: sentryDsn,
   enabled: sentryEnabled,
@@ -11,11 +21,22 @@ Sentry.init({
   tunnel: true,
   tracesSampleRate: sentryTracesSampleRate,
   dataCollection: sentryDataCollection,
+  beforeSend: (event) =>
+    translated() && event.exception?.values?.some((e) => hydrationError.test(e.value ?? "")) ? null : event,
   // Replays only of sessions that hit an error, text and inputs masked (the defaults, said out loud).
   replaysSessionSampleRate: 0,
   replaysOnErrorSampleRate: 1.0,
   integrations: [
-    Sentry.replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true }),
+    Sentry.replayIntegration({
+      maskAllText: true,
+      maskAllInputs: true,
+      blockAllMedia: true,
+      // Sentry opens a "Hydration Error" issue from this breadcrumb; on a translated page it's the translator's doing.
+      beforeAddRecordingEvent: (event) =>
+        event.data.tag === "breadcrumb" && event.data.payload.category === "replay.hydrate-error" && translated()
+          ? null
+          : event,
+    }),
     // No floating button: "Report a bug" in the footer opens the form (components/ReportBug.tsx).
     Sentry.feedbackIntegration({
       autoInject: false,
