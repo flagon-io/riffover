@@ -218,6 +218,9 @@ public partial class Main
             case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.DpadLeft or JoyButton.DpadRight } pad when !FretOrStrumButton(pad.ButtonIndex):
                 AskMove(pad.ButtonIndex == JoyButton.DpadLeft ? -1 : 1);
                 return true;
+            case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.DpadUp or JoyButton.DpadDown } pad when !FretOrStrumButton(pad.ButtonIndex) && !IsDrumDevice(pad.Device):
+                AskMove(0); // the wizard bound the strum elsewhere
+                return true;
         }
 
         // Frets and strums (a guitar, or a pad's A B and d-pad ↑ ↓) are queued by Controls and read in AskPad.

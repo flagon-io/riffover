@@ -11,7 +11,7 @@ namespace Riffover;
 /// 2p-results take the shot without the prefix with player 2 (drums, on the keyboard) in, and player 1 on a
 /// guitar; 3p- and 4p- add player 3 (guitar on a second Xbox guitar) and player 4 (guitar on a joypad).
 /// --shot=2p-join is part select alone with player 1 on a guitar: the join hint. Also: 2p-paused (the
-/// DIFFICULTY row), 2p-results-unranked, and 2p-vocals (player 1 sings, the others play).
+/// DIFFICULTY row), 2p-paused-difficulty (its dialog), 2p-results-unranked, and 2p-vocals (player 1 sings, the others play).
 /// </summary>
 public partial class Main
 {
@@ -53,6 +53,7 @@ public partial class Main
             "join" => "part",
             "part-ready" => "part",
             "results-unranked" => "results",
+            "paused-difficulty" => "paused",
             "playing-online" or "playing-lan" => "playing",
             _ => _shotBand,
         };
@@ -115,6 +116,9 @@ public partial class Main
                     ShowJudgement(p, i == 1 ? "GOOD" : "PERFECT", i == 1 ? "18 MS LATE" : "", i == 1 ? Colors.White : Brand.AmberHot);
                     Banner(p, i == 1 ? "SURGE READY!" : i == 2 ? "SOLO!" : "SURGE!");
                     p.Judge.DebugSetSurge(0.5f, i == 3);
+                    break;
+                case "paused-difficulty" when i == 1:
+                    ShowDifficultyOf(P1); // player 2 is on drums, which the sample chart may not have
                     break;
                 case "results" or "results-unranked":
                     p.Results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, i == 1 ? "Nice set" : "Encore!", i == 1 ? 3 : 4,

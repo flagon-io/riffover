@@ -101,6 +101,7 @@ public partial class Main
         },
         Phase.Setlist when _listsOpen => ListsMenu(),
         Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
+        Phase.Paused when PickingDifficulty != null => DifficultyMenu(), // Main.Difficulty.cs, over the pause menu
         Phase.Paused => PauseMenu(),
         Phase.Calibrate when !CalibrationRunning => CalibrationMenu(),
         Phase.Results => ResultsMenu(),
@@ -1231,16 +1232,12 @@ public partial class Main
             return;
         }
 
-        if (_phase is Phase.Settings or Phase.Results or Phase.Room || _listsOpen)
+        // Every other menu: the selected row's value, if it has one. No list of screens here, so a row drawn with ◀ ▶ always answers them.
+        var i = SelectedIndex(_entries);
+        if (i >= 0 && _entries[i] is { Item.Enabled: true, Adjust: { } adjust })
         {
-            var i = SelectedIndex(_entries);
-            if (i >= 0 && _entries[i].Adjust is { } adjust)
-            {
-                adjust(dir);
-                _crowd.MenuMove();
-            }
-
-            return;
+            adjust(dir);
+            _crowd.MenuMove();
         }
     }
 
@@ -1338,6 +1335,10 @@ public partial class Main
                 _cueSong = null;
                 _phase = Phase.Setlist;
                 break;
+            case Phase.Paused when PickingDifficulty != null:
+                _crowd.MenuBack();
+                CloseDifficulty();
+                break;
             case Phase.Paused when _edit != null:
                 _crowd.MenuBack();
                 ResumeEditor();
@@ -1347,6 +1348,10 @@ public partial class Main
                 if (InRoom)
                 {
                     ResumeRoom(); // the host counts everyone in; a guest asks the host
+                }
+                else if (_practice != null)
+                {
+                    ResumePractice(); // a section, speed or loop just changed starts the section, like RESUME
                 }
                 else
                 {

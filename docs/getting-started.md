@@ -118,7 +118,7 @@ Before each song you pick a part: an instrument, then a difficulty.
 
 Riffover offers your last pick first. After a song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks a new one. Paused, **CHANGE PART** and **BACK TO SONGS** leave the stage and take you back to the same song.
 
-Paused, **DIFFICULTY** switches difficulty without starting over: `◀` `▶` on the keyboard, or Yellow and Blue on a guitar, then resume. The new notes pick up from where you paused, after the usual count-in, and your score, streak and Surge carry on. A run with a switch in it isn't saved or uploaded: results say DIFFICULTY CHANGED · NOT SAVED. With several players, each changes their own on their own controller. DIFFICULTY isn't offered in RECORD, the editor or TEST FROM HERE.
+Paused, **DIFFICULTY** switches difficulty without starting over. Press it to pick from the list, or change it right on the row with `◀` `▶` (the d-pad, or Yellow and Blue on a guitar). You stay on the pause menu until you resume. The new notes pick up from where you paused, after the usual count-in, and your score, streak and Surge carry on. A run with a switch in it isn't saved or uploaded: results say DIFFICULTY CHANGED · NOT SAVED. With several players, each changes their own on their own controller; in the list, `◀` `▶` goes to the next player. DIFFICULTY isn't offered in RECORD, the editor or TEST FROM HERE.
 
 ## Favorites and songlists
 
@@ -225,7 +225,7 @@ Only friends see whether you're online. To hide it, turn off **Settings → PRIV
 - **Streak and multiplier:** every 10 notes in a row raise your multiplier, up to 4×. A miss resets it.
 - **Surge:** some phrases glow blue. Hit every note in one to charge the Surge meter on the highway's rail. With half a meter or more, activate Surge to double your multiplier until the meter drains. The whammy bar on blue sustains charges it faster. If tilting or Select is hard on your guitar, turn on **AUTO SURGE** in Settings: once Surge is ready it goes on by itself at a busy part of the song (on drums, at a fill), so it isn't wasted on a gap. It's off by default.
 - **The crowd meter:** the other rail shows how the audience feels. Hits lift it; misses and extra strums drag it down. If it empties, the crowd gives up and the song ends.
-- **NO FAIL:** turn it on in Settings to play to the end whatever the crowd thinks. It's on by default in development builds.
+- **NO FAIL:** turn it on in Settings to play to the end whatever the crowd thinks. It's off until you do.
 - **Section by section:** the results screen has a bar for each section of the song: as wide as the section runs, as tall as your accuracy in it. The weakest one is named underneath, with where it starts and ends. Charts with named sections (Verse, Chorus, Solo) use them; others are cut into stretches of about 20 seconds named by when they start.
 
 ## Practice

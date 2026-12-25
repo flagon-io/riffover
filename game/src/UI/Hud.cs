@@ -198,6 +198,9 @@ public sealed class HudModel
     /// <summary>The pause screen's title: PAUSED, or EDITOR for the editor's menu.</summary>
     public string PauseTitle = "PAUSED";
 
+    /// <summary>A menu in a dialog over the screen's own (Hud.Dialog.cs), or null.</summary>
+    public MenuDialog? Dialog;
+
     /// <summary>STUDIO's CREATE page is open: the side card shows what the music app is playing.</summary>
     public bool StudioLearn;
     public bool ControllerConnected;
@@ -648,6 +651,7 @@ public partial class Hud : CanvasLayer
         BuildResults(root);
         BuildBind(root);
         BuildCalibrate(root);
+        BuildDialog(root); // over every screen, under a confirmation
         BuildConfirm(root); // over every screen, under the prompt bar and the toast
         BuildBar(root);
         BuildToast(root);
@@ -1932,6 +1936,7 @@ public partial class Hud : CanvasLayer
                 break;
         }
 
+        ApplyDialog();
         ApplyConfirm();
         ApplyToast();
         ApplyBar();

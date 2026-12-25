@@ -96,8 +96,8 @@ public partial class Main : Node
     private readonly SongClock _clock = new();
     private bool _failPending;
 
-    /// <summary>No fail: the setting, or the build's default (on for dev builds and the editor).</summary>
-    private bool NoFail => _practice != null || (_settings.NoFail ?? (ThisBuild.IsDev || OS.HasFeature("editor")));
+    /// <summary>No fail: the player's setting (off until they turn it on), and always in practice.</summary>
+    private bool NoFail => _practice != null || _settings.NoFail == true;
     private Crowd _crowd = null!;
     private StageScene _stage = null!;
     private Hud _hud = null!;
@@ -1388,6 +1388,7 @@ public partial class Main : Node
         }
 
         _phase = Phase.Paused;
+        _difficultySeat = -1;
         _menuSel.Remove(Phase.Paused);
     }
 

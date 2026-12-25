@@ -12,7 +12,7 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|explore|explore-installed|explore-onpc|confirm-onpc|confirm-delete-song|confirm-delete-version|confirm-forget|confirm-delete-list|explore|explore-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|room|room-join|room-guest|room-part|room-full|room-watching|band|part-soon|settings|settings-sync|cue|intro|playing|paused|results --out=C:/path/shot.png [--size=1280x720]
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|explore|explore-installed|explore-onpc|confirm-onpc|confirm-delete-song|confirm-delete-version|confirm-forget|confirm-delete-list|explore|explore-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|room|room-join|room-guest|room-part|room-full|room-watching|band|part-soon|settings|settings-sync|cue|intro|playing|paused|paused-difficulty|results --out=C:/path/shot.png [--size=1280x720]
 /// The Explore shots (explore, explore-search, menu-getchart, settings-sources) wait for the sources to
 /// answer (up to 15 s); point Riffover's source at a local copy of the website with --official-source=….
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
@@ -457,7 +457,7 @@ public partial class Main
                 _phase = Phase.Studio;
                 _menuSel[Phase.Studio] = "save";
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
+            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_chart != null && !_chart.Has(P1.Part.Instrument))
                 {
@@ -576,10 +576,15 @@ public partial class Main
                         judge.DebugSetSurge(0.5f);
                     }
 
-                    _clock.Set(at, Now, running: _shot is not ("paused" or "vocals"));
+                    _clock.Set(at, Now, running: _shot is not ("paused" or "paused-difficulty" or "vocals"));
                 }
 
-                _phase = _shot switch { "intro" => Phase.Intro, "paused" => Phase.Paused, _ => Phase.Playing };
+                _phase = _shot switch { "intro" => Phase.Intro, "paused" or "paused-difficulty" => Phase.Paused, _ => Phase.Playing };
+                if (_shot == "paused-difficulty")
+                {
+                    OpenDifficulty();
+                }
+
                 _clicksPlayed = 3;
                 if (_shot is "results" or "results-rate")
                 {

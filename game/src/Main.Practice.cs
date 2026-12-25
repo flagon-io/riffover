@@ -120,6 +120,19 @@ public partial class Main
         _switch.Local.Rate = 1;
     }
 
+    /// <summary>Back to practicing: the section from its start when something about it changed, else on from here.</summary>
+    private void ResumePractice()
+    {
+        if (_practice!.Pending)
+        {
+            RestartPractice();
+        }
+        else
+        {
+            BeginResume();
+        }
+    }
+
     /// <summary>Paused in practice: change the section, speed or loop, then RESUME starts the section.</summary>
     private List<MenuEntry> PracticePauseMenu()
     {
@@ -127,17 +140,7 @@ public partial class Main
         var lap = pr.LastPct is { } last ? $"LAP {pr.Loops} · {last}%" : "";
         var list = new List<MenuEntry>
         {
-            new("resume", new MenuItem("RESUME", lap, pr.Pending ? "Start the section." : "Count back in from here."), () =>
-            {
-                if (pr.Pending)
-                {
-                    RestartPractice();
-                }
-                else
-                {
-                    BeginResume();
-                }
-            }),
+            new("resume", new MenuItem("RESUME", lap, pr.Pending ? "Start the section." : "Count back in from here."), ResumePractice),
             new("section", new MenuItem("SECTION", pr.Label, "The part of the song to practice. Press to start it.", Adjustable: true),
                 RestartPractice, d => pr.Move(d)),
         };
@@ -145,7 +148,14 @@ public partial class Main
         if (PlayingLocal)
         {
             list.Add(new("speed", new MenuItem("SPEED", pr.SpeedLabel, "Slow the song down, same pitch. Notes come slower and the timing window feels wider.", Adjustable: true),
-                BeginResume, d => pr.ChangeSpeed(d)));
+                () =>
+                {
+                    // Pressing it steps down and round again: only RESUME goes back to the song.
+                    if (!pr.ChangeSpeed(-1))
+                    {
+                        pr.FullSpeed();
+                    }
+                }, d => pr.ChangeSpeed(d)));
         }
 
         list.Add(new("loop", new MenuItem("LOOP", pr.Loop ? "ON" : "OFF", pr.Loop ? "Go round the section until you pause." : "Play on from the section to the end of the song.", Adjustable: true),

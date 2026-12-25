@@ -234,8 +234,8 @@ public sealed class Settings
     public Leniency Leniency { get; set; } = Leniency.Standard;
 
     /// <summary>
-    /// No fail: play to the end however the crowd meter goes. Null means the build's default
-    /// (on for dev builds and the editor, off for releases); choosing either sets it.
+    /// No fail: play to the end however the crowd meter goes. Off in every build until the player turns it on
+    /// (null: never chosen, so off).
     /// </summary>
     public bool? NoFail { get; set; }
 

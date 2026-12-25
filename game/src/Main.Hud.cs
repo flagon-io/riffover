@@ -125,6 +125,7 @@ public partial class Main
         _entries = BuildEntries(snap);
         m.Menu = _entries.Select(e => e.Item).ToList();
         m.MenuIndex = SelectedIndex(_entries);
+        ApplyDifficultyToHud(m); // the DIFFICULTY dialog over the pause menu (Main.Difficulty.cs)
 
         if (_phase == Phase.Setlist)
         {
@@ -229,7 +230,7 @@ public partial class Main
             Phase.Settings => guitar ? "Strum ▲▼ choose · Yellow/Blue change · Red back" : "↑↓ choose · ◀ ▶ change · Esc back",
             Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
             Phase.Results => "↑↓ choose · Enter select · Esc menu",
-            Phase.Paused => "Esc resume",
+            Phase.Paused => PickingDifficulty != null ? "Esc back" : "Esc resume",
             Phase.Editor => _edit!.Playing
                 ? guitar ? "PLAYING · frets place gems at the snap · Start stop" : "PLAYING · A S D F G place gems at the snap · Space stop"
                 : guitar
@@ -333,6 +334,16 @@ public partial class Main
             Phase.Results => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", InRoom ? "Room" : "Main menu") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", InRoom ? "Room" : "Main menu") },
+            Phase.Paused when PickingDifficulty != null => (guitar, DifficultySeats.Count > 1) switch
+            {
+                (true, true) => new[] { P("strum", "Choose"), P("yellow/blue", "Player"), P("green", "Pick"), P("red", "Back") },
+                (true, false) => new[] { P("strum", "Choose"), P("green", "Pick"), P("red", "Back") },
+                (false, true) => new[] { P("↑↓", "Choose"), P("◀▶", "Player"), P("Enter", "Pick"), P("Esc", "Back") },
+                _ => new[] { P("↑↓", "Choose"), P("Enter", "Pick"), P("Esc", "Back") },
+            },
+            Phase.Paused when SelectedAdjustable => guitar
+                ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Resume") }
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Resume") },
             Phase.Paused => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Resume") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Resume") },

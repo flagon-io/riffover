@@ -104,8 +104,8 @@ public partial class Main
 
     /// <summary>
     /// On a gamepad, d-pad left/right change values and switch tabs in menus, like ◀ ▶ on the
-    /// keyboard (the guitar mapping covers up/down as strum, and yellow/blue for left/right).
-    /// Skipped when the binding wizard put a fret or strum there.
+    /// keyboard (the guitar mapping usually covers up/down as strum, and yellow/blue for left/right),
+    /// and Start leaves the pause menu. Skipped when the binding wizard put a fret or strum there.
     /// </summary>
     private bool HandleMenuPad(InputEvent e)
     {
@@ -115,14 +115,34 @@ public partial class Main
             return true;
         }
 
-        if (e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.DpadLeft or JoyButton.DpadRight } pad)
+        if (e is not InputEventJoypadButton { Pressed: true } pad || FretOrStrumButton(pad.ButtonIndex))
         {
             return false;
         }
 
-        var bound = _settings.Guitar.Frets.Concat(_settings.Guitar.Strum)
-            .Any(b => b.Kind == Game.BindingKind.Button && b.Index == (int)pad.ButtonIndex);
-        if (bound)
+        // Start paused the song, so Start goes back to it (or out of a dialog over the pause menu).
+        if (pad.ButtonIndex == JoyButton.Start && _phase == Phase.Paused)
+        {
+            Back();
+            return true;
+        }
+
+        // Up and down are the strum bar unless the wizard bound the strum elsewhere: a gamepad's d-pad still has to move
+        // through menus then. Not on a drum kit (its cymbals press them), nor for another player's controller where that
+        // one doesn't steer the menu.
+        if (pad.ButtonIndex is JoyButton.DpadUp or JoyButton.DpadDown)
+        {
+            var guest = _lobby.Multiplayer && (_phase == Phase.Part || BandLobbyOpen) && _lobby.SeatOf(pad.Device) != 0;
+            if (IsDrumDevice(pad.Device) || guest)
+            {
+                return false;
+            }
+
+            Nav(pad.ButtonIndex == JoyButton.DpadUp ? -1 : 1);
+            return true;
+        }
+
+        if (pad.ButtonIndex is not (JoyButton.DpadLeft or JoyButton.DpadRight))
         {
             return false;
         }
