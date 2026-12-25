@@ -72,6 +72,7 @@
     <Compile Include="../../src/Game/Parts.cs" Link="Linked/Parts.cs" />
     <!-- Multiplayer: the lobby (who owns each seat), devices to seats, input kinds, each seat (judge, crowd meter), the remote-seat feed, and what a run may save. -->
     <Compile Include="../../src/Game/Lobby.cs" Link="Linked/Lobby.cs" />
+    <Compile Include="../../src/Game/DeviceTwins.cs" Link="Linked/DeviceTwins.cs" />
     <Compile Include="../../src/Game/Seat.cs" Link="Linked/Seat.cs" />
     <Compile Include="../../src/Game/SeatFeed.cs" Link="Linked/SeatFeed.cs" />
     <Compile Include="../../src/Game/RunRules.cs" Link="Linked/RunRules.cs" />

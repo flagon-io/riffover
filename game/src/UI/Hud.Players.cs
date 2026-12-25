@@ -507,6 +507,7 @@ public partial class Hud
         var seats = m.Seats;
         var count = Math.Max(1, seats.Count);
         LayoutSeats(count);
+        _scoreCol.Visible = count == 1 || m.Screen != Screen.Paused; // in a band it's top left, where PAUSED goes
         var p1 = SeatOf(0);
         _songCol.Visible = count < 3 && !(count == 2 && m.Vocals != null); // with two and a singer, the vocal track has the middle
 

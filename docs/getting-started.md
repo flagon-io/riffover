@@ -190,6 +190,8 @@ Up to four people can play together on one computer, each on their own part: gui
 2. Each player picks an instrument and a difficulty on their own controller. Anyone can pick any part; a controller only decides where its player starts (a drum kit starts on drums). The song starts when everyone is ready.
 3. From then on each controller plays only its own player. Either the keyboard or a guitar can be player 1: player 1 is whatever they used before anyone joined.
 
+Some guitars and USB adapters show up on the computer as two controllers. Riffover notices when two of them press the same buttons at the same moment and plays them as one, so one guitar takes one place. If a guitar still joins as two players, [open an issue](https://github.com/flagon-io/riffover/issues) with its name, the adapter's if it has one, and the lines starting with `[devices]` and `[guitars]` from the game's log.
+
 On stage everyone gets their own highway, side by side, with their own score, streak, multiplier, Surge and crowd meter. With fail on, a player whose crowd meter empties drops out and the rest play on; the song ends early only when everyone has dropped out. Anyone's Start or `Esc` pauses. Results show every player. Player 1's score counts for your account if you're signed in; everyone else's is kept on this computer only (SAVED ON THIS PC).
 
 Extra players stay in the band from song to song, through the menus, until they leave: **Red** (or `Esc` on the keyboard) on their own controller on the band's page or part select, or **PLAYER 2 LEAVES** on the band's page. Take the whole band online from the same page: your players and friends on other PCs share the room's four places. To keep other controllers from ever joining, turn off **Settings → LOCAL PLAYERS**.

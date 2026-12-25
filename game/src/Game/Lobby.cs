@@ -288,6 +288,18 @@ public sealed class Lobby
         }
     }
 
+    /// <summary>A player's device turned out to be another one too (<see cref="DeviceTwins"/>): their seat goes to that one, unless it has its own.</summary>
+    public bool Move(int from, int to)
+    {
+        if (Owns(to) || Array.Find(_seats, s => s.Owner.IsLocal && s.Owner.Device == from) is not { } seat)
+        {
+            return false;
+        }
+
+        seat.Owner = SeatOwner.Local(to);
+        return true;
+    }
+
     private int FirstOpen => Array.FindIndex(_seats, s => s.Owner.IsOpen);
 
     private bool Owns(int device) => _seats.Any(s => s.Owner.IsLocal && s.Owner.Device == device);

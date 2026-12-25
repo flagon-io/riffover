@@ -245,7 +245,8 @@ public partial class Main
     /// <summary>The devices on this PC besides the keyboard: joypads Godot sees, and Xbox One guitars.</summary>
     private IEnumerable<int> ConnectedDevices() =>
         Input.GetConnectedJoypads().Concat(Enumerable.Range(InputDevices.FirstXboxOne, _guitars.Connected.Count))
-            .Concat(Enumerable.Range(InputDevices.FirstMidi, _midiInputs.Length));
+            .Concat(Enumerable.Range(InputDevices.FirstMidi, _midiInputs.Length))
+            .Where(d => !_twins.Ignored(d));
 
     /// <summary>What a device can play (a joypad's name tells a drum kit or a guitar apart; a MIDI kit has pads).</summary>
     private PartInputs DeviceDrives(int device) => device switch

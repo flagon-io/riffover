@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Riffover.Game;
 
 namespace Riffover;
 
@@ -22,6 +23,58 @@ public partial class Main
     private bool _controllerGuitar, _controllerDrums;
     private bool _controllersKnown;
 
+    /// <summary>Guitars that show up as two devices, so each plays as one.</summary>
+    private readonly DeviceTwins _twins = new();
+    private HashSet<int> _padIds = new();
+
+    private void InitTwins()
+    {
+        _twins.Found += (device, main) =>
+        {
+            GD.Print($"[devices] {device} repeats {main}: one controller seen twice, so {device} is ignored");
+            _lobby.Move(device, main);
+        };
+        _twins.Undone += (device, main) => GD.Print($"[devices] {device} and {main} are two controllers after all");
+    }
+
+    /// <summary>
+    /// A press or move from a device that only repeats another one. In a song with several players here a pair is never
+    /// made (two people strum together all the time), only kept.
+    /// </summary>
+    private bool RepeatsAnotherDevice(InputEvent e, double now) => e switch
+    {
+        InputEventJoypadButton b => _twins.Repeats(b.Device, (int)b.ButtonIndex, b.Pressed, now, canLearn: IsMenuPhase || _lobby.SharedDevices),
+        InputEventJoypadMotion m => _twins.Ignored(m.Device),
+        _ => false,
+    };
+
+    /// <summary>
+    /// When controllers come or go: forget pairs that are gone, and log each joypad Godot sees with its USB ids, so a
+    /// player's log tells which guitar is which device (the Xbox One guitars log their own).
+    /// </summary>
+    private void TrackPadIds()
+    {
+        var joypads = Input.GetConnectedJoypads();
+        var ids = joypads.Concat(Enumerable.Range(InputDevices.FirstXboxOne, _guitars.Connected.Count)).ToHashSet();
+        if (ids.SetEquals(_padIds))
+        {
+            return;
+        }
+
+        foreach (var id in joypads.Where(id => !_padIds.Contains(id)))
+        {
+            var info = Input.GetJoyInfo(id);
+            string Hex(string key) => info.TryGetValue(key, out var v) ? $"{v.AsInt32():X4}" : "?";
+            GD.Print($"[devices] {id}: {Input.GetJoyName(id)} {Hex("vendor_id")}:{Hex("product_id")}{(info.TryGetValue("xinput_index", out var x) ? $" XInput {x}" : "")}");
+        }
+
+        _padIds = ids;
+        if (!SmokeOn) // its controllers aren't plugged in
+        {
+            _twins.Keep(ids);
+        }
+    }
+
     /// <summary>Called for every input: a pressed button or a pushed axis on any controller counts.</summary>
     private void StampControllerInput(InputEvent e)
     {
@@ -40,6 +93,7 @@ public partial class Main
         }
 
         _controllersPolledAt = now;
+        TrackPadIds();
         var guitars = _guitars.Connected.ToList();
         var names = new List<string>(guitars);
         names.AddRange(_midiInputs.Where(n => !names.Contains(n, StringComparer.OrdinalIgnoreCase)));

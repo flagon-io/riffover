@@ -14,7 +14,7 @@ namespace Riffover;
 /// <c>--smoke-play=SECONDS</c>: CI plays every exported build before publishing it (.github/workflows/dev-build.yml).
 /// Unlike the dev flags, this works in exported builds; it changes nothing unless asked for. The game writes a short
 /// song of its own (a generated chart and silence, so no licensed audio is needed), opens the band lobby, seats a
-/// second player, picks guitar for both, and plays: the bot (<see cref="TickBot"/>) hits every note. After SECONDS of
+/// second player (on a guitar that shows up as two devices, which must still be one player), picks guitar for both, and plays: the bot (<see cref="TickBot"/>) hits every note. After SECONDS of
 /// song it checks every player scored with high accuracy. Then it works the pause menu with a gamepad's buttons, sent as
 /// real input events (DIFFICULTY with ◀ ▶, its dialog, back out, pick, Start to resume at the new difficulty), and the
 /// bot stops playing: with NO FAIL off, its default, the crowd must give up and the song fail. It prints <c>[smoke] PASS</c> or <c>[smoke] FAIL …</c>, and
@@ -143,12 +143,31 @@ public partial class Main
                 _smokeStep = 1;
                 break;
             case 1 when BandLobbyOpen && song != null:
-                var device = InputDevices.FirstXboxOne + 40; // a stand-in nobody can press
-                if (CanJoinHere(device))
+                // Player 2 joins with a guitar that shows up as two devices, pressing Green twice: still one player.
+                if (_smokePress < 2)
                 {
-                    JoinSeat(device);
+                    if (Now >= _smokePressAt)
+                    {
+                        _smokePressAt = Now + 0.3;
+                        var both = _smokePress++ == 0 ? new[] { 2, InputDevices.FirstXboxOne + 2 } : new[] { InputDevices.FirstXboxOne + 2, 2 };
+                        SmokePressPad(JoyButton.A, both);
+                    }
+
+                    break;
                 }
 
+                if (Now < _smokePressAt)
+                {
+                    break;
+                }
+
+                if (_lobby.Count != 2 || _lobby.SeatOf(2) != 1)
+                {
+                    SmokeFinish(false, $"one guitar seen as two devices made {_lobby.Count} players");
+                    break;
+                }
+
+                _smokePress = 0;
                 EnterPartSelect(song, Phase.Room);
                 _smokeStep = 2;
                 break;
@@ -240,12 +259,20 @@ public partial class Main
         }
 
         _smokePress++;
+        SmokePressPad(step.Next, 0);
+        return null;
+    }
+
+    /// <summary>Down and up again, as real input events, from each of these devices at once.</summary>
+    private static void SmokePressPad(JoyButton button, params int[] devices)
+    {
         foreach (var down in new[] { true, false })
         {
-            Input.ParseInputEvent(new InputEventJoypadButton { Device = 0, ButtonIndex = step.Next, Pressed = down });
+            foreach (var device in devices)
+            {
+                Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = button, Pressed = down });
+            }
         }
-
-        return null;
     }
 
     private void SmokeFinish(bool ok, string detail)

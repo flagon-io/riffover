@@ -208,6 +208,7 @@ public partial class Main : Node
         _recorder = AudioRecorderFactory.Create();
         _guitars = XboxOneGuitarsFactory.Create();
         _guitars.Start();
+        InitTwins();
         InitDrums();
         _extras = GuitarExtrasFactory.Create(_guitars.Has);
         _extras.Start();
@@ -297,6 +298,12 @@ public partial class Main : Node
     {
         if (PadsIgnored && e is InputEventJoypadButton or InputEventJoypadMotion)
         {
+            return;
+        }
+
+        if (RepeatsAnotherDevice(e, now))
+        {
+            MarkHandled(); // one guitar seen as two devices: the other one's press counts (Main.Controllers.cs)
             return;
         }
 
