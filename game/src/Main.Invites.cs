@@ -83,7 +83,7 @@ public partial class Main
     private void AcceptInvite(RoomInvite invite)
     {
         DismissInvite(invite);
-        GD.Print($"[friends] joining {invite.Username}'s room from an invite");
+        GD.Print("[friends] joining a friend's room from an invite");
         _personOpen = null;
         OpenRoomLink(invite.RoomCode);
     }

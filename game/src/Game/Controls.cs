@@ -199,6 +199,7 @@ public sealed class Controls
     public void BeginBinding(bool drums)
     {
         _drumBind = drums;
+        BindingCancelled = false;
         _drumBindDevice = int.MinValue;
         _padWizard = null;
         _bindStep = 0;
@@ -207,7 +208,14 @@ public sealed class Controls
         _bindCooldownUntil = 0;
     }
 
-    public void CancelBinding() => _bindStep = -1;
+    /// <summary>The last binding was called off with Esc, so nothing changed.</summary>
+    public bool BindingCancelled { get; private set; }
+
+    public void CancelBinding()
+    {
+        _bindStep = -1;
+        BindingCancelled = true;
+    }
 
     /// <summary>Feed every InputEvent here. Returns true if the event was consumed.</summary>
     public bool Handle(InputEvent e, double localNow)

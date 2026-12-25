@@ -86,6 +86,12 @@ public sealed class Settings
     /// </summary>
     public double VideoOffsetMs { get; set; }
 
+    /// <summary>The offsets were set on purpose: CALIBRATE, FIX MY TIMING, or by hand. Until then Settings says calibration isn't done.</summary>
+    public bool Calibrated { get; set; }
+
+    /// <summary>The first-time setup (screen, controller, calibration) has been finished or skipped, so it doesn't open by itself again.</summary>
+    public bool SetupDone { get; set; }
+
     /// <summary>
     /// How long a music app takes to actually start audio after we tell it to play. The default
     /// for any app without its own value in <see cref="PlayLatencyByApp"/>.
@@ -286,6 +292,9 @@ public sealed class Settings
                 loaded.Sources = SourceList.Sanitize(loaded.Sources);
                 loaded.Graphics = (loaded.Graphics ?? new GraphicsConfig()).Sanitized();
                 loaded.FillMissing();
+                // Offsets from before these were kept: whoever set them has been through this already.
+                loaded.Calibrated |= loaded.AudioOffsetMs != 0 || loaded.VideoOffsetMs != 0;
+                loaded.SetupDone |= loaded.Calibrated;
                 return loaded;
             }
         }

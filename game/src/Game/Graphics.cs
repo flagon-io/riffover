@@ -74,6 +74,9 @@ public sealed record GraphicsConfig
     public WindowMode WindowMode { get; init; } = WindowMode.Windowed;
     public string Resolution { get; init; } = "";   // windowed size, "1600x900"; "" = as it opens
 
+    /// <summary>The monitor to open on, counted from 1; 0 for wherever the OS puts it. One that isn't plugged in is ignored.</summary>
+    public int Monitor { get; init; }
+
     public static readonly int[] RenderScales = { 50, 58, 67, 75, 85, 100 };
     public static readonly int[] FpsCaps = { 30, 60, 120, 144, 0 };
     public static readonly string[] Resolutions = { "", "1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160" };
@@ -121,6 +124,7 @@ public sealed record GraphicsConfig
             Vrr = Vrr,
             WindowMode = WindowMode,
             Resolution = Resolution,
+            Monitor = Monitor,
         };
     }
 
@@ -155,6 +159,8 @@ public sealed record GraphicsConfig
         RenderScale = RenderScales.OrderBy(s => Math.Abs(s - RenderScale)).First(),
         FpsCap = FpsCaps.Contains(FpsCap) ? FpsCap : 0,
         Resolution = Resolutions.Contains(Resolution) ? Resolution : "",
+        Monitor = Math.Clamp(Monitor, 0, 16),
+        WindowMode = Enum.IsDefined(WindowMode) ? WindowMode : WindowMode.Windowed,
     };
 }
 

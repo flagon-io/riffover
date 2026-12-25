@@ -199,7 +199,7 @@ public partial class Main
         {
             var code = SongShare.Display(_songServer.Code);
             yield return new MenuEntry("sharecode", new MenuItem("YOUR SHARE CODE", code,
-                $"Enter copies {code}. Friends add it in Settings → EXPLORE SOURCES → ADD A SOURCE (no account needed). Change it, or choose who sees your songs, at riffover.com/settings/sharing."),
+                $"Enter copies {code}. Friends add it in Settings → SONGS & MUSIC → EXPLORE SOURCES → ADD A SOURCE (no account needed). Change it, or choose who sees your songs, at riffover.com/settings/sharing."),
                 CopyShareCode);
         }
 
@@ -237,7 +237,7 @@ public partial class Main
 
         if (ShareFolders().Count == 0 && _songServer.State != ShareState.Sharing)
         {
-            return ("NO SONGS FOLDER", "Add a songs folder (Settings → SONGS & MUSIC → SONGS FOLDERS) and its songs are shared. " + ShareRights);
+            return ("NO SONGS FOLDER", "Add a songs folder (Settings → SONGS & MUSIC → SONGS FOLDER) and its songs are shared. " + ShareRights);
         }
 
         var songs = _songServer.Songs >= 0 ? $" · {_songServer.Songs} SONG{(_songServer.Songs == 1 ? "" : "S")}" : "";
@@ -337,7 +337,7 @@ public partial class Main
         _crowd.MenuConfirm();
         var code = SongShare.Display(_songServer.Code);
         DisplayServer.ClipboardSet(code);
-        Toast($"Copied {code}", "Friends add it in Settings → EXPLORE SOURCES → ADD A SOURCE.");
+        Toast($"Copied {code}", "Friends add it in Settings → SONGS & MUSIC → EXPLORE SOURCES → ADD A SOURCE.");
     }
 
     private void RemoveSongServer()

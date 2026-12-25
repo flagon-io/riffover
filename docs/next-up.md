@@ -2,7 +2,7 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-10, after dev build #23.
+Last updated 2026-12-25, after dev build #26.
 
 ## Where things stand
 
@@ -22,6 +22,7 @@ Last updated 2026-12-10, after dev build #23.
 - **Build #21.** A room outlives its host: when the host leaves, or its game closes and isn't back within 30 seconds, the room passes to the first signed-in PC that joined, the song under way plays on, and everyone is told who hosts now. The host can hand it over with MAKE HOST on the room's page. Only a room with nobody signed in left to take over closes, and rooms on this network still end with their host's game.
 - **Build #22.** STUDIO on macOS and Linux: AUTO CHART, playing along with your music app, MUSIC APP, START DELAY and SONG AUDIO work there. Linux follows MPRIS players over D-Bus and hears them through libpulse (PulseAudio or PipeWire); checked in a container on both sound servers with a real player. macOS asks scriptable players with Apple events (a JavaScript for Automation monitor) and hears them with a ScreenCaptureKit helper (`tools/macos-listen`, macOS 13+); CI builds the helper and runs the monitor on a Mac, but nobody has played it on a Mac yet (see 1).
 - **Build #23.** Songlists played as a room: PLAY A SONGLIST on the room's page, song after song, parts kept, each song after the first starting by itself ([design](online-multiplayer.md#songlists)). Checked live with three copies on the local relay.
+- **After build #26 (on `main`, not published yet).** First-time setup (screen, controller test, calibration), calibration that waits for START, Settings → DISPLAY with a monitor choice, settings regrouped, REPORT A PROBLEM, and one guitar that shows up as two devices joining once. Still to try with people: two old USB guitars on one PC, a TV as the screen, and whether first-time players finish calibration on their own.
 - **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players (the second on a guitar that shows up as two devices, which must join once) and plays 20 seconds with a bot hitting every note, then works the pause menu with a gamepad's buttons (DIFFICULTY and its dialog), resumes at the new difficulty and stops playing. The build is only published if both players scored, every press did what it should, and the song failed (`game/src/Main.Smoke.cs`). It caught a Linux crash before build #18: opening MIDI drum kits with Godot's Dummy audio driver (no working sound) crashed at startup, so the game now skips MIDI there.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.544, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.

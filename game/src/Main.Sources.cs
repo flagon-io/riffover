@@ -26,6 +26,7 @@ public partial class Main
         Account,
         Graphics,
         Friends,
+        Report, // Main.Report.cs
     }
 
     private SettingsPage _settingsPage = SettingsPage.Main;

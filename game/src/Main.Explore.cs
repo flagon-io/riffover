@@ -670,7 +670,7 @@ public partial class Main
         }
         else if (on == 0)
         {
-            text = "NO SOURCES ON · SETTINGS → SOURCES";
+            text = "NO SOURCES ON · SETTINGS → SONGS & MUSIC";
         }
         else
         {

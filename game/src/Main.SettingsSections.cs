@@ -6,52 +6,78 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// Settings in sections, as games group them: the first page lists GAMEPLAY, TIMING &amp; SYNC, SOUND,
-/// CONTROLLERS, MICROPHONE, SONGS &amp; MUSIC and PRIVACY (each opens its own short page), then GRAPHICS and ACCOUNT, which
-/// already open pages of their own. Every row is built as before (<see cref="SettingsMenu"/> and the
-/// entries added to it); this only chooses which show. Back from a section returns to its row.
+/// Settings in sections, laid out as the other rhythm games do it (YARG puts calibration first and groups fullscreen with
+/// VSync and the frame cap; Rock Band gives calibration a page of its own; Clone Hero keeps songs apart), most used first:
+/// CALIBRATION, GAMEPLAY, CONTROLLERS, MICROPHONE, DISPLAY, GRAPHICS, SOUND, SONGS &amp; MUSIC, ACCOUNT, PRIVACY and HELP. GRAPHICS and
+/// ACCOUNT open pages of their own; the rest each open a short page. Every row is built as before
+/// (<see cref="SettingsMenu"/> and the entries added to it); this only chooses where each shows and in which order. A row
+/// that no section lists shows under GAMEPLAY and is logged, so a new one can't go missing. Back from a section returns to its row.
 /// </summary>
 public partial class Main
 {
+    /// <param name="Rows">Its rows in order; none for one that's a page of its own (the row with this id is shown as it is).</param>
     private readonly record struct SettingsSection(string Id, string Label, string Hint, string[] Rows);
 
     private static readonly SettingsSection[] SettingsSections =
     {
-        new("play", "GAMEPLAY", "The timing window, no fail, Auto Surge, keyboard play and local players.",
-            new[] { "timing", "nofail", "autosurge", "keyboard", "localplayers" }),
-        new("sync", "TIMING & SYNC", "Calibrate, and the audio and video offsets it sets. Start delay for your music app.",
-            new[] { "calibrate", "offset", "video", "resetoffsets", "latency" }),
+        new("sync", "CALIBRATION", "Notes feel early or late? CALIBRATE lines them up with your TV or monitor, your speakers and your controller. It takes about a minute.",
+            new[] { "calibrate", "offset", "video", "resetoffsets" }),
+        new("play", "GAMEPLAY", "No fail, how close a hit has to be, Auto Surge, and playing together on this PC.",
+            new[] { "nofail", "timing", "autosurge", "localplayers" }),
+        new("controllers", "CONTROLLERS", "Test your guitar or drums, set up their buttons, and choose how the keyboard plays.",
+            new[] { "testpad", "bind", "binddrums", "drumkits", "keyboard" }),
+        new("mic", "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",
+            new[] { "voiceinput", "micdevice", "miccal", "micdelay" }),
+        new("display", "DISPLAY", "Fullscreen, borderless or a window, which monitor or TV, VSync and the frame rate.",
+            new[] { "window", "monitor", "resolution", "vsync", "fps" }),
+        new("graphics", "", "", Array.Empty<string>()),
         new("sound", "SOUND", "How loud the crowd is, and miss sounds.",
             new[] { "crowd", "misses" }),
-        new("controllers", "CONTROLLERS", "Bind a guitar or a drum kit, and look for USB-MIDI drum kits.",
-            new[] { "bind", "drumkits", "binddrums" }),
-        new("mic", "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",
-            new[] { "voiceinput", "micdevice", "micdelay", "miccal" }),
-        new("songs", "SONGS & MUSIC", "Your songs folders, the music app to follow, whose audio plays, EXPLORE's sources, and sharing your songs with friends.",
-            new[] { "songs", "player", "songaudio", "sources", "share", "sharecode", "shareremove" }),
-        new("privacy", "PRIVACY", "Crash reports, whether friends see when you're online, and who can join your rooms.",
-            new[] { "crashreports", "presence", "roomprivacy" }),
+        new("songs", "SONGS & MUSIC", "Your songs folders, EXPLORE's sources, sharing your songs with friends, and the music app to play along with.",
+            new[] { "songs", "sources", "share", "sharecode", "shareremove", "player", "songaudio", "latency" }),
+        new("account", "", "", Array.Empty<string>()),
+        new("privacy", "PRIVACY", "Whether friends see when you're online, who can join your rooms, and crash reports.",
+            new[] { "presence", "roomprivacy", "crashreports" }),
+        new("help", "HELP", "Something wrong? Tell us from here. Or go through the first-time setup again.",
+            new[] { "report", "setup" }),
     };
-
-    /// <summary>Rows shown on the first page as they are (they open pages of their own).</summary>
-    private static readonly string[] SettingsTopRows = { "graphics", "account" };
 
     /// <summary>The section open on the main settings page, or null for the list of sections.</summary>
     private string? _settingsSection;
 
-    private static string SectionOf(string id) =>
-        SettingsTopRows.Contains(id) || id == "back" ? "" : SettingsSections.FirstOrDefault(s => s.Rows.Contains(id)).Id ?? "play";
+    private static readonly HashSet<string> UnplacedRows = new();
+
+    private static string SectionOf(string id)
+    {
+        foreach (var s in SettingsSections)
+        {
+            if (s.Rows.Contains(id))
+            {
+                return s.Id;
+            }
+        }
+
+        if (UnplacedRows.Add(id))
+        {
+            Godot.GD.PushWarning($"Settings row \"{id}\" isn't in a section");
+        }
+
+        return "play";
+    }
 
     private List<MenuEntry> Sectioned(List<MenuEntry> all)
     {
-        all.InsertRange(Math.Max(0, all.Count - 1), VoiceEntries());
-        all.Insert(Math.Max(0, all.Count - 1), CrashReportsEntry());
-        all.Insert(Math.Max(0, all.Count - 1), PresenceEntry());
-        all.Insert(Math.Max(0, all.Count - 1), RoomPrivacyEntry());
-        var back = all.FirstOrDefault(e => e.Id == "back") ?? new MenuEntry("back", new MenuItem("BACK"), () => Back());
+        all.AddRange(VoiceEntries());
+        all.AddRange(DisplayEntries());
+        all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
+        var back = new MenuEntry("back", new MenuItem("BACK"), () => Back());
+        var pages = SettingsSections.Where(s => s.Rows.Length == 0).Select(s => s.Id).ToHashSet();
+        all.RemoveAll(e => e.Id == "back");
         if (_settingsSection is { } open)
         {
-            var rows = all.Where(e => e.Id != "back" && SectionOf(e.Id) == open).ToList();
+            var order = SettingsSections.First(s => s.Id == open).Rows;
+            var rows = all.Where(e => !pages.Contains(e.Id) && SectionOf(e.Id) == open)
+                .OrderBy(e => Array.IndexOf(order, e.Id) is >= 0 and var i ? i : int.MaxValue).ToList();
             rows.Add(back);
             return rows;
         }
@@ -59,22 +85,36 @@ public partial class Main
         var list = new List<MenuEntry>();
         foreach (var s in SettingsSections)
         {
-            var section = s;
-            var inside = all.Where(e => SectionOf(e.Id) == section.Id).ToList();
+            if (s.Rows.Length == 0)
+            {
+                list.AddRange(all.Where(e => e.Id == s.Id));
+                continue;
+            }
+
+            var id = s.Id;
+            var inside = all.Where(e => !pages.Contains(e.Id) && SectionOf(e.Id) == id).ToList();
             if (inside.Count == 0)
             {
                 continue;
             }
 
-            // A badge inside (UNTESTED drum kits, a missing songs folder) shows on the section too.
-            var badge = inside.Select(e => e.Item.Badge).FirstOrDefault(b => b.Length > 0 && !Platform.Capabilities.IsSoonBadge(b) && b != MenuItem.ComingSoon) ?? "";
-            list.Add(new MenuEntry("section:" + s.Id, new MenuItem(s.Label, "", s.Hint, Badge: badge), () => OpenSettingsSection(section.Id)));
+            // A badge inside that asks for something shows on the section too. UNTESTED and COMING SOON are about one row, not the page.
+            var badge = inside.Select(e => e.Item.Badge).FirstOrDefault(b => b.Length > 0 && b != Platform.Untested.Badge
+                && !Platform.Capabilities.IsSoonBadge(b) && b != MenuItem.ComingSoon) ?? "";
+            list.Add(new MenuEntry("section:" + id, new MenuItem(s.Label, SectionValue(id), s.Hint, Badge: badge), () => OpenSettingsSection(id)));
         }
 
-        list.AddRange(all.Where(e => SettingsTopRows.Contains(e.Id)));
         list.Add(back);
         return list;
     }
+
+    /// <summary>What a section's row says at a glance, where one setting sums it up.</summary>
+    private string SectionValue(string id) => id switch
+    {
+        "display" => WindowModes.First(w => w.Mode == _graphics.WindowMode).Label,
+        "sync" => _settings.Calibrated ? "" : "NOT DONE YET",
+        _ => "",
+    };
 
     private void OpenSettingsSection(string id)
     {

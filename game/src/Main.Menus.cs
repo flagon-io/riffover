@@ -97,6 +97,7 @@ public partial class Main
             SettingsPage.Account => AccountMenu(),
             SettingsPage.Graphics => GraphicsMenu(),
             SettingsPage.Friends => FriendsMenu(),
+            SettingsPage.Report => ReportMenu(),
             _ => Sectioned(WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu())))),
         },
         Phase.Setlist when _listsOpen => ListsMenu(),
@@ -104,6 +105,7 @@ public partial class Main
         Phase.Paused when PickingDifficulty != null => DifficultyMenu(), // Main.Difficulty.cs, over the pause menu
         Phase.Paused => PauseMenu(),
         Phase.Calibrate when !CalibrationRunning => CalibrationMenu(),
+        Phase.Setup when !PadTestRunning => SetupMenu(), // Main.Setup.cs
         Phase.Results => ResultsMenu(),
         _ => new List<MenuEntry>(),
     };
@@ -173,7 +175,7 @@ public partial class Main
         {
             // First entry, so it's selected: one press of Enter (or green, or a click) un-pins.
             list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP", "",
-                $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
+                $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → SONGS & MUSIC → MUSIC APP: AUTO)."), UseAnyApp));
         }
 
         // PLAY (with PLAY ONLINE inside it), EXPLORE, STUDIO: songs Riffover knows, charts other people made, and songs it doesn't know yet.
@@ -221,7 +223,7 @@ public partial class Main
                 SignInFromMenu));
         }
 
-        list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", HasMusicApp ? "Timing, audio offset, music app, guitar, sound." : "Timing, audio offset, guitar, drums, sound."), EnterSettings));
+        list.Add(new MenuEntry("settings", new MenuItem("SETTINGS", "", "Calibration, controllers, fullscreen, graphics, sound, your songs and more."), EnterSettings));
         list.Add(new MenuEntry("quit", new MenuItem("QUIT", "", "See you at the next show."), () => GetTree().Quit()));
         return list;
     }
@@ -378,7 +380,7 @@ public partial class Main
         if (PinnedMissing)
         {
             list.Add(new MenuEntry("auto", new MenuItem("USE ANY APP",
-                Hint: $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → Music app: AUTO)."), UseAnyApp));
+                Hint: $"{PinnedName} isn't open. Choose this to follow whatever's playing instead (Settings → SONGS & MUSIC → MUSIC APP: AUTO)."), UseAnyApp));
         }
 
         if (!snap.HasTrack)
@@ -449,17 +451,18 @@ public partial class Main
                     }, Adjustable: true),
                 Adjust: d =>
                 {
-                    s.Leniency = (Leniency)Math.Clamp((int)s.Leniency + d, 0, 2);
+                    s.Leniency = (Leniency)Wrap((int)s.Leniency + d, 3);
                     P1.Judge.SetLeniency(s.Leniency);
                     Save();
                 }),
-            new("calibrate", new MenuItem("CALIBRATE", "", "Tap along to clicks, then to a gem with the sound off: Riffover sets both offsets below for your speakers, screen and controller."),
+            new("calibrate", new MenuItem("CALIBRATE", "", "Lines the notes up with your speakers, your TV or monitor and your controller. Two short steps, about a minute. It explains each one first, and nothing starts until you're ready."),
                 EnterCalibration),
             new("offset", new MenuItem("AUDIO OFFSET", $"{s.AudioOffsetMs:+0;-0;0} MS",
                     "When hits count. Your hits judged late? Raise it. Early? Lower it. Bluetooth headphones usually need 150 to 250 ms. After a song, results offer an automatic fix.", Adjustable: true),
                 Adjust: d =>
                 {
                     s.AudioOffsetMs += d * 5;
+                    s.Calibrated = true;
                     Save();
                 }),
             new("video", new MenuItem("VIDEO OFFSET", $"{s.VideoOffsetMs:+0;-0;0} MS",
@@ -467,6 +470,7 @@ public partial class Main
                 Adjust: d =>
                 {
                     s.VideoOffsetMs += d * 5;
+                    s.Calibrated = true;
                     Save();
                 }),
             new("resetoffsets", new MenuItem("RESET OFFSETS", "",
@@ -481,6 +485,7 @@ public partial class Main
                     {
                         s.AudioOffsetMs = 0;
                         s.VideoOffsetMs = 0;
+                        s.Calibrated = false;
                         Save();
                         Toast("Offsets reset", "Audio and video are both at 0 MS.");
                     })),
@@ -527,7 +532,6 @@ public partial class Main
                     Save();
                     _crowd.Cheer();
                 }),
-            CrowdModeEntry(),
             new("nofail", new MenuItem("NO FAIL", NoFail ? "ON" : "OFF",
                     NoFail ? "Play every song to the end, however the crowd meter goes." : "If the crowd meter empties, the song ends: miss too much and you fail.", Adjustable: true),
                 () => ToggleNoFail(), _ => ToggleNoFail()),
@@ -536,18 +540,10 @@ public partial class Main
                 () => ToggleAutoSurge(), _ => ToggleAutoSurge()),
             new("misses", new MenuItem("MISS SOUNDS", s.MissSounds ? "ON" : "OFF", "A soft clunk when you miss or overstrum.", Adjustable: true),
                 () => ToggleMiss(), _ => ToggleMiss()),
-            new("bind", new MenuItem("BIND GUITAR", _controls.LastInputWasGuitar ? "CONNECTED" : "", "Map your guitar's frets and strum bar. Xbox-style guitars work without this."), () =>
-            {
-                _phase = Phase.Binding;
-                _controls.BeginBinding();
-            }),
+            new("bind", new MenuItem("BIND GUITAR", _controls.LastInputWasGuitar ? "CONNECTED" : "", "Teach Riffover your guitar's frets and strum bar, one press at a time. Xbox-style guitars work without this."), () => BeginBinding(drums: false)),
             new("drumkits", new MenuItem("DRUM KITS", DrumKitsValue(), DrumKitsHint(), Badge: Platform.Untested.Badge), () => RescanDrumKits()),
             new("binddrums", new MenuItem("BIND DRUMS", "",
-                "Hit each pad when asked. A USB-MIDI kit whose pads play the wrong lanes, or a drum controller that isn't laid out like a Rock Band kit.", Badge: Platform.Untested.Badge), () =>
-            {
-                _phase = Phase.Binding;
-                _controls.BeginBinding(drums: true);
-            }),
+                "Hit each pad when asked. A USB-MIDI kit whose pads play the wrong lanes, or a drum controller that isn't laid out like a Rock Band kit.", Badge: Platform.Untested.Badge), () => BeginBinding(drums: true)),
             new("back", new MenuItem("BACK"), () => Back()),
         };
 
@@ -735,6 +731,7 @@ public partial class Main
             list.Add(new MenuEntry("fix", new MenuItem("FIX MY TIMING", $"{_timingFixMs:+0;-0} MS", ""), () =>
             {
                 _settings.AudioOffsetMs += _timingFixMs;
+                _settings.Calibrated = true;
                 _settings.Save();
                 Toast($"Audio offset now {_settings.AudioOffsetMs:+0;-0;0} ms", "Notes are shifted to match how you play.");
                 _timingFixMs = 0;
@@ -917,10 +914,16 @@ public partial class Main
             return true;
         }
 
+        if (!echo && _phase == Phase.Menu && key.PhysicalKeycode == Key.F1)
+        {
+            _crowd.MenuConfirm();
+            EnterReport(fromMenu: true);
+            return true;
+        }
+
         if (!echo && _phase == Phase.Menu && key.PhysicalKeycode == Key.B)
         {
-            _phase = Phase.Binding;
-            _controls.BeginBinding();
+            BeginBinding(drums: false);
             return true;
         }
 
@@ -984,6 +987,11 @@ public partial class Main
     {
         if (!IsMenuPhase)
         {
+            if (e.Kind == UiKind.Back)
+            {
+                StopRun(); // the prompt bar's Stop, while calibrating or testing a controller
+            }
+
             return;
         }
 
@@ -1246,7 +1254,12 @@ public partial class Main
         switch (_phase)
         {
             case Phase.Calibrate:
-                LeaveCalibration();
+                _crowd.MenuBack();
+                CalibrationBack();
+                break;
+            case Phase.Setup:
+                _crowd.MenuBack();
+                SetupBack();
                 break;
             case Phase.Room:
                 RoomBack();
@@ -1274,6 +1287,9 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Graphics:
                 GraphicsBack();
+                break;
+            case Phase.Settings when _settingsPage == SettingsPage.Report:
+                ReportBack();
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Friends:
                 FriendsBack();
@@ -1450,7 +1466,7 @@ public partial class Main
         _bridge.PinnedAppId = null;
         _settings.Save();
         _menuSel.Remove(Phase.Menu);
-        Toast("Following any app", $"No longer waiting for {was}. Settings → Music app is back on AUTO.");
+        Toast("Following any app", $"No longer waiting for {was}. Settings → SONGS & MUSIC → MUSIC APP is back on AUTO.");
     }
 
     /// <summary>"AUTO (&lt;APP&gt;)" or the pinned app's name.</summary>

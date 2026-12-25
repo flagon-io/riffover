@@ -51,6 +51,7 @@ public partial class Main
                 : "EXPLORE SOURCES",
             SettingsPage.Account => "ACCOUNT",
             SettingsPage.Graphics => "GRAPHICS",
+            SettingsPage.Report => "REPORT A PROBLEM",
             SettingsPage.Friends => _personOpen != null && _people.FirstOrDefault(p => p.Username == _personOpen) is { } person ? person.DisplayName.ToUpperInvariant() : "FRIENDS",
             _ => SettingsSections.FirstOrDefault(x => x.Id == _settingsSection).Label ?? "",
         };
@@ -94,7 +95,7 @@ public partial class Main
             Phase.Paused => Screen.Paused,
             Phase.Results => Screen.Results,
             Phase.Binding => Screen.Binding,
-            Phase.Calibrate => Screen.Calibrate,
+            Phase.Calibrate or Phase.Setup => Screen.Calibrate,
             _ => Screen.Menu,
         };
 
@@ -134,6 +135,10 @@ public partial class Main
         else if (_phase == Phase.Calibrate)
         {
             BuildCalibrationHud(m, Now);
+        }
+        else if (_phase == Phase.Setup)
+        {
+            BuildSetupHud(m, Now);
         }
         else if (_phase == Phase.Part)
         {
@@ -294,7 +299,7 @@ public partial class Main
         {
             Phase.Menu => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select") }
-                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen") },
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen"), P("F1", "Report a problem") },
             Phase.Studio => StudioPrompts(guitar),
             Phase.Setlist when SetlistEmpty => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
@@ -347,8 +352,13 @@ public partial class Main
             Phase.Paused => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Resume") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Resume") },
-            Phase.Calibrate when CalibrationRunning => guitar ? new[] { P("strum", "Tap") } : new[] { P("Enter", "Tap"), P("Esc", "Cancel") },
-            Phase.Calibrate => guitar
+            Phase.Setup when PadTestRunning => guitar ? new[] { P("start", "Stop") } : new[] { P("Esc", "Stop") },
+            Phase.Calibrate when _calStage == CalStage.MicRun => guitar ? new[] { P("start", "Stop") } : new[] { P("Esc", "Stop") },
+            Phase.Calibrate when CalibrationRunning => guitar ? new[] { P("strum", "Tap"), P("start", "Stop") } : new[] { P("Enter", "Tap"), P("Esc", "Stop") },
+            Phase.Setup when SelectedAdjustable => guitar
+                ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },
+            Phase.Calibrate or Phase.Setup => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Learning or Phase.Analyzing or Phase.Binding => new[] { P("Esc", "Cancel") },

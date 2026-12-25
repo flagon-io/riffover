@@ -78,7 +78,7 @@ public partial class Main
                     }
                     catch (Exception ex)
                     {
-                        GD.Print($"[explore] update check of {src!.Url} skipped: {ex.Message}");
+                        GD.Print($"[explore] update check of {(src!.Official ? "Riffover's source" : "an added source")} skipped: {ex.Message}");
                         break; // unreachable: try again next round, keep what we knew
                     }
                 }

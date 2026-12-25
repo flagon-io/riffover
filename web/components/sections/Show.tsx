@@ -25,7 +25,7 @@ const cards = [
     color: lanes.green,
     kicker: "Timing",
     title: "Timing you can feel",
-    body: "CALIBRATE measures your setup in under a minute: strum to clicks, then to a gem with the sound off, and your audio and video offsets are set.",
+    body: "CALIBRATE measures your setup in about a minute: strum to clicks, then to a gem with the sound off, and your audio and video offsets are set.",
     points: [
       "Timing windows tighten with difficulty, from ±100 ms on Easy to ±70 ms on Expert",
       "Your controller is read 240 times a second, whatever the frame rate",

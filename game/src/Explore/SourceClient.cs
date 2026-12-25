@@ -77,7 +77,7 @@ public sealed class SourceClient : IDisposable
             if (usable.Length == 0)
             {
                 throw new SourceException(proxy
-                    ? "your network's proxy is on a local address (to use it, turn on Settings → EXPLORE SOURCES → LOCAL PROXY)"
+                    ? "your network's proxy is on a local address (to use it, turn on Settings → SONGS & MUSIC → EXPLORE SOURCES → LOCAL PROXY)"
                     : $"{ctx.DnsEndPoint.Host} is a private or local address");
             }
 

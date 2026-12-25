@@ -244,7 +244,7 @@ public partial class Main
         }
 
         _crowd.MenuBack();
-        Toast($"“{Short(song.Title)}” is from your songs folder", "Delete it from that folder, then rescan in Settings → Songs folder.");
+        Toast($"“{Short(song.Title)}” is from your songs folder", "Delete it from that folder, then rescan in Settings → SONGS & MUSIC → SONGS FOLDER.");
         return true;
     }
 }

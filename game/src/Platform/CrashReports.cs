@@ -30,6 +30,9 @@ public static class CrashReports
     /// <summary>flagon-io/riffover-game. A DSN only lets a client send events, so it ships in the game, as Sentry intends.</summary>
     private const string Dsn = "https://bccedc80a8960006cdbf1a84831eec52@o4511770525696000.ingest.us.sentry.io/4512562945785856";
 
+    /// <summary>Where reports go: ours, or SENTRY_DSN's.</summary>
+    public static string ActiveDsn => OS.GetEnvironment("SENTRY_DSN") is { Length: > 0 } dsn ? dsn : Dsn;
+
     public static readonly CrashScrub Scrub = new();
 
     private static string _screen = "";
@@ -76,7 +79,7 @@ public static class CrashReports
         var env = OS.GetEnvironment("SENTRY_ENVIRONMENT");
         SentrySdk.Init(o =>
         {
-            o.Dsn = OS.GetEnvironment("SENTRY_DSN") is { Length: > 0 } dsn ? dsn : Dsn;
+            o.Dsn = ActiveDsn;
             o.Release = build.IsDev ? $"riffover-game@{build.Version}-dev.{build.Build}" : $"riffover-game@{build.Version}+local";
             o.Distribution = build.IsDev ? build.Build.ToString() : null;
             o.Environment = env.Length > 0 ? env : build.IsDev ? build.Channel : "local";

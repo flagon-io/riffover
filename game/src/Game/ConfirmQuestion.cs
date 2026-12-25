@@ -23,13 +23,14 @@ public sealed class ConfirmQuestion
 
     /// <summary>
     /// A dialog that asks for a line of text: up to <paramref name="maxLength"/> characters, each one passed through
-    /// <paramref name="accept"/> (which may change it, or refuse it with null). Not a warning, so not in danger red.
+    /// <paramref name="accept"/> (which may change it, or refuse it with null). <paramref name="isNote"/>: see <see cref="IsNote"/>. Not a warning, so not in danger red.
     /// </summary>
-    public static ConfirmQuestion Typing(string title, string body, string action, string placeholder, int maxLength, Func<char, char?> accept, string eyebrow)
+    public static ConfirmQuestion Typing(string title, string body, string action, string placeholder, int maxLength, Func<char, char?> accept, string eyebrow, bool isNote = false)
     {
         var q = new ConfirmQuestion(title, body, action, "", eyebrow)
         {
             IsTyping = true,
+            IsNote = isNote,
             Danger = false,
             Placeholder = placeholder,
             MaxLength = maxLength,
@@ -46,6 +47,9 @@ public sealed class ConfirmQuestion
 
     /// <summary>It asks for text (<see cref="Typing"/>).</summary>
     public bool IsTyping { get; private init; }
+
+    /// <summary>The text is a note in the player's own words: a tall field, any characters, and it may be left empty.</summary>
+    public bool IsNote { get; private init; }
 
     /// <summary>What's been typed.</summary>
     public string Text { get; private set; } = "";

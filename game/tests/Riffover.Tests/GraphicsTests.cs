@@ -123,4 +123,12 @@ public class GraphicsTests
 
         Assert.Null(auto.Pending);
     }
+
+    [Fact]
+    public void Presets_keep_the_screen_and_a_bad_monitor_is_repaired()
+    {
+        var g = new GraphicsConfig { WindowMode = WindowMode.Fullscreen, Monitor = 2 }.WithPreset(GraphicsPreset.Low);
+        Assert.Equal((WindowMode.Fullscreen, 2), (g.WindowMode, g.Monitor));
+        Assert.Equal((WindowMode.Windowed, 0), (new GraphicsConfig { WindowMode = (WindowMode)9, Monitor = -3 }.Sanitized() is var r ? (r.WindowMode, r.Monitor) : default));
+    }
 }

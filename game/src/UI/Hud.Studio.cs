@@ -153,7 +153,7 @@ public partial class Hud
             _npTitle.Text = $"{m.PinnedMissing} isn't open";
             _npArtist.Text = "Open it and play something.";
             SetStatus(_npDot, _npStatus, "PINNED APP NOT RUNNING", red);
-            _npHint.Text = $"Or press Enter (USE ANY APP) to follow whatever's playing instead. Riffover only follows {m.PinnedMissing} because it's pinned in Settings → Music app.";
+            _npHint.Text = $"Or press Enter (USE ANY APP) to follow whatever's playing instead. Riffover only follows {m.PinnedMissing} because it's pinned in Settings → SONGS & MUSIC → MUSIC APP.";
         }
         else if (m.HasTrack)
         {

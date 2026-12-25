@@ -80,4 +80,13 @@ public sealed class ConfirmQuestionTests
         Assert.False(q.Type('a'));
         Assert.False(q.Erase());
     }
+
+    [Fact]
+    public void A_note_takes_any_words()
+    {
+        var q = ConfirmQuestion.Typing("TIMING", "", "SEND", "Type what happened", 500, c => c == '\n' ? ' ' : char.IsControl(c) ? null : c, "Report a problem", isNote: true);
+        Assert.True(q.IsNote);
+        Assert.True(q.Paste("Très tard\nsur la télé"));
+        Assert.Equal("Très tard sur la télé", q.Text);
+    }
 }

@@ -97,7 +97,7 @@ public static class SongDelete
         if (f.Origin == SongOrigin.SongsFolder)
         {
             return new SongDeletePlan(false, SongParts.None, keeps | SongParts.PlayerFiles, $"{ConfirmQuestion.Quote(f.Title)} IS IN YOUR SONGS FOLDER",
-                "Riffover never deletes your own files. Delete it from that folder, then rescan in Settings → Songs folder.", "", "OK");
+                "Riffover never deletes your own files. Delete it from that folder, then rescan in Settings → SONGS & MUSIC → SONGS FOLDER.", "", "OK");
         }
 
         var versions = f.Versions > 1 ? SongParts.Versions : SongParts.None;

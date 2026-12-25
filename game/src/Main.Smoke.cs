@@ -13,7 +13,8 @@ namespace Riffover;
 /// <summary>
 /// <c>--smoke-play=SECONDS</c>: CI plays every exported build before publishing it (.github/workflows/dev-build.yml).
 /// Unlike the dev flags, this works in exported builds; it changes nothing unless asked for. The game writes a short
-/// song of its own (a generated chart and silence, so no licensed audio is needed), opens the band lobby, seats a
+/// song of its own (a generated chart and silence, so no licensed audio is needed), goes through the first-time setup with
+/// a gamepad's buttons (the controller test, then calibration, tapping a little late on purpose), opens the band lobby, seats a
 /// second player (on a guitar that shows up as two devices, which must still be one player), picks guitar for both, and plays: the bot (<see cref="TickBot"/>) hits every note. After SECONDS of
 /// song it checks every player scored with high accuracy. Then it works the pause menu with a gamepad's buttons, sent as
 /// real input events (DIFFICULTY with ◀ ▶, its dialog, back out, pick, Start to resume at the new difficulty), and the
@@ -138,6 +139,13 @@ public partial class Main
         var song = _library.FirstOrDefault(x => x.Title == SmokeTitle);
         switch (_smokeStep)
         {
+            case 0 when !_smokeSetUp:
+                if (Now >= _smokePressAt && SmokeSetup() is { } setupWrong)
+                {
+                    SmokeFinish(false, $"the setup: {setupWrong} (step {_smokePress}, on {_phase}, {_setupStage}, {_calStage}, row {_menuSel.GetValueOrDefault(_phase)})");
+                }
+
+                break;
             case 0 when _phase == Phase.Menu && song != null:
                 EnterRoomScreen(online: false); // PLAY: the band lobby
                 _smokeStep = 1;
@@ -222,6 +230,102 @@ public partial class Main
             case 5 when _smokePlayingAt >= 0 && Now - _smokePlayingAt > SmokeFailWithin:
                 SmokeFinish(false, $"nobody failed in {SmokeFailWithin:0}s of misses (no fail {(NoFail ? "on" : "off")}, crowd meter {P1.Health.Value:0.00})");
                 break;
+        }
+    }
+
+    private bool _smokeSetUp;
+    private int _smokeBeat;
+    private const double SmokeTapLate = 0.03;
+
+    /// <summary>
+    /// The first-time setup, a press at a time: nothing may start by itself, a run must stop on Start, and tapping late must
+    /// come out as an offset. Says what's wrong, or null.
+    /// </summary>
+    private string? SmokeSetup()
+    {
+        var row = _entries.Count == 0 ? "" : _entries[SelectedIndex(_entries)].Id;
+        void Next(double wait, params JoyButton[] buttons)
+        {
+            foreach (var b in buttons)
+            {
+                SmokePressPad(b, 0);
+            }
+
+            _smokePress++;
+            _smokePressAt = Now + wait;
+        }
+
+        switch (_smokePress)
+        {
+            case 0 when _phase != Phase.Menu:
+                return null; // still starting
+            case 0:
+                EnterSetup();
+                Next(0.3);
+                return null;
+            case 1:
+                Next(0.3, JoyButton.DpadDown); // from FULLSCREEN to WINDOWED: CI's screen stays as it is
+                return row == "screen:Fullscreen" ? null : "didn't open on the screen step";
+            case 2:
+                Next(0.3, JoyButton.DpadDown);
+                return null;
+            case 3:
+                Next(0.3, JoyButton.A);
+                return row == "screen:Windowed" ? null : "d-pad down didn't reach WINDOWED";
+            case 4:
+                Next(0.3, JoyButton.A);
+                return row == "next" ? null : "picking a screen didn't go to NEXT";
+            case 5:
+                if (_setupStage != SetupStage.Controller)
+                {
+                    return "NEXT didn't go to the controller step";
+                }
+
+                StartPadTest();
+                Next(0.3, JoyButton.A, JoyButton.B, JoyButton.Y, JoyButton.X, JoyButton.LeftShoulder);
+                return null;
+            case 6:
+                Next(1.2, JoyButton.DpadDown);
+                return PadTestRunning && _padSeen.Count(x => x) == 5 ? null : "five frets didn't light up five lights";
+            case 7:
+                Next(1.0, JoyButton.A);
+                return _setupStage == SetupStage.PadDone && PadAllSeen && row == "next" ? null : "every light on didn't finish the controller test";
+            case 8:
+                Next(1.0, JoyButton.A); // a second after opening, it must still be waiting
+                return _phase == Phase.Calibrate && _calStage == CalStage.AudioReady && row == "start" ? null : "calibration didn't wait on its page";
+            case 9:
+                Next(0.3, JoyButton.Start);
+                return _calStage == CalStage.AudioRun ? null : "START didn't start the clicks";
+            case 10:
+                _smokeBeat = 0;
+                Next(0.1, JoyButton.A);
+                return _calStage == CalStage.AudioReady ? null : "Start didn't stop the run";
+            case 11 or 13 when CalibrationRunning:
+                var at = _calStage == CalStage.VideoRun ? CalJudgeAt(Now) : HeardClickAt(Now);
+                if (at >= CalLead + _smokeBeat * CalPeriod + SmokeTapLate)
+                {
+                    _smokeBeat++;
+                    SmokePressPad(JoyButton.DpadDown, 0);
+                }
+
+                return null;
+            case 11 or 13:
+                var found = _calResult;
+                GD.Print($"[smoke] calibration tapped {SmokeTapLate * 1000:0} ms late: {(found is null ? "no result" : $"{found.OffsetMs} ms from {found.Used} taps")}");
+                _menuSel[Phase.Calibrate] = "use";
+                Next(0.5, JoyButton.A);
+                return found is not { OffsetMs: > -20 and < 150 } ? "calibration didn't measure the taps" : null;
+            case 12:
+                _smokeBeat = 0;
+                Next(0.1, JoyButton.A);
+                return _calStage == CalStage.VideoReady ? null : "the picture step didn't wait on its page";
+            default:
+                var ok = _phase == Phase.Menu && _settings is { SetupDone: true, Calibrated: true };
+                _settings.AudioOffsetMs = _settings.VideoOffsetMs = 0; // the bot plays the song without them
+                _settings.Save();
+                _smokeSetUp = true;
+                _smokePress = 0;
+                return ok ? null : "finishing didn't go to the main menu";
         }
     }
 

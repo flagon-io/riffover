@@ -422,7 +422,7 @@ public partial class Main
             return;
         }
 
-        GD.Print($"[friends] joining {p.Username}'s room");
+        GD.Print("[friends] joining a friend's room");
         _personOpen = null;
         OpenRoomLink(code);
     }

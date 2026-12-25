@@ -339,26 +339,24 @@ public partial class Main
     {
         _micMonitoring = false;
         _phase = Phase.Calibrate;
-        _menuSel.Remove(Phase.Calibrate);
-        StartMicCalibration();
+        CalReady(CalStage.MicReady);
+    }
+
+    /// <summary>A run stopped before its end: throw away what was recorded.</summary>
+    private void StopMicRun()
+    {
+        Mic.Recording = null;
+        Mic.Stop();
     }
 
     private void StartMicCalibration()
     {
-        _calStage = CalStage.MicRun;
+        BeginCalibrationRun(CalStage.MicRun);
         _micResult = null;
-        _calResult = null;
-        _calHeardOffset = double.NaN;
         Mic.Recording = new List<float>();
         Mic.RecordingStart = double.NaN;
         Mic.Start();
-        if (_calPlayer == null)
-        {
-            _calPlayer = new AudioStreamPlayer { Name = "CalibrationClicks", Stream = ClickTrack() };
-            AddChild(_calPlayer);
-        }
-
-        _calPlayer.Play();
+        PlayClicks();
         _calStart = Now;
     }
 
@@ -380,13 +378,23 @@ public partial class Main
         }
 
         // A click came out of the speakers at local time (its stream time - heard offset); in the recording's own time, less its start.
-        var clicks = Enumerable.Range(0, CalBeats).Select(k => CalLead + k * CalPeriod - _calHeardOffset - start).ToList();
+        var clicks = Enumerable.Range(0, CalCountIn + CalBeats).Select(k => CalLead + k * CalPeriod - _calHeardOffset - start).ToList();
         _micResult = MicCalibration.Analyze(rec.ToArray(), Mic.Rate, clicks);
         GD.Print($"[calibrate] mic: {rec.Count} samples → " + (_micResult is { } r ? $"{r.DelayMs} ms from {r.Used}, spread {r.SpreadMs} ms" : "no result"));
     }
 
     private List<MenuEntry> MicCalibrationMenu()
     {
+        if (_calStage == CalStage.MicReady)
+        {
+            return new List<MenuEntry>
+            {
+                new("start", new MenuItem("START", Hint: "The clicks begin a moment after you press this."), StartMicCalibration),
+                new("sample", new MenuItem("HEAR THE CLICK", Hint: "Plays four clicks, so you can set your volume. Nothing is measured."), SampleClicks),
+                CalBackEntry(),
+            };
+        }
+
         var list = new List<MenuEntry>();
         if (_micResult is { } r)
         {
@@ -396,15 +404,15 @@ public partial class Main
                     _settings.MicDelayMs = r.DelayMs;
                     _settings.Save();
                     Toast("Microphone calibrated", $"Mic delay {r.DelayMs} ms · {Platform.Untested.Connected(Mic.Name)}");
-                    LeaveCalibration();
+                    LeaveCalibration(done: true);
                 }));
         }
 
         list.Add(new MenuEntry("again", new MenuItem("TRY AGAIN", Hint: _micResult == null
                 ? "The microphone didn't hear enough clicks. Turn the speakers up and put the microphone near them, or clap on each click."
                 : "Run it again."),
-            StartMicCalibration));
-        list.Add(new MenuEntry("skip", new MenuItem("KEEP MY MIC DELAY", $"{_settings.MicDelayMs} MS", "Leave it as it is."), LeaveCalibration));
+            () => CalReady(CalStage.MicReady)));
+        list.Add(new MenuEntry("skip", new MenuItem("KEEP MY MIC DELAY", $"{_settings.MicDelayMs} MS", "Leave it as it is."), () => LeaveCalibration()));
         return list;
     }
 }

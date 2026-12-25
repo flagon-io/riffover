@@ -760,7 +760,7 @@ public partial class Main
             {
                 _roomImporting = null;
                 room.Answer(waited.Key, RoomHave.Cant);
-                Toast($"Got “{Short(waited.Title)}”, but it didn't import", "It's in your songs; Settings → SONGS FOLDER → RESCAN tries again.");
+                Toast($"Got “{Short(waited.Title)}”, but it didn't import", "It's in your songs; Settings → SONGS & MUSIC → SONGS FOLDER → RESCAN tries again.");
             }
         }
     }

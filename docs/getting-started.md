@@ -57,6 +57,12 @@ Everything works on all three systems, STUDIO with your music app included. What
 - Xbox One and Series guitars read through their wireless dongle are Windows-only.
 - `riffover://` links from the website open the game on macOS and Linux too.
 
+## The first start
+
+The first time Riffover opens it walks you through three short steps: your **screen** (fullscreen, borderless or a window, and which monitor or TV), your **controller** (with a test that lights up what you press), and **calibration**, which lines the notes up with your sound and picture. Each step can be skipped, and nothing in calibration starts until you press START. To go through it again, choose **Settings → HELP → RUN SETUP AGAIN**.
+
+Playing on a TV? Turn on the TV's game mode first (it cuts the picture's delay), then calibrate with the speakers you'll play through.
+
 ## Your first song
 
 ### From your music app
@@ -106,7 +112,7 @@ The editor edits the chart, never the music. A song with its own audio (from Exp
 2. Pick a song from the **Free songs** row and press `Enter` to download it (a few MB).
 3. Press `Enter` again to play.
 
-If EXPLORE can't reach anything at work or behind a VPN tool, your network may send web traffic through a proxy on your own network, which EXPLORE blocks by default. Turn on **Settings → EXPLORE SOURCES → LOCAL PROXY** to allow it.
+If EXPLORE can't reach anything at work or behind a VPN tool, your network may send web traffic through a proxy on your own network, which EXPLORE blocks by default. Turn on **Settings → SONGS & MUSIC → EXPLORE SOURCES → LOCAL PROXY** to allow it.
 
 ## Parts and difficulties
 
@@ -160,7 +166,7 @@ Riffover reads two kinds of drum kit. Neither has been tested on a real kit yet,
 
 A drum kit starts part select on drums, but you can pick any part: the pads play five lanes too (kick green, red, yellow, blue, green pad orange). In menus the green pad picks, red goes back, and yellow and blue move up and down. Start pauses on a controller kit; on a MIDI kit, use `Esc` on the keyboard. Each kit is its own player in local multiplayer.
 
-If a kit doesn't work, or a pad plays the wrong lane even after BIND DRUMS, [open an issue](https://github.com/flagon-io/riffover/issues) with the kit's name (as Settings → DRUM KITS shows it) and what happened.
+If a kit doesn't work, or a pad plays the wrong lane even after BIND DRUMS, tell us with [REPORT A PROBLEM](#report-a-problem): which kit it is and what happened.
 
 
 ### Every key
@@ -175,8 +181,9 @@ If a kit doesn't work, or a pad plays the wrong lane even after BIND DRUMS, [ope
 | Audio offset | `[` `]` (hold `Shift` for ±25 ms) | |
 | Paused: DIFFICULTY down, up | `◀` `▶` | Yellow, blue |
 | Local players: join, leave (PLAY's band page, part select) | `Enter`, `Esc` (when player 1 is on a guitar) | Green or Start, red |
-| Bind a guitar | `B` on the main menu, or Settings → BIND GUITAR | Follow the prompts |
-| Fullscreen, debug line | `F11`, `F3` | |
+| Bind a guitar | `B` on the main menu, or Settings → CONTROLLERS → BIND GUITAR | Follow the prompts |
+| Fullscreen on or off, debug line | `F11`, `F3` | |
+| Report a problem | `F1` on the main menu | Settings → HELP |
 
 In the chart editor (STUDIO → EDIT A CHART, or EDIT IT on a song), the strike line is the cursor: `↑` `↓` (or the strum bar) step along the beat grid at the snap, the frets (`A` `S` `D` `F` `G`) toggle gems, `Shift`+`↑`/`↓` sets a sustain, `H` makes a hammer-on, `O` an open note, `Space` plays from the cursor, `T` tests from there, and `Ctrl`+`Z` undoes.
 
@@ -190,11 +197,11 @@ Up to four people can play together on one computer, each on their own part: gui
 2. Each player picks an instrument and a difficulty on their own controller. Anyone can pick any part; a controller only decides where its player starts (a drum kit starts on drums). The song starts when everyone is ready.
 3. From then on each controller plays only its own player. Either the keyboard or a guitar can be player 1: player 1 is whatever they used before anyone joined.
 
-Some guitars and USB adapters show up on the computer as two controllers. Riffover notices when two of them press the same buttons at the same moment and plays them as one, so one guitar takes one place. If a guitar still joins as two players, [open an issue](https://github.com/flagon-io/riffover/issues) with its name, the adapter's if it has one, and the lines starting with `[devices]` and `[guitars]` from the game's log.
+Some guitars and USB adapters show up on the computer as two controllers. Riffover notices when two of them press the same buttons at the same moment and plays them as one, so one guitar takes one place. If a guitar still joins as two players, tell us with [REPORT A PROBLEM](#report-a-problem): which guitar it is, and which adapter if it has one.
 
 On stage everyone gets their own highway, side by side, with their own score, streak, multiplier, Surge and crowd meter. With fail on, a player whose crowd meter empties drops out and the rest play on; the song ends early only when everyone has dropped out. Anyone's Start or `Esc` pauses. Results show every player. Player 1's score counts for your account if you're signed in; everyone else's is kept on this computer only (SAVED ON THIS PC).
 
-Extra players stay in the band from song to song, through the menus, until they leave: **Red** (or `Esc` on the keyboard) on their own controller on the band's page or part select, or **PLAYER 2 LEAVES** on the band's page. Take the whole band online from the same page: your players and friends on other PCs share the room's four places. To keep other controllers from ever joining, turn off **Settings → LOCAL PLAYERS**.
+Extra players stay in the band from song to song, through the menus, until they leave: **Red** (or `Esc` on the keyboard) on their own controller on the band's page or part select, or **PLAYER 2 LEAVES** on the band's page. Take the whole band online from the same page: your players and friends on other PCs share the room's four places. To keep other controllers from ever joining, turn off **Settings → GAMEPLAY → LOCAL PLAYERS**.
 
 ## Online play
 
@@ -242,14 +249,26 @@ Pause and pick **PRACTICE** to work on the section you're in, or pick **PRACTICE
 
 If your hits feel early or late, or the gems don't look like they cross the line on the beat, it's your setup, not you. Every TV, speaker and controller adds its own delay.
 
-- **Settings → CALIBRATE** measures it in under a minute. First you strum along to clicks with nothing to watch, which sets the **audio offset** (when hits count). Then, with the sound off, you strum as a gem crosses the line, which sets the **video offset** (when the highway is drawn). Each step can be kept, tried again or skipped.
+- **Settings → CALIBRATION → CALIBRATE** measures it in about a minute, in two parts. First you strum along to clicks with nothing to watch, which sets the **audio offset** (when hits count). Then, with the sound off, you strum as a gem crosses the line, which sets the **video offset** (when the highway is drawn).
+  - Each part has a page that says what to do. Read it, get your guitar ready, and choose **START** when you are. **HEAR THE CLICK** plays a sample first.
+  - The first four beats don't count: they're there to get the feel.
+  - `Esc` or Start stops a run and goes back to its page. Each result can be kept, tried again or skipped.
+- Calibrate again when you change TVs, speakers or headphones.
 - After a song, **FIX MY TIMING** sets the audio offset from how your hits landed.
 - While playing, `[` and `]` nudge the audio offset. Hold `Shift` for bigger steps.
-- **VIDEO OFFSET** in Settings moves the picture alone, if gems look early or late but hits count fine.
+- **VIDEO OFFSET**, under CALIBRATION, moves the picture alone, if gems look early or late but hits count fine.
 
 The **timing window** is how far off a hit can be and still count: ±70 ms on Expert, widening to ±100 ms on Easy, with drums 5 ms more. Relaxed adds 30 ms; Strict takes away 10.
 
 Bluetooth headphones add a lot of delay. Wired headphones or speakers are easier to play with.
+
+## Screen
+
+**Settings → DISPLAY** sets how the game fills your screen:
+
+- **SCREEN MODE:** FULLSCREEN (the best pick for a TV, with the least delay), BORDERLESS (fills the screen, and switching to other apps is instant) or WINDOWED. `F11` switches between a window and the full mode you used last.
+- **MONITOR:** which monitor or TV the game opens on, when there's more than one.
+- **WINDOW SIZE**, **SYNC** and **FRAME RATE CAP**. See [Graphics](graphics.md).
 
 ## Where your stuff lives
 
@@ -258,6 +277,12 @@ Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riff
 ## Crash reports
 
 When the game crashes or hits an error it sends a report so we can fix it: the error and where it happened in the code, the build, your system (operating system, processor, graphics card) and the screen you were on. Reports never include your account, songs, charts or files: the game takes your user folder out of any file path and your username out of any text before a report leaves your PC. Turn them off in **Settings → PRIVACY → CRASH REPORTS**. Builds you make yourself never send them.
+
+## Report a problem
+
+Something broken, confusing or just not right? **Settings → HELP → REPORT A PROBLEM** (or `F1` on the main menu) tells us from inside the game. Pick what it's about, type what happened, and choose **SEND**. With only a guitar in hand, send it empty: the log alone helps.
+
+A report has your words, the game's log from this time and last time (it names songs you played), your controllers, your system and screen, and the settings that affect play. It doesn't have your account or any of your files, and your user folder, username and songs folders are taken out of the log first. It goes privately to the people who make Riffover, only when you press SEND, even with crash reports turned off. If you'd like an answer, add a way to reach you.
 
 ## Accounts are optional
 

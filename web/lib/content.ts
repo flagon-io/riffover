@@ -476,7 +476,7 @@ export const faqs: Faq[] = [
   },
   {
     q: "The notes feel early or late. What do I do?",
-    a: "Run Settings → CALIBRATE: strum along to clicks, then to a gem crossing the line with the sound off, and Riffover sets your audio and video offsets in under a minute. After a song, FIX MY TIMING sets the offset from how your hits landed, and [ and ] nudge it while you play (hold Shift for bigger steps). Bluetooth headphones add a lot of delay; wired is best.",
+    a: "Run Settings → CALIBRATION → CALIBRATE: strum along to clicks, then to a gem crossing the line with the sound off, and Riffover sets your audio and video offsets in about a minute. Nothing starts until you press START, so take your time with the instructions. On a TV, turn on its game mode first. After a song, FIX MY TIMING sets the offset from how your hits landed, and [ and ] nudge it while you play (hold Shift for bigger steps). Bluetooth headphones add a lot of delay; wired is best.",
   },
   {
     q: "Are the charts as good as hand-made ones?",

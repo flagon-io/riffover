@@ -333,7 +333,7 @@ public partial class Main
         GD.Print($"[local] playing imported {song.TrackKey} from its own audio ({streams.Count} stream(s))");
         Toast(appHadIt ? "Playing the song's own audio" : $"Playing “{Short(song.Title)}” from your songs folder",
             appHadIt
-                ? "It's in your songs folder with its audio, so Riffover plays that instead of your music app. Settings → Song audio to change."
+                ? "It's in your songs folder with its audio, so Riffover plays that instead of your music app. Settings → SONGS & MUSIC → SONG AUDIO to change."
                 : "Its own audio, right here: your part drops out when you miss.");
         return true;
     }

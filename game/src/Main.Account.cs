@@ -56,7 +56,7 @@ public partial class Main
         SetAccount(new AccountClient(http, AccountClient.DefaultApiBase, store));
         _replayQueue = new ReplayQueue(ProjectSettings.GlobalizePath(ShotRequested ? "user://shot-replays" : "user://replays"));
         _uploader = new ReplayUploader(_replayQueue, _account);
-        GD.Print($"[account] {(_account.SignedIn ? $"signed in as {_account.Username}" : "not signed in")}, {_replayQueue.PendingCount} replay(s) waiting, api {_account.ApiBase}"
+        GD.Print($"[account] {(_account.SignedIn ? "signed in" : "not signed in")}, {_replayQueue.PendingCount} replay(s) waiting, api {_account.ApiBase}"
             + (_account.Persistent ? "" : " (sign-in kept for this session only)"));
     }
 

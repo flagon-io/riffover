@@ -6,9 +6,10 @@ namespace Riffover.UI;
 /// <summary>The confirmation dialog as the HUD shows it (Main.Confirm.cs builds it from a <see cref="Riffover.Game.ConfirmQuestion"/>).</summary>
 /// <param name="OnAction">The action's button is selected (false: CANCEL).</param>
 /// <param name="Input">What's typed, when it asks for text (null: it doesn't).</param>
+/// <param name="Tall">The text is a note: a tall field that wraps.</param>
 /// <param name="Danger">A warning (red), or a question asking for text (amber).</param>
 public sealed record ConfirmView(string Eyebrow, string Title, string Body, string Note, string Action, bool OnAction,
-    string? Input = null, string Placeholder = "", string Error = "", bool Busy = false, bool Danger = true);
+    string? Input = null, string Placeholder = "", string Error = "", bool Busy = false, bool Danger = true, bool Tall = false);
 
 /// <summary>The mouse on the confirmation dialog.</summary>
 public enum ConfirmPointerKind
@@ -162,6 +163,11 @@ public partial class Hud
         {
             var caret = !c.Busy && (int)(_clock * 2) % 2 == 0 ? "_" : " ";
             _confirmInput.Text = c.Input.Length > 0 || c.Busy ? c.Input + caret : $"{caret}{c.Placeholder}";
+            // A code or a name is one big line; a note wraps in a taller field, in the reading face.
+            _confirmInput.AutowrapMode = c.Tall ? TextServer.AutowrapMode.WordSmart : TextServer.AutowrapMode.Off;
+            _confirmInput.AddThemeFontOverride("font", c.Tall ? Brand.Sans : Brand.MonoTracked);
+            _confirmInput.AddThemeFontSizeOverride("font_size", c.Tall ? 18 : 28);
+            _confirmInput.CustomMinimumSize = new Vector2(c.Tall ? ConfirmWidth - 72 - 40 : 0, c.Tall ? 104 : 0);
             _confirmInput.AddThemeColorOverride("font_color", c.Input.Length > 0 ? Brand.Paper : Brand.Faint);
         }
 

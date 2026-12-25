@@ -77,7 +77,7 @@ public partial class Main
     private void ApplyWindow()
     {
         var g = _graphics;
-        var key = $"{g.WindowMode}|{g.Resolution}";
+        var key = $"{g.WindowMode}|{g.Resolution}|{g.Monitor}";
         if (key == _appliedWindow || _shot != null)
         {
             return;
@@ -85,7 +85,13 @@ public partial class Main
 
         var first = _appliedWindow.Length == 0;
         _appliedWindow = key;
-        if (first && g.WindowMode == Game.WindowMode.Windowed && g.Resolution.Length == 0)
+        if (g.Monitor > 0 && g.Monitor <= DisplayServer.GetScreenCount() && DisplayServer.WindowGetCurrentScreen() != g.Monitor - 1)
+        {
+            // Out of fullscreen first: moving a fullscreen window keeps the old monitor's size.
+            DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
+            DisplayServer.WindowSetCurrentScreen(g.Monitor - 1);
+        }
+        else if (first && g.WindowMode == Game.WindowMode.Windowed && g.Resolution.Length == 0)
         {
             return; // as the project opens it
         }
@@ -93,31 +99,40 @@ public partial class Main
         switch (g.WindowMode)
         {
             case Game.WindowMode.Fullscreen:
+                _fullMode = g.WindowMode;
                 DisplayServer.WindowSetMode(DisplayServer.WindowMode.ExclusiveFullscreen);
                 break;
             case Game.WindowMode.Borderless:
+                _fullMode = g.WindowMode;
                 DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
                 break;
             default:
                 DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-                if (g.Resolution.Split('x') is [var w, var h] && int.TryParse(w, out var width) && int.TryParse(h, out var height))
-                {
-                    var screen = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
-                    var size = new Vector2I(Math.Min(width, screen.Size.X), Math.Min(height, screen.Size.Y));
-                    DisplayServer.WindowSetSize(size);
-                    DisplayServer.WindowSetPosition(screen.Position + (screen.Size - size) / 2);
-                }
-
+                var usable = DisplayServer.ScreenGetUsableRect(DisplayServer.WindowGetCurrentScreen());
+                var wanted = g.Resolution.Split('x') is [var w, var h] && int.TryParse(w, out var width) && int.TryParse(h, out var height)
+                    ? new Vector2I(width, height)
+                    : new Vector2I(1280, 720); // AUTO: the size the project opens at
+                var size = new Vector2I(Math.Min(wanted.X, usable.Size.X), Math.Min(wanted.Y, usable.Size.Y));
+                DisplayServer.WindowSetSize(size);
+                DisplayServer.WindowSetPosition(usable.Position + (usable.Size - size) / 2);
                 break;
         }
+
+        GD.Print($"[display] {g.WindowMode} on monitor {DisplayServer.WindowGetCurrentScreen() + 1} of {DisplayServer.GetScreenCount()}");
     }
 
-    /// <summary>F11 / Alt+Enter: windowed and borderless fullscreen, remembered.</summary>
-    private void ToggleFullscreen()
+    /// <summary>The way of filling the screen F11 goes back to: the last one used.</summary>
+    private Game.WindowMode _fullMode = Game.WindowMode.Borderless;
+
+    private void SetWindowMode(Game.WindowMode mode)
     {
-        _graphics = _graphics with { WindowMode = _graphics.WindowMode == Game.WindowMode.Windowed ? Game.WindowMode.Borderless : Game.WindowMode.Windowed };
+        _graphics = _graphics with { WindowMode = mode };
         ApplyGraphics();
     }
+
+    /// <summary>F11 / Alt+Enter: windowed, and the way of filling the screen used last. Remembered.</summary>
+    private void ToggleFullscreen() =>
+        SetWindowMode(_graphics.WindowMode == Game.WindowMode.Windowed ? _fullMode : Game.WindowMode.Windowed);
 
     /// <summary>Each frame: AUTO's measurements, and applying its decisions when nothing is playing.</summary>
     private void TickGraphics(double delta)
@@ -190,7 +205,7 @@ public partial class Main
         var g = _graphics;
         var value = g.Preset == GraphicsPreset.Auto ? $"AUTO · {PresetLabel(g.AutoPicked ?? _auto.Current)}" : PresetLabel(g.Preset);
         return new MenuEntry("graphics", new MenuItem("GRAPHICS", value,
-            "Presets for your PC, from LOW for older laptops to HIGH, or set each part yourself."), EnterGraphicsPage);
+            "How the stage and crowd look: presets from LOW for older laptops to HIGH, or set each part yourself. Fullscreen and VSync are under DISPLAY."), EnterGraphicsPage);
     }
 
     private static string OnOff(bool on) => on ? "ON" : "OFF";
@@ -204,18 +219,6 @@ public partial class Main
         {
             _graphics = next.Changed();
             ApplyGraphics();
-        }
-
-        void SetDisplay(GraphicsConfig next)
-        {
-            _graphics = next;
-            ApplyGraphics();
-        }
-
-        static T Step<T>(T[] values, T current, int d)
-        {
-            var i = Array.IndexOf(values, current);
-            return values[Math.Clamp((i < 0 ? 0 : i) + d, 0, values.Length - 1)];
         }
 
         var presets = new[] { GraphicsPreset.Auto, GraphicsPreset.Low, GraphicsPreset.Medium, GraphicsPreset.High };
@@ -239,26 +242,27 @@ public partial class Main
                 Adjust: d =>
                 {
                     var i = Array.IndexOf(presets, g.Preset);
-                    var next = presets[Math.Clamp((i < 0 ? (d > 0 ? 0 : presets.Length) : i) + d, 0, presets.Length - 1)];
+                    var next = presets[Wrap(i < 0 ? (d > 0 ? 0 : -1) : i + d, presets.Length)];
                     if (next == GraphicsPreset.Auto)
                     {
                         _auto = new AutoGraphics(_graphics.AutoPicked ?? GraphicsPreset.Medium);
                     }
 
-                    SetDisplay(g.WithPreset(next, g.AutoPicked));
+                    _graphics = g.WithPreset(next, g.AutoPicked);
+                    ApplyGraphics();
                 }),
             new("scale", new MenuItem("RENDER SCALE", g.RenderScale == 100 ? "100%" : $"{g.RenderScale}%{(g.Fsr ? " · FSR" : "")}",
                     "Draws the stage at fewer pixels and scales it up to your screen. The biggest boost on slow graphics; menus and text stay sharp.", Adjustable: true),
-                Adjust: d => Set(g with { RenderScale = Step(GraphicsConfig.RenderScales, g.RenderScale, d) })),
+                Adjust: d => Set(g with { RenderScale = StepIn(GraphicsConfig.RenderScales, g.RenderScale, d) })),
             new("fsr", new MenuItem("UPSCALING", g.Fsr ? "FSR 1" : "BILINEAR",
                     "How the stage is scaled up below 100%: AMD FSR 1 sharpens it back up, bilinear is softer and a little cheaper.", Adjustable: true),
                 () => Set(g with { Fsr = !g.Fsr }), _ => Set(g with { Fsr = !g.Fsr })),
             new("aa", new MenuItem("ANTI-ALIASING", g.AntiAliasing switch { AntiAliasing.Fxaa => "FXAA", AntiAliasing.Msaa2 => "MSAA 2X", AntiAliasing.Msaa4 => "MSAA 4X", _ => "OFF" },
                     "Smooths jagged edges. FXAA is nearly free; MSAA is sharper and costs more.", Adjustable: true),
-                Adjust: d => Set(g with { AntiAliasing = (AntiAliasing)Math.Clamp((int)g.AntiAliasing + d, 0, 3) })),
+                Adjust: d => Set(g with { AntiAliasing = (AntiAliasing)Wrap((int)g.AntiAliasing + d, 4) })),
             new("crowdsize", new MenuItem("CROWD", $"{g.Crowd.ToString().ToUpperInvariant()} · {counts[g.Crowd]}",
                     "How many people are in the audience.", Adjustable: true),
-                Adjust: d => Set(g with { Crowd = (CrowdTier)Math.Clamp((int)g.Crowd + d, 0, 2) })),
+                Adjust: d => Set(g with { Crowd = (CrowdTier)Wrap((int)g.Crowd + d, 3) })),
             new("outlines", new MenuItem("CROWD OUTLINES", OnOff(g.CrowdOutlines), "Thin ink outlines around the audience. Draws the crowd twice.", Adjustable: true),
                 () => Set(g with { CrowdOutlines = !g.CrowdOutlines }), _ => Set(g with { CrowdOutlines = !g.CrowdOutlines })),
             new("beams", new MenuItem("LIGHT BEAMS", OnOff(g.Beams), "The moving spotlight beams over the stage.", Adjustable: true),
@@ -270,24 +274,86 @@ public partial class Main
             new("fog", new MenuItem("HAZE", OnOff(g.Fog), "Stage haze that fades the room into the dark.", Adjustable: true),
                 () => Set(g with { Fog = !g.Fog }), _ => Set(g with { Fog = !g.Fog })),
             new("effects", new MenuItem("HIGHWAY EFFECTS", g.HighwayEffects.ToString().ToUpperInvariant(), "Sparks when you hit notes, and dust drifting in the lights.", Adjustable: true),
-                Adjust: d => Set(g with { HighwayEffects = (EffectsLevel)Math.Clamp((int)g.HighwayEffects + d, 0, 2) })),
-            new("fps", new MenuItem("FRAME RATE CAP", g.FpsCap == 0 ? "UNLIMITED" : $"{g.FpsCap} FPS",
-                    "Caps how often the screen is drawn, to save power or keep fans quiet. Timing is judged the same at any frame rate.", Adjustable: true),
-                Adjust: d => SetDisplay(g with { FpsCap = Step(GraphicsConfig.FpsCaps, g.FpsCap, d) })),
-            SyncEntry(g, SetDisplay),
-            new("window", new MenuItem("WINDOW", g.WindowMode.ToString().ToUpperInvariant(),
-                    "Windowed, borderless (a window that fills the screen) or exclusive fullscreen. F11 switches too.", Adjustable: true),
-                Adjust: d => SetDisplay(g with { WindowMode = (Game.WindowMode)Math.Clamp((int)g.WindowMode + d, 0, 2) })),
+                Adjust: d => Set(g with { HighwayEffects = (EffectsLevel)Wrap((int)g.HighwayEffects + d, 3) })),
         };
+        list.Insert(list.FindIndex(e => e.Id == "crowdsize") + 1, CrowdModeEntry());
+        list.Add(new("back", new MenuItem("BACK"), GraphicsBack));
+        return list;
+    }
+
+    /// <summary>◀ ▶ on a short list goes around: pressing a row over and over reaches every choice instead of sticking at the last.</summary>
+    private static int Wrap(int i, int count) => (i % count + count) % count;
+
+    private static T StepIn<T>(T[] values, T current, int d)
+    {
+        var i = Array.IndexOf(values, current);
+        return values[Wrap((i < 0 ? 0 : i) + d, values.Length)];
+    }
+
+    // --- Settings → DISPLAY --------------------------------------------------------
+
+    /// <summary>The ways to show the game, in the order they're offered.</summary>
+    private static readonly (Game.WindowMode Mode, string Label, string Hint)[] WindowModes =
+    {
+        (Game.WindowMode.Fullscreen, "FULLSCREEN", "The whole screen, just for the game. Best for a TV, and for the least delay."),
+        (Game.WindowMode.Borderless, "BORDERLESS", "Fills the screen, and lets you switch to other apps and monitors quickly."),
+        (Game.WindowMode.Windowed, "WINDOWED", "In a window you can move and resize."),
+    };
+
+    private List<MenuEntry> DisplayEntries()
+    {
+        var g = _graphics;
+        void Set(GraphicsConfig next)
+        {
+            _graphics = next;
+            ApplyGraphics();
+        }
+
+        var at = Math.Max(0, Array.FindIndex(WindowModes, w => w.Mode == g.WindowMode));
+        void StepMode(int d) => SetWindowMode(WindowModes[Wrap(at + d, WindowModes.Length)].Mode);
+        var list = new List<MenuEntry>
+        {
+            new("window", new MenuItem("SCREEN MODE", WindowModes[at].Label, WindowModes[at].Hint + " F11 switches between a window and the full screen any time.", Adjustable: true),
+                () => StepMode(1), StepMode),
+        };
+        if (MonitorEntry() is { } monitor)
+        {
+            list.Add(monitor);
+        }
+
         if (g.WindowMode == Game.WindowMode.Windowed)
         {
             list.Add(new("resolution", new MenuItem("WINDOW SIZE", g.Resolution.Length == 0 ? "AUTO" : g.Resolution.Replace("x", " × "),
                     "The window's size. Fullscreen and borderless use your screen's own resolution.", Adjustable: true),
-                Adjust: d => SetDisplay(g with { Resolution = Step(GraphicsConfig.Resolutions, g.Resolution, d) })));
+                Adjust: d => Set(g with { Resolution = StepIn(GraphicsConfig.Resolutions, g.Resolution, d) })));
         }
 
-        list.Add(new("back", new MenuItem("BACK"), GraphicsBack));
+        list.Add(SyncEntry(g, Set));
+        list.Add(new("fps", new MenuItem("FRAME RATE CAP", g.FpsCap == 0 ? "UNLIMITED" : $"{g.FpsCap} FPS",
+                "Caps how often the screen is drawn, to save power or keep fans quiet. Timing is judged the same at any frame rate.", Adjustable: true),
+            Adjust: d => Set(g with { FpsCap = StepIn(GraphicsConfig.FpsCaps, g.FpsCap, d) })));
         return list;
+    }
+
+    /// <summary>MONITOR, with more than one plugged in: the game moves there as it's picked.</summary>
+    private MenuEntry? MonitorEntry()
+    {
+        var count = DisplayServer.GetScreenCount();
+        if (count < 2)
+        {
+            return null;
+        }
+
+        var on = Math.Clamp(DisplayServer.WindowGetCurrentScreen(), 0, count - 1);
+        var size = DisplayServer.ScreenGetSize(on);
+        void Step(int d)
+        {
+            _graphics = _graphics with { Monitor = Wrap(on + d, count) + 1 };
+            ApplyGraphics();
+        }
+
+        return new MenuEntry("monitor", new MenuItem("MONITOR", $"{on + 1} OF {count}  ·  {size.X} × {size.Y}",
+            "Which screen or TV the game is on. It moves as you pick, and opens there next time.", Adjustable: true), () => Step(1), Step);
     }
 
     /// <summary>How frames meet the screen: off, VSync, or variable refresh (G-SYNC, FreeSync).</summary>
@@ -326,7 +392,7 @@ public partial class Main
         return new MenuEntry("crowdmode", new MenuItem("CROWD REACTS", CrowdModes[i].Label, CrowdModes[i].Hint, Adjustable: true),
             Adjust: d =>
             {
-                var next = CrowdModes[Math.Clamp(i + d, 0, CrowdModes.Length - 1)].Mode;
+                var next = CrowdModes[Wrap(i + d, CrowdModes.Length)].Mode;
                 _settings.CrowdMode = next;
                 _stage.CrowdMode = next;
                 _settings.Save();

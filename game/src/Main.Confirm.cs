@@ -67,7 +67,7 @@ public partial class Main
         }
 
         var text = ask.Question.Text.Trim();
-        if (text.Length == 0)
+        if (text.Length == 0 && !ask.Question.IsNote)
         {
             ask.Question.Error = "Type it first.";
             _crowd.MenuBack();
@@ -249,7 +249,7 @@ public partial class Main
                 return true;
         }
 
-        if (key.Unicode is >= 32 and < 127 && !key.CtrlPressed && !key.AltPressed && !key.MetaPressed)
+        if ((key.Unicode is >= 32 and < 127 || (q.IsNote && key.Unicode is > 160 and <= char.MaxValue)) && !key.CtrlPressed && !key.AltPressed && !key.MetaPressed)
         {
             q.Type((char)key.Unicode);
             return true;
@@ -323,7 +323,7 @@ public partial class Main
         if (q.IsTyping)
         {
             var send = q.Action[0] + q.Action[1..].ToLowerInvariant();
-            m.Confirm = new ConfirmView(q.Eyebrow, q.Title, q.Body, q.Note, q.Action, q.OnAction, q.Text, q.Placeholder, q.Error, q.Busy, Danger: false);
+            m.Confirm = new ConfirmView(q.Eyebrow, q.Title, q.Body, q.Note, q.Action, q.OnAction, q.Text, q.Placeholder, q.Error, q.Busy, Danger: false, Tall: q.IsNote);
             m.Prompts = guitar
                 ? new[] { new Prompt("strum", "Choose"), new Prompt("green", q.OnAction ? send : "Cancel"), new Prompt("red", "Cancel") }
                 : new[] { new Prompt("Enter", send), new Prompt("Ctrl+V", "Paste"), new Prompt("Esc", "Cancel") };

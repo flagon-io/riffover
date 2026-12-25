@@ -232,11 +232,24 @@ public sealed class HudModel
     public string SetlistSort = "";
 
     /// <summary>The setlist's tabs (ALL, FAVORITES, the player's lists) and which one is on.</summary>
-    /// <summary>SETTINGS → CALIBRATE: the step, its title and text, the tap count, and the gems falling in the video step
-    /// (seconds until each crosses the line).</summary>
-    public string CalStep = "", CalTitle = "", CalLede = "", CalStatus = "";
+    /// <summary>Calibration and the first-time setup, one page layout: the header, the step, what to do (numbered points on a
+    /// page to read first), and how a run is going.</summary>
+    public string CalEyebrow = "SETTINGS", CalHeader = "CALIBRATE", CalStep = "", CalTitle = "", CalLede = "", CalStatus = "";
     public bool CalRunning, CalVideo;
-    public List<float> CalGems = new();
+    public IReadOnlyList<string> CalPoints = Array.Empty<string>();
+
+    /// <summary>The gems falling in the picture step: seconds until each crosses the line, and whether it's one to only watch.</summary>
+    public List<(float Until, bool Watch)> CalGems = new();
+
+    /// <summary>A run's taps: how many dots there are (0: none shown), how many are lit, and seconds since the last tap.</summary>
+    public int CalDots, CalTaps;
+    public double CalTapAge;
+
+    /// <summary>How far through a run (0..1), or -1 when none is on.</summary>
+    public float CalProgress = -1;
+
+    /// <summary>The controller test's lights, or null.</summary>
+    public PadLights? CalPads;
 
     public IReadOnlyList<string> SetlistTabs = Array.Empty<string>();
     public int SetlistTab;
@@ -1479,8 +1492,8 @@ public partial class Hud : CanvasLayer
                     : $"Nothing in {tabName} yet.\n\nOn ALL, pick a song and press F3 (Orange on a guitar) to add it.") + missing
                 : noSongs
                 ? Riffover.Platform.Capabilities.MusicApp
-                    ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, then CREATE, and choose AUTO CHART. Riffover listens once and charts it.\n\nOr grab free songs from EXPLORE, or point Settings → Songs folder at charts you already have."
-                    : "No songs yet.\n\nGrab free songs from EXPLORE: they play right here. Or point Settings → Songs folder at charts you already have that came with their music."
+                    ? "No songs yet.\n\nLearn one: play any song in your music app, then open STUDIO from the main menu, then CREATE, and choose AUTO CHART. Riffover listens once and charts it.\n\nOr grab free songs from EXPLORE, or point Settings → SONGS & MUSIC → SONGS FOLDER at charts you already have."
+                    : "No songs yet.\n\nGrab free songs from EXPLORE: they play right here. Or point Settings → SONGS & MUSIC → SONGS FOLDER at charts you already have that came with their music."
                 : $"No songs match “{m.SetlistQuery}”.\n\nBackspace to edit the search, Esc to clear it.";
             _setBand.Show(null);
             return;
@@ -1587,7 +1600,7 @@ public partial class Hud : CanvasLayer
         _dHint.Text = det.Downloaded
             ? "A downloaded song: it plays right here, no music app needed. Riffover counts you in."
             : det.OwnAudio
-            ? "It came with its own audio, so it plays right here from your songs folder, and your part drops out when you miss. (Settings → Song audio to use your music app.)"
+            ? "It came with its own audio, so it plays right here from your songs folder, and your part drops out when you miss. (Settings → SONGS & MUSIC → SONG AUDIO to use your music app.)"
             : det.NowPlaying
             ? $"Riffover pauses {app}, rewinds to the top and counts you in."
             : $"Then start this song in {app}. As soon as it plays, the show starts.";

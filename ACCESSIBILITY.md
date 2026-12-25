@@ -11,12 +11,12 @@ Riffover is pre-alpha, so this list will change a lot. If something here is wron
 - **Play with what you have.** Guitar controllers, a keyboard, or any game controller you bind in the ten-second binding wizard. On a keyboard, guitar is A S D F G and drums are D F J K and Space.
 - **Tap mode on the keyboard.** KEYBOARD PLAY can be set to tap mode, so a fret press alone plays the note, with no separate strum.
 - **Menus work with a controller alone.** Everything in the menus can be reached with a guitar's frets and strum, or a gamepad. No typing is needed to find and play songs: DISCOVER browses without a keyboard, and GET CHART finds charts for what's already playing.
-- **NO FAIL.** Turn it on in Settings to play every song to the end, however many notes you miss.
+- **NO FAIL.** Turn it on in Settings → GAMEPLAY to play every song to the end, however many notes you miss.
 - **Meters beside the notes, not only in color.** The crowd and Surge meters are on the highway's edges by the strike line: how many segments are lit and how high carries the level, a notch marks the line that matters (Surge's half-way, the crowd's danger line), and each meter has an icon. Their pulses are slow and soft, never a strobe.
-- **AUTO SURGE.** For players who can't tilt the guitar or reach Select, Settings → AUTO SURGE turns Surge on by itself once it's ready, at a busy part of the song. Off by default.
+- **AUTO SURGE.** For players who can't tilt the guitar or reach Select, Settings → GAMEPLAY → AUTO SURGE turns Surge on by itself once it's ready, at a busy part of the song. Off by default.
 - **Fewer flashing effects on the highway.** Surge's lightning flickers softly (never more than 2.5 dips a second, and never dark), and Settings → GRAPHICS → HIGHWAY EFFECTS OFF turns its lightning, flicker and activation flash off, leaving a steady glow.
-- **TIMING WINDOW.** A more forgiving timing window in Settings gives you more time to hit each note.
-- **Timing calibration.** Settings → CALIBRATE measures your setup (strum to clicks, then to a gem with the sound off). FIX MY TIMING, AUDIO OFFSET and VIDEO OFFSET line the notes up with what you hear and see, including over Bluetooth headphones.
+- **TIMING WINDOW.** A more forgiving timing window in Settings → GAMEPLAY gives you more time to hit each note.
+- **Timing calibration.** Settings → CALIBRATION → CALIBRATE measures your setup (strum to clicks, then to a gem with the sound off). Each part waits on its instructions until you choose START, gives you four beats to settle in, and can be stopped or tried again. FIX MY TIMING, AUDIO OFFSET and VIDEO OFFSET line the notes up with what you hear and see, including over Bluetooth headphones.
 - **MISS SOUNDS** can be turned off. Crowd volume has its own setting.
 - **Difficulties for every part.** Easy through Expert.
 - **Your music, your volume.** Songs play from your own music app, so your system's audio settings, mono audio and volume tools all still apply.

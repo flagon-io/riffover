@@ -39,7 +39,7 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 
 ## Presets
 
-**SETTINGS → GRAPHICS** has four presets. Change any setting and the preset shows CUSTOM. Settings apply as you change them and are saved.
+**Settings → GRAPHICS** has four presets for how much the stage draws. The screen itself (mode, monitor, sync and frame rate) is on its own page, **Settings → DISPLAY**, and presets never change it. Change any setting and the preset shows CUSTOM. Settings apply as you change them and are saved.
 
 - **AUTO** (the default) measures your PC while the stage plays and picks LOW, MEDIUM or HIGH. If songs run slow for a while it steps down, between songs, never in the middle of one.
 - **LOW**: the stage at 67% scale with FSR upscaling, about 60 people in the crowd, no outlines, beams, glow or LED wall detail, and lighter highway effects. The band still plays and the crowd still bounces on the beat.
@@ -60,11 +60,19 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 | Glow | Bloom around lights, notes and flames. |
 | Haze | The stage haze the lights shine through. |
 | Highway effects | Full, reduced or off: sparks when you hit notes, dust drifting in the lights, and Surge's lightning. Reduced (LOW) draws Surge lighter (no energy field under the board, fewer bolts); off keeps Surge to a steady glow with no lightning, flicker or flash. |
+| Crowd reacts | How the crowd shows you're playing well: from the front, all together, or big moments only. A matter of taste, not speed. |
+
+## Display
+
+**Settings → DISPLAY**:
+
+| Setting | What it does |
+| --- | --- |
+| Screen mode | FULLSCREEN, BORDERLESS or WINDOWED. Fullscreen has the least delay and is the pick for a TV. Borderless fills the screen too, and switching to other apps is instant. `F11` switches between a window and the full mode you used last. |
+| Monitor | Which monitor or TV the game opens on. Shown when there's more than one. If it's unplugged, the game opens where your system puts it. |
+| Window size | The window's size when windowed. |
 | Frame rate cap | 30, 60, 120, 144 or unlimited. |
 | Sync | OFF draws as fast as it can (or at the cap), with some tearing. VSYNC waits for your screen: no tearing. VARIABLE REFRESH is for G-SYNC and FreeSync screens: each frame shows the moment it's drawn and the frame rate is held just under the refresh rate (144 Hz → 138 FPS, 240 → 224), so there's no tearing and no wait. Turn variable refresh on in your graphics driver too; it works best in fullscreen. |
-| Window | Windowed, borderless or fullscreen, and the window's size when windowed. |
-
-How the crowd reacts to your playing (**CROWD REACTS**: from the front, all together, or big moments only) is on the main Settings page, since it's taste rather than speed.
 
 ## Measuring
 

@@ -12,7 +12,7 @@ namespace Riffover;
 
 /// <summary>
 /// Screenshot harness for checking the look of each screen without playing:
-///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|explore|explore-installed|explore-onpc|confirm-onpc|confirm-delete-song|confirm-delete-version|confirm-forget|confirm-delete-list|explore|explore-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|part|part-difficulty|room|room-join|room-guest|room-part|room-full|room-watching|band|part-soon|settings|settings-sync|cue|intro|playing|paused|paused-difficulty|results --out=C:/path/shot.png [--size=1280x720]
+///   godot --path game -- --shot=title|cueing|learning|analyzing|setlist|setlist-long|explore|explore-installed|explore-onpc|confirm-onpc|confirm-delete-song|confirm-delete-version|confirm-forget|confirm-delete-list|explore|explore-search|menu-getchart|settings-sources|settings-source|settings-account|settings-account-signed-in|settings-display|settings-controllers|settings-songs|settings-privacy|settings-help|setup|setup-controller|setup-test|setup-tested|setup-timing|calibrate|calibrate-run|calibrate-video|calibrate-video-run|calibrate-done|calibrate-none|report|report-note|part|part-difficulty|room|room-join|room-guest|room-part|room-full|room-watching|band|part-soon|settings|settings-sync|cue|intro|playing|paused|paused-difficulty|results --out=C:/path/shot.png [--size=1280x720]
 /// The Explore shots (explore, explore-search, menu-getchart, settings-sources) wait for the sources to
 /// answer (up to 15 s); point Riffover's source at a local copy of the website with --official-source=….
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
@@ -214,20 +214,59 @@ public partial class Main
                 }
 
                 break;
-            case "calibrate" or "calibrate-video" or "calibrate-done":
+            case "calibrate" or "calibrate-run" or "calibrate-video" or "calibrate-video-run" or "calibrate-done" or "calibrate-none":
                 EnterSettings();
                 EnterCalibration();
-                if (_shot == "calibrate-video")
+                if (_shot == "calibrate-run")
+                {
+                    StartAudioCalibration();
+                    _calPlayer?.Stop();
+                    _calStart = Now - (CalFirst + 6 * CalPeriod);
+                    _calHeard = 7;
+                }
+                else if (_shot == "calibrate-video")
+                {
+                    ReadyVideoCalibration();
+                }
+                else if (_shot == "calibrate-video-run")
                 {
                     StartVideoCalibration();
-                    _calStart = Now - (1.6 + 2 * 0.6 - 0.35); // a gem a third of a second from the line
+                    _calHeard = 3;
+                    _calStart = Now - (CalFirst + 3 * CalPeriod - 0.35); // a gem a third of a second from the line
                 }
-                else if (_shot == "calibrate-done")
+                else if (_shot is "calibrate-done" or "calibrate-none")
                 {
-                    _calPlayer?.Stop();
                     _calStage = CalStage.AudioDone;
-                    _calResult = new CalibrationResult(28, 18, 9);
-                    _menuSel[Phase.Calibrate] = "use";
+                    _calResult = _shot == "calibrate-done" ? new CalibrationResult(28, 15, 9) : null;
+                    _menuSel[Phase.Calibrate] = _shot == "calibrate-done" ? "use" : "again";
+                }
+
+                break;
+            case "setup" or "setup-controller" or "setup-test" or "setup-tested" or "setup-timing":
+                EnterSetup();
+                if (_shot is "setup-test" or "setup-tested")
+                {
+                    ResetPadTest(0);
+                    Array.Fill(_padSeen, true, 0, _shot == "setup-tested" ? 6 : 3);
+                    GoSetup(_shot == "setup-tested" ? SetupStage.PadDone : SetupStage.PadTest);
+                    _menuSel[Phase.Setup] = "next";
+                }
+                else if (_shot == "setup-controller")
+                {
+                    GoSetup(SetupStage.Controller);
+                }
+                else if (_shot == "setup-timing")
+                {
+                    StartSetupTiming();
+                }
+
+                break;
+            case "report" or "report-note":
+                EnterReport(fromMenu: false);
+                if (_shot == "report-note")
+                {
+                    AskReport(ReportKinds[0].Label, ReportKinds[0].Ask);
+                    _ask!.Question.Paste("Both of my guitars join as two players each. They're USB Guitar Hero guitars, plugged straight into the PC, and it happens as soon as I press green on the PLAY screen.");
                 }
 
                 break;
@@ -406,12 +445,11 @@ public partial class Main
                 P1.Instrument = 1;
                 P1.Step = _shot == "part-six-difficulty" ? 1 : 0;
                 break;
-            case "settings" or "settings-sync":
+            case "settings" or "settings-sync" or "settings-play" or "settings-controllers" or "settings-display" or "settings-songs" or "settings-privacy" or "settings-help":
                 _phase = Phase.Settings;
-                if (_shot == "settings-sync")
+                if (_shot != "settings")
                 {
-                    _settingsSection = "sync"; // TIMING & SYNC, on RESET OFFSETS
-                    _menuSel[Phase.Settings] = "resetoffsets";
+                    _settingsSection = _shot["settings-".Length..];
                 }
 
                 break;

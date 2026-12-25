@@ -47,6 +47,7 @@ public partial class Main : Node
         Editor,
         Calibrate,
         Room,
+        Setup, // Main.Setup.cs
     }
 
     private enum IntroStage
@@ -220,6 +221,7 @@ public partial class Main : Node
         EnterMenu("", "");
         InitShot();
         InitDeepLinks();
+        MaybeFirstSetup(); // Main.Setup.cs: a new player's screen, controller and calibration
     }
 
     public override void _ExitTree()
@@ -310,17 +312,9 @@ public partial class Main : Node
         TrackPadExtras(e);
         StampControllerInput(e);
 
-        if (CalibrationRunning)
+        if ((CalibrationRunning || PadTestRunning) && e is not InputEventMouse)
         {
-            if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.Escape })
-            {
-                LeaveCalibration();
-            }
-            else
-            {
-                _controls.Handle(e, now); // every strum, fret and Enter is a tap, timed as it arrived
-            }
-
+            HandleRunInput(e, now); // every strum, fret and Enter is a tap, timed as it arrived (Main.Setup.cs)
             MarkHandled();
             return;
         }
@@ -331,8 +325,7 @@ public partial class Main : Node
             _controls.Handle(e, now);
             if (!_controls.IsBinding)
             {
-                EnterSettings();
-                Toast(drums ? "Drums bound" : "Guitar bound", drums ? "Pick drums on part select, or any part: pads play five lanes too." : "Strum away.");
+                EndBinding(drums); // Main.Setup.cs
             }
 
             MarkHandled();
@@ -460,7 +453,7 @@ public partial class Main : Node
     private static string GameVersion => ThisBuild.Label;
 
     private bool IsMenuPhase => _phase is Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results
-        || (_phase == Phase.Calibrate && !CalibrationRunning);
+        || (_phase == Phase.Calibrate && !CalibrationRunning) || (_phase == Phase.Setup && !PadTestRunning);
 
     private bool HandleGlobalKey(InputEventKey key)
     {
@@ -503,6 +496,7 @@ public partial class Main : Node
     private void AdjustOffset(int ms)
     {
         _settings.AudioOffsetMs += ms;
+        _settings.Calibrated = true;
         _settings.Save();
         Toast($"Audio offset {_settings.AudioOffsetMs:+0;-0;0} ms", "Notes early? Raise it. Late? Lower it.");
     }
@@ -640,6 +634,13 @@ public partial class Main : Node
                 TickCalibration(now);
                 break;
             case Phase.Calibrate:
+                TickCalibrationPage(now);
+                DrainMenuInputs();
+                break;
+            case Phase.Setup when PadTestRunning:
+                TickPadTest(now);
+                break;
+            case Phase.Setup:
                 DrainMenuInputs();
                 break;
         }
