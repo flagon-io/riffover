@@ -151,6 +151,7 @@ Accounts store sign-in methods as separate rows (the `account` table, one per pr
 | Device sign-in | `web/lib/server/devices.ts`, `web/app/link`, `game/src/Online/AccountClient.cs`, `game/src/Main.Account.cs` |
 | Uploads | `game/src/Online/ReplayUploader.cs`, `web/app/api/replays`, `web/lib/server/scores.ts` |
 | Avatars | `web/lib/server/avatars.ts` (pipeline, Gravatar, reports), `web/app/avatars/[id]/[size]`, `web/app/settings/profile/avatar`, `web/components/settings/AvatarEditor.tsx` |
+| Racing a friend | `web/app/api/me/friends/ghosts`, `scoreSteps` in `web/lib/scores/replay.ts`, `game/src/Main.Replays.cs` |
 | Pages | `web/app/u/[username]`, `web/app/leaderboards`, `web/components/scores`, `web/app/settings`, `web/app/admin/scores` |
 | API | [REST API](api.md#players-and-scores) |
 

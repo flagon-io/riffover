@@ -251,7 +251,7 @@ Only friends see whether you're online. To hide it, turn off **Settings → PRIV
 
 Riffover keeps the replay of your best run on every part of every song, on your PC.
 
-- **Race it:** while you play, a line under your accuracy says how far ahead of your best run you are (or behind) at that moment of the song. Turn it off with **RACE MY BEST**.
+- **Race it:** while you play, a line under your accuracy says how far ahead of your best run you are (or behind) at that moment of the song. Set **RACE** to **A FRIEND** to race the friend whose best is just above yours (you both follow each other on riffover.com), or turn it off.
 - **Watch it:** choose **WATCH MY BEST**.
 
 Both are on part select, under **MODIFIERS** (`F3`, or Orange on a guitar). They're for one player, on a song played as it was charted.

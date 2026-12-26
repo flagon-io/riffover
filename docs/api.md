@@ -59,6 +59,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 | `POST` | `/devices/tokens` | Poll for, or refresh, the game's tokens |
 | `DELETE` | `/sessions/current` | Sign this device out (bearer) |
 | `GET` | `/me` | The signed-in player's profile and stats (bearer) |
+| `GET` | `/me/friends/ghosts/{fingerprint}` | A friend's best run to race: its score over time, for the one just above `above` (bearer) |
 | `GET` | `/me/following`, `/me/followers`, `/me/friends` | Who they follow; who follows them; who both (bearer), with friends' presence |
 | `PUT`, `DELETE` | `/me/following/{username}` | Follow, unfollow (bearer) |
 | `GET`, `PUT`, `DELETE` | `/me/presence` | What the player is doing, for friends; say it; sign off (bearer, `friends:read`) |

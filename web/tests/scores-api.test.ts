@@ -248,6 +248,32 @@ describe("leaderboards and friends", () => {
     expect(song.items[0].top).toHaveLength(2);
   });
 
+  it("gives a friend's best run as a score over time to race, and nothing to anyone else", async () => {
+    const { GET: ghostRoute } = await import("@/app/api/me/friends/ghosts/[fingerprint]/route");
+    const ghost = (above: number, token: string) => call(ghostRoute, "GET", `/me/friends/ghosts/${ranked.fingerprint}?above=${above}`, { token });
+    const res = await ghost(0, alice.access_token);
+    expect(res.status).toBe(200);
+    const g = (await res.json()) as { player: { username: string }; score: number; steps: [number, number][] };
+    expect(g.player.username).toBe("bob");
+    expect(g.steps.at(-1)![1]).toBe(g.score); // it ends where the run did
+    for (let i = 1; i < g.steps.length; i++) {
+      expect(g.steps[i][0]).toBeGreaterThan(g.steps[i - 1][0]);
+      expect(g.steps[i][1]).toBeGreaterThanOrEqual(g.steps[i - 1][1]);
+    }
+    expect(Object.keys(g).sort()).toEqual(["player", "score", "steps"]); // never the replay
+    // Already past everyone: the best friend is still there to race.
+    expect((await ghost(99_999_999, alice.access_token)).status).toBe(200);
+    // Not friends, not a chart anyone played, not signed in.
+    const carol = await deviceSignIn("carol");
+    expect((await ghost(0, carol.access_token)).status).toBe(404);
+    expect((await call(ghostRoute, "GET", `/me/friends/ghosts/${"0".repeat(64)}`, { token: alice.access_token })).status).toBe(404);
+    expect((await call(ghostRoute, "GET", `/me/friends/ghosts/${ranked.fingerprint}`)).status).toBe(401);
+    // A private profile's runs aren't raced.
+    await updateProfile(await userId("bob"), { profilePublic: false });
+    expect((await ghost(0, alice.access_token)).status).toBe(404);
+    await updateProfile(await userId("bob"), { profilePublic: true });
+  });
+
   it("hides private profiles from public boards and profiles", async () => {
     await updateProfile(await userId("bob"), { profilePublic: false });
     const board = (await (await call(boardRoute, "GET", `/leaderboards/${ranked.fingerprint}`)).json()) as { items: { player: { username: string } }[] };

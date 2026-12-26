@@ -160,8 +160,11 @@ export function judgeInput(c: JudgeChart) {
 
 export const TICK_HZ = 120;
 
-/** ReplayRunner.Run: inputs in order, the judge's Update on a fixed 120 Hz song-time grid, then up to the end. */
-export function runReplay(replay: Replay): ReplayResult {
+/**
+ * ReplayRunner.Run: inputs in order, the judge's Update on a fixed 120 Hz song-time grid, then up to the end.
+ * `scored` hears the score each time it changes, with the song time.
+ */
+export function runReplay(replay: Replay, scored?: (t: number, score: number) => void): ReplayResult {
   const input = judgeInput(replay.chart);
   const judge = new Judge();
   const drums = replay.chart.instrument === "drums";
@@ -192,6 +195,10 @@ export function runReplay(replay: Replay): ReplayResult {
   let prev = start;
   let k = Math.ceil(start * TICK_HZ);
 
+  let last = 0;
+  const note = (t: number) => {
+    if (judge.score !== last) scored?.(t, (last = judge.score));
+  };
   const advanceTo = (t: number) => {
     for (;;) {
       const tick = k / TICK_HZ;
@@ -199,6 +206,7 @@ export function runReplay(replay: Replay): ReplayResult {
       if (tick > prev) {
         judge.update(tick, tick - prev, held);
         prev = tick;
+        note(tick);
       }
       k++;
     }
@@ -243,10 +251,12 @@ export function runReplay(replay: Replay): ReplayResult {
         judge.activateSurge();
         break;
     }
+    note(t);
   }
 
   advanceTo(end);
   if (end > prev) judge.update(end, end - prev, held);
+  note(end);
 
   const states = judge.noteStates;
   return {
@@ -266,4 +276,18 @@ export function runReplay(replay: Replay): ReplayResult {
     resolved: states.every((n) => n.skipped || n.resolved),
     offsets,
   };
+}
+
+/** A run's score over the song as [ms, score] steps, at most five a second: what the game races (its Online/GhostRun.cs). */
+export function scoreSteps(replay: Replay): [number, number][] {
+  const steps: [number, number][] = [];
+  let slot = -Infinity;
+  runReplay(replay, (t, score) => {
+    const ms = Math.round(t * 1000);
+    const s = Math.floor(ms / 200);
+    if (s === slot) steps.pop(); // the last change in each fifth of a second
+    slot = s;
+    steps.push([ms, score]);
+  });
+  return steps;
 }

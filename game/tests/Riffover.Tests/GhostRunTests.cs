@@ -73,6 +73,19 @@ public class GhostRunTests
     }
 
     [Fact]
+    public void A_friends_run_arrives_as_steps_and_anything_else_is_no_ghost()
+    {
+        var ghost = FriendsClient.ParseGhost("""{"player":{"username":"bob","display_name":"Bob"},"score":300,"steps":[[1000,50],[2500,300]]}""")!;
+        Assert.Equal("Bob", ghost.Name);
+        Assert.Equal(50, ghost.At(2.4));
+        Assert.Equal(300, ghost.Final);
+        foreach (var bad in new[] { "", "[]", "{}", """{"player":{"username":"bob"},"steps":[]}""", """{"player":{"username":"bob"},"steps":[[1]]}""", """{"player":3,"steps":"no"}""" })
+        {
+            Assert.Null(FriendsClient.ParseGhost(bad));
+        }
+    }
+
+    [Fact]
     public void The_best_run_is_kept_per_part_and_a_damaged_file_is_as_good_as_none()
     {
         var dir = Path.Combine(Path.GetTempPath(), "riffover-best-" + Guid.NewGuid().ToString("N"));

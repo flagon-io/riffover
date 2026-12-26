@@ -102,7 +102,7 @@ public partial class Main
                 _shotReplay = look.Contains("replay");
                 if (look.Contains("ghost"))
                 {
-                    _ghost = System.Threading.Tasks.Task.FromResult(new Online.GhostRun("YOUR BEST", new[] { (0.0, 47100) }));
+                    _ghost = System.Threading.Tasks.Task.FromResult<Online.GhostRun?>(new Online.GhostRun("YOUR BEST", new[] { (0.0, 47100) }));
                 }
 
                 foreach (var l in _settings.Looks)

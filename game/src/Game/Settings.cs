@@ -10,6 +10,14 @@ using Riffover.Explore;
 
 namespace Riffover.Game;
 
+/// <summary>Whose run to race: nobody's, this PC's best on the part, or the friend's just above it.</summary>
+public enum Rival
+{
+    Off,
+    Best,
+    Friend,
+}
+
 public enum BindingKind
 {
     Button,
@@ -271,8 +279,8 @@ public sealed class Settings
     /// <summary>Settings → SOUND → SONG PREVIEWS: resting on a song in the setlist plays a bit of it, if it has its own audio.</summary>
     public bool SongPreviews { get; set; } = true;
 
-    /// <summary>Part select → MODIFIERS → RACE MY BEST: while playing, how far ahead of this PC's best run on the part.</summary>
-    public bool RaceGhost { get; set; } = true;
+    /// <summary>Part select → MODIFIERS → RACE: the run your score is compared with as you play.</summary>
+    public Rival Race { get; set; } = Rival.Best;
 
     /// <summary>Short click/clunk sounds on misses and overstrums.</summary>
     public bool MissSounds { get; set; } = true;

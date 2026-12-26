@@ -13,8 +13,8 @@ namespace Riffover;
 /// <summary>
 /// Runs played again. WATCH IT BACK on the results, and WATCH YOUR BEST from part select (F3, or Orange), put a run back on stage:
 /// its replay's inputs go to player 1's judge at the moments they were pressed, so everything (the highway, Surge, the
-/// score) plays as it did. RACE A GHOST shows how far ahead of or behind your best run you are, at every moment of
-/// the song (<see cref="GhostRun"/>). For one player on this PC, on a part played as it was charted.
+/// score) plays as it did. RACE shows how far ahead of or behind another run you are at every
+/// moment of the song (<see cref="GhostRun"/>): your best, or the friend's just above it, which the website judges again. For one player on this PC, on a part played as it was charted.
 /// </summary>
 public partial class Main
 {
@@ -30,7 +30,7 @@ public partial class Main
     private int _watchAt;
     private readonly bool[] _watchHeld = new bool[Seat.LaneCount];
 
-    private Task<GhostRun>? _ghost;
+    private Task<GhostRun?>? _ghost;
 
     private bool Rewatching => _watch != null;
 
@@ -65,13 +65,18 @@ public partial class Main
 
     private bool SameChart(Replay replay, Chart chart)
     {
+        return replay.Chart.Fingerprint() == FingerprintOf(chart);
+    }
+
+    private string? FingerprintOf(Chart chart)
+    {
         try
         {
-            return replay.Chart.Fingerprint() == JudgeChart.From(chart, P1.Part.Instrument, P1.Part.Difficulty).Fingerprint();
+            return JudgeChart.From(chart, P1.Part.Instrument, P1.Part.Difficulty).Fingerprint();
         }
         catch (Exception)
         {
-            return false; // a chart or part a replay can't describe
+            return null; // a chart or part a replay can't describe
         }
     }
 
@@ -147,16 +152,37 @@ public partial class Main
         }
 
         _ghost = null;
-        if (!_settings.RaceGhost || !ReplaysAllowed || Mods.Any || Rewatching
-            || Bests.Load(ScoreKeyFor(P1, _songKey), P1.Part) is not { } best || !SameChart(best, chart))
+        if (_settings.Race == Rival.Off || !ReplaysAllowed || Mods.Any || Rewatching)
         {
             return;
         }
 
-        _ghost = Task.Run(() => GhostRun.From(best, "YOUR BEST"));
+        var best = Bests.Load(ScoreKeyFor(P1, _songKey), P1.Part) is { } kept && SameChart(kept, chart) ? kept : null;
+        if (_settings.Race == Rival.Friend && _account.SignedIn && FingerprintOf(chart) is { } fingerprint)
+        {
+            var (friends, ct) = (Friends, _friendsCts.Token);
+            _ghost = Task.Run(async () =>
+            {
+                GhostRun? friend = null;
+                try
+                {
+                    friend = await friends.GhostAsync(fingerprint, best?.ClaimedScore ?? 0, ct);
+                }
+                catch (Exception e) when (e is System.Net.Http.HttpRequestException or OperationCanceledException)
+                {
+                    // Offline: race your own best instead.
+                }
+
+                return friend ?? (best == null ? null : GhostRun.From(best, "YOUR BEST"));
+            });
+        }
+        else if (best != null)
+        {
+            _ghost = Task.Run(() => (GhostRun?)GhostRun.From(best, "YOUR BEST"));
+        }
     }
 
-    /// <summary>The rows on part select's MODIFIERS: race your best run, or watch it.</summary>
+    /// <summary>The rows on part select's MODIFIERS: race a run, or watch your best.</summary>
     private MenuEntry[] ReplayEntries()
     {
         if (_partSong is not { } song || Multi)
@@ -173,15 +199,22 @@ public partial class Main
             : $"Finish {PartLabel(part)} once and your best run is kept to race and to watch.";
         return new[]
         {
-            new MenuEntry("ghost", new MenuItem("RACE MY BEST", OnOff(_settings.RaceGhost), has ? "See how far ahead of your best run you are, all the way through." : why, Adjustable: true),
-                ToggleGhost, _ => ToggleGhost()),
+            new MenuEntry("ghost", new MenuItem("RACE", _settings.Race switch { Rival.Best => "MY BEST", Rival.Friend => "A FRIEND", _ => "OFF" }, _settings.Race switch
+                {
+                    _ when Mods.Any => why,
+                    Rival.Friend when !_account.SignedIn => "Sign in to race your friends. Until then you race your own best run.",
+                    Rival.Friend => "The friend whose best is just above yours. If none of them have played it, you race your own best.",
+                    Rival.Best => has ? "See how far ahead of your best run you are, all the way through." : why,
+                    _ => "Nobody to race: just your score.",
+                }, Adjustable: true),
+                () => StepRace(1), StepRace),
             new MenuEntry("watchbest", new MenuItem("WATCH MY BEST", "", has ? $"Your best run on {PartLabel(part)}, press for press." : why, Enabled: has), () => WatchBest(song, part)),
         };
     }
 
-    private void ToggleGhost()
+    private void StepRace(int d)
     {
-        _settings.RaceGhost = !_settings.RaceGhost;
+        _settings.Race = (Rival)(((int)_settings.Race + Math.Sign(d) + 3) % 3);
         _settings.Save();
     }
 
@@ -216,7 +249,7 @@ public partial class Main
         }
 
         var ahead = P1.Judge.Score - ghost.At(SongTimeAt(Now));
-        m.Ghost = $"{(ahead > 0 ? "+" : ahead < 0 ? "−" : "")}{Math.Abs(ahead):N0} VS {ghost.Name}";
+        m.Ghost = $"{(ahead > 0 ? "+" : ahead < 0 ? "−" : "")}{Math.Abs(ahead):N0} VS {ghost.Name.ToUpperInvariant()}";
         m.GhostAhead = Math.Sign(ahead);
     }
 }

@@ -196,6 +196,29 @@ public sealed class FriendsClient
         return ParseInvites(await res.Content.ReadAsStringAsync(ct));
     }
 
+    /// <summary>A friend's best run on a chart part, to race: the one just above a score, else their best. Null when there's none, or no reaching it.</summary>
+    public async Task<GhostRun?> GhostAsync(string fingerprint, int above, CancellationToken ct)
+    {
+        using var res = await _account.SendAuthorized(() => new HttpRequestMessage(HttpMethod.Get, Url($"/me/friends/ghosts/{fingerprint}?above={above}")), ct);
+        return res is { IsSuccessStatusCode: true } ? ParseGhost(await res.Content.ReadAsStringAsync(ct)) : null;
+    }
+
+    public static GhostRun? ParseGhost(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var player = doc.RootElement.GetProperty("player");
+            var name = Str(player, "display_name") is { Length: > 0 } d ? d : Str(player, "username");
+            var steps = doc.RootElement.GetProperty("steps").EnumerateArray().Select(s => (s[0].GetInt64() / 1000.0, s[1].GetInt32())).OrderBy(s => s.Item1).ToList();
+            return string.IsNullOrEmpty(name) || steps.Count == 0 ? null : new GhostRun(name.Length > 18 ? name[..17] + "…" : name, steps);
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException or IndexOutOfRangeException)
+        {
+            return null; // not an answer this build understands
+        }
+    }
+
     public static IReadOnlyList<RoomInvite> ParseInvites(string json)
     {
         var list = new List<RoomInvite>();

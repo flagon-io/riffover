@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql, sum
 import rankedFile from "@/lib/scores/ranked-charts.json";
 import { canonicalJson } from "@/lib/scores/chart";
 import { checkPlausibility } from "@/lib/scores/plausibility";
-import { parseReplay, runReplay } from "@/lib/scores/replay";
+import { parseReplay, runReplay, scoreSteps } from "@/lib/scores/replay";
 import { getDb } from "./db";
 import { chart, follow, play, rankedChart, scoreReport, user } from "./db/schema";
 import { getStorage } from "./storage";
@@ -639,6 +639,32 @@ export async function replayText(playId: string): Promise<string | null> {
   if (!p?.key) return null;
   const bytes = await getStorage().get(p.key);
   return bytes ? gunzipSync(bytes).toString("utf8") : null;
+}
+
+export type FriendGhost = { username: string; displayName: string; score: number; steps: [number, number][] };
+
+/**
+ * A friend's best run on a chart part, to race: the one just above `above`, else the best of them. Only friends (mutual
+ * follows) with a public profile, and only runs that aren't held for review; the caller gets the score over time, not
+ * the replay.
+ */
+export async function friendGhost(viewerId: string, fp: string, above: number): Promise<FriendGhost | null> {
+  const friends = await friendIds(viewerId);
+  if (friends.length === 0) return null;
+  const db = await getDb();
+  const rows = await db
+    .selectDistinctOn([play.userId], { id: play.id, username: user.username, shown: user.displayUsername, score: play.score })
+    .from(play)
+    .innerJoin(user, eq(user.id, play.userId))
+    .where(and(eq(play.fingerprint, fp), inArray(play.userId, friends), eq(user.profilePublic, true), eq(play.completed, true), inArray(play.status, ["ok", "approved"]), isNotNull(play.replayKey)))
+    .orderBy(play.userId, desc(play.score));
+  const best = rows.sort((a, b) => a.score - b.score);
+  const pick = best.find((r) => r.score > above) ?? best.at(-1);
+  if (!pick) return null;
+  const text = await replayText(pick.id);
+  const parsed = text ? parseReplay(JSON.parse(text)) : null;
+  if (!parsed?.ok) return null;
+  return { username: pick.username ?? "", displayName: pick.shown ?? pick.username ?? "", score: pick.score, steps: scoreSteps(parsed.replay) };
 }
 
 /** Charts that named a catalog or Explore song but aren't ranked: an admin can rank them (an approved upload's chart, say). */
