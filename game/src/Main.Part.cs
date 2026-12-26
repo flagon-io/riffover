@@ -390,7 +390,7 @@ public partial class Main
             var best = state == PartState.Ready ? _scores.Top(song!.TrackKey, info.Instrument) : null;
             var line = state != PartState.Ready ? ""
                 : best == null ? "NOT PLAYED YET"
-                : $"BEST {best.Value.Best.Score:N0} · {best.Value.Best.AccuracyPct}% ON {Chart.DisplayName(best.Value.Difficulty).ToUpperInvariant()}";
+                : $"BEST {best.Value.Best.Line} ON {Chart.DisplayName(best.Value.Difficulty).ToUpperInvariant()}";
             return new PartCard(info.Name, BlurbOf(info), state == PartState.Ready, why, line, ribbon, state == PartState.ComingSoon, Chart.Key(info.Instrument));
         }).ToList();
 
@@ -400,7 +400,7 @@ public partial class Main
         m.PartRows = PartDifficulties(P1).Select(d =>
         {
             var b = song == null ? null : _scores.Get(ScoreKeyFor(P1, song.TrackKey), instrument, d);
-            return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "" : $"{b.Score:N0} · {b.AccuracyPct}%", (int)d); // no line at all until there's a best
+            return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "" : b.Line, (int)d); // no line at all until there's a best
         }).ToList();
 
         // A band: a panel per seat (player 1's only shows with three or four), and the join hint.

@@ -106,7 +106,7 @@ Every feature below has a conformance test reading it from `notes.mid` and from 
 
 A song that comes with its own audio can play it: **Settings → Song audio** is **SONG'S OWN** by default, and then those songs play right in Riffover, with your part's stem dropping out when you miss. Set it to **MUSIC APP** to always play along with your music app instead. Songs without audio always follow the music app.
 
-The stems are found by the format's reserved file names: `song`, `guitar`, `bass`, `rhythm`, `keys`, `drums` (or `drums_1` to `drums_4`), `vocals` (or `vocals_1`, `vocals_2`) and `crowd`, as `.ogg`, `.opus`, `.mp3` or `.wav`; `preview` is skipped. They're read where they are, in the folder or inside the `.sng`, held in memory only while the song plays, and never copied or uploaded.
+The stems are found by the format's reserved file names: `song`, `guitar`, `bass`, `rhythm`, `keys`, `drums` (or `drums_1` to `drums_4`), `vocals` (or `vocals_1`, `vocals_2`) and `crowd`, as `.ogg`, `.opus`, `.mp3` or `.wav`; `preview` is only what the setlist plays when you rest on the song (without one, it plays the stems from `preview_start_time` in `song.ini`, or a third of the way in). They're read where they are, in the folder or inside the `.sng`, held in memory only while the song or its preview plays, and never copied or uploaded.
 
 ## Matching the song in your music app
 

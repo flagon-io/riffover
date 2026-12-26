@@ -16,6 +16,18 @@ public sealed class BestScore
     public int MaxStreak { get; set; }
     public DateTime PlayedAt { get; set; }
 
+    /// <summary>Every note was hit with no stray strums, on this run or an earlier one: once earned it stays, whatever scores higher later.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FullCombo { get; set; }
+
+    /// <summary>"98,250 · 97%", or "98,250 · FULL COMBO".</summary>
+    [JsonIgnore]
+    public string Line => $"{Score:N0} · {Accuracy}";
+
+    /// <summary>"97%", or "FULL COMBO".</summary>
+    [JsonIgnore]
+    public string Accuracy => FullCombo ? "FULL COMBO" : $"{AccuracyPct}%";
+
     /// <summary>The version of the song's chart it was set on (<see cref="ChartVersions"/>), or null (no versions then).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Version { get; set; }
@@ -141,15 +153,24 @@ public sealed partial class Scores
     /// Records a finished run on <paramref name="version"/> of the song's chart (null when the song has no versions):
     /// a new song best and/or a new best on that version.
     /// </summary>
-    public ScoreRecord Record(string trackKey, Part part, int score, int accuracyPct, int maxStreak, int? version = null)
+    public ScoreRecord Record(string trackKey, Part part, int score, int accuracyPct, int maxStreak, int? version = null, bool fullCombo = false)
     {
-        BestScore Fresh() => new() { Score = score, AccuracyPct = accuracyPct, MaxStreak = maxStreak, PlayedAt = DateTime.UtcNow, Version = version };
+        BestScore Fresh(BestScore? before) => new()
+        {
+            Score = score, AccuracyPct = accuracyPct, MaxStreak = maxStreak, PlayedAt = DateTime.UtcNow, Version = version,
+            FullCombo = fullCombo || before is { FullCombo: true },
+        };
+        var combo = false; // a first full combo under a higher score still counts
 
         var songSlot = Slot(trackKey, part.Instrument);
         var songBest = !songSlot.TryGetValue(part.Difficulty, out var previous) || previous.Score < score;
         if (songBest)
         {
-            songSlot[part.Difficulty] = Fresh();
+            songSlot[part.Difficulty] = Fresh(previous);
+        }
+        else if (fullCombo && !previous!.FullCombo)
+        {
+            previous.FullCombo = combo = true;
         }
 
         var versionBest = false;
@@ -169,11 +190,15 @@ public sealed partial class Scores
             versionBest = !versionSlot.TryGetValue(part.Difficulty, out var previousOnVersion) || previousOnVersion.Score < score;
             if (versionBest)
             {
-                versionSlot[part.Difficulty] = Fresh();
+                versionSlot[part.Difficulty] = Fresh(previousOnVersion);
+            }
+            else if (fullCombo && !previousOnVersion!.FullCombo)
+            {
+                previousOnVersion.FullCombo = combo = true;
             }
         }
 
-        if (songBest || versionBest)
+        if (songBest || versionBest || combo)
         {
             Save();
         }

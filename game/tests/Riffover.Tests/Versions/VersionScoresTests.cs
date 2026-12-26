@@ -32,6 +32,23 @@ public sealed class VersionScoresTests
     }
 
     [Fact]
+    public void A_full_combo_is_kept_whatever_scores_higher_before_or_after()
+    {
+        var scores = new Scores();
+        BestScore Best() => scores.Get(Key, Instrument.Guitar, Difficulty.Expert)!;
+        scores.Record(Key, Expert, 900, 99, 300, version: 1);
+        Assert.Equal("900 · 99%", Best().Line);
+
+        // Lower than the best (less Surge), but nothing missed.
+        Assert.Equal(new ScoreRecord(false, false), scores.Record(Key, Expert, 850, 100, 400, version: 1, fullCombo: true));
+        Assert.Equal((900, "FULL COMBO"), (Best().Score, Best().Accuracy));
+        Assert.True(scores.GetVersion(Key, 1, Instrument.Guitar, Difficulty.Expert)!.FullCombo);
+
+        scores.Record(Key, Expert, 950, 99, 300, version: 1);
+        Assert.Equal((950, "FULL COMBO"), (Best().Score, Best().Accuracy));
+    }
+
+    [Fact]
     public void Songs_without_versions_only_keep_the_song_best()
     {
         var scores = new Scores();

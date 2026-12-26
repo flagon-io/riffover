@@ -1310,18 +1310,18 @@ public partial class Hud : CanvasLayer
     {
         var row = new Control { Position = new Vector2(0, slot * SetRowHeight), Size = new Vector2(SetListWidth, SetRowHeight) };
         Clickable(row, () => Emit(UiKind.SongActivate, _m.SetlistTop + slot), () => Emit(UiKind.SongHover, _m.SetlistTop + slot));
-        var title = new Marquee(Brand.Text("", Brand.Display, 30), 450) { Position = new Vector2(Margin, 3) };
-        title.Size = new Vector2(450, 44);
+        var title = new Marquee(Brand.Text("", Brand.Display, 30), 410) { Position = new Vector2(Margin, 3) };
+        title.Size = new Vector2(410, 44);
         row.AddChild(title);
         var sub = Brand.Text("", Brand.Sans, 16, Brand.Dim);
         sub.ClipText = true;
         sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         sub.Position = new Vector2(Margin, 39);
-        sub.Size = new Vector2(450, 20);
+        sub.Size = new Vector2(410, 20);
         row.AddChild(sub);
         var best = Brand.Text("", Brand.Display, 22, Colors.White, HorizontalAlignment.Right);
-        best.Position = new Vector2(SetListWidth - 170, 22);
-        best.Size = new Vector2(140, 30);
+        best.Position = new Vector2(SetListWidth - 230, 22);
+        best.Size = new Vector2(200, 30);
         row.AddChild(best);
         var tag = Brand.Text("", Brand.Tracked, 13, Brand.Green, HorizontalAlignment.Right);
         tag.Position = new Vector2(SetListWidth - 200, 10);
@@ -1568,7 +1568,7 @@ public partial class Hud : CanvasLayer
             sub.Text = $"{r.Artist}  ·  {r.Detail}";
             sub.AddThemeColorOverride("font_color", on ? new Color(ink, 0.7f) : Brand.Dim);
             best.Text = r.Best;
-            best.AddThemeColorOverride("font_color", on ? ink : r.Best == "NEW" ? Brand.Faint : Colors.White);
+            best.AddThemeColorOverride("font_color", on ? ink : r.Best == "NEW" ? Brand.Faint : r.Best.StartsWith("FULL COMBO", StringComparison.Ordinal) ? Brand.AmberHot : Colors.White);
             tag.Text = r.Current ? "●  PLAYING NOW" : "";
             var heart = _rowHearts[i];
             heart.Visible = r.Favorite;

@@ -459,7 +459,7 @@ public partial class Main
         {
             var s = _filtered[i];
             var top = _scores.Top(s.TrackKey);
-            var best = top == null ? "NEW" : $"{top.Value.Best.AccuracyPct}% {Chart.DisplayName(top.Value.Difficulty).ToUpperInvariant()}";
+            var best = top == null ? "NEW" : $"{top.Value.Best.Accuracy} {Chart.DisplayName(top.Value.Difficulty).ToUpperInvariant()}";
             rows.Add(new SetlistRow(s.Title, s.Artist, $"{s.Bpm:0} BPM · {FormatTime(s.DurationSec)}", best,
                 snap.HasTrack && KeyOf(snap) == s.TrackKey, _songlists.IsFavorite(s.TrackKey)));
         }
@@ -492,7 +492,7 @@ public partial class Main
             foreach (var d in new[] { Difficulty.Easy, Difficulty.Medium, Difficulty.Hard, Difficulty.Expert })
             {
                 var b = _scores.Get(s.TrackKey, MyPart.Instrument, d);
-                bests[(int)d] = b == null ? "—" : $"{b.Score:N0} · {b.AccuracyPct}%{(b.Version is { } v ? $" · V{v}" : "")}";
+                bests[(int)d] = b == null ? "—" : $"{b.Score:N0} · {(b.FullCombo ? "FC" : b.Accuracy)}{(b.Version is { } v ? $" · V{v}" : "")}";
             }
 
             var downloaded = CatalogSongFor(s.TrackKey);

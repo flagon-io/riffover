@@ -128,6 +128,10 @@ Riffover offers your last pick first. After a song, **PLAY AGAIN** keeps your pa
 
 Paused, **DIFFICULTY** switches difficulty without starting over. Press it to pick from the list, or change it right on the row with `◀` `▶` (the d-pad, or Yellow and Blue on a guitar). You stay on the pause menu until you resume. The new notes pick up from where you paused, after the usual count-in, and your score, streak and Surge carry on. A run with a switch in it isn't saved or uploaded: results say DIFFICULTY CHANGED · NOT SAVED. With several players, each changes their own on their own controller; in the list, `◀` `▶` goes to the next player. DIFFICULTY isn't offered in RECORD, the editor or TEST FROM HERE.
 
+## Song previews
+
+Rest on a song in the setlist and you hear a bit of it, as long as it has its own audio: one from your songs folder, or a free one from EXPLORE. Previews stay quiet while your music app plays. Turn them off with **Settings → SOUND → SONG PREVIEWS**.
+
 ## Favorites and songlists
 
 The setlist has tabs along the top: **ALL**, **FAVORITES**, then lists you make. `◀` `▶` (Yellow and Blue on a guitar) switch between them.
@@ -237,6 +241,7 @@ Only friends see whether you're online. To hide it, turn off **Settings → PRIV
 - **Surge:** some phrases glow blue. Hit every note in one to charge the Surge meter on the highway's rail. With half a meter or more, activate Surge to double your multiplier until the meter drains. The whammy bar on blue sustains charges it faster. If tilting or Select is hard on your guitar, turn on **AUTO SURGE** in Settings: once Surge is ready it goes on by itself at a busy part of the song (on drums, at a fill), so it isn't wasted on a gap. It's off by default.
 - **The crowd meter:** the other rail shows how the audience feels. Hits lift it; misses and extra strums drag it down. If it empties, the crowd gives up and the song ends. Easy is forgiving: hit about two notes in five and you'll finish.
 - **NO FAIL:** turn it on in Settings to play to the end whatever the crowd thinks. It's off until you do.
+- **Full combo:** hit every note with no stray strums and the crowd roars, the results say so, and the setlist marks that difficulty **FC** for good, even if a later run scores higher.
 - **Section by section:** the results screen has a bar for each section of the song: as wide as the section runs, as tall as your accuracy in it. The weakest one is named underneath, with where it starts and ends. Charts with named sections (Verse, Chorus, Solo) use them; others are cut into stretches of about 20 seconds named by when they start.
 
 ## Practice

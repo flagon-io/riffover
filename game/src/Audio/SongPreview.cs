@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Godot;
+using Riffover.Bridge;
+using Riffover.Charts.Import;
+
+namespace Riffover.Audio;
+
+/// <summary>
+/// Plays a bit of the song the setlist rests on (<see cref="PreviewPlan"/> says which bit). The game says what it wants
+/// heard each frame (<see cref="Want"/>); nothing is read until the choice has rested for a moment, so scrolling a long
+/// list stays quiet and costs nothing. Files are read and streams made off the main thread, and a song scrolled past while
+/// it loads never sounds. Loops a few times, then stays quiet.
+/// </summary>
+public sealed partial class SongPreview : Node
+{
+    private const double RestSec = 0.45;
+    private const float FadeInSec = 0.6f, FadeOutSec = 0.35f, SilentDb = -50f;
+    private const int Rounds = 3;
+
+    /// <summary>A little under the song itself, so menus stay comfortable.</summary>
+    private const float VolumeDb = -5f;
+
+    private sealed record Loaded(AudioStream Stream, double From, double Seconds);
+
+    private AudioStreamPlayer _player = null!;
+    private Tween? _tween;
+    private string? _want;
+    private Func<Loaded?>? _read;
+    private double _rested;
+    private bool _started;
+    private Task<Loaded?>? _load;
+    private Loaded? _playing;
+    private double _left;
+    private int _round;
+
+    /// <summary>The song being heard, or null.</summary>
+    public string? Hearing => _playing != null && _player.Playing ? _want : null;
+
+    public override void _Ready()
+    {
+        _player = new AudioStreamPlayer { Name = "Preview", VolumeDb = SilentDb };
+        AddChild(_player);
+    }
+
+    /// <summary>The song to preview, by any key that tells songs apart, or null for none. Call every frame.</summary>
+    /// <param name="plan">Its files; called once, off the main thread, when the choice has rested.</param>
+    /// <param name="lengthSec">The song's length, or 0 if the library doesn't know.</param>
+    public void Want(string? key, Func<PreviewPlan?>? plan = null, double lengthSec = 0)
+    {
+        if (key == _want)
+        {
+            return;
+        }
+
+        _want = key;
+        _read = key == null || plan == null ? null : () => Make(plan(), lengthSec);
+        _rested = 0;
+        _started = false;
+        _load = null; // one still loading finishes on its own and is dropped
+        if (_playing != null)
+        {
+            _playing = null;
+            FadeOut();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_want == null || _read == null)
+        {
+            return;
+        }
+
+        if (!_started)
+        {
+            _rested += delta;
+            if (_rested >= RestSec)
+            {
+                _started = true;
+                _load = Task.Run(_read);
+            }
+
+            return;
+        }
+
+        if (_load is { IsCompleted: true } load)
+        {
+            _load = null;
+            if (load.IsCompletedSuccessfully && load.Result is { } ready)
+            {
+                _playing = ready;
+                _round = 0;
+                GD.Print($"[preview] {ready.Seconds:0}s from {ready.From:0.0}s");
+                Play(ready);
+            }
+            else if (load.Exception != null)
+            {
+                GD.Print($"[preview] {load.Exception.GetBaseException().Message}");
+            }
+        }
+
+        if (_playing is not { } on)
+        {
+            return;
+        }
+
+        _left -= delta;
+        if (_left <= FadeOutSec * 3 && _left + delta > FadeOutSec * 3)
+        {
+            FadeOut(FadeOutSec * 3);
+        }
+
+        if (_left <= -0.8 && ++_round < Rounds)
+        {
+            Play(on);
+        }
+    }
+
+    private void Play(Loaded ready)
+    {
+        _tween?.Kill();
+        _player.Stream = ready.Stream;
+        _player.VolumeDb = SilentDb;
+        _player.Play((float)ready.From);
+        _left = ready.Seconds;
+        _tween = CreateTween();
+        _tween.TweenProperty(_player, "volume_db", VolumeDb, FadeInSec).SetTrans(Tween.TransitionType.Expo).SetEase(Tween.EaseType.Out);
+    }
+
+    private void FadeOut(float seconds = FadeOutSec)
+    {
+        _tween?.Kill();
+        if (!_player.Playing)
+        {
+            return;
+        }
+
+        _tween = CreateTween();
+        _tween.TweenProperty(_player, "volume_db", SilentDb, seconds).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        _tween.TweenCallback(Callable.From(() =>
+        {
+            _player.Stop();
+            if (_playing == null)
+            {
+                _player.Stream = null; // let the song's audio go
+            }
+        }));
+    }
+
+    /// <summary>Off the main thread: read the files and make one stream of them.</summary>
+    private static Loaded? Make(PreviewPlan? plan, double lengthSec)
+    {
+        if (plan == null)
+        {
+            return null;
+        }
+
+        var streams = new List<(AudioStream Stream, bool FromStart)>();
+        foreach (var (audio, fromStart) in plan.Read(lengthSec))
+        {
+            if (LocalAudioBridge.StreamOf(audio) is { } stream)
+            {
+                streams.Add((stream, fromStart));
+            }
+        }
+
+        // Decoded stems hold only the stretch, the others the whole song: a mix of both (rare) plays the whole ones.
+        if (streams.Any(s => !s.FromStart))
+        {
+            streams.RemoveAll(s => s.FromStart);
+        }
+
+        if (streams.Count == 0)
+        {
+            return null;
+        }
+
+        var length = streams.Max(s => s.Stream.GetLength());
+        var from = streams[0].FromStart ? 0 : plan.StartIn(length);
+        var sync = new AudioStreamSynchronized { StreamCount = Math.Min(streams.Count, LocalAudioBridge.MaxStems) };
+        for (var i = 0; i < sync.StreamCount; i++)
+        {
+            sync.SetSyncStream(i, streams[i].Stream);
+        }
+
+        return new Loaded(sync, from, Math.Min(PreviewPlan.Seconds, length - from));
+    }
+}

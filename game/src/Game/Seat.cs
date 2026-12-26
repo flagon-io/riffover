@@ -126,6 +126,12 @@ public sealed class Seat : ISeatState
     /// <summary>What Hits count toward: the notes there are to play, or the phrases there are to sing.</summary>
     public int Playable => OnVocals ? Vocal.Playable : Judge.Playable;
 
+    /// <summary>Every note there is was hit, with nothing strummed in between (as the server counts it, ReplayRunner).</summary>
+    public bool FullCombo => Playable > 0 && Hits == Playable && Misses == 0 && (OnVocals || Judge.Overstrums == 0);
+
+    /// <summary>The stage has called out this song's full combo.</summary>
+    public bool FullComboCalled { get; set; }
+
     public int Perfects => OnVocals ? Vocal.Perfects : Judge.Perfects;
 
     /// <summary>How early or late the hits were on average; a voice has no strike line to be early for.</summary>
@@ -158,6 +164,7 @@ public sealed class Seat : ISeatState
     {
         Out = false;
         OutAt = -1;
+        FullComboCalled = false;
     }
 
     /// <summary>Whether a fret press alone counts as a hit: drums, a drum kit's pads, or the keyboard with tap mode on.</summary>

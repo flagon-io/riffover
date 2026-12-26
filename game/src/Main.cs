@@ -196,6 +196,8 @@ public partial class Main : Node
         InitGraphics();
         _crowd = new Crowd { Name = "Crowd", VolumeDb = _settings.CrowdVolumeDb };
         AddChild(_crowd);
+        _preview = new Audio.SongPreview { Name = "SongPreview" };
+        AddChild(_preview);
         _hud = new Hud { Name = "Hud" };
         AddChild(_hud);
         _hud.Ui += OnUi;
@@ -595,6 +597,7 @@ public partial class Main : Node
         }
 
         TickExplore(snap);
+        TickPreview(); // Main.Preview.cs: the song the setlist rests on
         if (_libraryDirty && IsMenuPhase)
         {
             RefreshLibrary();
@@ -1507,12 +1510,12 @@ public partial class Main : Node
         var version = _playingVersion;
         var previousOnVersion = version is { } pv ? _scores.GetVersion(scoreKey, pv, part.Instrument, part.Difficulty) : null;
         var record = _run.SavesBest(_lobby, a.Index, finished: !abandoned && judge.Playable > 0)
-            ? _scores.Record(scoreKey, part, judge.Score, pct, judge.MaxStreak, version)
+            ? _scores.Record(scoreKey, part, judge.Score, pct, judge.MaxStreak, version, judge.FullCombo)
             : default;
         var newBest = record.SongBest || record.VersionBest;
         var failed = failedAt >= 0;
         var onVersion = version is { } vn ? $" on version {vn}" : "";
-        var banner = failed ? "Song failed" : abandoned ? "Show's over" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
+        var banner = failed ? "Song failed" : abandoned ? "Show's over" : judge.FullCombo ? "Full combo!" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
         var bestLine = failed
             ? $"The crowd gave up at {FormatTime(failedAt)}. Turn on NO FAIL in Settings to play through."
             : !_run.Ranked
@@ -1521,7 +1524,7 @@ public partial class Main : Node
             ? previousBest == null ? $"First score on {Chart.DisplayName(part.Difficulty)}!" : $"New best! (was {previousBest.Score:N0})"
             : record.VersionBest && previousBest != null
             ? $"{(previousOnVersion == null ? "First score" : "New best")}{onVersion}! Your best on the song: {previousBest.Score:N0}{(previousBest.Version is { } bv ? $" on version {bv}" : "")}"
-            : previousBest != null ? $"Best on {Chart.DisplayName(part.Difficulty)}: {previousBest.Score:N0} · {previousBest.AccuracyPct}%{(previousBest.Version is { } bv2 && bv2 != version ? $" (version {bv2})" : "")}" : "";
+            : previousBest != null ? $"Best on {Chart.DisplayName(part.Difficulty)}: {previousBest.Line}{(previousBest.Version is { } bv2 && bv2 != version ? $" (version {bv2})" : "")}" : "";
         var replaySource = _replayRec?.Replay.Source;
         FinishReplay(failed ? "failed" : abandoned ? "quit" : "completed", failed ? failedAt : SongTimeAt(Now));
         OfferRating(!abandoned && !failed ? replaySource : null); // only a finished run can rate its chart

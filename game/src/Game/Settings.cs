@@ -268,6 +268,9 @@ public sealed class Settings
     /// </summary>
     public bool AllowLocalProxy { get; set; }
 
+    /// <summary>Settings → SOUND → SONG PREVIEWS: resting on a song in the setlist plays a bit of it, if it has its own audio.</summary>
+    public bool SongPreviews { get; set; } = true;
+
     /// <summary>Short click/clunk sounds on misses and overstrums.</summary>
     public bool MissSounds { get; set; } = true;
 

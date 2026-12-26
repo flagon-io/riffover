@@ -912,11 +912,28 @@ public partial class Main
             }
 
             p.InEnding = inEnding;
+            CallFullCombo(p);
             p.Highway.Drums = p.Seat.OnDrums;
             p.Highway.SetLook(LookOf(p));
             p.Highway.SetSong(t, beatLen, origin, p.Gems, HeldNow(p), state.SurgeMeter, state.SurgeActive, _barLines);
             p.Highway.SetCrowd(state.Health, NoFail);
         }
+    }
+
+    /// <summary>The last note landed and none got away: everyone hears about it. Not in practice, or after a mid-song difficulty switch.</summary>
+    private void CallFullCombo(SeatPlay p)
+    {
+        if (p.Seat.FullComboCalled || p.Remote || _phase != Phase.Playing || _practice != null || _rec != null || _edit != null || !_run.Ranked || !p.Seat.FullCombo)
+        {
+            return;
+        }
+
+        p.Seat.FullComboCalled = true;
+        Banner(p, "FULL COMBO!");
+        _crowd.Roar();
+        _stage.CrowdBurst(1f);
+        p.StreakMilestone = p.Seat.Streak;
+        p.StreakSerial++;
     }
 
     /// <summary>The gems a seat's highway shows around song time <paramref name="t"/>: hit ones vanish (sustains keep their tail burning).</summary>
@@ -1093,14 +1110,14 @@ public partial class Main
         var scoreKey = ScoreKeyFor(p, _songKey);
         var previousBest = _scores.Get(scoreKey, p.Part.Instrument, p.Part.Difficulty);
         var record = _run.SavesBest(_lobby, p.Index, finished: !abandoned && !outNow && judge.Playable > 0)
-            ? _scores.Record(scoreKey, p.Part, judge.Score, pct, judge.MaxStreak, _playingVersion)
+            ? _scores.Record(scoreKey, p.Part, judge.Score, pct, judge.MaxStreak, _playingVersion, judge.FullCombo)
             : default;
         var stars = judge.Hits == 0 || outNow || abandoned ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
         var bestLine = outNow ? $"Failed at {FormatTime(p.Seat.OutAt)}"
             : !_run.Ranked ? ""
             : record.SongBest ? previousBest == null ? "First score on this part!" : $"New best! (was {previousBest.Score:N0})"
-            : previousBest != null ? $"Best: {previousBest.Score:N0} · {previousBest.AccuracyPct}%" : "";
-        var banner = outNow ? "Failed" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
+            : previousBest != null ? $"Best: {previousBest.Line}" : "";
+        var banner = outNow ? "Failed" : judge.FullCombo && !abandoned ? "Full combo!" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
         p.Results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, stars, judge.Score, pct, judge.Hits, judge.Playable,
             judge.MaxStreak, judge.Perfects, bestLine, record.SongBest || record.VersionBest, abandoned || outNow, "");
         GD.Print($"[flow] results player {p.Index + 1} ({p.Part}): {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}{(outNow ? ", failed" : "")}");

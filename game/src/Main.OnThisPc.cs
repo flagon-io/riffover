@@ -118,7 +118,7 @@ public partial class Main
             ("ON DISK", ChartVersions.FormatBytes(size)),
             ("VERSIONS", versions.Count switch { 0 => "1", 1 => "1", var n => $"{n} ({ChartVersions.FormatBytes(versionsSize)})" }),
             ("ADDED", s.LearnedAt.ToLocalTime().ToString("MMM d, yyyy")),
-            ("BEST", _scores.Top(s.TrackKey) is { } top ? $"{top.Best.Score:N0} · {top.Best.AccuracyPct}% {Chart.DisplayName(top.Difficulty)}" : "Not played yet"),
+            ("BEST", _scores.Top(s.TrackKey) is { } top ? $"{top.Best.Line} {Chart.DisplayName(top.Difficulty)}" : "Not played yet"),
         };
         var newer = UpdateForInstall(rec);
         if (newer != null && rec != null)

@@ -21,6 +21,13 @@ public static class OpusFile
     public static short[] Decode(byte[] bytes)
     {
         var (_, preSkip) = ReadHead(bytes);
+        var pcm = DecodePackets(bytes);
+        return pcm.AsSpan(Math.Min(pcm.Length, preSkip * Channels)).ToArray();
+    }
+
+    /// <summary>Every sample in the file's packets, the pre-skip included.</summary>
+    internal static short[] DecodePackets(byte[] bytes)
+    {
         OpusCodecFactory.AttemptToUseNativeLibrary = false; // managed only: no native DLL to ship or miss
         var decoder = OpusCodecFactory.CreateDecoder(SampleRate, Channels);
         var ogg = new OpusOggReadStream(decoder, new MemoryStream(bytes, writable: false));
@@ -43,10 +50,7 @@ public static class OpusFile
             count += packet.Length;
         }
 
-        var skip = Math.Min(count, preSkip * Channels);
-        var result = new short[count - skip];
-        Array.Copy(pcm, skip, result, 0, result.Length);
-        return result;
+        return pcm.AsSpan(0, count).ToArray();
     }
 
     /// <summary>

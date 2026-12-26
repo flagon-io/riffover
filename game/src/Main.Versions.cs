@@ -449,7 +449,7 @@ public partial class Main
         var how = VersionHow.Label(v.How).ToLowerInvariant();
         var charter = v.Charter.Length > 0 ? $" (charter {v.Charter})" : "";
         var best = _scores.TopVersion(key, v.Number) is { } top
-            ? $"Best: {top.Best.Score:N0} · {top.Best.AccuracyPct}% {Chart.DisplayName(top.Difficulty)}."
+            ? $"Best: {top.Best.Line} {Chart.DisplayName(top.Difficulty)}."
             : "Not played yet.";
         return $"{char.ToUpperInvariant(how[0])}{how[1..]}{charter}, {v.CreatedAt.ToLocalTime():MMM d, h:mm tt}, {ChartVersions.FormatBytes(v.Bytes)}. {best}";
     }
@@ -474,7 +474,7 @@ public partial class Main
         var total = ChartVersions.FormatBytes(versions.Sum(v => v.Bytes));
         var songTop = _scores.Top(key);
         var songBest = songTop is { } top
-            ? $"Your best on the song: {top.Best.Score:N0} · {top.Best.AccuracyPct}% {Chart.DisplayName(top.Difficulty)}{(top.Best.Version is { } v ? $", on version {v}" : "")}."
+            ? $"Your best on the song: {top.Best.Line} {Chart.DisplayName(top.Difficulty)}{(top.Best.Version is { } v ? $", on version {v}" : "")}."
             : "Not played yet.";
         if (_versionOpen is { } number && versions.FirstOrDefault(x => x.Number == number) is { } version)
         {

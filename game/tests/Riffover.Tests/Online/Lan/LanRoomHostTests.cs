@@ -280,7 +280,7 @@ public sealed class LanRoomHostTests : IDisposable
     private static async Task<ClientWebSocket> Open(Uri url)
     {
         var ws = new ClientWebSocket();
-        using var timeout = new CancellationTokenSource(5000);
+        using var timeout = new CancellationTokenSource(20_000); // only against a hang: a busy CI PC can take seconds to connect
         await ws.ConnectAsync(url, timeout.Token);
         return ws;
     }
@@ -309,7 +309,7 @@ public sealed class LanRoomHostTests : IDisposable
             {
                 if (roomFirst && i == 1)
                 {
-                    await inRoom.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    await inRoom.Task.WaitAsync(TimeSpan.FromSeconds(20));
                 }
 
                 await ws.SendAsync(Encoding.UTF8.GetBytes(messages[i]), WebSocketMessageType.Text, true, default);
@@ -328,7 +328,7 @@ public sealed class LanRoomHostTests : IDisposable
         var texts = new List<string>();
         var buffer = new byte[64 * 1024];
         var message = new System.IO.MemoryStream();
-        using var timeout = new CancellationTokenSource(5000);
+        using var timeout = new CancellationTokenSource(20_000);
         while (true)
         {
             var r = await ws.ReceiveAsync(buffer, timeout.Token);
@@ -353,7 +353,7 @@ public sealed class LanRoomHostTests : IDisposable
         await tcp.ConnectAsync(IPAddress.Loopback, _lan.Port);
         var stream = tcp.GetStream();
         await stream.WriteAsync(Encoding.ASCII.GetBytes(request));
-        using var timeout = new CancellationTokenSource(5000);
+        using var timeout = new CancellationTokenSource(20_000);
         var buffer = new byte[1024];
         var n = await stream.ReadAsync(buffer, timeout.Token);
         return Encoding.ASCII.GetString(buffer, 0, n);

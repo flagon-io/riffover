@@ -904,7 +904,7 @@ public partial class Hud
         var pct = (int)seats.Average(s => s.Results.AccuracyPct);
         _resBanner.Text = _m.ResultsVersus
             ? Riffover.Game.HeadToHead.Verdict(seats.Select(s => (CardName(s.Label), s.Results.Score, s.Results.Abandoned)).ToList())
-            : all ? "SHOW'S OVER" : pct >= 95 ? "LEGENDARY!" : pct >= 85 ? "ENCORE!" : pct >= 70 ? "NICE SET" : pct >= 40 ? "KEEP ROCKING" : "KEEP PRACTICING";
+            : all ? "SHOW'S OVER" : seats.All(s => s.Results.Banner.StartsWith("Full combo", StringComparison.Ordinal)) ? "FULL BAND COMBO!" : pct >= 95 ? "LEGENDARY!" : pct >= 85 ? "ENCORE!" : pct >= 70 ? "NICE SET" : pct >= 40 ? "KEEP ROCKING" : "KEEP PRACTICING";
         var account = seats.FirstOrDefault(s => ReferenceEquals(s.Results, p1));
         var whose = account != null ? $"{Who(account.Seat)}: " : "";
         if (_resTiming.Text.Length > 0 && !_resTiming.Text.StartsWith("PLAYER ", StringComparison.Ordinal))
