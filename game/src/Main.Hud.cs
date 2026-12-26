@@ -139,6 +139,7 @@ public partial class Main
         m.Menu = _entries.Select(e => e.Item).ToList();
         m.MenuIndex = SelectedIndex(_entries);
         ApplyLookToHud(m); // MY HIGHWAY, the same way (Main.Look.cs)
+        ApplyTimingToHud(m); // MY TIMING over the results (Main.Timing.cs)
         ApplyModsToHud(m); // MODIFIERS over part select, and what's on (Main.Mods.cs)
         ApplyDifficultyToHud(m); // the DIFFICULTY dialog over the pause menu (Main.Difficulty.cs)
 
@@ -232,6 +233,7 @@ public partial class Main
         m.Coach = TutorialPlaying && _phase != Phase.Paused ? _tutorial!.Coach : "";
         m.CoachGood = _tutorial?.CoachGood ?? false;
         BuildPlaySeats(m);
+        BuildInputViews(m); // SHOW MY INPUTS (Main.Timing.cs)
         BuildResultSeats(m);
 
         m.BindPrompt = _controls.BindingPrompt;

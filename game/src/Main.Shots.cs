@@ -101,6 +101,7 @@ public partial class Main
                 {
                     l.Lefty = look.Contains("lefty");
                     l.Shapes = look.Contains("shapes");
+                    l.Inputs = look.Contains("inputs");
                     l.Colors = Array.Find(look, Game.PlayerLook.Palettes.Select(p => p.Id).Contains) ?? "classic";
                     l.Speed = look.Select(x => int.TryParse(x, out var n) ? n : 0).Append(100).First(n => n > 0);
                 }
@@ -557,7 +558,7 @@ public partial class Main
                 _phase = Phase.Studio;
                 _menuSel[Phase.Studio] = "save";
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "results" or "results-combo" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
+            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "results" or "results-combo" or "results-timing" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_chart != null && !_chart.Has(P1.Part.Instrument))
                 {
@@ -694,7 +695,7 @@ public partial class Main
                 }
 
                 _clicksPlayed = 3;
-                if (_shot is "results" or "results-combo" or "results-rate")
+                if (_shot is "results" or "results-combo" or "results-timing" or "results-rate")
                 {
                     _phase = Phase.Results;
                     _timingFixMs = 35;
@@ -705,6 +706,26 @@ public partial class Main
                             new("Verse 2", 66, 96, 66, 72), new("Solo", 96, 128, 58, 86), new("Chorus", 128, 150, 63, 64),
                             new("Outro", 150, 170, 72, 72),
                         });
+                    if (_shot == "results-timing")
+                    {
+                        // A steady player a little late, with a few flubs.
+                        var j = new Judge();
+                        j.SetLeniency(Leniency.Standard);
+                        j.Load(Enumerable.Range(0, 400).Select(i => new Note { T = i + 1, Lane = 0 }), 0);
+                        var rng = new Random(4);
+                        for (var i = 0; i < 400; i++)
+                        {
+                            j.Strum(i + 1 + 0.034 + (rng.NextDouble() + rng.NextDouble() + rng.NextDouble() - 1.5) * 0.045, new[] { true, false, false, false, false });
+                            if (i % 40 == 7)
+                            {
+                                j.Strum(i + 1.5, new[] { true, false, false, false, false });
+                            }
+                        }
+
+                        _timings.Add((0, TimingReport.Of(j, "Guitar Expert")!));
+                        OpenTiming();
+                    }
+
                     if (_shot == "results-combo")
                     {
                         _results = _results with { Banner = "Full combo!", Stars = 5, AccuracyPct = 100, Hits = 452, MaxStreak = 452, Sections = _results.Sections!.Select(x => x with { Hits = x.Total }).ToList() };

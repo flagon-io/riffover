@@ -1627,6 +1627,11 @@ public partial class Main
             }));
         }
 
+        if (TimingEntry() is { } timing)
+        {
+            list.Add(timing); // Main.Timing.cs
+        }
+
         list.AddRange(RatingEntries());
         list.Add(new MenuEntry("room", new MenuItem("BACK TO THE ROOM", Hint: _room is { IsHost: true } ? "The room's page: its code and who's in it." : "Wait there for the host's next song."), () =>
         {

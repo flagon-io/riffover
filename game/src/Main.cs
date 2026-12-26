@@ -699,6 +699,7 @@ public partial class Main : Node
             // The account seat's replay gets exactly the calls its judge gets, in the same order (Online/Replay.cs).
             var replay = seat == _lobby.AccountSeat ? _replayRec : null;
             replay?.Device(input.FromGuitar);
+            NoteInput(p, input); // Main.Timing.cs
             switch (p.Seat.Apply(input, t, frets, _settings.KeyboardTapMode))
             {
                 case SeatCall.Strum:
@@ -1535,7 +1536,7 @@ public partial class Main : Node
         var timing = "";
         if (judge.MeanOffsetSec is { } mean)
         {
-            var ms = (int)Math.Round(mean * 1000);
+            var ms = (int)Math.Round(mean * 1000 / PlayRate); // judged in song time, heard in real time
             timing = Math.Abs(ms) < 12 ? "TIMING: SPOT ON" : $"YOU HIT {Math.Abs(ms)} MS {(ms > 0 ? "LATE" : "EARLY")} ON AVERAGE";
             if (Math.Abs(ms) >= 12)
             {
@@ -1549,6 +1550,7 @@ public partial class Main : Node
             : null;
         _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, abandoned ? 0 : stars, judge.Score, pct, judge.Hits, judge.Playable,
             judge.MaxStreak, judge.Perfects, bestLine, newBest, abandoned, timing, sections);
+        KeepTimings(); // Main.Timing.cs
         EndPractice(); // a practice run played on to the end: full speed again
         GD.Print($"[flow] results {_songKey}: {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}, timing {timing}{(_run.Ranked ? "" : ", unranked (difficulty changed)")}");
         abandoned = bandAbandoned;

@@ -301,6 +301,9 @@ public sealed class HudModel
     /// <summary>The modifiers in play ("120% SPEED  ·  MIRROR"), or "".</summary>
     public string ModsLabel = "";
 
+    /// <summary>What each player who shows their inputs is pressing.</summary>
+    public readonly List<InputView> Inputs = new();
+
     // A band on part select (Hud.Players.cs).
     /// <summary>"PLAYER 2: PRESS GREEN TO JOIN" while a seat is open and a device without one could take it; else "".</summary>
     public string JoinHint = "";
@@ -688,6 +691,7 @@ public partial class Hud : CanvasLayer
         BuildResults(root);
         BuildBind(root);
         BuildCalibrate(root);
+        BuildInputs(root); // SHOW MY INPUTS, on the highways
         BuildDialog(root); // over every screen, under a confirmation
         BuildConfirm(root); // over every screen, under the prompt bar and the toast
         BuildBar(root);
@@ -2001,6 +2005,7 @@ public partial class Hud : CanvasLayer
         }
 
         ApplyCoach();
+        ApplyInputs();
         ApplyDialog();
         ApplyConfirm();
         ApplyToast();

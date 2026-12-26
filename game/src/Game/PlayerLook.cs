@@ -39,6 +39,9 @@ public sealed class PlayerLook
     /// <summary>Each lane's notes and fret carry a shape of their own, so they read without color.</summary>
     public bool Shapes { get; set; }
 
+    /// <summary>The frets held, strums and extra presses show under the highway.</summary>
+    public bool Inputs { get; set; }
+
     public NotePalette Palette => Palettes.FirstOrDefault(p => p.Id == Colors) ?? Palettes[0];
 
     public void StepSpeed(int dir) => Speed = Math.Clamp(Speed + Math.Sign(dir) * SpeedStep, MinSpeed, MaxSpeed);

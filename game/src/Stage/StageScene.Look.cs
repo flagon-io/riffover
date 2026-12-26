@@ -42,6 +42,8 @@ public partial class StageScene
     /// <summary>The drum lanes' colors as guitar lanes: the kick is orange, then red, yellow, blue and green.</summary>
     private static readonly int[] DrumAsGuitar = { 4, 1, 2, 3, 0 };
 
+    public static int DrumColor(int lane) => DrumAsGuitar[lane];
+
     /// <summary>How many seconds of song the highway shows ahead of the strike line.</summary>
     public double Ahead => (StrikeZ - FarZ) / _speed;
 

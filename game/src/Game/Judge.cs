@@ -200,6 +200,12 @@ public sealed class Judge
     /// <summary>Overstrums with no note anywhere near (diagnostics).</summary>
     public int StrayStrums { get; private set; }
 
+    /// <summary>Taps (keyboard tap mode, drums) that hit no note. The score ignores them.</summary>
+    public int GhostTaps { get; private set; }
+
+    /// <summary>How early or late each strummed or tapped hit was, in song seconds (positive = late).</summary>
+    public IReadOnlyList<double> Offsets => _offsets;
+
     /// <summary>
     /// Diagnostics: how hits happened (strum on the note, strum completed by the fingers within
     /// StrumGrace, hammer-on/pull-off), and the frets held (bit 0 green … bit 4 orange) against
@@ -421,7 +427,7 @@ public sealed class Judge
         _sustainAccum = 0;
         _pendingStrum = double.NaN;
         _lastHitAt = double.NegativeInfinity;
-        Score = Streak = MaxStreak = Hits = Perfects = Misses = Overstrums = WrongFretStrums = StrayStrums = 0;
+        Score = Streak = MaxStreak = Hits = Perfects = Misses = Overstrums = WrongFretStrums = StrayStrums = GhostTaps = 0;
         StrumHits = GraceHits = HopoHits = 0;
         StrumHitMasks.Clear();
         SurgeMeter = 0;
@@ -878,6 +884,10 @@ public sealed class Judge
         {
             HitChord(c, t, counted: true);
         }
+        else
+        {
+            GhostTaps++;
+        }
     }
 
     /// <summary>Tap mode: a fret pressed at song time t. Ghost taps aren't punished.</summary>
@@ -893,7 +903,7 @@ public sealed class Judge
             var c = _chords[i];
             if (c.T > t + HitWindow)
             {
-                return;
+                break;
             }
 
             if (c.T < t - LateOf(c))
@@ -912,6 +922,8 @@ public sealed class Judge
                 }
             }
         }
+
+        GhostTaps++;
     }
 
     private Chord? OpenChordNear(double t)

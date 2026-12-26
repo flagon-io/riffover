@@ -64,6 +64,11 @@ public partial class Main
 
         public string Label => $"PLAYER {Index + 1}";
 
+        /// <summary>When each fret or pad was last pressed, and the last strum with its direction, for SHOW MY INPUTS.</summary>
+        public readonly double[] PressAt = { -9, -9, -9, -9, -9 };
+        public double StrumAt = -9;
+        public int StrumDir = 1;
+
         /// <summary>Their highway on the stage (player 1's is the stage's own).</summary>
         public StageScene Highway = null!;
 

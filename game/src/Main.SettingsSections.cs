@@ -25,7 +25,7 @@ public partial class Main
         new("play", "GAMEPLAY", "No fail, how close a hit has to be, Auto Surge, and playing together on this PC.",
             new[] { "nofail", "timing", "autosurge", "localplayers" }),
         new(LookSection, "NOTES & HIGHWAY", "How fast notes come, left-handed, and colors and shapes that are easier to tell apart. Each player has their own.",
-            new[] { "lookplayer", "notespeed", "lefty", "notecolors", "noteshapes" }),
+            new[] { "lookplayer", "notespeed", "lefty", "notecolors", "noteshapes", "showinputs" }),
         new("controllers", "CONTROLLERS", "Test your guitar or drums, set up their buttons, and choose how the keyboard plays.",
             new[] { "testpad", "bind", "binddrums", "drumkits", "keyboard" }),
         new("mic", "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",

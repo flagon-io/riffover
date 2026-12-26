@@ -242,7 +242,9 @@ Only friends see whether you're online. To hide it, turn off **Settings → PRIV
 - **The crowd meter:** the other rail shows how the audience feels. Hits lift it; misses and extra strums drag it down. If it empties, the crowd gives up and the song ends. Easy is forgiving: hit about two notes in five and you'll finish.
 - **NO FAIL:** turn it on in Settings to play to the end whatever the crowd thinks. It's off until you do.
 - **Full combo:** hit every note with no stray strums and the crowd roars, the results say so, and the setlist marks that difficulty **FC** for good, even if a later run scores higher.
+- **Show my inputs:** in **Settings → NOTES & HIGHWAY**, puts the frets you hold, your strums and your extra presses under your highway while you play.
 - **Section by section:** the results screen has a bar for each section of the song: as wide as the section runs, as tall as your accuracy in it. The weakest one is named underneath, with where it starts and ends. Charts with named sections (Verse, Chorus, Solo) use them; others are cut into stretches of about 20 seconds named by when they start.
+- **My timing:** choose **MY TIMING** on the results screen for a graph of how early or late each hit was, where most of them land, and how many extra presses you made. In a band, `◀` `▶` goes to the next player.
 
 ## Modifiers
 

@@ -6,8 +6,9 @@ namespace Riffover.UI;
 
 /// <summary>A menu in a dialog over the screen: its rows are the ones menu input goes to while it's open.</summary>
 /// <param name="Stepper">Arrows by the eyebrow: ◀ ▶ go to the next one (another player's).</param>
+/// <param name="Timing">A graph over the rows (the results' MY TIMING).</param>
 /// <param name="Aside">To the left over a barely dimmed screen, for changing something you watch change.</param>
-public sealed record MenuDialog(string Eyebrow, string Title, bool Stepper, IReadOnlyList<MenuItem> Items, int Index, bool Aside = false);
+public sealed record MenuDialog(string Eyebrow, string Title, bool Stepper, IReadOnlyList<MenuItem> Items, int Index, bool Aside = false, Game.TimingReport? Timing = null);
 
 /// <summary>
 /// A menu in a dialog: a centred panel over the dimmed screen, the confirmation dialog's shape (Hud.Confirm.cs) with an
@@ -67,6 +68,7 @@ public partial class Hud
         Brand.Shadow(_dialogTitle, 6, 0.6f);
         col.AddChild(_dialogTitle);
         col.AddChild(Gap(14));
+        BuildTimingGraph(col, inner); // Hud.Inputs.cs: MY TIMING only
         _dialogMenu = new MenuView(MenuView.Look.Compact, inner);
         WireMenu(_dialogMenu);
         col.AddChild(_dialogMenu);
@@ -94,6 +96,7 @@ public partial class Hud
         _pause.Visible &= !d.Aside; // the highway itself is what to watch
         _dialogEyebrow.Text = d.Stepper ? $"◀  {d.Eyebrow.ToUpperInvariant()}  ▶" : d.Eyebrow.ToUpperInvariant();
         _dialogTitle.Text = d.Title;
+        ApplyTimingGraph(d.Timing);
         _dialogMenu.Apply(d.Items, d.Index);
         _dialogHint.Text = d.Index >= 0 && d.Index < d.Items.Count ? d.Items[d.Index].Hint : "";
 

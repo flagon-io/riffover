@@ -110,6 +110,7 @@ public partial class Main
         Phase.Calibrate when !CalibrationRunning => CalibrationMenu(),
         Phase.Setup when !PadTestRunning => SetupMenu(), // Main.Setup.cs
         Phase.Tutorial => TutorialMenu(), // Main.Tutorial.cs
+        Phase.Results when TimingShown != null => TimingMenu(), // Main.Timing.cs, over the results
         Phase.Results => ResultsMenu(),
         _ => new List<MenuEntry>(),
     };
@@ -749,6 +750,11 @@ public partial class Main
                 _timingFixMs = 0;
                 _menuSel[Phase.Results] = "again";
             }));
+        }
+
+        if (TimingEntry() is { } timing)
+        {
+            list.Add(timing); // Main.Timing.cs
         }
 
         if (PracticeWeakestEntry() is { } practice)

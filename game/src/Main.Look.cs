@@ -120,6 +120,8 @@ public partial class Main
                 () => Change(l => l.StepColors(1)), d => Change(l => l.StepColors(d))),
             new("noteshapes", new MenuItem("NOTE SHAPES", OnOff(look.Shapes), "Green circles, red squares, yellow triangles, blue diamonds, orange bars.", Adjustable: true),
                 () => Change(l => l.Shapes = !l.Shapes), _ => Change(l => l.Shapes = !l.Shapes)),
+            new("showinputs", new MenuItem("SHOW MY INPUTS", OnOff(look.Inputs), "The frets you hold, your strums and your extra presses, under your highway while you play.", Adjustable: true),
+                () => Change(l => l.Inputs = !l.Inputs), _ => Change(l => l.Inputs = !l.Inputs)),
         };
 
         void Change(Action<PlayerLook> change)
