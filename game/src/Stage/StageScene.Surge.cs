@@ -108,7 +108,7 @@ public partial class StageScene
     private void UpdateSurge(float dt)
     {
         var on = !Demo && _surgeOn;
-        var quality = (int)_effects;
+        var quality = LessFlash ? 0 : (int)_effects;
         if (on && !_surgeWasOn)
         {
             SurgeActivated();
@@ -143,7 +143,7 @@ public partial class StageScene
 
         var strength = SurgeLook.Strength(_surgeShownFx, _surgeMeter, _clock, quality);
         var (wave, waveK) = quality > 0 ? SurgeLook.Wave(_surgeAge) : (-1f, 0f);
-        var flash = SurgeLook.Flash(_surgeAge);
+        var flash = LessFlash ? 0 : SurgeLook.Flash(_surgeAge);
         var arcs = SurgeLook.Arcs(_surgeMeter);
         var t = (float)(_clock % 3600);
 

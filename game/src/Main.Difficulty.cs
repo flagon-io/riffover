@@ -148,7 +148,6 @@ public partial class Main
     /// <summary>The dialog in the HUD, with the pause menu still drawn behind it.</summary>
     private void ApplyDifficultyToHud(HudModel m)
     {
-        m.Dialog = null;
         if (PickingDifficulty is not { } p)
         {
             return;

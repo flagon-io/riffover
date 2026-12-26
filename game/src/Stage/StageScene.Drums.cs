@@ -36,7 +36,7 @@ public partial class StageScene
     }
 
     /// <summary>The x position of a lane's center in the current layout.</summary>
-    public float X(int lane) => Drums ? lane == DrumKickLane ? 0 : (lane - 2.5f) * PadW : LaneX(lane);
+    public float X(int lane) => (_look.Lefty ? -1 : 1) * (Drums ? lane == DrumKickLane ? 0 : (lane - 2.5f) * PadW : LaneX(lane));
 
     private void BuildDrums()
     {
@@ -61,7 +61,7 @@ public partial class StageScene
     private void ApplyLayout()
     {
         var drums = Drums;
-        _laneLin = drums ? DrumLinear : LaneLinear;
+        _laneLin = drums ? _drumLin : _guitarLin;
         for (var l = 0; l < _fretGroups.Count; l++)
         {
             var group = _fretGroups[l];
@@ -76,9 +76,12 @@ public partial class StageScene
         {
             var pos = _flameMeshes[l].Position;
             _flameMeshes[l].Position = new Vector3(X(l), pos.Y, pos.Z);
-            _flames[l].SetShaderParameter("color", drums ? DrumColors[l] : LaneColors[l]);
+            _flames[l].SetShaderParameter("color", drums ? _drumRgb[l] : _guitarRgb[l]);
         }
 
+        var kick = _drumLin[DrumKickLane];
+        _kickBarMat.SetShaderParameter("tint", new Vector3(kick.R, kick.G, kick.B));
+        ApplyShapes();
         _kickBar.Visible = drums;
         _board.SetShaderParameter("lane_w", drums ? PadW : LaneW);
         _board.SetShaderParameter("lanes", drums ? 4f : 5f);

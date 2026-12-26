@@ -155,6 +155,15 @@ public sealed class Settings
         Save();
     }
 
+    /// <summary>Settings → NOTES &amp; HIGHWAY and the pause menu's MY HIGHWAY: how each seat's highway looks, player 1 first.</summary>
+    public List<PlayerLook> Looks { get; set; } = PlayerLook.Seats(null, Lobby.MaxSeats);
+
+    /// <summary>Settings → DISPLAY → LESS FLASHING.</summary>
+    public bool LessFlash { get; set; }
+
+    /// <summary>Settings → DISPLAY → LESS MOTION.</summary>
+    public bool LessMotion { get; set; }
+
     public float CrowdVolumeDb { get; set; } = -4f;
 
     /// <summary>How the crowd's excitement spreads as you play well (Settings → CROWD REACTS).</summary>
@@ -338,6 +347,7 @@ public sealed class Settings
         Drums.Pads = Drums.Pads?.FindAll(b => b != null) is { Count: 5 } pads ? pads : drums.Pads;
         DrumKits ??= new();
         PlayLatencyByApp ??= new();
+        Looks = PlayerLook.Seats(Looks!, Lobby.MaxSeats);
         PartDifficulty ??= new();
         SongFolders = SongFolders?.FindAll(f => !string.IsNullOrWhiteSpace(f)) ?? new();
         HiddenShares = HiddenShares?.FindAll(c => !string.IsNullOrWhiteSpace(c)) ?? new();

@@ -18,6 +18,7 @@ namespace Riffover;
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
 /// --size sets the window size (default: the project's 1280x720), to check the layout from a small
 /// window up to 1920x1080. setlist-long swaps in very long names, to check nothing resizes.
+/// --look=lefty,shapes,redgreen,150 sets every highway's look (left-handed, shapes, a color set, note speed).
 /// --meters=crowd:0.2,surge:0.6,on,fail,earn sets the highway's rails for the in-song shots: the crowd
 /// meter, the Surge meter (on: active), fail on (NO FAIL otherwise), and earn: a Surge phrase completes
 /// just before the capture, to show its flash.
@@ -84,6 +85,17 @@ public partial class Main
             else if (arg.StartsWith("--hide=", StringComparison.Ordinal))
             {
                 _shotHide = arg["--hide=".Length..];
+            }
+            else if (arg.StartsWith("--look=", StringComparison.Ordinal))
+            {
+                var look = arg["--look=".Length..].Split(',');
+                foreach (var l in _settings.Looks)
+                {
+                    l.Lefty = look.Contains("lefty");
+                    l.Shapes = look.Contains("shapes");
+                    l.Colors = Array.Find(look, Game.PlayerLook.Palettes.Select(p => p.Id).Contains) ?? "classic";
+                    l.Speed = look.Select(x => int.TryParse(x, out var n) ? n : 0).Append(100).First(n => n > 0);
+                }
             }
             else if (arg.StartsWith("--meters=", StringComparison.Ordinal))
             {
@@ -482,7 +494,7 @@ public partial class Main
                 P1.Instrument = 1;
                 P1.Step = _shot == "part-six-difficulty" ? 1 : 0;
                 break;
-            case "settings" or "settings-sync" or "settings-play" or "settings-controllers" or "settings-display" or "settings-songs" or "settings-privacy" or "settings-help":
+            case "settings" or "settings-sync" or "settings-play" or "settings-controllers" or "settings-display" or "settings-songs" or "settings-privacy" or "settings-help" or "settings-highway":
                 _phase = Phase.Settings;
                 if (_shot != "settings")
                 {
@@ -532,7 +544,7 @@ public partial class Main
                 _phase = Phase.Studio;
                 _menuSel[Phase.Studio] = "save";
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
+            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "results" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_chart != null && !_chart.Has(P1.Part.Instrument))
                 {
@@ -651,13 +663,21 @@ public partial class Main
                         judge.DebugSetSurge(0.5f);
                     }
 
-                    _clock.Set(at, Now, running: _shot is not ("paused" or "paused-difficulty" or "vocals"));
+                    _clock.Set(at, Now, running: _shot is not ("paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "vocals"));
                 }
 
-                _phase = _shot switch { "intro" => Phase.Intro, "paused" or "paused-difficulty" => Phase.Paused, _ => Phase.Playing };
+                _phase = _shot switch { "intro" => Phase.Intro, "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" => Phase.Paused, _ => Phase.Playing };
                 if (_shot == "paused-difficulty")
                 {
                     OpenDifficulty();
+                }
+                else if (_shot == "paused-practice" && _chart != null)
+                {
+                    _practice = Practice.At(SectionBreakdown.SectionsOf(_chart), _chart.DurationSec, 20);
+                }
+                else if (_shot == "paused-highway")
+                {
+                    OpenLook();
                 }
 
                 _clicksPlayed = 3;

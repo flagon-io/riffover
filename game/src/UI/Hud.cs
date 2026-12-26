@@ -184,6 +184,9 @@ public sealed class HudModel
     /// <summary>One area of a build's patch notes, shown as bullets in place of the focused setting's value and hint, or null.</summary>
     public IReadOnlyList<string>? SettingsNotes;
 
+    /// <summary>The settings change what's on the highway behind them, so it's shown clearly.</summary>
+    public bool SettingsPreview;
+
     /// <summary>The build's title, over <see cref="SettingsNotes"/>.</summary>
     public string SettingsNotesTitle = "";
 
@@ -636,6 +639,7 @@ public partial class Hud : CanvasLayer
     private bool[,]? _qrShown;
     private Label _settingsTitle = null!, _settingsEyebrow = null!;
     private readonly List<(Control Row, Label Text)> _settingsNotes = new();
+    private TextureRect _settingsBackdrop = null!;
     private Label _settingsSelected = null!, _settingsName = null!, _settingsValue = null!, _settingsHint = null!;
 
     // Cue (waiting for the music app)
@@ -834,7 +838,7 @@ public partial class Hud : CanvasLayer
     /// Darkens the stage behind a screen's text: a gradient from each side toward the middle,
     /// so the stage still shows through where nothing's written.
     /// </summary>
-    private static void Backdrop(Control group, float left, float right, float mid = -1)
+    private static TextureRect Backdrop(Control group, float left, float right, float mid = -1)
     {
         var g = new Gradient();
         var ink = Brand.Ink;
@@ -850,6 +854,7 @@ public partial class Hud : CanvasLayer
         };
         tex.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         group.AddChild(tex);
+        return tex;
     }
 
     /// <summary>A screen's title block (eyebrow over big type) and the hairline under the header.</summary>
@@ -1625,7 +1630,7 @@ public partial class Hud : CanvasLayer
     private void BuildSettings(Control root)
     {
         _settings = Group(root);
-        Backdrop(_settings, 0.86f, 0.8f, 0.55f);
+        _settingsBackdrop = Backdrop(_settings, 0.86f, 0.8f, 0.55f);
         _settingsTitle = Header(_settings, "Tune it up", "SETTINGS", out var settingsEyebrow);
         _settingsEyebrow = (Label)settingsEyebrow.GetChild(0);
         _settingsList = new MenuView(MenuView.Look.Compact, 600, Margin);
@@ -1711,6 +1716,7 @@ public partial class Hud : CanvasLayer
     {
         var m = _m;
         _settingsList.Apply(m.Menu, m.MenuIndex);
+        _settingsBackdrop.Modulate = new Color(1, 1, 1, m.SettingsPreview ? 0.55f : 1);
         _settingsTitle.Text = m.SettingsPage.Length > 0 ? m.SettingsPage : "SETTINGS";
         _settingsEyebrow.Text = m.SettingsPageParent.Length > 0 ? m.SettingsPageParent : m.SettingsPage.Length > 0 ? "SETTINGS" : "TUNE IT UP";
         var item = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
@@ -1968,7 +1974,7 @@ public partial class Hud : CanvasLayer
                 _pauseSong.Text = model.Title.Length > 0 ? $"{model.Title}  ·  {model.Artist}" : "";
                 _pauseList.Apply(model.Menu, model.MenuIndex);
                 // A longer menu (the DIFFICULTY row) moves everything up, clear of the footer.
-                var lift = model.Menu.Count > 5 ? 56 : 0;
+                var lift = model.Menu.Count switch { > 7 => 104, > 5 => 56, _ => 0 };
                 _pauseHead.Position = new Vector2(_pauseHead.Position.X, 120 - lift);
                 _pauseList.Position = new Vector2(_pauseList.Position.X, 330 - lift);
                 break;

@@ -53,7 +53,7 @@ public partial class Main
             "join" => "part",
             "part-ready" => "part",
             "results-unranked" => "results",
-            "paused-difficulty" => "paused",
+            "paused-difficulty" or "paused-highway" => "paused",
             "playing-online" or "playing-lan" => "playing",
             _ => _shotBand,
         };
@@ -119,6 +119,9 @@ public partial class Main
                     break;
                 case "paused-difficulty" when i == 1:
                     ShowDifficultyOf(P1); // player 2 is on drums, which the sample chart may not have
+                    break;
+                case "paused-highway" when i == 1:
+                    OpenLook();
                     break;
                 case "results" or "results-unranked":
                     p.Results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, i == 1 ? "Nice set" : "Encore!", i == 1 ? 3 : 4,

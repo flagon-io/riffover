@@ -159,6 +159,7 @@ public partial class StageScene : Node3D
         BuildGems();
         BuildFlames();
         BuildDrums();
+        BuildShapes();
         BuildRails();
         _sparks = new SparkPool(_hw);
         BuildSurge();
@@ -199,7 +200,7 @@ public partial class StageScene : Node3D
     /// <summary>A note was hit on this lane: flash the fret, burst sparks, lift the crowd.</summary>
     public void Hit(int lane)
     {
-        _flash[lane] = 1;
+        _flash[lane] = LessFlash ? CalmFlash : 1;
         _energy = Math.Min(1, _energy + 0.18f);
         if (Drums && lane == DrumKickLane)
         {
@@ -220,7 +221,7 @@ public partial class StageScene : Node3D
         _energy = Math.Min(1, _energy + 0.18f);
         for (var l = 0; l < 5; l++)
         {
-            _flash[l] = 0.7f;
+            _flash[l] = LessFlash ? CalmFlash : 0.7f;
             _sparks.Burst(X(l), OpenLinear, 4);
         }
     }
@@ -466,7 +467,7 @@ public partial class StageScene : Node3D
 
         _camera.Fov = Mathf.Lerp(portrait ? 68 : 48, playFov, v);
 
-        var sway = new Vector3(MathF.Sin(t * 0.17f) * Mathf.Lerp(0.35f, 0.12f, v), MathF.Sin(t * 0.23f) * Mathf.Lerp(0.12f, 0.05f, v), 0);
+        var sway = new Vector3(MathF.Sin(t * 0.17f) * Mathf.Lerp(0.35f, 0.12f, v), MathF.Sin(t * 0.23f) * Mathf.Lerp(0.12f, 0.05f, v), 0) * (LessMotion ? 0 : 1);
         var target = heroPos.Lerp(playPos, v) + sway;
         var p = _camera.Position;
         _camera.Position = new Vector3(p.X + (target.X - p.X) * 0.04f, p.Y + (target.Y - p.Y) * 0.04f, target.Z);
@@ -526,8 +527,8 @@ public partial class StageScene : Node3D
         foreach (var m in _led)
         {
             m.SetShaderParameter("song_time", (float)_clock);
-            m.SetShaderParameter("beat", beatPhase);
-            m.SetShaderParameter("energy", Math.Max(_energy, _crowdEnergy * 0.7f));
+            m.SetShaderParameter("beat", LessFlash ? 1f : beatPhase);
+            m.SetShaderParameter("energy", LessFlash ? 0.3f : Math.Max(_energy, _crowdEnergy * 0.7f));
         }
     }
 
@@ -640,11 +641,11 @@ public partial class StageScene : Node3D
         // Chase that speeds up with crowd energy, plus a full flash on each bar's downbeat.
         var t = (float)_time;
         var barPos = (float)((((_time - _beatOrigin) / _beatLen) % 4 + 4) % 4);
-        var bar = 1 - barPos / 0.5f;
+        var bar = LessFlash ? 0 : 1 - barPos / 0.5f;
         var warm = new Color(3.2f, 2.1f, 1.1f);
         for (var i = 0; i < _bulbPos.Length; i++)
         {
-            var chase = 0.25f + 0.75f * MathF.Pow(0.5f + 0.5f * MathF.Sin(i * 0.9f - t * 9), 6);
+            var chase = LessFlash ? 0.5f : 0.25f + 0.75f * MathF.Pow(0.5f + 0.5f * MathF.Sin(i * 0.9f - t * 9), 6);
             var k = Math.Max(chase, bar > 0 ? bar : 0) * (0.65f + _energy * 0.5f);
             _bulbs.SetInstanceColor(i, new Color(warm.R * k, warm.G * k, warm.B * k));
         }
@@ -683,10 +684,10 @@ public partial class StageScene : Node3D
             var (g, mat) = _spots[i];
             var dir = i < 3 ? 1 : -1;
             // They sweep harder (and quicker) the more the room is going.
-            var swing = 0.7f + _crowdEnergy * 0.6f;
-            var tt = t * (0.8f + _crowdEnergy * 0.5f);
+            var swing = LessMotion ? 0.25f : 0.7f + _crowdEnergy * 0.6f;
+            var tt = t * (LessMotion ? 0.3f : 0.8f + _crowdEnergy * 0.5f);
             g.Rotation = new Vector3(-0.45f - MathF.Sin(tt * 0.5f + i * 0.8f) * 0.3f * swing, 0, dir * (0.25f + MathF.Sin(tt * 0.35f + i * 1.7f) * 0.4f * swing));
-            mat.SetShaderParameter("intensity", 0.75f + _energy * 0.4f + (1 - beatPhase) * 0.12f);
+            mat.SetShaderParameter("intensity", 0.75f + _energy * (LessFlash ? 0 : 0.4f) + (LessFlash ? 0 : (1 - beatPhase) * 0.12f));
         }
     }
 
@@ -695,7 +696,7 @@ public partial class StageScene : Node3D
     private void BuildRunway()
     {
         _board = new ShaderMaterial { Shader = GD.Load<Shader>("res://assets/shaders/board.gdshader") };
-        _board.SetShaderParameter("speed", Speed);
+        _board.SetShaderParameter("speed", _speed);
         _board.SetShaderParameter("lane_w", Drums ? PadW : LaneW);
         _board.SetShaderParameter("lanes", Drums ? 4f : 5f);
         _board.SetShaderParameter("strike_z", StrikeZ);
@@ -711,19 +712,19 @@ public partial class StageScene : Node3D
     private void UpdateRunway()
     {
         _board.SetShaderParameter("song_time", (float)_time);
-        _board.SetShaderParameter("beat_len", (float)(Speed * _beatLen));
+        _board.SetShaderParameter("beat_len", (float)(_speed * _beatLen));
         _board.SetShaderParameter("beat_origin", (float)_beatOrigin);
         var bars = -1;
         if (_barLines != null)
         {
             // The bar lines on screen: from just behind the strike line to the far end.
             bars = 0;
-            var from = _time - (NearZ - StrikeZ) / Speed;
-            var to = _time + (StrikeZ - FarZ) / Speed;
+            var from = _time - (NearZ - StrikeZ) / _speed;
+            var to = _time + (StrikeZ - FarZ) / _speed;
             var i = BarIndex(_barLines, from);
             for (; i < _barLines.Count && _barLines[i] <= to && bars < _barZ.Length; i++)
             {
-                _barZ[bars++] = (float)((_barLines[i] - _time) * Speed);
+                _barZ[bars++] = (float)((_barLines[i] - _time) * _speed);
             }
         }
 
@@ -854,8 +855,8 @@ public partial class StageScene : Node3D
         var zi = 0;
         foreach (var z in Demo ? new List<StageZone>() : _zones)
         {
-            var nearZ = Math.Min(StrikeZ, StrikeZ - (float)((z.T - _time) * Speed));
-            var farZ = Math.Max(FarZ + 1, StrikeZ - (float)((z.T + z.Len - _time) * Speed));
+            var nearZ = Math.Min(StrikeZ, StrikeZ - (float)((z.T - _time) * _speed));
+            var farZ = Math.Max(FarZ + 1, StrikeZ - (float)((z.T + z.Len - _time) * _speed));
             if (nearZ - farZ < 0.05f || zi >= MaxZones)
             {
                 continue;
@@ -868,7 +869,7 @@ public partial class StageScene : Node3D
                 : (0f, laneW * lanes);
             var color = z.Kind switch
             {
-                ZoneKind.Lane => (Drums ? DrumColors : LaneColors)[Math.Clamp(z.Lane, 0, 4)],
+                ZoneKind.Lane => (Drums ? _drumRgb : _guitarRgb)[Math.Clamp(z.Lane, 0, 4)],
                 ZoneKind.Fill => ZoneFill,
                 ZoneKind.Ending => ZoneEnding,
                 _ => ZoneSolo,
@@ -969,8 +970,8 @@ public partial class StageScene : Node3D
         foreach (var n in _gems)
         {
             var end = n.T + n.Len;
-            var headZ = StrikeZ - (float)((n.T - _time) * Speed);
-            var endZ = StrikeZ - (float)((end - _time) * Speed);
+            var headZ = StrikeZ - (float)((n.T - _time) * _speed);
+            var endZ = StrikeZ - (float)((end - _time) * _speed);
             if (headZ < FarZ + 1 || endZ > StrikeZ + (n.Missed ? 4f : 0.2f))
             {
                 continue;
@@ -1081,6 +1082,11 @@ public partial class StageScene : Node3D
                     cap = n.Accent ? new Color(1.4f, 1.4f, 1.45f) : n.Ghost ? new Color(0.35f, 0.35f, 0.4f) : cap;
                 }
 
+                if (!n.Missed && AddShape(n.Lane, new Transform3D(ShapeTurn(n.Lane).Scaled(new Vector3(s, s, s) * (n.Hopo || n.Tap ? 1.4f : 1f)), new Vector3(x, DeckY + (cymbal ? 0.14f : 0.155f), headZ)), cap))
+                {
+                    _gemCap.SetInstanceTransform(gi, new Transform3D(Basis.Identity.Scaled(new Vector3(0.001f, 0.001f, 0.001f)), new Vector3(x, DeckY, headZ)));
+                }
+
                 _gemCap.SetInstanceColor(gi, cap);
                 if (n.Tap && !n.Missed && !cymbal && bi > 0)
                 {
@@ -1096,6 +1102,7 @@ public partial class StageScene : Node3D
         _gemCap.VisibleInstanceCount = gi;
         _tails.VisibleInstanceCount = ti;
         _gemHalo.VisibleInstanceCount = hi;
+        ShowShapes();
         _kickGems.VisibleInstanceCount = ki;
     }
 

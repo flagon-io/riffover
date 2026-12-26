@@ -104,6 +104,7 @@ public partial class Main
         Phase.Setlist when _listsOpen => ListsMenu(),
         Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
         Phase.Paused when PickingDifficulty != null => DifficultyMenu(), // Main.Difficulty.cs, over the pause menu
+        Phase.Paused when SettingLook != null => LookMenu(), // Main.Look.cs, over the pause menu
         Phase.Paused => PauseMenu(),
         Phase.Calibrate when !CalibrationRunning => CalibrationMenu(),
         Phase.Setup when !PadTestRunning => SetupMenu(), // Main.Setup.cs
@@ -617,7 +618,9 @@ public partial class Main
         return entries;
     }
 
-    private List<MenuEntry> PauseMenu()
+    private List<MenuEntry> PauseMenu() => WithLook(PlainPauseMenu());
+
+    private List<MenuEntry> PlainPauseMenu()
     {
         if (_edit != null)
         {
@@ -1371,6 +1374,10 @@ public partial class Main
                 _crowd.MenuBack();
                 _cueSong = null;
                 _phase = Phase.Setlist;
+                break;
+            case Phase.Paused when SettingLook != null:
+                _crowd.MenuBack();
+                CloseLook();
                 break;
             case Phase.Paused when PickingDifficulty != null:
                 _crowd.MenuBack();

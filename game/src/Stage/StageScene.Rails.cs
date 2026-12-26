@@ -125,7 +125,7 @@ public partial class StageScene
         var c = _crowdShown;
         var danger = c < CrowdDanger;
         var lit = danger ? CrowdRed : c < 0.5f ? CrowdAmber : CrowdGreen;
-        var pulse = danger && !noFail ? 0.62f + 0.38f * (0.5f + 0.5f * MathF.Sin(t * 7f)) : 1f;
+        var pulse = danger && !noFail && !LessFlash ? 0.62f + 0.38f * (0.5f + 0.5f * MathF.Sin(t * 7f)) : 1f;
         _crowdRail.SetShaderParameter("fill", c);
         _crowdRail.SetShaderParameter("lit_color", Hdr(lit, 1.7f));
         _crowdRail.SetShaderParameter("pulse", pulse);

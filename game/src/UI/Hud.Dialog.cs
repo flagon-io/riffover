@@ -6,7 +6,8 @@ namespace Riffover.UI;
 
 /// <summary>A menu in a dialog over the screen: its rows are the ones menu input goes to while it's open.</summary>
 /// <param name="Stepper">Arrows by the eyebrow: ◀ ▶ go to the next one (another player's).</param>
-public sealed record MenuDialog(string Eyebrow, string Title, bool Stepper, IReadOnlyList<MenuItem> Items, int Index);
+/// <param name="Aside">To the left over a barely dimmed screen, for changing something you watch change.</param>
+public sealed record MenuDialog(string Eyebrow, string Title, bool Stepper, IReadOnlyList<MenuItem> Items, int Index, bool Aside = false);
 
 /// <summary>
 /// A menu in a dialog: a centred panel over the dimmed screen, the confirmation dialog's shape (Hud.Confirm.cs) with an
@@ -21,6 +22,8 @@ public partial class Hud
     private PanelContainer _dialogPanel = null!;
     private Label _dialogEyebrow = null!, _dialogTitle = null!, _dialogHint = null!;
     private MenuView _dialogMenu = null!;
+    private ColorRect _dialogDim = null!;
+    private CenterContainer _dialogCenter = null!;
     private double _dialogAt;
 
     private void BuildDialog(Control root)
@@ -37,11 +40,11 @@ public partial class Hud
         };
         root.AddChild(_dialog);
 
-        var dim = new ColorRect { Color = new Color(Brand.Ink, 0.74f), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var dim = _dialogDim = new ColorRect { Color = new Color(Brand.Ink, 0.74f), MouseFilter = Control.MouseFilterEnum.Ignore };
         dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _dialog.AddChild(dim);
 
-        var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        var center = _dialogCenter = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         center.OffsetBottom = -BarHeight;
         _dialog.AddChild(center);
@@ -86,6 +89,9 @@ public partial class Hud
         }
 
         _dialog.Visible = true;
+        _dialogDim.Color = new Color(Brand.Ink, d.Aside ? 0.15f : 0.74f);
+        _dialogCenter.AnchorRight = d.Aside ? 0.37f : 1;
+        _pause.Visible &= !d.Aside; // the highway itself is what to watch
         _dialogEyebrow.Text = d.Stepper ? $"◀  {d.Eyebrow.ToUpperInvariant()}  ▶" : d.Eyebrow.ToUpperInvariant();
         _dialogTitle.Text = d.Title;
         _dialogMenu.Apply(d.Items, d.Index);
@@ -96,6 +102,6 @@ public partial class Hud
         var e = 1 - MathF.Pow(1 - t, 3);
         _dialog.Modulate = new Color(1, 1, 1, e);
         _dialogPanel.PivotOffset = _dialogPanel.Size / 2;
-        _dialogPanel.Scale = Vector2.One * (0.96f + 0.04f * e);
+        _dialogPanel.Scale = Vector2.One * (0.96f + 0.04f * e) * (d.Aside ? 0.8f : 1);
     }
 }

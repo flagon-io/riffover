@@ -8,7 +8,7 @@ namespace Riffover;
 /// <summary>
 /// Settings in sections, laid out as the other rhythm games do it (YARG puts calibration first and groups fullscreen with
 /// VSync and the frame cap; Rock Band gives calibration a page of its own; Clone Hero keeps songs apart), most used first:
-/// CALIBRATION, GAMEPLAY, CONTROLLERS, MICROPHONE, DISPLAY, GRAPHICS, SOUND, SONGS &amp; MUSIC, ACCOUNT, PRIVACY and HELP. GRAPHICS and
+/// CALIBRATION, GAMEPLAY, NOTES &amp; HIGHWAY, CONTROLLERS, MICROPHONE, DISPLAY, GRAPHICS, SOUND, SONGS &amp; MUSIC, ACCOUNT, PRIVACY and HELP. GRAPHICS and
 /// ACCOUNT open pages of their own; the rest each open a short page. Every row is built as before
 /// (<see cref="SettingsMenu"/> and the entries added to it); this only chooses where each shows and in which order. A row
 /// that no section lists shows under GAMEPLAY and is logged, so a new one can't go missing. Back from a section returns to its row.
@@ -24,12 +24,14 @@ public partial class Main
             new[] { "calibrate", "offset", "video", "resetoffsets" }),
         new("play", "GAMEPLAY", "No fail, how close a hit has to be, Auto Surge, and playing together on this PC.",
             new[] { "nofail", "timing", "autosurge", "localplayers" }),
+        new(LookSection, "NOTES & HIGHWAY", "How fast notes come, left-handed, and colors and shapes that are easier to tell apart. Each player has their own.",
+            new[] { "lookplayer", "notespeed", "lefty", "notecolors", "noteshapes" }),
         new("controllers", "CONTROLLERS", "Test your guitar or drums, set up their buttons, and choose how the keyboard plays.",
             new[] { "testpad", "bind", "binddrums", "drumkits", "keyboard" }),
         new("mic", "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",
             new[] { "voiceinput", "micdevice", "miccal", "micdelay" }),
-        new("display", "DISPLAY", "Fullscreen, borderless or a window, which monitor or TV, VSync and the frame rate.",
-            new[] { "window", "monitor", "resolution", "vsync", "fps" }),
+        new("display", "DISPLAY", "Fullscreen, borderless or a window, which monitor or TV, VSync and the frame rate, and less flashing or motion.",
+            new[] { "window", "monitor", "resolution", "vsync", "fps", "lessflash", "lessmotion" }),
         new("graphics", "", "", Array.Empty<string>()),
         new("sound", "SOUND", "How loud the crowd is, and miss sounds.",
             new[] { "crowd", "misses" }),
@@ -69,6 +71,8 @@ public partial class Main
     {
         all.AddRange(VoiceEntries());
         all.AddRange(DisplayEntries());
+        all.AddRange(ComfortEntries());
+        all.AddRange(LookSettings());
         all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PatchNotesEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
         var back = new MenuEntry("back", new MenuItem("BACK"), () => Back());
         var pages = SettingsSections.Where(s => s.Rows.Length == 0).Select(s => s.Id).ToHashSet();

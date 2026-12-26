@@ -13,6 +13,8 @@ Riffover is pre-alpha, so this list will change a lot. If something here is wron
 - **Menus work with a controller alone.** Everything in the menus can be reached with a guitar's frets and strum, or a gamepad. No typing is needed to find and play songs: EXPLORE browses without a keyboard, and GET CHART finds charts for what's already playing.
 - **NO FAIL.** Turn it on in Settings → GAMEPLAY to play every song to the end, however many notes you miss. Easy is forgiving even without it.
 - **LEARN TO PLAY.** Short lessons on your own controller, one idea at a time, with a picture of what to press. Nothing in it can be failed, and each lesson waits until you choose START.
+- **Your own highway.** Settings → NOTES & HIGHWAY (and MY HIGHWAY on the pause menu) has NOTE SPEED, LEFT-HANDED, NOTE COLORS and NOTE SHAPES. Each player on the PC has their own. The two color sets for color-blind players (RED-GREEN and BLUE-YELLOW) keep every pair of lanes at least twice as far apart as the standard colors do, measured with a simulation of each kind of color blindness; we'd like to hear from color-blind players how they do in practice. With shapes on, green is a circle, red a square, yellow a triangle, blue a diamond and orange a bar, on the notes and on the frets.
+- **LESS FLASHING and LESS MOTION.** In Settings → DISPLAY. The first turns down hit flashes, the stage lights' pulses and Surge's lightning; the second holds the camera still and slows the lights that sweep the stage.
 - **Meters beside the notes, not only in color.** The crowd and Surge meters are on the highway's edges by the strike line: how many segments are lit and how high carries the level, a notch marks the line that matters (Surge's half-way, the crowd's danger line), and each meter has an icon. Their pulses are slow and soft, never a strobe.
 - **AUTO SURGE.** For players who can't tilt the guitar or reach Select, Settings → GAMEPLAY → AUTO SURGE turns Surge on by itself once it's ready, at a busy part of the song. Off by default.
 - **Fewer flashing effects on the highway.** Surge's lightning flickers softly (never more than 2.5 dips a second, and never dark), and Settings → GRAPHICS → HIGHWAY EFFECTS OFF turns its lightning, flicker and activation flash off, leaving a steady glow.
@@ -24,11 +26,7 @@ Riffover is pre-alpha, so this list will change a lot. If something here is wron
 
 ### What's missing (and planned)
 
-- Lefty flip (a mirrored highway for left-handed players).
-- Gem shapes or patterns that don't rely on color alone, and color presets for color vision deficiency.
-- A setting to reduce flashing, lighting effects and camera motion.
 - A UI scale and text size setting, and a high-contrast highway.
-- Note speed (highway speed) control.
 - Menus that read out with a screen reader.
 - Remappable keyboard keys.
 - A full contrast audit of the website's text against its dark backgrounds.

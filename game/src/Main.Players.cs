@@ -889,7 +889,7 @@ public partial class Main
             p.ZoneViews.Clear();
             foreach (var z in p.Zones)
             {
-                if (z.T + z.Len >= t - 1.0 && z.T <= t + 4.0 && (z.Kind != ZoneKind.Fill || surgeReady))
+                if (z.T + z.Len >= t - 1.0 && z.T <= t + p.Highway.Ahead && (z.Kind != ZoneKind.Fill || surgeReady))
                 {
                     p.ZoneViews.Add(z);
                 }
@@ -913,6 +913,7 @@ public partial class Main
 
             p.InEnding = inEnding;
             p.Highway.Drums = p.Seat.OnDrums;
+            p.Highway.SetLook(LookOf(p));
             p.Highway.SetSong(t, beatLen, origin, p.Gems, HeldNow(p), state.SurgeMeter, state.SurgeActive, _barLines);
             p.Highway.SetCrowd(state.Health, NoFail);
         }
@@ -925,10 +926,11 @@ public partial class Main
         var surgeReady = !state.SurgeActive && state.SurgeMeter >= 0.5f;
         var notes = p.Judge.Notes;
         p.Gems.Clear();
+        var ahead = p.Highway.Ahead;
         for (var i = 0; i < notes.Count; i++)
         {
             var n = notes[i];
-            if (n.Skipped || n.End < t - 1.0 || n.T > t + 4.0)
+            if (n.Skipped || n.End < t - 1.0 || n.T > t + ahead)
             {
                 continue;
             }

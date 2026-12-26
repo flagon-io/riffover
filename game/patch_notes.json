@@ -1,8 +1,17 @@
 [
   {
-    "title": "Learn to play, and twice the frame rate",
-    "summary": "LEARN TO PLAY teaches guitar, keyboard or drums from your first note, Riffover runs about twice as fast on integrated graphics, and every update now comes with patch notes.",
+    "title": "Your highway, your way",
+    "summary": "Set your own note speed, colors and shapes, play left-handed, and learn from your first note with LEARN TO PLAY. It also runs about twice as fast on integrated graphics.",
     "groups": [
+      {
+        "area": "Your highway",
+        "items": [
+          "NOTE SPEED: from half to two and a half times. The music and the timing stay the same.",
+          "LEFT-HANDED mirrors the highway, on guitar and drums.",
+          "NOTE COLORS has sets that are easier to tell apart if you're color-blind, and NOTE SHAPES gives every color its own shape.",
+          "Each player on the PC has their own, kept for next time. It's in Settings → NOTES & HIGHWAY, and on the pause menu under MY HIGHWAY, where you see it change."
+        ]
+      },
       {
         "area": "New players",
         "items": [
@@ -16,6 +25,12 @@
           "About twice the frame rate on integrated graphics.",
           "Small text is bigger and brighter everywhere, so you can read it from the couch.",
           "A window you drag to another monitor stays there when you press F11 or change its size. Picking the same monitor again moves it back."
+        ]
+      },
+      {
+        "area": "Comfort",
+        "items": [
+          "LESS FLASHING turns down bright, quick flashes, and LESS MOTION holds the camera still. Both are in Settings → DISPLAY."
         ]
       },
       {

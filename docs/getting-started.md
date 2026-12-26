@@ -272,6 +272,19 @@ Bluetooth headphones add a lot of delay. Wired headphones or speakers are easier
 - **MONITOR:** which monitor or TV the game opens on, when there's more than one.
 - **WINDOW SIZE**, **SYNC** and **FRAME RATE CAP**. See [Graphics](graphics.md).
 
+**LESS FLASHING** turns down bright, quick flashes, and **LESS MOTION** holds the camera still.
+
+## Your highway
+
+**Settings → NOTES & HIGHWAY** sets how notes look, and the highway behind the menu shows every change. While playing, pause and pick **MY HIGHWAY** to change it over the song.
+
+- **NOTE SPEED:** 50% to 250%. Faster spreads notes out, so quick parts are easier to read. The music, the timing and your scores stay the same.
+- **LEFT-HANDED:** mirrors the highway, with green on the right.
+- **NOTE COLORS:** CLASSIC, or a set that's easier to tell apart with red-green or blue-yellow color blindness.
+- **NOTE SHAPES:** a shape for each color, on the notes and on the frets.
+
+Every player on the PC has their own, kept for next time. In Settings, **PLAYER** picks whose you're changing; on the pause menu, each player changes their own with their own controller.
+
 ## Where your stuff lives
 
 Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riffover` on Windows, `~/Library/Application Support/Riffover` on macOS and `~/.local/share/Riffover` on Linux. They're kept through updates and uninstalls.

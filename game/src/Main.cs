@@ -183,6 +183,7 @@ public partial class Main : Node
         Input.UseAccumulatedInput = false;
 
         _settings = Settings.Load();
+        ApplyComfort();
         Platform.CrashReports.Apply(_settings.CrashReports, ThisBuild, ShotRequested); // first, so the rest of startup is covered
         Scores.Log = msg => GD.Print(msg);
         _scores = Scores.Load();
@@ -1414,6 +1415,7 @@ public partial class Main : Node
 
         _phase = Phase.Paused;
         _difficultySeat = -1;
+        _lookSeat = -1;
         _menuSel.Remove(Phase.Paused);
     }
 
