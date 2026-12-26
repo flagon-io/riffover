@@ -70,6 +70,7 @@ public partial class Main
         if (_menuMusic.Now is { } on && _preview.Over is { } over && _musicSongs.TryGetValue(on, out var ended) && over.Key == PreviewKey(ended))
         {
             _menuMusic.Ended(over.Played);
+            _preview.Want(null); // so the same song can come round again when it is the only one
         }
 
         Hear(_menuMusic.Pick(_musicSongs.Keys) is { } key ? _musicSongs[key] : null, MenuMusic.Seconds, rounds: 1);
