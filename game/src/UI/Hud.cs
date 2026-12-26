@@ -124,7 +124,14 @@ public sealed record ResultsInfo(
     bool NewBest,
     bool Abandoned,
     string TimingLine,
-    IReadOnlyList<Riffover.Game.SectionResult>? Sections = null);
+    IReadOnlyList<Riffover.Game.SectionResult>? Sections = null)
+{
+    /// <summary>The song's goals on this part, the ones this run earned marked new. Empty when the run doesn't count.</summary>
+    public IReadOnlyList<GoalHud> Goals { get; init; } = Array.Empty<GoalHud>();
+}
+
+/// <summary>One of a song's goals: what it asks, whether it's met, and whether this run just met it.</summary>
+public sealed record GoalHud(string Text, bool Met, bool New = false);
 
 /// <summary>Everything the HUD shows, rebuilt by Main every frame.</summary>
 /// <summary>STUDIO's side card: eyebrow, title, the line under it, a status (green when <paramref name="Good"/>), and the hint shown when the selected row has none.</summary>
@@ -294,6 +301,15 @@ public sealed class HudModel
     public IReadOnlyList<PartCard> PartCards = Array.Empty<PartCard>();
     public int PartIndex;
     public IReadOnlyList<PartRow> PartRows = Array.Empty<PartRow>();
+
+    /// <summary>The song's goals at the focused difficulty.</summary>
+    public IReadOnlyList<GoalHud> PartGoals = Array.Empty<GoalHud>();
+
+    /// <summary>What to show it on: the menu's light over the venue rather than over the highway.</summary>
+    public bool ShowPreview;
+
+    /// <summary>The song the menu is playing ("Title · Artist"), or "".</summary>
+    public string MenuMusic = "";
     public int PartDifficulty;
 
     /// <summary>The vocal line being picked ("◀ HARMONY 2 ▶") on a song with harmonies, else empty.</summary>
@@ -604,6 +620,7 @@ public partial class Hud : CanvasLayer
     // Main menu
     private Control _menu = null!;
     private MenuView _menuList = null!;
+    private Label _musicLine = null!;
     private Label _npEyebrow = null!, _npArtist = null!, _npHint = null!, _npStatus = null!;
     private Marquee _npTitle = null!;
     private Drawn _npDot = null!;
@@ -1069,6 +1086,8 @@ public partial class Hud : CanvasLayer
         _menuList = new MenuView(MenuView.Look.Big, 520, Margin);
         WireMenu(_menuList);
         Place(_menu, _menuList, Control.LayoutPreset.TopLeft, new Vector2(Margin, 214));
+        _musicLine = Ellipsis(Brand.Text("", Brand.Tracked, 13, Brand.Dim), 560);
+        Place(_menu, _musicLine, Control.LayoutPreset.TopLeft, new Vector2(Margin, 636));
 
         // Top right: which development build this is, so nobody mistakes it for a finished game.
         _buildBadge = Brand.Text("", Brand.Tracked, 13, Brand.AmberHot, HorizontalAlignment.Right);
@@ -1088,7 +1107,8 @@ public partial class Hud : CanvasLayer
         _buildBadge.Text = "◆  " + m.BuildBadge;
         _accountTag.Visible = m.AccountName.Length > 0;
         _accountTag.Text = "SIGNED IN AS  " + m.AccountName;
-
+        _musicLine.Visible = m.MenuMusic.Length > 0;
+        _musicLine.Text = "PLAYING  " + m.MenuMusic;
     }
 
     // --- Setlist -------------------------------------------------------------------
@@ -1740,7 +1760,7 @@ public partial class Hud : CanvasLayer
     {
         var m = _m;
         _settingsList.Apply(m.Menu, m.MenuIndex);
-        _settingsBackdrop.Modulate = new Color(1, 1, 1, m.SettingsPreview ? 0.55f : 1);
+        _settingsBackdrop.Modulate = new Color(1, 1, 1, m.ShowPreview ? 0.3f : m.SettingsPreview ? 0.55f : 1);
         _settingsTitle.Text = m.SettingsPage.Length > 0 ? m.SettingsPage : "SETTINGS";
         _settingsEyebrow.Text = m.SettingsPageParent.Length > 0 ? m.SettingsPageParent : m.SettingsPage.Length > 0 ? "SETTINGS" : "TUNE IT UP";
         var item = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
@@ -1925,6 +1945,7 @@ public partial class Hud : CanvasLayer
         _cal.Visible = s == Screen.Calibrate;
         _tourPage.Visible = s == Screen.Tour;
         ApplyTourResult();
+        ApplyResultGoals();
 
         if (s != _shownScreen)
         {
@@ -1935,6 +1956,7 @@ public partial class Hud : CanvasLayer
         // Darken the stage behind menus; keep it bright while playing.
         var dim = s switch
         {
+            Screen.Settings when model.ShowPreview => 0.15f,
             Screen.Playing or Screen.Intro => 0f,
             Screen.Menu => 0.22f,
             Screen.Paused => 0.35f,

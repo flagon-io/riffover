@@ -616,6 +616,7 @@ public partial class Hud
         _resCredit = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), 640, 2);
         col.AddChild(_resCredit);
         BuildResultsSeats(col, _stars, best.Row);
+        BuildResultGoals();
         Place(_results, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 44));
 
         var right = Col(8);

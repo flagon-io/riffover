@@ -43,10 +43,11 @@ They're plain files: back them up, move them to another PC, or open them in a te
 
 ## What uses the internet
 
-Only three things, and all are optional:
+Only four things, and all are optional:
 
 - **Explore's sources.** Explore asks Riffover's listings (`api.riffover.com/explore`) and any other sources you've added, and downloads the free song list from `cdn.riffover.com`. If one can't be reached, Explore says so ("RIFFOVER'S LISTINGS UNREACHABLE"), shows its saved copy, and the other sources keep working. You can turn Riffover's own source off in Settings → EXPLORE SOURCES. Songs you've already downloaded keep playing.
 - **Your account**, if you sign the game in. It uploads replays of your runs in the background so they show on your profile and the leaderboards ([accounts and scores](accounts-and-scores.md)). Your scores on this PC never depend on it: if the upload fails, Settings → ACCOUNT says so and the replays wait. If Riffover goes away, they just stay on your PC.
+- **This week's song.** The game works out which song it is from its own copy of the song list. Only the week's leader comes from our servers, and without them that line isn't there.
 - **Update checks** (dev builds). If the check fails, the game carries on with the version you have.
 
 ## If Riffover goes away

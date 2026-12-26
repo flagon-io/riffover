@@ -1540,8 +1540,10 @@ public partial class Main : Node
         var previousBest = _scores.Get(scoreKey, part.Instrument, part.Difficulty);
         var version = _playingVersion;
         var previousOnVersion = version is { } pv ? _scores.GetVersion(scoreKey, pv, part.Instrument, part.Difficulty) : null;
+        var hadGoals = previousBest?.Goals ?? GoalSet.None; // before Record adds this run's to it
+        var earned = SongGoals.Of(pct, judge.MaxStreak, judge.Playable, judge.FullCombo);
         var record = _run.SavesBest(_lobby, a.Index, finished: !abandoned && judge.Playable > 0)
-            ? _scores.Record(scoreKey, part, judge.Score, pct, judge.MaxStreak, version, judge.FullCombo)
+            ? _scores.Record(scoreKey, part, judge.Score, pct, judge.MaxStreak, version, judge.FullCombo, earned)
             : default;
         var newBest = record.SongBest || record.VersionBest;
         var failed = failedAt >= 0;
@@ -1584,7 +1586,10 @@ public partial class Main : Node
             ? SectionBreakdown.Of(judge.Judge.Notes, SectionBreakdown.SectionsOf(_chart), _chart.DurationSec)
             : null;
         _results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, abandoned ? 0 : stars, judge.Score, pct, judge.Hits, judge.Playable,
-            judge.MaxStreak, judge.Perfects, bestLine, newBest, abandoned, timing, sections);
+            judge.MaxStreak, judge.Perfects, bestLine, newBest, abandoned, timing, sections)
+        {
+            Goals = _run.Ranked ? GoalsHud(scoreKey, part, judge.Playable, hadGoals) : Array.Empty<GoalHud>(),
+        };
         KeepTimings(); // Main.Timing.cs
         EndPractice(); // a practice run played on to the end: full speed again
         GD.Print($"[flow] results {_songKey}: {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}, timing {timing}{(_run.Ranked ? "" : $", unranked ({_run.NotSaved})")}");

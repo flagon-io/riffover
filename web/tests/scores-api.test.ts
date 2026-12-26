@@ -25,7 +25,7 @@ const { GET: playerRoute } = await import("@/app/api/players/[username]/route");
 const { PUT: followRoute } = await import("@/app/api/me/following/[username]/route");
 const { GET: rootRoute } = await import("@/app/api/route");
 const { decide, findPending, listDeviceSessions, revokeDeviceSession } = await import("@/lib/server/devices");
-const { reportPlay, reviewQueue, reviewPlay, replayText, profileStats, leaderboard } = await import("@/lib/server/scores");
+const { reportPlay, reviewQueue, reviewPlay, replayText, profileStats, leaderboard, songWeek } = await import("@/lib/server/scores");
 const { updateProfile, changeUsername, findProfile } = await import("@/lib/server/profiles");
 const { getDb } = await import("@/lib/server/db");
 const { rankedChart, user } = await import("@/lib/server/db/schema");
@@ -246,6 +246,13 @@ describe("leaderboards and friends", () => {
     const song = (await (await call(songBoardsRoute, "GET", "/leaderboards?song=official:fixture-song")).json()) as { items: { difficulty: string; top: unknown[] }[] };
     expect(song.items[0].difficulty).toBe("expert");
     expect(song.items[0].top).toHaveLength(2);
+  });
+
+  it("keeps a week's board of its own, on every part of a song", async () => {
+    const at = (days: number) => new Date(Date.now() + days * 86_400_000);
+    expect((await songWeek("official:fixture-song", at(-400 * 30))).map((e) => e.username)).toEqual(["alice", "bob"]);
+    expect(await songWeek("official:fixture-song", at(1))).toEqual([]); // uploaded before the week began
+    expect(await songWeek("official:nothing-here", at(-7))).toEqual([]);
   });
 
   it("gives a friend's best run as a score over time to race, and nothing to anyone else", async () => {

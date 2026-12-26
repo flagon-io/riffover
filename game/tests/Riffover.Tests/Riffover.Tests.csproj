@@ -70,6 +70,10 @@
     <Compile Include="../../src/Charts/TakeRecorder.cs" Link="Linked/TakeRecorder.cs" />
     <Compile Include="../../src/Charts/ChartReducer.cs" Link="Linked/ChartReducer.cs" />
     <Compile Include="../../src/Charts/ChartEdit.cs" Link="Linked/ChartEdit.cs" />
+    <Compile Include="../../src/Game/WeeklySong.cs" Link="Linked/WeeklySong.cs" />
+    <Compile Include="../../src/Online/WeeklyLeader.cs" Link="Linked/WeeklyLeader.cs" />
+    <Compile Include="../../src/Game/MenuMusic.cs" Link="Linked/MenuMusic.cs" />
+    <Compile Include="../../src/Game/SongGoals.cs" Link="Linked/SongGoals.cs" />
     <Compile Include="../../src/Game/Scores.cs" Link="Linked/Scores.cs" />
     <Compile Include="../../src/Game/Parts.cs" Link="Linked/Parts.cs" />
     <!-- Multiplayer: the lobby (who owns each seat), devices to seats, input kinds, each seat (judge, crowd meter), the remote-seat feed, and what a run may save. -->

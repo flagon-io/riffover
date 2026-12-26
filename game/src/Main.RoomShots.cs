@@ -22,6 +22,10 @@ public partial class Main
     {
         switch (_shot)
         {
+            case "band-week":
+                EnterRoomScreen(online: false);
+                _menuSel[Phase.Room] = "weekly";
+                return true;
             case "band":
                 _lobby.Join(InputDevices.FirstXboxOne); // a guest on a guitar beside player 1
                 EnterRoomScreen(online: false);

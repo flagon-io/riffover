@@ -20,6 +20,10 @@ public sealed class BestScore
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FullCombo { get; set; }
 
+    /// <summary>The song's goals met on this part so far, on any run (<see cref="SongGoals"/>). They stay, like the full combo.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public GoalSet Goals { get; set; }
+
     /// <summary>"98,250 · 97%", or "98,250 · FULL COMBO".</summary>
     [JsonIgnore]
     public string Line => $"{Score:N0} · {Accuracy}";
@@ -153,14 +157,15 @@ public sealed partial class Scores
     /// Records a finished run on <paramref name="version"/> of the song's chart (null when the song has no versions):
     /// a new song best and/or a new best on that version.
     /// </summary>
-    public ScoreRecord Record(string trackKey, Part part, int score, int accuracyPct, int maxStreak, int? version = null, bool fullCombo = false)
+    public ScoreRecord Record(string trackKey, Part part, int score, int accuracyPct, int maxStreak, int? version = null, bool fullCombo = false, GoalSet goals = GoalSet.None)
     {
         BestScore Fresh(BestScore? before) => new()
         {
             Score = score, AccuracyPct = accuracyPct, MaxStreak = maxStreak, PlayedAt = DateTime.UtcNow, Version = version,
             FullCombo = fullCombo || before is { FullCombo: true },
+            Goals = goals | (before?.Goals ?? GoalSet.None),
         };
-        var combo = false; // a first full combo under a higher score still counts
+        var combo = false; // a first full combo, or a goal, under a higher score still counts
 
         var songSlot = Slot(trackKey, part.Instrument);
         var songBest = !songSlot.TryGetValue(part.Difficulty, out var previous) || previous.Score < score;
@@ -168,9 +173,11 @@ public sealed partial class Scores
         {
             songSlot[part.Difficulty] = Fresh(previous);
         }
-        else if (fullCombo && !previous!.FullCombo)
+        else if ((fullCombo && !previous!.FullCombo) || (goals & ~previous!.Goals) != 0)
         {
-            previous.FullCombo = combo = true;
+            previous.FullCombo |= fullCombo;
+            previous.Goals |= goals;
+            combo = true;
         }
 
         var versionBest = false;

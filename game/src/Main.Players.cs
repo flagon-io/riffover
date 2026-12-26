@@ -1132,7 +1132,7 @@ public partial class Main
         var scoreKey = ScoreKeyFor(p, _songKey);
         var previousBest = _scores.Get(scoreKey, p.Part.Instrument, p.Part.Difficulty);
         var record = _run.SavesBest(_lobby, p.Index, finished: !abandoned && !outNow && judge.Playable > 0)
-            ? _scores.Record(scoreKey, p.Part, judge.Score, pct, judge.MaxStreak, _playingVersion, judge.FullCombo)
+            ? _scores.Record(scoreKey, p.Part, judge.Score, pct, judge.MaxStreak, _playingVersion, judge.FullCombo, SongGoals.Of(pct, judge.MaxStreak, judge.Playable, judge.FullCombo))
             : default;
         var stars = judge.Hits == 0 || outNow || abandoned ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
         var bestLine = outNow ? $"Failed at {FormatTime(p.Seat.OutAt)}"

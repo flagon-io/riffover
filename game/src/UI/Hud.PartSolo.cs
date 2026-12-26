@@ -21,8 +21,8 @@ public partial class Hud
 
     private Control _partSolo = null!;
     private FocusBand _soloCardBand = null!, _soloRowBand = null!;
-    private Drawn _soloIcon = null!;
-    private Label _soloName = null!, _soloBlurb = null!, _soloEyebrow = null!;
+    private Drawn _soloIcon = null!, _soloGoals = null!;
+    private Label _soloName = null!, _soloBlurb = null!, _soloEyebrow = null!, _soloGoalsLine = null!;
     private readonly List<(Control Row, Label Name, Label Notes, Label Best, Drawn Meter)> _soloRows = new();
 
     private float SoloRowsWidth => PartStageWidth - SoloCardWidth - SoloGap;
@@ -91,6 +91,11 @@ public partial class Hud
             _soloRows.Add((row, name, notes, best, meter));
         }
 
+        _soloGoalsLine = Brand.Text("", Brand.Tracked, 13, Brand.Faint);
+        rows.AddChild(_soloGoalsLine);
+        _soloGoals = Paint(new Vector2(SoloRowsWidth, 26), d => DrawGoals(d, _m.PartGoals, 4));
+        rows.AddChild(_soloGoals);
+
         view.AddChild(rows);
         return view;
     }
@@ -136,6 +141,13 @@ public partial class Hud
             best.AddThemeFontSizeOverride("font_size", r.Best.Length > 0 ? 17 : 13);
             best.AddThemeColorOverride("font_color", on ? (r.Best.Length > 0 ? ink : new Color(ink, 0.75f)) : r.Best.Length > 0 ? Colors.White : Brand.Faint);
         }
+
+        var under = SoloRowsTop + m.PartRows.Count * height + 18;
+        _soloGoalsLine.Position = new Vector2(28, under);
+        _soloGoalsLine.Text = m.PartGoals.Count == 0 ? "" : $"GOALS ON {(m.PartDifficulty < m.PartRows.Count ? m.PartRows[m.PartDifficulty].Name : "")}  ·  {GoalsMet(m.PartGoals)}";
+        _soloGoals.Position = new Vector2(28, under + 24);
+        _soloGoals.Size = new Vector2(SoloRowsWidth - 52, 26);
+        _soloGoals.QueueRedraw();
 
         _soloRowBand.Show(new Rect2(0, SoloRowsTop + m.PartDifficulty * height + 4, SoloRowsWidth - 24, height - 8));
     }

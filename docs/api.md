@@ -23,7 +23,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
   - Timestamps end in `_at` and use RFC 3339.
   - Booleans start with `is_`, `has_` or `can_`.
   - IDs are UUID v7 strings.
-- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `explore_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `share_url`, `following_shares_url`, `friends_url`, `presence_url`, `invites_url`, `replays_url`, `player_url`, `leaderboards_url` and `leaderboard_url` (the last few as URI templates).
+- **The root lists the API's resources**, one absolute `*_url` per entry point, like `https://api.github.com`. It lists API resources only, never the website's pages. Today that's `explore_url`, `device_authorizations_url`, `device_tokens_url`, `current_user_url`, `share_url`, `following_shares_url`, `friends_url`, `presence_url`, `invites_url`, `replays_url`, `player_url`, `leaderboards_url`, `weekly_leaderboard_url` and `leaderboard_url` (the last few as URI templates).
 - **No version in the path.** Clients pin a dated version with the `Api-Version` request header, and the response echoes it. A request without the header is served by the oldest supported version. An unknown version gets a `400` that lists the supported ones. A breaking change ships as a new dated version, never in place.
   - Supported versions: `2026-12-04`.
 - **Errors** are always the same shape, and the status code carries the outcome:
@@ -76,6 +76,7 @@ These follow the [syntaqx.com playbook](https://www.syntaqx.com/docs/api-design/
 | `GET` | `/players/{username}` | A profile (a private one answers only the name) |
 | `GET` | `/players/{username}/plays` | `sort`: `top`, `recent` or `personal` |
 | `GET` | `/leaderboards` | A song's ranked parts with their top five: `song` (`official:<id>` or `community:<id>`) |
+| `GET` | `/leaderboards/week` | This week's song (one free song for everyone, Monday to Monday UTC) and the week's top runs on any part |
 | `GET` | `/leaderboards/{fingerprint}` | One chart part's board: `limit`, `scope=friends` (bearer) |
 
 ## Explore

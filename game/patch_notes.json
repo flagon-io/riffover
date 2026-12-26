@@ -13,6 +13,15 @@
         ]
       },
       {
+        "area": "Music and goals",
+        "items": [
+          "The menus have music: your own songs, shuffled, and the one you just played on its results. MENU VOLUME in Settings → SOUND starts at half.",
+          "SONG PREVIEWS: rest on a song in the setlist to hear a bit of it, if it has its own audio.",
+          "THIS WEEK'S SONG on the PLAY page: one free song, the same for everyone until Monday. Signed in, your best run goes on the week's board on riffover.com/leaderboards.",
+          "Every song has four goals on each part and difficulty: finish it, hit 90%, hold a long streak, and the full combo. Once you've met one, it stays met."
+        ]
+      },
+      {
         "area": "Your highway",
         "items": [
           "NOTE SPEED: from half to two and a half times. The music and the timing stay the same.",
@@ -43,7 +52,6 @@
           "WATCH IT BACK on the results plays your run again, press for press.",
           "MY TIMING on the results screen graphs how early or late your hits were, and counts your extra presses.",
           "SHOW MY INPUTS puts your frets and strums under your highway while you play. It's in Settings → NOTES & HIGHWAY.",
-          "SONG PREVIEWS: rest on a song in the setlist to hear a bit of it, if it has its own audio.",
           "Full combos count: the crowd roars, the results say so, and the setlist remembers them."
         ]
       },
@@ -55,17 +63,12 @@
         ]
       },
       {
-        "area": "Screen and speed",
+        "area": "Screen and comfort",
         "items": [
           "About twice the frame rate on integrated graphics.",
           "Small text is bigger and brighter everywhere, so you can read it from the couch.",
           "A window you drag to another monitor stays there when you press F11 or change its size. Picking the same monitor again moves it back.",
-          "Practice at a slower speed keeps the notes and the music together: the music was a touch late."
-        ]
-      },
-      {
-        "area": "Comfort",
-        "items": [
+          "Practice at a slower speed keeps the notes and the music together: the music was a touch late.",
           "LESS FLASHING turns down bright, quick flashes, and LESS MOTION holds the camera still. Both are in Settings → DISPLAY."
         ]
       },

@@ -60,6 +60,11 @@ public partial class Main
                 : "Your setlist. Friends on this PC join first with Green, Start or Enter on their own controller."),
             EnterSetlist));
         list.Add(TourEntry()); // Main.Tour.cs
+        if (WeeklyEntry() is { } weekly) // Main.Weekly.cs
+        {
+            list.Add(weekly);
+        }
+
         foreach (var s in _lobby.Seats.Where(s => s.Owner.IsLocal && s.Index != _lobby.AccountSeat))
         {
             var p = _plays[s.Index];
@@ -86,7 +91,7 @@ public partial class Main
         }).ToList();
         var players = _lobby.LocalCount;
         return new RoomLobby(players == 1 ? "YOUR BAND" : $"A BAND OF {players}",
-            players == 1 ? "Just you so far. Friends on this PC join with their own controller." : "Pick a song: everyone chooses a part.",
+            players == 1 ? "Just you so far. Friends on this PC can join in." : "Pick a song: everyone chooses a part.",
             places,
             _onlinePage
                 ? "Your band comes along: open a room or join one, and friends on other PCs fill the open places."

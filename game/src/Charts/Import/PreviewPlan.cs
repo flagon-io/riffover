@@ -56,7 +56,7 @@ public sealed record PreviewPlan(IReadOnlyList<StemSource> Stems, double? StartS
         StartSec is { } s && s <= Math.Max(0, lengthSec - 8) ? s : Math.Max(0, Math.Min(lengthSec * 0.35, lengthSec - Seconds));
 
     /// <summary>Read the files; Opus is decoded only for the stretch that plays. Returns where in each stem to start (0 for the decoded ones).</summary>
-    public List<(StemAudio Audio, bool FromStart)> Read(double lengthSec)
+    public List<(StemAudio Audio, bool FromStart)> Read(double lengthSec, double seconds = Seconds)
     {
         var read = new (StemAudio, bool)?[Stems.Count];
         System.Threading.Tasks.Parallel.For(0, Stems.Count, i =>
@@ -65,7 +65,7 @@ public sealed record PreviewPlan(IReadOnlyList<StemSource> Stems, double? StartS
             {
                 var bytes = SongAudio.Read(Stems[i]);
                 read[i] = Stems[i].Extension == ".opus"
-                    ? (new StemAudio { Source = Stems[i], Pcm = OpusCut.Decode(bytes, StartIn(lengthSec > 0 ? lengthSec : OpusCut.LengthSec(bytes)), Seconds + 1) }, true)
+                    ? (new StemAudio { Source = Stems[i], Pcm = OpusCut.Decode(bytes, StartIn(lengthSec > 0 ? lengthSec : OpusCut.LengthSec(bytes)), seconds + 1) }, true)
                     : (new StemAudio { Source = Stems[i], Encoded = bytes }, false);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)

@@ -384,6 +384,13 @@ public partial class Main
             : "Sing the lead line on your microphone, scored on pitch. Microphones are untested so far.")
           + (_partLines.Count > 1 ? $" Harmonies too: pick a line with ◀ ▶." : "");
 
+    /// <summary>A part's goals with the ones met so far; <paramref name="before"/> marks the ones met since.</summary>
+    private List<GoalHud> GoalsHud(string scoreKey, Part part, int notes, GoalSet? before = null)
+    {
+        var met = _scores.Get(scoreKey, part.Instrument, part.Difficulty)?.Goals ?? GoalSet.None;
+        return SongGoals.All.Select(g => new GoalHud(SongGoals.Text(g, notes), met.HasFlag(g), before is { } b && met.HasFlag(g) && !b.HasFlag(g))).ToList();
+    }
+
     private void BuildPart(HudModel m)
     {
         var song = _partSong;
@@ -412,6 +419,10 @@ public partial class Main
             var b = song == null ? null : _scores.Get(ScoreKeyFor(P1, song.TrackKey), instrument, d);
             return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "" : b.Line, (int)d); // no line at all until there's a best
         }).ToList();
+
+        var row = Math.Clamp(P1.Difficulty, 0, Math.Max(0, m.PartRows.Count - 1));
+        m.PartGoals = song == null || m.PartRows.Count == 0 ? Array.Empty<GoalHud>()
+            : GoalsHud(ScoreKeyFor(P1, song.TrackKey), new Part(instrument, PartDifficulties(P1)[row]), instrument == Instrument.Vocals ? 0 : m.PartRows[row].Notes);
 
         // A band: a panel per seat (player 1's only shows with three or four), and the join hint.
         m.JoinHint = JoinHint();

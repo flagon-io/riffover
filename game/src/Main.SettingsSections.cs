@@ -37,8 +37,8 @@ public partial class Main
         new("display", "DISPLAY", "Fullscreen, borderless or a window, which monitor or TV, VSync and the frame rate, and less flashing or motion.",
             new[] { "window", "monitor", "resolution", "vsync", "fps", "lessflash", "lessmotion" }),
         new("graphics", "", "", Array.Empty<string>()),
-        new("sound", "SOUND", "How loud the crowd is, song previews in the setlist, and miss sounds.",
-            new[] { "crowd", "previews", "misses" }),
+        new("sound", "SOUND", "Music in the menus, song previews, how loud the crowd is, and miss sounds.",
+            new[] { "menumusic", "previews", "menuvolume", "crowd", "misses" }),
         new("songs", "SONGS & MUSIC", "Your songs folders, EXPLORE's sources, sharing your songs with friends, and the music app to play along with.",
             new[] { "songs", "sources", "share", "sharecode", "shareremove", "player", "songaudio", "latency" }),
         new("account", "", "", Array.Empty<string>()),
@@ -78,8 +78,9 @@ public partial class Main
         all.AddRange(ComfortEntries());
         all.AddRange(LookSettings());
         all.AddRange(FeelEntries());
+        all.AddRange(MenuSoundEntries()); // Main.Preview.cs
         all.AddRange(ShowEntries()); // Main.Show.cs
-        all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PreviewsEntry(), PatchNotesEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
+        all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PatchNotesEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
         var back = new MenuEntry("back", new MenuItem("BACK"), () => Back());
         var pages = SettingsSections.Where(s => s.Rows.Length == 0).Select(s => s.Id).ToHashSet();
         all.RemoveAll(e => e.Id == "back");

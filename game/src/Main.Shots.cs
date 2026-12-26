@@ -718,7 +718,10 @@ public partial class Main
                             new("Intro", 0, 14, 22, 22), new("Verse 1", 14, 44, 70, 74), new("Chorus", 44, 66, 61, 64),
                             new("Verse 2", 66, 96, 66, 72), new("Solo", 96, 128, 58, 86), new("Chorus", 128, 150, 63, 64),
                             new("Outro", 150, 170, 72, 72),
-                        });
+                        })
+                        {
+                            Goals = SongGoals.All.Select((g, i) => new GoalHud(SongGoals.Text(g, 452), i < 2, i == 1)).ToList(),
+                        };
                     if (_shot == "results-tour")
                     {
                         TourShot(_shot); // Main.TourShots.cs

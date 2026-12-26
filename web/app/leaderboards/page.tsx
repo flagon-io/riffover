@@ -7,6 +7,7 @@ import { Loading, SkeletonLine, SkeletonText } from "@/components/skeleton";
 import { pageMetadata } from "@/lib/meta";
 import { difficultyLabel, instrumentLabel, latestPlays, siteStats, songHref, TRENDING_PERIODS, type TrendingPeriod, trendingSongs } from "@/lib/server/scores";
 import { cn } from "@/lib/utils";
+import { weeklyBoard } from "@/lib/server/weekly";
 import { HeroBackdrop } from "@/components/PageHero";
 
 export const metadata: Metadata = pageMetadata({
@@ -52,6 +53,9 @@ export default function LeaderboardsPage({ searchParams }: { searchParams: Promi
         </p>
         <Suspense fallback={<TotalsSkeleton />}>
           <Totals />
+        </Suspense>
+        <Suspense fallback={<ThisWeekSkeleton />}>
+          <ThisWeek />
         </Suspense>
         <div className="mt-14 grid gap-x-12 gap-y-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
           <Suspense fallback={<ListSkeleton title="Trending" list={TRENDING} filters={<FiltersSkeleton />} />}>
@@ -99,6 +103,72 @@ function TotalsSkeleton() {
           <SkeletonLine className="mt-2 font-display text-3xl leading-none" width="4ch" />
         </div>
       ))}
+    </Loading>
+  );
+}
+
+const WEEK: List = { rows: 5, rowHeight: 48 };
+const weekClass = "mt-14 grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]";
+const weekTitleClass = "mt-2 font-display text-4xl leading-none uppercase sm:text-5xl";
+const weekNote = "One free song for everyone, Monday to Monday. Your best run on any part counts. In the game it's on the PLAY page.";
+
+/** This week's song (lib/weekly.ts), with the week's top runs. Holds its place when the song list can't be read. */
+async function ThisWeek() {
+  await connection();
+  const week = await weeklyBoard(WEEK.rows);
+  return (
+    <section className={weekClass} aria-label="This week's song">
+      <div>
+        <p className="eyebrow text-[11px] text-amber">This week&apos;s song</p>
+        <h2 className={weekTitleClass}>
+          {week ? (
+            <Link href={`/explore/songs/${week.song.id}`} className="hover:text-amber">
+              {week.song.title}
+            </Link>
+          ) : (
+            "Back soon"
+          )}
+        </h2>
+        <p className="mt-2 text-white/60">{week ? week.song.artist : "The song list can't be read right now."}</p>
+        <p className="mt-4 max-w-md text-white/70">{weekNote}</p>
+      </div>
+      <ol style={listHeight(WEEK)} className="border-t border-white/10">
+        {week?.entries.map((e) => (
+          <li key={e.id} style={rowHeight(WEEK)} className="grid grid-cols-[2rem_minmax(0,1fr)_auto_auto] items-center gap-x-4 border-b border-white/[0.08]">
+            <span className="font-display text-xl leading-none text-white/60">{e.rank}</span>
+            <Link href={`/u/${e.username}`} className="truncate font-semibold hover:text-amber">
+              {e.displayName}
+            </Link>
+            <span className="font-mono text-[11px] tracking-[0.12em] text-white/60 uppercase">
+              {instrumentLabel(e.instrument)} {difficultyLabel(e.difficulty)}
+            </span>
+            <span className="text-right font-display text-xl leading-none tabular-nums">{formatScore(e.score)}</span>
+          </li>
+        ))}
+        {!week?.entries.length && <li className="py-4 text-white/60">No runs yet this week. Play it signed in and yours is first.</li>}
+      </ol>
+    </section>
+  );
+}
+
+function ThisWeekSkeleton() {
+  return (
+    <Loading label="Loading this week's song…" className={weekClass}>
+      <div>
+        <SkeletonLine className="text-[11px]" width="10rem" />
+        <SkeletonLine className={weekTitleClass} width="60%" />
+        <SkeletonLine className="mt-2" width="6rem" />
+        <p className="mt-4 max-w-md">
+          <SkeletonText>{weekNote}</SkeletonText>
+        </p>
+      </div>
+      <div style={listHeight(WEEK)} className="border-t border-white/10">
+        {Array.from({ length: WEEK.rows }, (_, n) => (
+          <div key={n} style={rowHeight(WEEK)} className="flex items-center border-b border-white/[0.08]">
+            <SkeletonLine className="font-semibold" width="50%" />
+          </div>
+        ))}
+      </div>
     </Loading>
   );
 }

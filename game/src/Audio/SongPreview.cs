@@ -16,12 +16,31 @@ namespace Riffover.Audio;
 /// </summary>
 public sealed partial class SongPreview : Node
 {
-    private const double RestSec = 0.45;
     private const float FadeInSec = 0.6f, FadeOutSec = 0.35f, SilentDb = -50f;
-    private const int Rounds = 3;
 
-    /// <summary>A little under the song itself, so menus stay comfortable.</summary>
-    private const float VolumeDb = -5f;
+    /// <summary>How loud, MENU VOLUME. A change while something plays is heard at once.</summary>
+    public float VolumeDb
+    {
+        get => _volumeDb;
+        set
+        {
+            if (Mathf.IsEqualApprox(_volumeDb, value))
+            {
+                return;
+            }
+
+            _volumeDb = value;
+            if (_playing != null && _left > FadeOutSec * 3)
+            {
+                _tween?.Kill();
+                _player.VolumeDb = value;
+            }
+        }
+    }
+
+    private float _volumeDb = -10f;
+    private double _restSec;
+    private int _rounds;
 
     private sealed record Loaded(AudioStream Stream, double From, double Seconds);
 
@@ -36,6 +55,12 @@ public sealed partial class SongPreview : Node
     private double _left;
     private int _round;
 
+    /// <summary>The song asked for, or null.</summary>
+    public string? Wanted => _want;
+
+    /// <summary>The song asked for has played all its rounds, or had nothing to play; null until then.</summary>
+    public (string Key, bool Played)? Over { get; private set; }
+
     /// <summary>The song being heard, or null.</summary>
     public string? Hearing => _playing != null && _player.Playing ? _want : null;
 
@@ -48,7 +73,9 @@ public sealed partial class SongPreview : Node
     /// <summary>The song to preview, by any key that tells songs apart, or null for none. Call every frame.</summary>
     /// <param name="plan">Its files; called once, off the main thread, when the choice has rested.</param>
     /// <param name="lengthSec">The song's length, or 0 if the library doesn't know.</param>
-    public void Want(string? key, Func<PreviewPlan?>? plan = null, double lengthSec = 0)
+    /// <param name="seconds">How long it plays each time, and <paramref name="rounds"/> how many times.</param>
+    /// <param name="restSec">How long the choice has to rest before anything is read.</param>
+    public void Want(string? key, Func<PreviewPlan?>? plan = null, double lengthSec = 0, double seconds = PreviewPlan.Seconds, int rounds = 3, double restSec = 0.45)
     {
         if (key == _want)
         {
@@ -56,7 +83,9 @@ public sealed partial class SongPreview : Node
         }
 
         _want = key;
-        _read = key == null || plan == null ? null : () => Make(plan(), lengthSec);
+        _read = key == null || plan == null ? null : () => Make(plan(), lengthSec, seconds);
+        (_rounds, _restSec) = (rounds, restSec);
+        Over = null;
         _rested = 0;
         _started = false;
         _load = null; // one still loading finishes on its own and is dropped
@@ -77,7 +106,7 @@ public sealed partial class SongPreview : Node
         if (!_started)
         {
             _rested += delta;
-            if (_rested >= RestSec)
+            if (_rested >= _restSec)
             {
                 _started = true;
                 _load = Task.Run(_read);
@@ -96,9 +125,13 @@ public sealed partial class SongPreview : Node
                 GD.Print($"[preview] {ready.Seconds:0}s from {ready.From:0.0}s");
                 Play(ready);
             }
-            else if (load.Exception != null)
+            else
             {
-                GD.Print($"[preview] {load.Exception.GetBaseException().Message}");
+                Over = (_want, false);
+                if (load.Exception != null)
+                {
+                    GD.Print($"[preview] {load.Exception.GetBaseException().Message}");
+                }
             }
         }
 
@@ -113,9 +146,16 @@ public sealed partial class SongPreview : Node
             FadeOut(FadeOutSec * 3);
         }
 
-        if (_left <= -0.8 && ++_round < Rounds)
+        if (_left <= -0.8 && Over == null)
         {
-            Play(on);
+            if (++_round < _rounds)
+            {
+                Play(on);
+            }
+            else
+            {
+                Over = (_want, true);
+            }
         }
     }
 
@@ -151,7 +191,7 @@ public sealed partial class SongPreview : Node
     }
 
     /// <summary>Off the main thread: read the files and make one stream of them.</summary>
-    private static Loaded? Make(PreviewPlan? plan, double lengthSec)
+    private static Loaded? Make(PreviewPlan? plan, double lengthSec, double seconds)
     {
         if (plan == null)
         {
@@ -159,7 +199,7 @@ public sealed partial class SongPreview : Node
         }
 
         var streams = new List<(AudioStream Stream, bool FromStart)>();
-        foreach (var (audio, fromStart) in plan.Read(lengthSec))
+        foreach (var (audio, fromStart) in plan.Read(lengthSec, seconds))
         {
             if (LocalAudioBridge.StreamOf(audio) is { } stream)
             {
@@ -186,6 +226,6 @@ public sealed partial class SongPreview : Node
             sync.SetSyncStream(i, streams[i].Stream);
         }
 
-        return new Loaded(sync, from, Math.Min(PreviewPlan.Seconds, length - from));
+        return new Loaded(sync, from, Math.Min(seconds, length - from));
     }
 }

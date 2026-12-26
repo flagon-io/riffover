@@ -188,7 +188,9 @@ public partial class Main
 
     private void ApplyLookToHud(HudModel m)
     {
-        m.SettingsPreview = LookPreview || ShowPreview;
+        m.SettingsPreview = LookPreview;
+        m.ShowPreview = ShowPreview;
+        m.MenuMusic = _shot == "menu" ? "Metal Madness  ·  Sectoid" : MenuMusicLine;
         m.Dialog = null;
         if (SettingLook is not { } p)
         {

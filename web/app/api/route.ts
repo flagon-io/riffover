@@ -24,6 +24,7 @@ const resources = (request: Request): Record<string, string> => ({
   replays_url: apiUrl(request, "/replays"),
   player_url: apiUrl(request, "/players/{username}"),
   leaderboards_url: apiUrl(request, "/leaderboards{?song}"),
+  weekly_leaderboard_url: apiUrl(request, "/leaderboards/week"),
   leaderboard_url: apiUrl(request, "/leaderboards/{fingerprint}"),
 });
 

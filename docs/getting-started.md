@@ -132,6 +132,8 @@ Paused, **DIFFICULTY** switches difficulty without starting over. Press it to pi
 
 Rest on a song in the setlist and you hear a bit of it, as long as it has its own audio: one from your songs folder, or a free one from EXPLORE. Previews stay quiet while your music app plays. Turn them off with **Settings → SOUND → SONG PREVIEWS**.
 
+The other menus play your own songs, shuffled, and the results play the song you just finished. That's **MENU MUSIC**, in the same place, along with **MENU VOLUME**, which starts at half. It takes a break while your music app plays, in STUDIO, and in a room with other PCs.
+
 ## Favorites and songlists
 
 The setlist has tabs along the top: **ALL**, **FAVORITES**, then lists you make. `◀` `▶` (Yellow and Blue on a guitar) switch between them.
@@ -246,6 +248,14 @@ Only friends see whether you're online. To hide it, turn off **Settings → PRIV
 - **Section by section:** the results screen has a bar for each section of the song: as wide as the section runs, as tall as your accuracy in it. The weakest one is named underneath, with where it starts and ends. Charts with named sections (Verse, Chorus, Solo) use them; others are cut into stretches of about 20 seconds named by when they start.
 - **My timing:** choose **MY TIMING** on the results screen for a graph of how early or late each hit was, where most of them land, and how many extra presses you made. In a band, `◀` `▶` goes to the next player.
 - **Watch it back:** choose **WATCH IT BACK** on the results to see the run you just played, press for press.
+
+## Goals
+
+Every song has four goals, on each part and difficulty: finish it, hit 90% of the notes, hold a long streak (a third of the part, up to 200 notes in a row), and the full combo. You see them where you pick a difficulty and on the results. A goal stays met once you've met it, whichever run did it.
+
+## This week's song
+
+**PLAY → THIS WEEK'S SONG** is one free song, the same for everyone, from Monday to Monday (UTC). It downloads from its row if you don't have it. If you're signed in, your best run of the week on any part goes on the board at [riffover.com/leaderboards](https://www.riffover.com/leaderboards).
 
 ## Your best run
 

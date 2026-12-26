@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, sum } from "drizzle-orm";
 import rankedFile from "@/lib/scores/ranked-charts.json";
 import { canonicalJson } from "@/lib/scores/chart";
 import { checkPlausibility } from "@/lib/scores/plausibility";
@@ -317,9 +317,9 @@ export async function getPlay(id: string): Promise<PlayView | null> {
 }
 
 /** Players visible on public boards: ranked, not held for review, public profile. */
-const onBoard = (fp: string, viewerId?: string | null) =>
+const onBoard = (fp: string | string[], viewerId?: string | null) =>
   and(
-    eq(play.fingerprint, fp),
+    Array.isArray(fp) ? inArray(play.fingerprint, fp) : eq(play.fingerprint, fp),
     eq(play.ranked, true),
     inArray(play.status, ["ok", "approved"]),
     viewerId ? or(eq(user.profilePublic, true), eq(user.id, viewerId)) : eq(user.profilePublic, true),
@@ -394,6 +394,25 @@ export async function leaderboard(fp: string, opts: BoardOptions = {}): Promise<
     .from(best)
     .orderBy(...order)
     .limit(Math.min(100, opts.limit ?? 50));
+  return rows.map((r, i) => ({ ...toView(r as unknown as PlayRow), rank: i + 1 }));
+}
+
+/**
+ * A song's top runs since a moment, whichever part they were on: each player's best. Runs count when they were both played
+ * and uploaded since then, so neither an old run nor a clock set wrong gets in.
+ */
+export async function songWeek(songRef: string, since: Date, limit = 5): Promise<BoardEntry[]> {
+  const parts = (await songBoards(songRef)).map((b) => b.fingerprint);
+  if (parts.length === 0) return [];
+  const db = await getDb();
+  const best = db
+    .selectDistinctOn([play.userId], { ...playColumns, userId: play.userId })
+    .from(play)
+    .innerJoin(user, eq(user.id, play.userId))
+    .where(and(onBoard(parts), gte(play.playedAt, since), gte(play.createdAt, since)))
+    .orderBy(play.userId, desc(play.score), asc(play.playedAt))
+    .as("best");
+  const rows = await db.select().from(best).orderBy(desc(best.score), asc(best.playedAt)).limit(limit);
   return rows.map((r, i) => ({ ...toView(r as unknown as PlayRow), rank: i + 1 }));
 }
 
