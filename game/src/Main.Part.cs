@@ -70,6 +70,7 @@ public partial class Main
             return;
         }
 
+        _watchNext = null;
         _partSong = song;
         _modsPanel = false;
         _partReturn = from;

@@ -99,7 +99,7 @@ public partial class Main : Node
     private bool _failPending;
 
     /// <summary>No fail: the player's setting (off until they turn it on), and always in practice.</summary>
-    private bool NoFail => _practice != null || _settings.NoFail == true;
+    private bool NoFail => _practice != null || Rewatching || _settings.NoFail == true;
     private Crowd _crowd = null!;
     private StageScene _stage = null!;
     private Hud _hud = null!;
@@ -548,6 +548,12 @@ public partial class Main : Node
 
         _barLines = chart.BarLines();
         _run.Begin(Mods.Any);
+        if (Rewatching)
+        {
+            StartWatched(); // Main.Replays.cs
+        }
+
+        RaiseGhost(chart);
         if (_edit != null)
         {
             _replayRec = null; // TEST FROM HERE is never a scored run
@@ -670,6 +676,12 @@ public partial class Main : Node
 
     private void DrainPlayInputs()
     {
+        if (Rewatching)
+        {
+            PlayWatched(SongTimeAt(Now)); // Main.Replays.cs
+            return;
+        }
+
         // Replay the queue with the frets as they were at each input (a strum and a fret change
         // in the same frame are judged in the order they happened). Frets are held per device and
         // each input goes to its player's seat: with one player, every device is player 1's.
@@ -728,6 +740,7 @@ public partial class Main : Node
         GD.Print($"[flow] menu: {toast} {sub}".TrimEnd());
         EndPractice();
         EndTutorial();
+        (_watch, _watchNext, _ghost) = (null, null, null);
         if (toast.Length > 0)
         {
             Toast(toast, sub);
@@ -1098,6 +1111,12 @@ public partial class Main : Node
     /// <summary>The count-in for <paramref name="chart"/>: the song restarts in the app (or the game's player), pauses, then counts in.</summary>
     private void StartIntro(Chart chart, string key, MediaSnapshot snap)
     {
+        if (!TakeWatch(chart))
+        {
+            EnterMenu("That run can't be watched", "The chart has changed since it was played.");
+            return;
+        }
+
         _chart = chart;
         _songVocalLines = chart.VocalLines().Count; // kept past the song, so results can name each singer's line
         _songKey = key;
@@ -1347,6 +1366,12 @@ public partial class Main : Node
             _notPlayingSincePlay = now;
         }
 
+        if (WatchedOut(songTime))
+        {
+            ShowResults(abandoned: true);
+            return;
+        }
+
         TickVocals(now, songTime, snap.State == PlaybackState.Playing); // Main.Vocals.cs
         TickCoach(); // Main.Tutorial.cs
 
@@ -1528,13 +1553,18 @@ public partial class Main : Node
             : previousBest != null ? $"Best on {Chart.DisplayName(part.Difficulty)}: {previousBest.Line}{(previousBest.Version is { } bv2 && bv2 != version ? $" (version {bv2})" : "")}" : "";
         var replaySource = _replayRec?.Replay.Source;
         FinishReplay(failed ? "failed" : abandoned ? "quit" : "completed", failed ? failedAt : SongTimeAt(Now));
+        if (record.SongBest)
+        {
+            KeepBestReplay(scoreKey, part); // Main.Replays.cs
+        }
+
         OfferRating(!abandoned && !failed ? replaySource : null); // only a finished run can rate its chart
         var stars = judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
 
         // Timing advice: the trimmed mean of how early/late the hits were.
         _timingFixMs = 0;
         var timing = "";
-        if (judge.MeanOffsetSec is { } mean)
+        if (!Rewatching && judge.MeanOffsetSec is { } mean)
         {
             var ms = (int)Math.Round(mean * 1000 / PlayRate); // judged in song time, heard in real time
             timing = Math.Abs(ms) < 12 ? "TIMING: SPOT ON" : $"YOU HIT {Math.Abs(ms)} MS {(ms > 0 ? "LATE" : "EARLY")} ON AVERAGE";
@@ -1552,7 +1582,12 @@ public partial class Main : Node
             judge.MaxStreak, judge.Perfects, bestLine, newBest, abandoned, timing, sections);
         KeepTimings(); // Main.Timing.cs
         EndPractice(); // a practice run played on to the end: full speed again
-        GD.Print($"[flow] results {_songKey}: {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}, timing {timing}{(_run.Ranked ? "" : ", unranked (difficulty changed)")}");
+        GD.Print($"[flow] results {_songKey}: {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}, timing {timing}{(_run.Ranked ? "" : $", unranked ({_run.NotSaved})")}");
+        if (Rewatching)
+        {
+            (_lastReplay, _watch) = (_watch, null);
+        }
+
         abandoned = bandAbandoned;
         LogJudge();
         _menuSel.Remove(Phase.Results);

@@ -95,7 +95,7 @@ public partial class Main
             return;
         }
 
-        foreach (var p in LocalOnStage.Where(p => !Sings(p) && !p.Seat.Out && LookOf(p).Inputs))
+        foreach (var p in LocalOnStage.Where(p => !Sings(p) && !p.Seat.Out && (LookOf(p).Inputs || Rewatching)))
         {
             if (!(Multi ? p.Highway : _stage).HighwayOnScreen(out var left, out var right, out _))
             {

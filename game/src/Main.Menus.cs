@@ -639,6 +639,11 @@ public partial class Main
             return _tutorial != null ? TutorialPauseMenu() : PracticePauseMenu(); // Main.Tutorial.cs, Main.Practice.cs
         }
 
+        if (Rewatching)
+        {
+            return WatchPauseMenu(); // Main.Replays.cs
+        }
+
         if (InRoom)
         {
             // A room's song is the room's: RESUME and LEAVE THE SONG only (no practice, no restart, no switching mid-song).
@@ -755,6 +760,11 @@ public partial class Main
         if (TimingEntry() is { } timing)
         {
             list.Add(timing); // Main.Timing.cs
+        }
+
+        if (WatchLastEntry() is { } watch)
+        {
+            list.Add(watch); // Main.Replays.cs
         }
 
         if (PracticeWeakestEntry() is { } practice)

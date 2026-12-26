@@ -245,6 +245,16 @@ Only friends see whether you're online. To hide it, turn off **Settings → PRIV
 - **Show my inputs:** in **Settings → NOTES & HIGHWAY**, puts the frets you hold, your strums and your extra presses under your highway while you play.
 - **Section by section:** the results screen has a bar for each section of the song: as wide as the section runs, as tall as your accuracy in it. The weakest one is named underneath, with where it starts and ends. Charts with named sections (Verse, Chorus, Solo) use them; others are cut into stretches of about 20 seconds named by when they start.
 - **My timing:** choose **MY TIMING** on the results screen for a graph of how early or late each hit was, where most of them land, and how many extra presses you made. In a band, `◀` `▶` goes to the next player.
+- **Watch it back:** choose **WATCH IT BACK** on the results to see the run you just played, press for press.
+
+## Your best run
+
+Riffover keeps the replay of your best run on every part of every song, on your PC.
+
+- **Race it:** while you play, a line under your accuracy says how far ahead of your best run you are (or behind) at that moment of the song. Turn it off with **RACE MY BEST**.
+- **Watch it:** choose **WATCH MY BEST**.
+
+Both are on part select, under **MODIFIERS** (`F3`, or Orange on a guitar). They're for one player, on a song played as it was charted.
 
 ## Modifiers
 

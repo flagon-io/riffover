@@ -399,7 +399,8 @@ public partial class Main
     private void StartReplay(Chart chart, double playableFrom)
     {
         _replayRec = null;
-        if (_shot != null || _lobby.Watching || AccountPlay.Seat.OnVocals)
+        _lastReplay = null;
+        if (_shot != null || Rewatching || _lobby.Watching || AccountPlay.Seat.OnVocals)
         {
             return; // a sung run keeps its score on this PC: replays are notes struck, judged again by the server
         }
@@ -448,6 +449,7 @@ public partial class Main
         var judge = AccountPlay.Judge;
         var pct = (int)Math.Round(judge.Accuracy * 100);
         var replay = rec.Finish(endedAt, outcome, judge.Score, pct, judge.MaxStreak);
+        _lastReplay = replay; // to watch from the results (Main.Replays.cs)
         try
         {
             _replayQueue.Save(replay);

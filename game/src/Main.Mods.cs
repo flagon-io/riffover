@@ -79,6 +79,7 @@ public partial class Main
             }));
         }
 
+        list.AddRange(ReplayEntries()); // Main.Replays.cs
         list.Add(new("moddone", new MenuItem("DONE"), CloseMods));
         return list;
     }
@@ -86,6 +87,7 @@ public partial class Main
     private void ApplyModsToHud(HudModel m)
     {
         m.ModsLabel = _phase is Phase.Part or Phase.Intro or Phase.Playing or Phase.Paused ? Mods.Label : "";
+        ApplyReplayToHud(m);
         if (ModsOpen)
         {
             m.Dialog = new MenuDialog(_mods.Any ? "Kept apart from your other scores" : "Play it differently", "MODIFIERS", false, m.Menu, m.MenuIndex);

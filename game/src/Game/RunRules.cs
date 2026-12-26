@@ -12,6 +12,7 @@ public sealed class RunRules
 {
     public const string NotSavedLine = "DIFFICULTY CHANGED · NOT SAVED";
     public const string PracticeLine = "PRACTICE · NOT SAVED";
+    public const string WatchedLine = "A RUN PLAYED BACK · NOTHING SAVED";
     public const string SavedHereLine = "SAVED ON THIS PC";
 
     public bool DifficultyChanged { get; private set; }
@@ -21,10 +22,13 @@ public sealed class RunRules
     /// <summary>Played with modifiers.</summary>
     public bool Modified { get; private set; }
 
-    public bool Ranked => !DifficultyChanged && !Practicing;
+    /// <summary>A replay on stage, not a run.</summary>
+    public bool Watching { get; private set; }
+
+    public bool Ranked => !DifficultyChanged && !Practicing && !Watching;
 
     /// <summary>Why an unranked run isn't saved, for the results screen.</summary>
-    public string NotSaved => Practicing ? PracticeLine : NotSavedLine;
+    public string NotSaved => Watching ? WatchedLine : Practicing ? PracticeLine : NotSavedLine;
 
     /// <summary>A new run (start, restart, play again).</summary>
     public void Begin(bool modified = false)
@@ -32,7 +36,11 @@ public sealed class RunRules
         Modified = modified;
         DifficultyChanged = false;
         Practicing = false;
+        Watching = false;
     }
+
+    /// <summary>The run on stage is a replay.</summary>
+    public void Watch() => Watching = true;
 
     /// <summary>A practice run: a section, maybe looped or slowed down.</summary>
     public void Practice() => Practicing = true;

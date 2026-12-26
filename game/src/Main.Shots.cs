@@ -19,7 +19,8 @@ namespace Riffover;
 /// --size sets the window size (default: the project's 1280x720), to check the layout from a small
 /// window up to 1920x1080. setlist-long swaps in very long names, to check nothing resizes.
 /// --look=lefty,shapes,redgreen,150 sets every highway's look (left-handed, shapes, a color set, note speed),
-/// and the modifiers: speed120, mirror or shuffle, strums or hopos, vanish.
+/// and the modifiers: speed120, mirror or shuffle, strums or hopos, vanish;
+/// ghost (racing your best run) and replay (a run to watch on the results).
 /// --meters=crowd:0.2,surge:0.6,on,fail,earn sets the highway's rails for the in-song shots: the crowd
 /// meter, the Surge meter (on: active), fail on (NO FAIL otherwise), and earn: a Surge phrase completes
 /// just before the capture, to show its flash.
@@ -29,6 +30,7 @@ public partial class Main
     private string? _shot;
     private string _shotOut = "";
     private int _shotFrames;
+    private bool _shotReplay; // --look=replay: a run to watch on the results
     private string _shotHide = "";
     private bool _shotNoHud;
     private int _shotWaited;
@@ -97,6 +99,12 @@ public partial class Main
                     Strike = look.Contains("strums") ? NoteStrike.Strums : look.Contains("hopos") ? NoteStrike.Hopos : NoteStrike.Charted,
                     Vanish = look.Contains("vanish"),
                 };
+                _shotReplay = look.Contains("replay");
+                if (look.Contains("ghost"))
+                {
+                    _ghost = System.Threading.Tasks.Task.FromResult(new Online.GhostRun("YOUR BEST", new[] { (0.0, 47100) }));
+                }
+
                 foreach (var l in _settings.Looks)
                 {
                     l.Lefty = look.Contains("lefty");

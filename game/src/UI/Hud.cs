@@ -301,6 +301,10 @@ public sealed class HudModel
     /// <summary>The modifiers in play ("120% SPEED  ·  MIRROR"), or "".</summary>
     public string ModsLabel = "";
 
+    /// <summary>Racing a past run: "+1,250 VS YOUR BEST", or "". Ahead (1), level (0) or behind (-1).</summary>
+    public string Ghost = "";
+    public int GhostAhead;
+
     /// <summary>What each player who shows their inputs is pressing.</summary>
     public readonly List<InputView> Inputs = new();
 

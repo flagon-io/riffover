@@ -55,7 +55,53 @@ public static class ReplayRunner
 {
     public const int TickHz = 120;
 
-    public static ReplayResult Run(Replay replay)
+    /// <summary>One input into a judge, as the game made it. False for a tap that played nothing.</summary>
+    public static bool Apply(Judge judge, ReplayInput e, bool[] held)
+    {
+        var t = e.T / 1e6;
+        var before = judge.Hits;
+        void SetHeld(int mask)
+        {
+            for (var i = 0; i < held.Length; i++)
+            {
+                held[i] = (mask >> i & 1) == 1;
+            }
+        }
+
+        switch (e.Kind)
+        {
+            case ReplayEvent.Strum:
+                SetHeld(e.A);
+                judge.Strum(t, (bool[])held.Clone());
+                break;
+            case ReplayEvent.Frets:
+                SetHeld(e.A);
+                judge.FretsChanged(t, (bool[])held.Clone());
+                break;
+            case ReplayEvent.Tap:
+                SetHeld(e.B);
+                judge.Tap(t, e.A);
+                return judge.Hits != before;
+            case ReplayEvent.TapOpen:
+                SetHeld(e.A);
+                judge.TapOpen(t);
+                return judge.Hits != before;
+            case ReplayEvent.Held:
+                SetHeld(e.A);
+                break;
+            case ReplayEvent.Whammy:
+                judge.Whammy = e.A != 0;
+                break;
+            case ReplayEvent.Surge:
+                judge.ActivateSurge();
+                break;
+        }
+
+        return true;
+    }
+
+    /// <param name="scored">Told the score each time it changes, with the song time (for a <see cref="GhostRun"/>).</param>
+    public static ReplayResult Run(Replay replay, Action<double, int>? scored = null)
     {
         var chart = replay.Chart.ToChart();
         var judge = new Judge();
@@ -89,6 +135,7 @@ public static class ReplayRunner
 
         var held = new bool[5];
         var ghosts = 0;
+        var last = 0;
         var start = replay.Events.Count > 0 ? Math.Min(playableFrom, replay.Events[0].T / 1e6) : playableFrom;
         var end = replay.EndedAt / 1e6;
         var prev = start;
@@ -108,17 +155,19 @@ public static class ReplayRunner
                 {
                     judge.Update(tick, tick - prev, held);
                     prev = tick;
+                    Note(tick);
                 }
 
                 k++;
             }
         }
 
-        void SetHeld(int mask)
+        void Note(double t)
         {
-            for (var i = 0; i < held.Length; i++)
+            if (judge.Score != last)
             {
-                held[i] = (mask >> i & 1) == 1;
+                last = judge.Score;
+                scored?.Invoke(t, last);
             }
         }
 
@@ -126,50 +175,15 @@ public static class ReplayRunner
         {
             var t = e.T / 1e6;
             AdvanceTo(t);
-            switch (e.Kind)
-            {
-                case ReplayEvent.Strum:
-                    SetHeld(e.A);
-                    judge.Strum(t, (bool[])held.Clone());
-                    break;
-                case ReplayEvent.Frets:
-                    SetHeld(e.A);
-                    judge.FretsChanged(t, (bool[])held.Clone());
-                    break;
-                case ReplayEvent.Tap:
-                {
-                    SetHeld(e.B);
-                    var before = judge.Hits;
-                    judge.Tap(t, e.A);
-                    ghosts += judge.Hits == before ? 1 : 0;
-                    break;
-                }
-
-                case ReplayEvent.TapOpen:
-                {
-                    SetHeld(e.A);
-                    var before = judge.Hits;
-                    judge.TapOpen(t);
-                    ghosts += judge.Hits == before ? 1 : 0;
-                    break;
-                }
-
-                case ReplayEvent.Held:
-                    SetHeld(e.A);
-                    break;
-                case ReplayEvent.Whammy:
-                    judge.Whammy = e.A != 0;
-                    break;
-                case ReplayEvent.Surge:
-                    judge.ActivateSurge();
-                    break;
-            }
+            ghosts += Apply(judge, e, held) ? 0 : 1;
+            Note(t);
         }
 
         AdvanceTo(end);
         if (end > prev)
         {
             judge.Update(end, end - prev, held);
+            Note(end);
         }
 
         var playable = judge.Notes.Where(n => !n.Skipped).ToList();

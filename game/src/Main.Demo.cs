@@ -48,7 +48,7 @@ public partial class Main
     /// <summary>Every frame while playing (<c>--bot</c>): each player here strums or taps the notes that have come due.</summary>
     private void TickBot(double songTime)
     {
-        if (!DemoBot && !SmokeOn || _smokeSitsOut)
+        if (!DemoBot && !SmokeOn || _smokeSitsOut || Rewatching)
         {
             return;
         }
@@ -56,6 +56,7 @@ public partial class Main
         foreach (var p in LocalOnStage.Where(p => !p.Seat.Out && !Sings(p)))
         {
             var due = p.Judge.Notes.Where(x => !x.Resolved && x.Note.T <= songTime && x.Note.T > songTime - 0.06).GroupBy(x => x.Note.T).ToList();
+            var replay = SmokeOn && p.Index == _lobby.AccountSeat ? _replayRec : null; // only the smoke test's bot leaves a replay
             foreach (var chord in due)
             {
                 var t = chord.Key;
@@ -84,6 +85,8 @@ public partial class Main
 
                 p.Judge.FretsChanged(t, held);
                 p.Judge.Strum(t, held);
+                replay?.Frets(t, held);
+                replay?.Strum(t, held);
             }
         }
     }

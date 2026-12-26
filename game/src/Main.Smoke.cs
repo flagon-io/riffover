@@ -19,7 +19,8 @@ namespace Riffover;
 /// song it checks every player scored with high accuracy. Then it works the pause menu with a gamepad's buttons, sent as
 /// real input events (DIFFICULTY with ◀ ▶, its dialog, back out, pick, Start to resume at the new difficulty), and the
 /// bot stops playing: with NO FAIL off, its default, the crowd must give up and the song fail. It prints <c>[smoke] PASS</c> or <c>[smoke] FAIL …</c>, and
-/// quits with 0 or 1. Run it with a throwaway user folder: it adds its song folder to the settings.
+/// quits with 0 or 1. With <c>--smoke-watch</c> as well it does one thing instead: the bot plays alone, its run is
+/// watched back from its replay, and the score has to be the same at every moment. Run it with a throwaway user folder: it adds its song folder to the settings.
 /// </summary>
 public partial class Main
 {
@@ -137,6 +138,12 @@ public partial class Main
         }
 
         var song = _library.FirstOrDefault(x => x.Title == SmokeTitle);
+        if (SmokeWatch)
+        {
+            TickSmokeWatch(song);
+            return;
+        }
+
         switch (_smokeStep)
         {
             case 0 when !_smokeSetUp:
@@ -229,6 +236,52 @@ public partial class Main
                 break;
             case 5 when _smokePlayingAt >= 0 && Now - _smokePlayingAt > SmokeFailWithin:
                 SmokeFinish(false, $"nobody failed in {SmokeFailWithin:0}s of misses (no fail {(NoFail ? "on" : "off")}, crowd meter {P1.Health.Value:0.00})");
+                break;
+        }
+    }
+
+    private static readonly bool SmokeWatch = OS.GetCmdlineUserArgs().Contains("--smoke-watch");
+    private Online.GhostRun? _smokeGhost;
+    private int _smokeOff;
+
+    /// <summary>--smoke-watch: play alone, end the run, WATCH IT BACK, and compare the score with the run's own all the way.</summary>
+    private void TickSmokeWatch(SongEntry? song)
+    {
+        var t = SongTimeAt(Now);
+        switch (_smokeStep)
+        {
+            case 0 when song != null && Now > 2:
+                _settings.SetupDone = true;
+                EnterMenu("", "");
+                P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                StartSong(song);
+                _smokeStep = 1;
+                break;
+            case 1 when _phase == Phase.Playing && t > SmokeSeconds:
+                ShowResults(abandoned: false);
+                _smokeStep = 2;
+                break;
+            case 2 when _phase == Phase.Results:
+                var entry = _lastReplay == null ? null : ResultsMenu().FirstOrDefault(e => e.Id == "watch");
+                if (entry == null || !Bests.Has(_songKey, P1.Part))
+                {
+                    SmokeFinish(false, $"the run left {(_lastReplay == null ? "no replay" : entry == null ? "nothing to watch" : "no best run")}");
+                    break;
+                }
+
+                _smokeGhost = Online.GhostRun.From(_lastReplay!, "");
+                entry.Activate!();
+                _smokeStep = 3;
+                break;
+            case 3 when _phase == Phase.Playing:
+                var (shown, then) = (P1.Judge.Score, _smokeGhost!.At(t));
+                _smokeOff = Math.Max(_smokeOff, Math.Abs(shown - then));
+                if (t > SmokeSeconds - 1)
+                {
+                    SmokeFinish(Rewatching && shown > 0 && P1.Judge.Misses == 0 && _smokeOff <= 400 && !_run.Ranked,
+                        $"watched a run back: {shown} points, {_smokeOff} at most from the run's own (one frame is up to a chord)");
+                }
+
                 break;
         }
     }

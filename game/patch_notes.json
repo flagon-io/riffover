@@ -20,6 +20,13 @@
         ]
       },
       {
+        "area": "Race yourself",
+        "items": [
+          "RACE MY BEST shows how far ahead of your best run you are, or behind, at every moment of the song.",
+          "WATCH MY BEST plays your best run on a part again. Both are where you pick your part, under MODIFIERS (F3 or Orange)."
+        ]
+      },
+      {
         "area": "Modifiers",
         "items": [
           "Play a song your way: any speed from 50% to 200%, mirrored or shuffled frets, all strums, all hammer-ons, or notes that vanish. Press F3 or Orange where you pick your part.",
@@ -30,6 +37,7 @@
       {
         "area": "Setlist and results",
         "items": [
+          "WATCH IT BACK on the results plays your run again, press for press.",
           "MY TIMING on the results screen graphs how early or late your hits were, and counts your extra presses.",
           "SHOW MY INPUTS puts your frets and strums under your highway while you play. It's in Settings → NOTES & HIGHWAY.",
           "SONG PREVIEWS: rest on a song in the setlist to hear a bit of it, if it has its own audio.",

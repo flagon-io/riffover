@@ -39,7 +39,7 @@ public partial class Hud
     private Control _scoreHud = null!;
     private Label _scoreLabel = null!, _streakLabel = null!;
     private Control _p1StreakBox = null!;
-    private Label _playTitle = null!, _playArtist = null!, _playMods = null!, _score = null!, _streak = null!, _accuracy = null!, _songTime = null!;
+    private Label _playTitle = null!, _playArtist = null!, _playMods = null!, _score = null!, _streak = null!, _accuracy = null!, _ghost = null!, _songTime = null!;
     private Drawn _progress = null!;
     private Label _judge = null!, _judgeSub = null!, _banner = null!;
     private int _judgeSerial = -1, _bannerSerial = -1;
@@ -369,6 +369,9 @@ public partial class Hud
         _accuracy = Brand.Text("", Brand.MonoTracked, 14, Brand.Dim, HorizontalAlignment.Right);
         Brand.Shadow(_accuracy, 6);
         hud.AddChild(_accuracy);
+        _ghost = Brand.Text("", Brand.MonoTracked, 16, Colors.White, HorizontalAlignment.Right);
+        Brand.Shadow(_ghost, 6);
+        _accuracy.AddChild(_ghost); // hangs under the accuracy, so the column doesn't move as it comes and goes
         _scoreHud = Group(root);
         Place(_scoreHud, hud, Control.LayoutPreset.TopRight, new Vector2(-32, 26), growLeft: true);
         BuildRailHud();
@@ -432,6 +435,11 @@ public partial class Hud
         _playMods.Visible = m.ModsLabel.Length > 0;
         _songTime.Text = m.SongDuration > 0 ? $"{Time(m.SongTime)} / {Time(m.SongDuration)}" : "";
         ApplyScoreHud();
+        _ghost.Text = m.Ghost;
+        _ghost.Visible = m.Ghost.Length > 0;
+        _ghost.ResetSize();
+        _ghost.Position = new Vector2(_accuracy.Size.X - _ghost.Size.X, _accuracy.Size.Y + 6);
+        _ghost.AddThemeColorOverride("font_color", m.GhostAhead > 0 ? Brand.Green : m.GhostAhead < 0 ? new Color("ff8a94") : Colors.White);
         _progress.QueueRedraw();
 
         if (m.JudgeSerial != _judgeSerial)

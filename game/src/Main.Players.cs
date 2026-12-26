@@ -582,7 +582,12 @@ public partial class Main
         var drums = instrument == Instrument.Drums;
         var judge = p.Judge;
         var mods = Mods.For(instrument);
-        judge.SetLeniency(_settings.Leniency, difficulty, drums, PlayingLocal && _practice == null ? mods.Speed / 100.0 : 1);
+        if (Rewatching)
+        {
+            playableFrom = _watch!.PlayableFrom / 1e6;
+        }
+
+        judge.SetLeniency(_watch?.Leniency ?? _settings.Leniency, difficulty, drums, PlayingLocal && _practice == null ? mods.Speed / 100.0 : 1);
         judge.Load(mods.Apply(chart.NotesFor(instrument, difficulty), instrument, _songKey), playableFrom, chart.BeatLengthAt, hopos: !drums,
             chart.HopoThreshold, chart.SurgeFor(instrument, difficulty) ?? SurgePlanner.Plan(chart, instrument));
         judge.UseLanes(chart.LanesFor(instrument, difficulty), trillsAsTaps: !drums && mods.Strike != NoteStrike.Strums);
@@ -637,6 +642,11 @@ public partial class Main
     /// <summary>The frets a seat holds right now, across their devices.</summary>
     private bool[] HeldNow(SeatPlay p)
     {
+        if (Rewatching)
+        {
+            return (bool[])_watchHeld.Clone();
+        }
+
         if (!p.Remote)
         {
             return _controls.HeldSnapshot(d => Router.SeatOf(d) == p.Index);
@@ -760,7 +770,7 @@ public partial class Main
     /// <summary>Surge for a seat: Select on their guitar, Shift on the keyboard, or tilting up.</summary>
     private void TryActivateSurge(int seat, string by = "")
     {
-        if (_phase != Phase.Playing || seat < 0 || _plays[seat] is not { Remote: false } p || !OnStage.Contains(p) || p.Seat.Out)
+        if (_phase != Phase.Playing || Rewatching || seat < 0 || _plays[seat] is not { Remote: false } p || !OnStage.Contains(p) || p.Seat.Out)
         {
             return;
         }
@@ -810,7 +820,7 @@ public partial class Main
     /// <summary>Per frame while playing: whammy to each seat's judge, and tilting up starts their Surge.</summary>
     private void PollGuitarExtras()
     {
-        if (PadsIgnored)
+        if (PadsIgnored || Rewatching)
         {
             return;
         }
