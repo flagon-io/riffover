@@ -538,6 +538,7 @@ public partial class Main : Node
         var onStage = OnStage;
         foreach (var p in _plays)
         {
+            p.JoinedAt = -1;
             if (onStage.Contains(p))
             {
                 LoadSeat(p, chart, playableFrom);
@@ -708,6 +709,11 @@ public partial class Main : Node
             if (p.Seat.Out || p.Remote)
             {
                 continue;
+            }
+
+            if (!Multi)
+            {
+                _playedDevice = input.Device; // Main.DropIn.cs
             }
 
             // The account seat's replay gets exactly the calls its judge gets, in the same order (Online/Replay.cs).
@@ -1449,6 +1455,7 @@ public partial class Main : Node
 
         _phase = Phase.Paused;
         _difficultySeat = -1;
+        _dropStep = DropStep.Closed;
         _lookSeat = -1;
         _menuSel.Remove(Phase.Paused);
     }

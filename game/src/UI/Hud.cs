@@ -2026,8 +2026,10 @@ public partial class Hud : CanvasLayer
                 _pauseList.Apply(model.Menu, model.MenuIndex);
                 // A longer menu (the DIFFICULTY row) moves everything up, clear of the footer.
                 var lift = model.Menu.Count switch { > 7 => 104, > 5 => 56, _ => 0 };
+                var tight = model.Menu.Count > 8; // nine rows: the title gives way too
+                _pauseTitle.AddThemeFontSizeOverride("font_size", tight ? 60 : 96);
                 _pauseHead.Position = new Vector2(_pauseHead.Position.X, 120 - lift);
-                _pauseList.Position = new Vector2(_pauseList.Position.X, 330 - lift);
+                _pauseList.Position = new Vector2(_pauseList.Position.X, 330 - lift - (tight ? 48 : 0));
                 break;
             case Screen.Results:
                 ApplyResults();

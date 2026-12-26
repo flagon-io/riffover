@@ -205,6 +205,8 @@ Up to four people can play together on one computer, each on their own part: gui
 2. Each player picks an instrument and a difficulty on their own controller. Anyone can pick any part; a controller only decides where its player starts (a drum kit starts on drums). The song starts when everyone is ready.
 3. From then on each controller plays only its own player. Either the keyboard or a guitar can be player 1: player 1 is whatever they used before anyone joined.
 
+**Joining mid-song:** pause and pick **PLAYERS**. The new player presses Green on their own controller, picks a part and a difficulty, and plays from that spot when you resume. **TAKE OFF** lets someone leave the same way. Nobody else's run changes; whoever joined late has no best saved for that song. Singers join before the song, and in a room or on tour the band is set before it starts.
+
 Some guitars and USB adapters show up on the computer as two controllers. Riffover notices when two of them press the same buttons at the same moment and plays them as one, so one guitar takes one place. If a guitar still joins as two players, tell us with [REPORT A PROBLEM](#report-a-problem): which guitar it is, and which adapter if it has one.
 
 On stage everyone gets their own highway, side by side, with their own score, streak, multiplier, Surge and crowd meter. With fail on, a player whose crowd meter empties drops out and the rest play on; the song ends early only when everyone has dropped out. Anyone's Start or `Esc` pauses. Results show every player. Player 1's score counts for your account if you're signed in; everyone else's is kept on this computer only (SAVED ON THIS PC).

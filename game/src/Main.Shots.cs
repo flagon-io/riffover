@@ -574,7 +574,7 @@ public partial class Main
                 _phase = Phase.Studio;
                 _menuSel[Phase.Studio] = "save";
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "results" or "results-combo" or "results-timing" or "results-rate" or "results-tour" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
+            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "paused-players" or "paused-join" or "results" or "results-combo" or "results-timing" or "results-rate" or "results-tour" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_chart != null && !_chart.Has(P1.Part.Instrument))
                 {
@@ -693,11 +693,20 @@ public partial class Main
                         judge.DebugSetSurge(0.5f);
                     }
 
-                    _clock.Set(at, Now, running: _shot is not ("paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "vocals"));
+                    _clock.Set(at, Now, running: _shot is not ("paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "paused-players" or "paused-join" or "vocals"));
                 }
 
-                _phase = _shot switch { "intro" => Phase.Intro, "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" => Phase.Paused, _ => Phase.Playing };
-                if (_shot == "paused-difficulty")
+                _phase = _shot switch { "intro" => Phase.Intro, "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "paused-players" or "paused-join" => Phase.Paused, _ => Phase.Playing };
+                if (_shot == "paused-players")
+                {
+                    ShowPlayers(Guests.Count > 0 ? DropStep.List : DropStep.Wait);
+                }
+                else if (_shot == "paused-join")
+                {
+                    ShowPlayers(DropStep.Wait);
+                    TakeNewPlayer(InputDevices.FirstXboxOne + 5);
+                }
+                else if (_shot == "paused-difficulty")
                 {
                     OpenDifficulty();
                 }

@@ -145,6 +145,7 @@ public partial class Main
         ApplyTimingToHud(m); // MY TIMING over the results (Main.Timing.cs)
         ApplyModsToHud(m);
         ApplyTourToHud(m); // Main.Tour.cs // MODIFIERS over part select, and what's on (Main.Mods.cs)
+        ApplyPlayersToHud(m); // PLAYERS over the pause menu (Main.DropIn.cs)
         ApplyDifficultyToHud(m); // the DIFFICULTY dialog over the pause menu (Main.Difficulty.cs)
 
         if (_phase == Phase.Setlist)
@@ -266,7 +267,7 @@ public partial class Main
             Phase.Settings => guitar ? "Strum ▲▼ choose · Yellow/Blue change · Red back" : "↑↓ choose · ◀ ▶ change · Esc back",
             Phase.Cue => PinnedMissing ? (guitar ? "Green use any app · Red cancel" : "Enter use any app · Esc cancel") : "Esc cancel",
             Phase.Results => "↑↓ choose · Enter select · Esc menu",
-            Phase.Paused => PickingDifficulty != null || SettingLook != null ? "Esc back" : "Esc resume",
+            Phase.Paused => DroppingIn || PickingDifficulty != null || SettingLook != null ? "Esc back" : "Esc resume",
             Phase.Editor => _edit!.Playing
                 ? guitar ? "PLAYING · frets place gems at the snap · Start stop" : "PLAYING · A S D F G place gems at the snap · Space stop"
                 : guitar
@@ -375,6 +376,9 @@ public partial class Main
             Phase.Results => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", InRoom ? "Room" : "Main menu") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", InRoom ? "Room" : "Main menu") },
+            Phase.Paused when DroppingIn => guitar
+                ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Paused when PickingDifficulty != null => (guitar, DifficultySeats.Count > 1) switch
             {
                 (true, true) => new[] { P("strum", "Choose"), P("yellow/blue", "Player"), P("green", "Pick"), P("red", "Back") },

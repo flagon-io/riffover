@@ -145,6 +145,12 @@ public partial class Main
             return;
         }
 
+        if (SmokeDrop)
+        {
+            TickSmokeDrop(song);
+            return;
+        }
+
         if (SmokeTour)
         {
             TickSmokeTour(song);
@@ -292,6 +298,97 @@ public partial class Main
                 break;
         }
     }
+
+    private static readonly bool SmokeDrop = OS.GetCmdlineUserArgs().Contains("--smoke-drop");
+
+    /// <summary>--smoke-drop: play alone, let a second player in from the pause menu, play on together, and take them off stage again.</summary>
+    private void TickSmokeDrop(SongEntry? song)
+    {
+        if (Now < _smokePressAt)
+        {
+            return;
+        }
+
+        _smokePressAt = Now + 0.3;
+        var row = _menuSel.GetValueOrDefault(_phase) ?? "";
+        bool Must(bool ok, string wrong)
+        {
+            if (!ok)
+            {
+                SmokeFinish(false, $"{wrong} (step {_smokeStep}, on {_phase}, {_dropStep}, row {row}, {_lobby.Count} players)");
+            }
+
+            return ok;
+        }
+
+        switch (_smokeStep)
+        {
+            case 0 when song != null && Now > 2:
+                _settings.SetupDone = true;
+                EnterMenu("", "");
+                P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                EnterPartSelect(song, Phase.Setlist);
+                _smokeStep = 1;
+                break;
+            case 1 when _phase == Phase.Part:
+                PartConfirm(P1);
+                break;
+            case 1 or 7 when _phase == Phase.Playing && SongTimeAt(Now) > (_smokeStep == 1 ? 4 : _smokeAt + 5):
+                if (_smokeStep == 7)
+                {
+                    var p2 = _plays[1];
+                    // The bot lets the odd one go on a slow frame.
+                    if (!Must(_lobby.Count == 2 && p2.Seat.Hits > 4 && p2.Seat.Misses <= 2 && P1.Seat.Misses <= 3 && P1.Seat.Hits > _smokeOff + 4,
+                            $"player 1 hit {P1.Seat.Hits} (from {_smokeOff}) and missed {P1.Seat.Misses}, player 2 hit {p2.Seat.Hits} and missed {p2.Seat.Misses}"))
+                    {
+                        break;
+                    }
+                }
+
+                _playedDevice = 0; // the bot has no controller: player 1's is the first
+                (_smokeOff, _smokeAt) = (P1.Seat.Hits, SongTimeAt(Now));
+                OnEscapeInSong();
+                _smokeStep++;
+                break;
+            case 2 or 8 when _phase == Phase.Paused:
+                if (row != "players")
+                {
+                    SmokePressPad(JoyButton.DpadDown, 0);
+                    Must(++_smokeBeat < 24, "d-pad down never reached PLAYERS");
+                    break;
+                }
+
+                SmokePressPad(JoyButton.A, 0);
+                _smokeStep++;
+                break;
+            case 3 when Must(_dropStep == DropStep.Wait, "PLAYERS didn't ask for a new player"):
+                SmokePressPad(JoyButton.A, 2);
+                _smokeStep = 4;
+                break;
+            case 4 when Must(_dropStep == DropStep.Part, "Green on another controller didn't join"):
+                SmokePressPad(JoyButton.A, 2);
+                _smokeStep = 5;
+                break;
+            case 5 when Must(_dropStep == DropStep.Difficulty, "picking a part didn't go on to the difficulty"):
+                SmokePressPad(JoyButton.A, 2);
+                _smokeStep = 6;
+                break;
+            case 6 when Must(_dropStep == DropStep.Closed && _lobby.Count == 2 && _lobby.SeatOf(2) == 1 && _lobby.SeatOf(0) == 0 && row == "resume", "the new player didn't get a seat"):
+                SmokePressPad(JoyButton.A, 2);
+                _smokeStep = 7;
+                break;
+            case 9 when Must(_dropStep == DropStep.List && row is "drop1" or "", "PLAYERS didn't list player 2"):
+                SmokePressPad(JoyButton.A, 0);
+                _smokeStep = 10;
+                break;
+            case 10:
+                SmokeFinish(_dropStep == DropStep.Closed && _lobby.Count == 1 && _phase == Phase.Paused && P1.Seat.Hits == _smokeOff && _run.Ranked,
+                    $"player 2 joined at {_plays[1].JoinedAt:0.0}s and left at {_smokeAt:0.0}s; player 1 played on ({P1.Seat.Hits} hits)");
+                break;
+        }
+    }
+
+    private double _smokeAt;
 
     private static readonly bool SmokeTour = OS.GetCmdlineUserArgs().Contains("--smoke-tour");
 

@@ -100,6 +100,9 @@ public partial class Main
 
         /// <summary>A difficulty picked in the pause menu, applied on resume.</summary>
         public Difficulty? PendingDifficulty;
+
+        /// <summary>Where they joined the song under way (Main.DropIn.cs), or negative when they started it.</summary>
+        public double JoinedAt = -1;
     }
 
     private Lobby _lobby = null!;
@@ -353,6 +356,11 @@ public partial class Main
     private bool HandlePlayersKey(InputEventKey key)
     {
         _menuDevice = InputDevices.Keyboard;
+        if (!key.Echo && key.PhysicalKeycode is Key.Enter or Key.KpEnter && !key.AltPressed && TakeNewPlayer(InputDevices.Keyboard))
+        {
+            return true; // Main.DropIn.cs
+        }
+
         if (BandLobbyOpen)
         {
             // The band's (or room's) page: Enter on a keyboard without a place joins, and a guest's keyboard only leaves.
@@ -423,6 +431,11 @@ public partial class Main
             _menuDevice = e.Device;
         }
 
+        if (e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start } joins && TakeNewPlayer(joins.Device))
+        {
+            return true; // Main.DropIn.cs
+        }
+
         if (BandLobbyOpen && e is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.Start } start && CanJoinHere(start.Device))
         {
             JoinSeat(start.Device);
@@ -461,6 +474,11 @@ public partial class Main
     private bool HandlePlayersPad(PlayInput input)
     {
         _menuDevice = input.Device;
+        if (input is { Kind: PlayInputKind.FretDown, Lane: 0 } && TakeNewPlayer(input.Device))
+        {
+            return true; // Main.DropIn.cs
+        }
+
         if (BandLobbyOpen)
         {
             // The band's (or room's) page: Green on a device without a place joins; a guest's Red leaves, and nothing else of theirs steers the menu.
@@ -1146,11 +1164,12 @@ public partial class Main
         var outNow = p.Seat.Out;
         var scoreKey = ScoreKeyFor(p, _songKey);
         var previousBest = _scores.Get(scoreKey, p.Part.Instrument, p.Part.Difficulty);
-        var record = _run.SavesBest(_lobby, p.Index, finished: !abandoned && !outNow && judge.Playable > 0)
+        var record = _run.SavesBest(_lobby, p.Index, finished: !abandoned && !outNow && p.JoinedAt < 0 && judge.Playable > 0)
             ? _scores.Record(scoreKey, p.Part, judge.Score, pct, judge.MaxStreak, _playingVersion, judge.FullCombo, SongGoals.Of(pct, judge.MaxStreak, judge.Playable, judge.FullCombo))
             : default;
         var stars = outNow || abandoned ? 0 : StarsFor(judge.Hits, pct);
         var bestLine = outNow ? $"Failed at {FormatTime(p.Seat.OutAt)}"
+            : p.JoinedAt >= 0 ? $"Joined at {FormatTime(p.JoinedAt)}"
             : !_run.Ranked ? ""
             : record.SongBest ? previousBest == null ? "First score on this part!" : $"New best! (was {previousBest.Score:N0})"
             : previousBest != null ? $"Best: {previousBest.Line}" : "";
@@ -1179,6 +1198,7 @@ public partial class Main
 
             var saved = !_run.Ranked && !p.Remote ? _run.NotSaved
                 : p.Remote ? "SAVED ON THEIR PC"
+                : p.JoinedAt >= 0 ? "JOINED LATE · NOT SAVED"
                 : p == AccountPlay && !_run.Modified ? AccountLine()
                 : RunRules.SavedHereLine;
             m.ResultSeats.Add(new SeatResultHud(p.Index, $"{p.Label}  ·  {PartLabelOf(p)}", r, saved));

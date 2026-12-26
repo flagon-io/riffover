@@ -104,6 +104,7 @@ public partial class Main
         Phase.Setlist when _listsOpen => ListsMenu(),
         Phase.Part when ModsOpen => ModsMenu(), // Main.Mods.cs, over part select
         Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
+        Phase.Paused when DroppingIn => PlayersMenu(), // Main.DropIn.cs, over the pause menu
         Phase.Paused when PickingDifficulty != null => DifficultyMenu(), // Main.Difficulty.cs, over the pause menu
         Phase.Paused when SettingLook != null => LookMenu(), // Main.Look.cs, over the pause menu
         Phase.Paused => PauseMenu(),
@@ -660,6 +661,11 @@ public partial class Main
         if (DifficultyEntry() is { } difficulty)
         {
             list.Insert(1, difficulty); // under RESUME: switch and keep playing from here
+        }
+
+        if (PlayersEntry() is { } players)
+        {
+            list.Insert(Math.Max(0, list.FindIndex(e => e.Id == "restart")), players); // Main.DropIn.cs
         }
 
         if (PracticeEntry() is { } practice)
@@ -1442,6 +1448,10 @@ public partial class Main
             case Phase.Paused when SettingLook != null:
                 _crowd.MenuBack();
                 CloseLook();
+                break;
+            case Phase.Paused when DroppingIn:
+                _crowd.MenuBack();
+                PlayersBack();
                 break;
             case Phase.Paused when PickingDifficulty != null:
                 _crowd.MenuBack();
