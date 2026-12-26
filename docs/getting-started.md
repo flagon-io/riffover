@@ -121,7 +121,7 @@ If EXPLORE can't reach anything at work or behind a VPN tool, your network may s
 Before each song you pick a part: an instrument, then a difficulty.
 
 - **Instruments:** guitar, bass, drums or vocals (rhythm and keys too, when a song's chart has them). Bass is always on the list: on a song with no bass chart it says so. Any part plays on any controller: a guitar's frets tap drums, and the keyboard does both.
-- **Vocals:** on songs whose chart has a lead vocal line. Sing into a microphone (microphones are untested with Riffover so far), or pick **Settings → MICROPHONE → SING WITH → VIRTUAL SINGER** to watch the part sung for you. The lyrics scroll across the top with each note at its pitch; your pitch is the dot on the now line, and any octave counts. Each line is rated when it ends, and keeping lines in tune builds your streak. On a Surge line, sing out between lines (or press Select, tilt, or Shift) to unleash Surge. Easy allows three semitones either side, Expert three quarters of one. One player at a time sings. On a song with harmonies, ◀ ▶ on the difficulty picks the line: the lead or a harmony. The other lines show faintly around yours, and each line keeps its own best scores. **CALIBRATE MIC** in the same section measures how late your microphone hears you.
+- **Vocals:** on songs whose chart has a lead vocal line. Sing into a microphone (microphones are untested with Riffover so far), or pick **Settings → CONTROLLERS → MICROPHONE → SING WITH → VIRTUAL SINGER** to watch the part sung for you. The lyrics scroll across the top with each note at its pitch; your pitch is the dot on the now line, and any octave counts. Each line is rated when it ends, and keeping lines in tune builds your streak. On a Surge line, sing out between lines (or press Select, tilt, or Shift) to unleash Surge. Easy allows three semitones either side, Expert three quarters of one. One player at a time sings. On a song with harmonies, ◀ ▶ on the difficulty picks the line: the lead or a harmony. The other lines show faintly around yours, and each line keeps its own best scores. **CALIBRATE MIC** in the same section measures how late your microphone hears you.
 - **Difficulties:** Easy, Medium, Hard and Expert. Drums also have **Expert+**, which adds double kick.
 
 Riffover offers your last pick first. After a song, **PLAY AGAIN** keeps your part and **CHANGE PART** picks a new one. Paused, **CHANGE PART** and **BACK TO SONGS** leave the stage and take you back to the same song.
@@ -273,7 +273,7 @@ Both are on part select, under **MODIFIERS** (`F3`, or Orange on a guitar). They
 - **Gigs:** each stop offers three, with a song, a goal (notes hit, a streak, Perfect hits, or how happy the crowd is at the end) and the fans they're worth. The songs get longer and harder as you go. An arena is a set of two songs and a stadium is three.
 - **Chances:** you have three. Missing a goal, failing the song or leaving the gig costs one, and the same stop offers other gigs. With none left, the tour is over.
 - **Boosts:** win a gig and pick one of three. They last the whole tour. Songs played with **HOT START** or **LOOSE HANDS** keep their scores apart, on your PC.
-- **Fans:** harder difficulties bring more. They're yours for good, and each new rank adds something to your next tours.
+- **Fans:** harder difficulties bring more. They're yours for good, and each new rank adds something to your next tours. Most ranks also open a highway design.
 
 - **Venues:** each kind of room looks different, and every one you reach opens up for songs off tour: **Settings → YOUR SHOW → VENUE**.
 
@@ -342,6 +342,7 @@ Bluetooth headphones add a lot of delay. Wired headphones or speakers are easier
 
 - **NOTE SPEED:** 50% to 250%. Faster spreads notes out, so quick parts are easier to read. The music, the timing and your scores stay the same.
 - **LEFT-HANDED:** mirrors the highway, with green on the right.
+- **HIGHWAY DESIGN:** what the board is made of. STAGE, FRETBOARD and CARBON are there from the start, and new ranks on [tour](#tour) open the rest. They're all dark, so notes read the same.
 - **NOTE COLORS:** CLASSIC, or a set that's easier to tell apart with red-green or blue-yellow color blindness.
 - **NOTE SHAPES:** a shape for each color, on the notes and on the frets.
 

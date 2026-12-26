@@ -40,7 +40,7 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 
 ## Presets
 
-**Settings → GRAPHICS** has four presets for how much the stage draws. The screen itself (mode, monitor, sync and frame rate) is on its own page, **Settings → DISPLAY**, and presets never change it. Change any setting and the preset shows CUSTOM. Settings apply as you change them and are saved.
+**Settings → DISPLAY → GRAPHICS** has four presets for how much the stage draws. The screen itself (mode, monitor, sync and frame rate) is on the page above it, **Settings → DISPLAY**, and presets never change it. Change any setting and the preset shows CUSTOM. Settings apply as you change them and are saved.
 
 - **AUTO** (the default) measures your PC while the stage plays and picks LOW, MEDIUM or HIGH. If songs run slow for a while it steps down, between songs, never in the middle of one.
 - **LOW**: the stage at 67% scale, about 60 people in the crowd, no outlines, beams, glow or LED wall detail, and lighter highway effects. The band still plays and the crowd still bounces on the beat.

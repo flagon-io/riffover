@@ -79,6 +79,10 @@ public partial class Main
                 : $"Needs {Tour.MinSongs} songs on your setlist. EXPLORE has free ones.", Enabled: enough), () => EnterTour());
     }
 
+    /// <summary>What a rank brings: something for every tour, and a highway design.</summary>
+    private static string OpensAt(int rank) =>
+        string.Join(", and ", new[] { Tour.Ranks[rank].Unlock, BoardDesigns.OpenedAt(rank) is { } b ? $"the {b.Label} highway" : "" }.Where(t => t.Length > 0));
+
     private void EnterTour()
     {
         (_onTour, _tourOutcome) = (false, null);
@@ -325,7 +329,7 @@ public partial class Main
             run?.Stop ?? (_tour.Last is { Finished: true } ? Tour.Stops : -1), run?.Chances ?? 0,
             $"{_tour.Fans:N0}", Tour.Ranks[rank].Name,
             to > from ? (float)((_tour.Fans - from) / (double)(to - from)) : 1,
-            to > from ? $"{to - _tour.Fans:N0} MORE FOR {next.Name}: {next.Unlock}" : Tour.Ranks[rank].Unlock,
+            to > from ? $"{to - _tour.Fans:N0} MORE FOR {next.Name}: {OpensAt(rank + 1)}" : OpensAt(rank),
             run == null || run.Boosts.Count == 0 ? "" : string.Join("  ·  ", run.Boosts.GroupBy(b => b).Select(g => Tour.Describe(g.Key).Name + (g.Count() > 1 ? $" ×{g.Count()}" : ""))));
     }
 }

@@ -42,6 +42,9 @@ public sealed class PlayerLook
     /// <summary>The frets held, strums and extra presses show under the highway.</summary>
     public bool Inputs { get; set; }
 
+    /// <summary>The highway's own design, by <see cref="BoardDesign.Id"/>. One that isn't open yet is drawn as the standard one.</summary>
+    public string Board { get; set; } = "stage";
+
     public NotePalette Palette => Palettes.FirstOrDefault(p => p.Id == Colors) ?? Palettes[0];
 
     public void StepSpeed(int dir) => Speed = Math.Clamp(Speed + Math.Sign(dir) * SpeedStep, MinSpeed, MaxSpeed);
@@ -61,6 +64,7 @@ public sealed class PlayerLook
             var look = saved != null && i < saved.Count && saved[i] is { } l ? l : new PlayerLook();
             look.Speed = Math.Clamp(look.Speed, MinSpeed, MaxSpeed);
             look.Colors = look.Palette.Id;
+            look.Board = BoardDesigns.Of(look.Board).Id;
             list.Add(look);
         }
 

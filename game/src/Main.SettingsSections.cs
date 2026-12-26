@@ -27,16 +27,15 @@ public partial class Main
         new(FeelSection, "HIT FEEL", "", // opened by GAMEPLAY's row, not on the list
             new[] { "feelpreset", "feelhit", "feelstrum", "feelrelease", "feelbounce", "feelcopy", "feelpaste" }),
         new(LookSection, "NOTES & HIGHWAY", "How fast notes come, left-handed, and colors and shapes that are easier to tell apart. Each player has their own.",
-            new[] { "lookplayer", "notespeed", "lefty", "notecolors", "noteshapes", "showinputs" }),
+            new[] { "lookplayer", "notespeed", "lefty", "board", "notecolors", "noteshapes", "showinputs" }),
         new(ShowSection, "YOUR SHOW", "Where you play: every kind of venue you reach on tour opens up here.",
             new[] { "venue" }),
-        new("controllers", "CONTROLLERS", "Test your guitar or drums, set up their buttons, and choose how the keyboard plays.",
-            new[] { "testpad", "bind", "binddrums", "drumkits", "keyboard" }),
-        new("mic", "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",
+        new("controllers", "CONTROLLERS", "Test your guitar or drums, set up their buttons, choose how the keyboard plays, and set up a microphone.",
+            new[] { "testpad", "bind", "binddrums", "drumkits", "keyboard", "micpage" }),
+        new(MicSection, "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",
             new[] { "voiceinput", "micdevice", "miccal", "micdelay" }),
-        new("display", "DISPLAY", "Fullscreen, borderless or a window, which monitor or TV, VSync and the frame rate, and less flashing or motion.",
-            new[] { "window", "monitor", "resolution", "vsync", "fps", "lessflash", "lessmotion" }),
-        new("graphics", "", "", Array.Empty<string>()),
+        new("display", "DISPLAY", "How good the stage looks, fullscreen, borderless or a window, which monitor or TV, VSync and the frame rate, and less flashing or motion.",
+            new[] { "graphics", "window", "monitor", "resolution", "vsync", "fps", "lessflash", "lessmotion" }),
         new("sound", "SOUND", "Music in the menus, song previews, how loud the crowd is, and miss sounds.",
             new[] { "menumusic", "previews", "menuvolume", "crowd", "misses" }),
         new("songs", "SONGS & MUSIC", "Your songs folders, EXPLORE's sources, sharing your songs with friends, and the music app to play along with.",
@@ -80,7 +79,7 @@ public partial class Main
         all.AddRange(FeelEntries());
         all.AddRange(MenuSoundEntries()); // Main.Preview.cs
         all.AddRange(ShowEntries()); // Main.Show.cs
-        all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PatchNotesEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
+        all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PatchNotesEntry(), MicPageEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
         var back = new MenuEntry("back", new MenuItem("BACK"), () => Back());
         var pages = SettingsSections.Where(s => s.Rows.Length == 0).Select(s => s.Id).ToHashSet();
         all.RemoveAll(e => e.Id == "back");
@@ -102,7 +101,7 @@ public partial class Main
                 continue;
             }
 
-            if (s.Id == FeelSection)
+            if (InsideOf(s.Id) != null)
             {
                 continue;
             }
@@ -124,6 +123,14 @@ public partial class Main
         return list;
     }
 
+    private const string MicSection = "mic";
+
+    /// <summary>The section whose row opens this one, or null for one on the list itself: the list fits the screen without scrolling.</summary>
+    private static string? InsideOf(string? section) => section switch { FeelSection => "play", MicSection => "controllers", _ => null };
+
+    private MenuEntry MicPageEntry() => new("micpage", new MenuItem("MICROPHONE", _settings.VoiceInput == "mic" ? "" : "VIRTUAL SINGER",
+        SettingsSections.First(s => s.Id == MicSection).Hint), () => OpenSettingsSection(MicSection));
+
     /// <summary>What a section's row says at a glance, where one setting sums it up.</summary>
     private string SectionValue(string id) => id switch
     {
@@ -142,8 +149,8 @@ public partial class Main
     private void CloseSettingsSection()
     {
         _crowd.MenuBack();
-        var inPlay = _settingsSection == FeelSection;
-        _menuSel[Phase.Settings] = inPlay ? FeelSection : "section:" + _settingsSection;
-        _settingsSection = inPlay ? "play" : null;
+        var outer = InsideOf(_settingsSection);
+        _menuSel[Phase.Settings] = outer == null ? "section:" + _settingsSection : _settingsSection == MicSection ? "micpage" : FeelSection;
+        _settingsSection = outer;
     }
 }

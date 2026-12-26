@@ -168,7 +168,7 @@ public partial class Main
                 }
                 else
                 {
-                    Toast($"{who}{info.Name} needs a microphone", "Plug one in, or pick the virtual singer in Settings → Microphone.");
+                    Toast($"{who}{info.Name} needs a microphone", "Plug one in, or pick the virtual singer in Settings → CONTROLLERS → MICROPHONE.");
                 }
 
                 return;
@@ -380,7 +380,7 @@ public partial class Main
 
     /// <summary>A part's line on its card: vocals say what they're sung with.</summary>
     private string BlurbOf(InstrumentInfo info) => info.Instrument != Instrument.Vocals ? info.Blurb
-        : (_settings.VoiceInput == "virtual" ? "The virtual singer sings the lead line for you (Settings → Microphone)."
+        : (_settings.VoiceInput == "virtual" ? "The virtual singer sings the lead line for you (Settings → CONTROLLERS → MICROPHONE)."
             : "Sing the lead line on your microphone, scored on pitch. Microphones are untested so far.")
           + (_partLines.Count > 1 ? $" Harmonies too: pick a line with ◀ ▶." : "");
 

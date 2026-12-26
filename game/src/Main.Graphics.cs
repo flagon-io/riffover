@@ -8,7 +8,7 @@ using Riffover.UI;
 namespace Riffover;
 
 /// <summary>
-/// Settings → GRAPHICS: a preset (AUTO, LOW, MEDIUM, HIGH; CUSTOM once anything is changed) and each
+/// Settings → DISPLAY → GRAPHICS: a preset (AUTO, LOW, MEDIUM, HIGH; CUSTOM once anything is changed) and each
 /// setting on its own. Applied live and saved in settings.json ("graphics"). AUTO measures the GPU's
 /// frame time while the stage shows behind the title, picks a preset, and later only steps down,
 /// between songs. Gameplay never depends on the frame rate: inputs carry their own timestamps and
@@ -213,7 +213,7 @@ public partial class Main
         var g = _graphics;
         var value = g.Preset == GraphicsPreset.Auto ? $"AUTO · {PresetLabel(g.AutoPicked ?? _auto.Current)}" : PresetLabel(g.Preset);
         return new MenuEntry("graphics", new MenuItem("GRAPHICS", value,
-            "How the stage and crowd look: presets from LOW for older laptops to HIGH, or set each part yourself. Fullscreen and VSync are under DISPLAY."), EnterGraphicsPage);
+            "How the stage and crowd look: presets from LOW for older laptops to HIGH, or set each part yourself."), EnterGraphicsPage);
     }
 
     private static string OnOff(bool on) => on ? "ON" : "OFF";

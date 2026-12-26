@@ -35,6 +35,8 @@ uniform vec3 mesh_origin;
 uniform vec3 origin_tint = vec3(1.0); // a player on another PC: their rails take this colour (online or on this network)
 uniform float origin_k = 0.0;         // 0 for a player here, 1 for another PC's
 
+uniform int design = 0;               // the board's own look (Game/BoardDesigns.cs); 0 is the standard one
+
 varying vec3 world;
 varying vec3 lane_pos;
 varying vec3 cam_pos; // the camera in the highway's own space, for the energy field's parallax
@@ -158,6 +160,88 @@ float line(float d, float w) {
 	return 1.0 - smoothstep(0.0, w, abs(d));
 }
 
+// How far a repeating pattern can still be told apart: 1 near the player, 0 where it's finer than a pixel (no shimmer).
+float crisp(float period, float width) {
+	return 1.0 - smoothstep(0.25, 0.6, width / period);
+}
+
+// The highway's own look, under the lanes, beat lines and notes. Every one stays dark (under about a tenth of full
+// brightness), so notes read the same on all of them. s scrolls with the notes; up is 0 far away, 1 at the strike line.
+vec3 board_design(vec3 base, float x, float z, float s, float half_w, float up) {
+	float wx = fwidth(x);
+	float ws = fwidth(z);
+	float edge = abs(x) / half_w;
+	if (design == 1) { // fretboard: rosewood, with pearl dots between the bars
+		float grain = vnoise(vec2(x * 26.0, s * 0.55)) * 0.6 + vnoise(vec2(x * 70.0, s * 1.3)) * 0.4 * crisp(0.02, wx);
+		vec3 wood = mix(vec3(0.022, 0.010, 0.006), vec3(0.085, 0.040, 0.020), grain) * (0.45 + 0.55 * up);
+		float bar = beat_len * 4.0;
+		float at = mod(s, bar) - bar * 0.5;
+		float dot_d = length(vec2(x, at * 0.55));
+		wood += vec3(0.17, 0.16, 0.15) * (1.0 - smoothstep(0.13, 0.13 + max(0.02, wx * 1.5), dot_d)) * (0.3 + 0.7 * up);
+		return wood;
+	}
+	if (design == 2) { // carbon fibre: a twill weave under gloss
+		vec2 c = vec2(x, s * 0.7) / 0.12;
+		vec2 id = floor(c);
+		vec2 f = fract(c);
+		float over = step(2.0, mod(id.x + id.y, 4.0));
+		float across = over > 0.5 ? f.x : f.y;
+		float weave = sin(across * 3.14159) * (over > 0.5 ? 0.062 : 0.030);
+		float k = crisp(0.12, max(wx, ws * 0.7));
+		float gloss = exp(-pow(abs(x / half_w - 0.35) * 2.2, 2.0)) * 0.022;
+		return vec3(0.95, 1.0, 1.1) * (mix(0.030, 0.008 + weave, k) + gloss) * (0.5 + 0.5 * up);
+	}
+	if (design == 3) { // checkers: lane by half a beat
+		float cell = mod(floor(x / lane_w + lanes * 0.5) + floor(s / (beat_len * 0.5)), 2.0);
+		float k = crisp(beat_len * 0.5, ws);
+		return mix(vec3(0.030, 0.028, 0.036), mix(vec3(0.010, 0.009, 0.014), vec3(0.062, 0.058, 0.072), cell), k) * (0.4 + 0.6 * up);
+	}
+	if (design == 4) { // neon grid
+		float gx = lane_w * 0.5;
+		float gs = beat_len * 0.25;
+		float dx = abs(mod(x + gx * 0.5, gx) - gx * 0.5);
+		float ds = abs(mod(s + gs * 0.5, gs) - gs * 0.5);
+		float lx = exp(-dx / max(0.012, wx)) * min(1.0, 0.02 / max(wx, 0.004));
+		float ls = exp(-ds / max(0.02, ws)) * crisp(gs, ws);
+		vec3 hue = mix(vec3(0.20, 0.02, 0.26), vec3(0.02, 0.18, 0.28), up);
+		return vec3(0.012, 0.006, 0.026) + hue * (lx + ls) * 0.75;
+	}
+	if (design == 5) { // sunset: dusk far off, embers at your hands, dark slats between
+		vec3 sky = mix(vec3(0.030, 0.008, 0.070), vec3(0.120, 0.016, 0.070), smoothstep(0.0, 0.6, up));
+		sky = mix(sky, vec3(0.110, 0.034, 0.010), smoothstep(0.55, 1.0, up));
+		float gs = beat_len;
+		float slat = smoothstep(0.52, 0.52 + max(0.04, ws / gs * 1.5), abs(fract(s / gs) - 0.5) * 2.0);
+		return sky * mix(0.55, mix(1.0, 0.28, slat), crisp(gs, ws)) * (1.0 - 0.35 * edge * edge);
+	}
+	if (design == 6) { // galaxy: slow clouds, and stars that come with the notes
+		vec2 p = vec2(x * 0.9, s * 0.22);
+		float n = vnoise(p + vnoise(p * 1.7 + 9.0) * 1.6);
+		float m = vnoise(p * 2.3 + 31.0);
+		vec3 sky = vec3(0.007, 0.007, 0.022) + vec3(0.085, 0.018, 0.120) * n * n + vec3(0.010, 0.060, 0.110) * m * m * 0.9;
+		vec2 c = vec2(x, s * 0.6) / 0.24;
+		vec2 id = floor(c);
+		float h = hash2(mod(id, 289.0));
+		vec2 at = vec2(0.25 + 0.5 * fract(h * 57.0), 0.25 + 0.5 * fract(h * 113.0));
+		float size = 0.02 + 0.03 * fract(h * 311.0);
+		float star = step(0.72, h) * (1.0 - smoothstep(size, size + 0.05, length(fract(c) - at)));
+		return (sky + vec3(0.30, 0.33, 0.44) * star * crisp(0.24, max(wx, ws * 0.6))) * (0.45 + 0.55 * up);
+	}
+	if (design == 7) { // flames up both sides, licking away from the player
+		float t = surge_time;
+		float n = vnoise(vec2(x * 3.2, z * 0.55 + t * 2.2)) * 0.6 + vnoise(vec2(x * 7.5, z * 1.3 + t * 4.2)) * 0.4;
+		float heat = smoothstep(0.62, 1.25, edge * 0.95 + n * 0.62 - 0.12);
+		vec3 fire = mix(vec3(0.24, 0.012, 0.002), vec3(0.44, 0.12, 0.006), heat);
+		return vec3(0.014, 0.010, 0.014) + fire * heat * (0.35 + 0.65 * up);
+	}
+	if (design == 8) { // gold: brushed plate with a slow shine
+		float brush = vnoise(vec2(x * 90.0, s * 0.4)) * crisp(0.02, wx);
+		float shine = exp(-pow(abs(fract((z + x * 1.2) * 0.045 + surge_time * 0.05) - 0.5) * 9.0, 2.0));
+		vec3 plate = vec3(0.120, 0.056, 0.008) * (0.55 + 0.35 * brush) + vec3(0.24, 0.135, 0.030) * shine * 0.45;
+		return plate * (0.35 + 0.65 * up);
+	}
+	return base;
+}
+
 void fragment() {
 	float x = lane_pos.x;
 	float z = lane_pos.z;
@@ -167,17 +251,21 @@ void fragment() {
 	// Base: near-black with a faint warm sheen toward the strike line.
 	float to_strike = clamp((z - far_z) / (strike_z - far_z), 0.0, 1.0);
 	vec3 col = mix(vec3(0.018, 0.016, 0.026), vec3(0.05, 0.042, 0.06), to_strike);
+	float s = z - strike_z + (song_time - beat_origin) * speed;
 	col += 0.012 * sin(z * 9.0 + sin(x * 40.0) * 0.6);
+
+	if (design > 0) {
+		col = mix(col, board_design(col, x, z, s, half5, to_strike), step(ax, half5));
+	}
 
 	// Lane separators.
 	float sep = 0.0;
 	for (int i = 1; i <= 4; i++) {
 		sep += line(x - (float(i) - lanes * 0.5) * lane_w, 0.012) * step(float(i), lanes - 0.5);
 	}
-	col += sep * 0.06;
+	col += sep * (design > 0 ? 0.09 : 0.06);
 
 	// Beat lines scrolling toward the player; every 4th is a bar line.
-	float s = z - strike_z + (song_time - beat_origin) * speed;
 	float beat_d = mod(s, beat_len);
 	float beat_line = line(min(beat_d, beat_len - beat_d), 0.02);
 	float bar_line;

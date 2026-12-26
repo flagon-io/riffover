@@ -110,6 +110,7 @@ public partial class Main
                 foreach (var l in _settings.Looks)
                 {
                     l.Lefty = look.Contains("lefty");
+                    l.Board = BoardDesigns.All.FirstOrDefault(b => look.Contains(b.Id))?.Id ?? "stage";
                     l.Shapes = look.Contains("shapes");
                     l.Inputs = look.Contains("inputs");
                     l.Colors = Array.Find(look, Game.PlayerLook.Palettes.Select(p => p.Id).Contains) ?? "classic";

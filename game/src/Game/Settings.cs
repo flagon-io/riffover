@@ -177,7 +177,7 @@ public sealed class Settings
     /// <summary>How the crowd's excitement spreads as you play well (Settings → CROWD REACTS).</summary>
     public Riffover.Stage.CrowdProgression CrowdMode { get; set; } = Riffover.Stage.CrowdProgression.Ripple;
 
-    /// <summary>Settings → GRAPHICS: a preset (AUTO by default) and each setting. See <see cref="GraphicsConfig"/>.</summary>
+    /// <summary>Settings → DISPLAY → GRAPHICS: a preset (AUTO by default) and each setting. See <see cref="GraphicsConfig"/>.</summary>
     public GraphicsConfig Graphics { get; set; } = new();
 
     /// <summary>
@@ -193,7 +193,7 @@ public sealed class Settings
     /// <summary>The microphone to use, by the name the OS gives it; null for the system default.</summary>
     public string? MicDevice { get; set; }
 
-    /// <summary>How late the microphone hears, in ms (Settings → MICROPHONE → CALIBRATE MIC measures it).</summary>
+    /// <summary>How late the microphone hears, in ms (Settings → CONTROLLERS → MICROPHONE → CALIBRATE MIC measures it).</summary>
     public int MicDelayMs { get; set; } = 30;
 
     /// <summary>

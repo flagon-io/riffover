@@ -53,18 +53,19 @@ public partial class StageScene
     /// <summary>Shows a player's look. Cheap when nothing changed, so it's called each frame.</summary>
     public void SetLook(PlayerLook look)
     {
-        if (look.Speed == _look.Speed && look.Lefty == _look.Lefty && look.Colors == _look.Colors && look.Shapes == _look.Shapes)
+        if (look.Speed == _look.Speed && look.Lefty == _look.Lefty && look.Colors == _look.Colors && look.Shapes == _look.Shapes && look.Board == _look.Board)
         {
             return;
         }
 
-        (_look.Speed, _look.Lefty, _look.Colors, _look.Shapes) = (look.Speed, look.Lefty, look.Colors, look.Shapes);
+        (_look.Speed, _look.Lefty, _look.Colors, _look.Shapes, _look.Board) = (look.Speed, look.Lefty, look.Colors, look.Shapes, look.Board);
         _speed = Speed * look.Speed / 100f;
         _guitarRgb = Array.ConvertAll(look.Palette.Lanes, h => new Color(h));
         _drumRgb = Array.ConvertAll(DrumAsGuitar, l => _guitarRgb[l]);
         _guitarLin = Array.ConvertAll(_guitarRgb, c => c.SrgbToLinear());
         _drumLin = Array.ConvertAll(_drumRgb, c => c.SrgbToLinear());
         _board.SetShaderParameter("speed", _speed);
+        _board.SetShaderParameter("design", BoardDesigns.IndexOf(look.Board));
         ApplyLayout();
     }
 

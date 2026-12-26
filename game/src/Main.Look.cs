@@ -116,6 +116,8 @@ public partial class Main
                 () => Change(l => l.Speed = l.Speed >= PlayerLook.MaxSpeed ? PlayerLook.MinSpeed : l.Speed + PlayerLook.SpeedStep), d => Change(l => l.StepSpeed(d))),
             new("lefty", new MenuItem("LEFT-HANDED", OnOff(look.Lefty), "Mirrors the highway: green on the right, for a guitar held the other way round.", Adjustable: true),
                 () => Change(l => l.Lefty = !l.Lefty), _ => Change(l => l.Lefty = !l.Lefty)),
+            new("board", new MenuItem("HIGHWAY DESIGN", BoardDesigns.Of(look.Board).Label, BoardHint(look), Adjustable: true),
+                () => Change(l => StepBoard(l, 1)), d => Change(l => StepBoard(l, d))),
             new("notecolors", new MenuItem("NOTE COLORS", look.Palette.Label, look.Palette.Hint, Adjustable: true),
                 () => Change(l => l.StepColors(1)), d => Change(l => l.StepColors(d))),
             new("noteshapes", new MenuItem("NOTE SHAPES", OnOff(look.Shapes), "Green circles, red squares, yellow triangles, blue diamonds, orange bars.", Adjustable: true),
@@ -129,6 +131,14 @@ public partial class Main
             change(whose());
             _settings.Save();
         }
+    }
+
+    private void StepBoard(PlayerLook look, int dir) => look.Board = BoardDesigns.Step(look.Board, dir, _tour.Rank);
+
+    private string BoardHint(PlayerLook look)
+    {
+        var next = BoardDesigns.NextAfter(_tour.Rank);
+        return BoardDesigns.Of(look.Board).Hint + (next is { } n ? $" Next to open on tour: {n.Label}, as {Tour.Ranks[n.Rank].Name}." : "");
     }
 
     // --- MY HIGHWAY on the pause menu ----------------------------------------------------------------------------

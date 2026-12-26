@@ -10,7 +10,7 @@ namespace Riffover;
 
 /// <summary>
 /// Vocals on stage: one seat at a time sings (this PC has one voice), with the microphone or the
-/// virtual singer (Settings → MICROPHONE). The seat's <see cref="Seat.Vocal"/> judge is fed the
+/// virtual singer (Settings → CONTROLLERS → MICROPHONE). The seat's <see cref="Seat.Vocal"/> judge is fed the
 /// voice's pitch readings each frame, settles each phrase as it ends (the rating pops on the vocal
 /// track, the crowd meter and streak follow), and fills Surge on Surge phrases; a ready Surge goes on
 /// by singing out between phrases, or Select and tilt on the seat's own controller. The singer has

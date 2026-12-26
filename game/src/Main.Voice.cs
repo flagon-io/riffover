@@ -13,7 +13,7 @@ namespace Riffover;
 /// silent bus with an AudioEffectCapture, downmixed and read for pitch at about 16 kHz), or the
 /// virtual singer (<see cref="VirtualSinger"/>), which sings the part itself so vocals can be
 /// played with no microphone. Either one hands back pitch readings in song time, the microphone's
-/// moved back by its delay (Settings → MICROPHONE). Microphones are untested with Riffover so far
+/// moved back by its delay (Settings → CONTROLLERS → MICROPHONE). Microphones are untested with Riffover so far
 /// and the game says so wherever they're offered.
 /// </summary>
 public partial class Main
@@ -230,7 +230,7 @@ public partial class Main
     /// <summary>The voice a vocal part is sung with now: the microphone, or the virtual singer for this part.</summary>
     private IVoice VoiceFor(VocalPart part) => _settings.VoiceInput == "virtual" ? new VirtualVoice(part) : Mic;
 
-    // --- Settings → MICROPHONE --------------------------------------------------------------------------------
+    // --- Settings → CONTROLLERS → MICROPHONE --------------------------------------------------------------------------------
 
     /// <summary>The microphone runs while its settings section is open, so the player sees it hearing them.</summary>
     private bool _micMonitoring;

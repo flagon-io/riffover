@@ -167,7 +167,7 @@ public sealed class Tour
         (40_000, "HEADLINERS", "every tour starts with a boost"),
         (120_000, "ARENA ACT", "every tour starts with four chances"),
         (350_000, "ROCK STARS", "every gig pays 25% more"),
-        (1_000_000, "LEGENDS", "there's nothing left to prove"),
+        (1_000_000, "LEGENDS", ""),
     };
 
     /// <summary>Fans won on every tour ever.</summary>

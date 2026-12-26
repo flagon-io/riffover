@@ -37,7 +37,7 @@ public enum EffectsLevel
 }
 
 /// <summary>
-/// Settings → GRAPHICS (persisted in settings.json as "graphics"). The quality settings come from a
+/// Settings → DISPLAY → GRAPHICS (persisted in settings.json as "graphics"). The quality settings come from a
 /// preset (LOW, MEDIUM, HIGH, or AUTO, which picks one from measured frame times); changing any of
 /// them makes it CUSTOM. Display settings (frame rate cap, VSync, window) aren't part of presets.
 /// Pure C# (no Godot), so the tests can check presets and AUTO's decisions.
