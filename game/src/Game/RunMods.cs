@@ -30,6 +30,12 @@ public sealed record RunMods
     /// <summary>The player's HIT FEEL (Settings → GAMEPLAY). Not a modifier to pick, but a run with one is kept apart the same way.</summary>
     public HitFeel Feel { get; init; } = HitFeel.Standard;
 
+    /// <summary>The tour's HOT START: the Surge meter as the song starts, in percent.</summary>
+    public int SurgeStart { get; init; }
+
+    /// <summary>The tour's LOOSE HANDS: this many ms more either way.</summary>
+    public int ExtraMs { get; init; }
+
     public bool Any => this != None;
 
     /// <summary>The next speed up (dir 1) or down (-1), staying at the ends.</summary>
@@ -74,6 +80,11 @@ public sealed record RunMods
             yield return "VANISHING";
         }
 
+        if (SurgeStart > 0 || ExtraMs > 0)
+        {
+            yield return "TOUR BOOSTS";
+        }
+
         if (!Feel.IsStandard)
         {
             yield return Feel.Preset < 0 ? "YOUR OWN FEEL" : $"{Feel.Name} FEEL";
@@ -108,6 +119,16 @@ public sealed record RunMods
             if (Vanish)
             {
                 parts.Add("vanish");
+            }
+
+            if (SurgeStart > 0)
+            {
+                parts.Add($"surge{SurgeStart}");
+            }
+
+            if (ExtraMs > 0)
+            {
+                parts.Add($"ms{ExtraMs}");
             }
 
             if (!Feel.IsStandard)

@@ -524,6 +524,9 @@ public partial class Main
                 }
 
                 break;
+            case "tour" or "tour-gigs" or "tour-boosts" or "tour-set" or "tour-over":
+                TourShot(_shot); // Main.TourShots.cs
+                break;
             case "bind-drums":
                 _phase = Phase.Binding;
                 _controls.BeginBinding(drums: true);
@@ -566,7 +569,7 @@ public partial class Main
                 _phase = Phase.Studio;
                 _menuSel[Phase.Studio] = "save";
                 break;
-            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "results" or "results-combo" or "results-timing" or "results-rate" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
+            case "intro" or "playing" or "surge" or "paused" or "paused-difficulty" or "paused-highway" or "paused-practice" or "results" or "results-combo" or "results-timing" or "results-rate" or "results-tour" or "drums" or "drums-pro" or "extras" or "lanes" or "recording" or "vocals":
                 _chart = song == null ? null : ChartLibrary.TryLoad(song.Path, out _);
                 if (_chart != null && !_chart.Has(P1.Part.Instrument))
                 {
@@ -703,7 +706,7 @@ public partial class Main
                 }
 
                 _clicksPlayed = 3;
-                if (_shot is "results" or "results-combo" or "results-timing" or "results-rate")
+                if (_shot is "results" or "results-combo" or "results-timing" or "results-rate" or "results-tour")
                 {
                     _phase = Phase.Results;
                     _timingFixMs = 35;
@@ -714,6 +717,11 @@ public partial class Main
                             new("Verse 2", 66, 96, 66, 72), new("Solo", 96, 128, 58, 86), new("Chorus", 128, 150, 63, 64),
                             new("Outro", 150, 170, 72, 72),
                         });
+                    if (_shot == "results-tour")
+                    {
+                        TourShot(_shot); // Main.TourShots.cs
+                    }
+
                     if (_shot == "results-timing")
                     {
                         // A steady player a little late, with a few flubs.

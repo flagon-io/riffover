@@ -22,6 +22,7 @@ public enum Screen
     Results,
     Binding,
     Calibrate,
+    Tour, // Hud.Tour.cs
 }
 
 public enum UiKind
@@ -304,6 +305,10 @@ public sealed class HudModel
     /// <summary>Racing a past run: "+1,250 VS YOUR BEST", or "". Ahead (1), level (0) or behind (-1).</summary>
     public string Ghost = "";
     public int GhostAhead;
+
+    /// <summary>The tour's page, and a gig's outcome on the results (Hud.Tour.cs).</summary>
+    public TourHud? Tour;
+    public TourResultHud? TourResult;
 
     /// <summary>What each player who shows their inputs is pressing.</summary>
     public readonly List<InputView> Inputs = new();
@@ -693,6 +698,7 @@ public partial class Hud : CanvasLayer
         BuildVocals(root);
         BuildPause(root);
         BuildResults(root);
+        BuildTour(root); // Hud.Tour.cs
         BuildBind(root);
         BuildCalibrate(root);
         BuildInputs(root); // SHOW MY INPUTS, on the highways
@@ -1182,7 +1188,7 @@ public partial class Hud : CanvasLayer
         var cards = Row((int)EmptyCardGap);
         for (var i = 0; i < 3; i++)
         {
-            cards.AddChild(MakeEmptyCard(i));
+            cards.AddChild(MakeEmptyCard(i, _emptyCards));
         }
 
         Place(_emptyBox, cards, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 112));
@@ -1366,7 +1372,8 @@ public partial class Hud : CanvasLayer
 
     private float EmptyCardWidth => (1280 - Margin * 2 - EmptyCardGap * 2) / 3f;
 
-    private Control MakeEmptyCard(int i)
+    /// <summary>One of three cards side by side: the empty setlist's ways in, and the tour's gigs and boosts.</summary>
+    private Control MakeEmptyCard(int i, List<EmptyCard> into)
     {
         var w = EmptyCardWidth;
         var c = new EmptyCard { Box = new PanelContainer { CustomMinimumSize = new Vector2(w, EmptyCardHeight) } };
@@ -1397,17 +1404,17 @@ public partial class Hud : CanvasLayer
         col.AddChild(c.Button);
         pad.AddChild(col);
         c.Box.AddChild(pad);
-        _emptyCards.Add(c);
+        into.Add(c);
         return c.Box;
     }
 
     /// <summary>The selected card is lit like the menus' amber band: amber fill, dark type, its button dark.</summary>
-    private void ApplyEmptyCards(HudModel m)
+    private void ApplyEmptyCards(HudModel m, List<EmptyCard> cards)
     {
         var ink = new Color(0.04f, 0.03f, 0.06f);
-        for (var i = 0; i < _emptyCards.Count; i++)
+        for (var i = 0; i < cards.Count; i++)
         {
-            var c = _emptyCards[i];
+            var c = cards[i];
             var item = i < m.Menu.Count ? m.Menu[i] : null;
             c.Box.Visible = item != null;
             if (item == null)
@@ -1415,8 +1422,10 @@ public partial class Hud : CanvasLayer
                 continue;
             }
 
+            c.Box.Modulate = new Color(1, 1, 1, item.Enabled ? 1 : 0.5f);
+            c.Button.Visible = item.Value.Length > 0;
             var on = i == m.MenuIndex;
-            c.Box.AddThemeStyleboxOverride("panel", Cut.Box(on ? Brand.Amber : new Color(1, 1, 1, 0.06f), Cut.Xl, on ? null : new Color(1, 1, 1, 0.12f)));
+            c.Box.AddThemeStyleboxOverride("panel", Cut.Box(on ? Brand.Amber : new Color(0.075f, 0.065f, 0.1f, 0.94f), Cut.Xl, on ? null : new Color(1, 1, 1, 0.14f)));
             c.Stripe.Color = on ? ink : EmptyCardColors[i];
             c.Eyebrow.Text = item.Badge;
             c.Eyebrow.AddThemeColorOverride("font_color", on ? new Color(ink, 0.7f) : EmptyCardColors[i]);
@@ -1485,7 +1494,7 @@ public partial class Hud : CanvasLayer
             _setCount.Text = "·  NO SONGS YET";
             _setClip.Visible = _setScroll.Visible = _setEmpty.Visible = _detail.Visible = false;
             _setBand.Show(null);
-            ApplyEmptyCards(m);
+            ApplyEmptyCards(m, _emptyCards);
             return;
         }
 
@@ -1914,6 +1923,8 @@ public partial class Hud : CanvasLayer
         _results.Visible = s == Screen.Results;
         _bind.Visible = s == Screen.Binding;
         _cal.Visible = s == Screen.Calibrate;
+        _tourPage.Visible = s == Screen.Tour;
+        ApplyTourResult();
 
         if (s != _shownScreen)
         {
@@ -1927,7 +1938,7 @@ public partial class Hud : CanvasLayer
             Screen.Playing or Screen.Intro => 0f,
             Screen.Menu => 0.22f,
             Screen.Paused => 0.35f,
-            Screen.Setlist or Screen.Explore or Screen.Settings or Screen.Results or Screen.Part or Screen.Studio => 0.55f,
+            Screen.Setlist or Screen.Explore or Screen.Settings or Screen.Results or Screen.Part or Screen.Studio or Screen.Tour => 0.55f,
             Screen.Calibrate => 0.8f,
             _ => 0.45f,
         };
@@ -1946,6 +1957,9 @@ public partial class Hud : CanvasLayer
                 break;
             case Screen.Part:
                 ApplyPart();
+                break;
+            case Screen.Tour:
+                ApplyTour();
                 break;
             case Screen.Explore:
                 ApplyExplore(delta);

@@ -145,7 +145,7 @@ public partial class Main
         }
 
         // Never interrupt a song (or a learn): the link waits for the menus.
-        if (_phase is not (Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Results or Phase.Room))
+        if (_phase is not (Phase.Menu or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Results or Phase.Room or Phase.Tour))
         {
             if (!_linkWaitToasted && _phase is Phase.Playing or Phase.Intro or Phase.Paused)
             {

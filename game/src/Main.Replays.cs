@@ -35,7 +35,7 @@ public partial class Main
     private bool Rewatching => _watch != null;
 
     /// <summary>Watching and racing are for one player here, not in a room, the editor, RECORD or LEARN TO PLAY.</summary>
-    private bool ReplaysAllowed => !Multi && ModsAllowed && _practice == null && !AccountPlay.Seat.OnVocals;
+    private bool ReplaysAllowed => !Multi && (ModsAllowed || _onTour) && _practice == null && !AccountPlay.Seat.OnVocals;
 
     // --- Watching ---------------------------------------------------------------------------------------------------
 
@@ -152,7 +152,7 @@ public partial class Main
         }
 
         _ghost = null;
-        if (_settings.Race == Rival.Off || !ReplaysAllowed || Mods.For(P1.Part.Instrument).Any || Rewatching)
+        if (_onTour || _settings.Race == Rival.Off || !ReplaysAllowed || Mods.For(P1.Part.Instrument).Any || Rewatching)
         {
             return;
         }

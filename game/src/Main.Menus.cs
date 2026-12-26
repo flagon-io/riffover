@@ -109,6 +109,7 @@ public partial class Main
         Phase.Paused => PauseMenu(),
         Phase.Calibrate when !CalibrationRunning => CalibrationMenu(),
         Phase.Setup when !PadTestRunning => SetupMenu(), // Main.Setup.cs
+        Phase.Tour => TourMenu(), // Main.Tour.cs
         Phase.Tutorial => TutorialMenu(), // Main.Tutorial.cs
         Phase.Results when TimingShown != null => TimingMenu(), // Main.Timing.cs, over the results
         Phase.Results => ResultsMenu(),
@@ -650,6 +651,11 @@ public partial class Main
             return RoomPauseMenu();
         }
 
+        if (_onTour)
+        {
+            return TourPauseMenu(); // Main.Tour.cs
+        }
+
         var list = SongPauseMenu();
         if (DifficultyEntry() is { } difficulty)
         {
@@ -767,6 +773,15 @@ public partial class Main
             list.Add(watch); // Main.Replays.cs
         }
 
+        if (TourResultsEntry() is { } tour)
+        {
+            // Main.Tour.cs: the gig's been played, so on with the tour (it waits, whatever is chosen).
+            list.Insert(0, tour);
+            list.AddRange(RatingEntries());
+            list.Add(new MenuEntry("menu", new MenuItem("MAIN MENU"), () => EnterMenu("", "")));
+            return list;
+        }
+
         if (PracticeWeakestEntry() is { } practice)
         {
             list.Add(practice); // Main.Practice.cs
@@ -821,7 +836,7 @@ public partial class Main
 
         if (_phase == Phase.Results)
         {
-            first = Math.Max(0, entries.FindIndex(e => e.Id == "again") is >= 0 and var again ? again : entries.FindIndex(e => e.Id == "room")); // a room's guest: back to it
+            first = Math.Max(0, entries.FindIndex(e => e.Id is "again" or "tour") is >= 0 and var again ? again : entries.FindIndex(e => e.Id == "room")); // a room's guest: back to it
         }
 
         _menuSel[_phase] = entries[first].Id;
@@ -1267,7 +1282,7 @@ public partial class Main
 
     private void Adjust(int dir)
     {
-        if (SetlistEmpty)
+        if (SetlistEmpty || _phase == Phase.Tour)
         {
             Nav(dir); // the cards sit side by side
             return;
@@ -1326,6 +1341,9 @@ public partial class Main
                 break;
             case Phase.Room:
                 RoomBack();
+                break;
+            case Phase.Tour:
+                TourBack();
                 break;
             case Phase.Setlist when _listsOpen && _listName.Length > 0:
                 _listName = "";
@@ -1601,6 +1619,7 @@ public partial class Main
     private void EnterSetlist()
     {
         DeactivateLocal();
+        _tourOutcome = null;
         _phase = Phase.Setlist;
         _listsOpen = false;
         RefilterSetlist();

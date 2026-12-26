@@ -90,6 +90,7 @@ public partial class Main
             Phase.Part => Screen.Part,
             Phase.Explore => Screen.Explore,
             Phase.Settings => Screen.Settings,
+            Phase.Tour => Screen.Tour,
             Phase.Cue => Screen.Cue,
             Phase.Learning => _learnStage == LearnStage.Rewinding ? Screen.Cueing : Screen.Learning,
             Phase.Analyzing => Screen.Analyzing,
@@ -141,7 +142,8 @@ public partial class Main
         m.MenuIndex = SelectedIndex(_entries);
         ApplyLookToHud(m); // MY HIGHWAY, the same way (Main.Look.cs)
         ApplyTimingToHud(m); // MY TIMING over the results (Main.Timing.cs)
-        ApplyModsToHud(m); // MODIFIERS over part select, and what's on (Main.Mods.cs)
+        ApplyModsToHud(m);
+        ApplyTourToHud(m); // Main.Tour.cs // MODIFIERS over part select, and what's on (Main.Mods.cs)
         ApplyDifficultyToHud(m); // the DIFFICULTY dialog over the pause menu (Main.Difficulty.cs)
 
         if (_phase == Phase.Setlist)
@@ -247,7 +249,7 @@ public partial class Main
         {
             Phase.Menu => guitar ? "Strum ▲▼ choose · Green select" : "↑↓ choose · Enter select · F11 fullscreen",
             Phase.Studio => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
-            Phase.Setlist when SetlistEmpty => guitar ? "Strum, Yellow or Blue choose · Green select · Red back" : "◀ ▶ choose · Enter select · Esc back",
+            Phase.Setlist or Phase.Tour when SetlistEmpty || _phase == Phase.Tour => guitar ? "Strum, Yellow or Blue choose · Green select · Red back" : "◀ ▶ choose · Enter select · Esc back",
             Phase.Setlist when _listsOpen => guitar ? "Strum ▲▼ choose · Green select · Red or Orange close" : "↑↓ choose · Enter select · type to name a list · Esc close",
             Phase.Setlist => guitar ? "Strum ▲▼ choose · Yellow/Blue list · Green play · Orange lists · Start sort · hold strum to jump · Red back · Select forget" : "↑↓ choose · ◀ ▶ list · Enter play · F3 lists · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
             Phase.Part => P1.Step == 0
@@ -331,7 +333,7 @@ public partial class Main
                 ? new[] { P("strum", "Choose"), P("green", "Select") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen"), P("F1", "Report a problem"), P("F2", "What's new") },
             Phase.Studio => StudioPrompts(guitar),
-            Phase.Setlist when SetlistEmpty => guitar
+            Phase.Setlist or Phase.Tour when SetlistEmpty || _phase == Phase.Tour => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("◀▶", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Setlist when _listsOpen => guitar

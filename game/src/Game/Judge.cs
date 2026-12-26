@@ -237,6 +237,9 @@ public sealed class Judge
     /// <summary>Fires with true when Surge starts and false when it runs out.</summary>
     public event Action<bool>? SurgeChanged;
 
+    /// <summary>After <see cref="Load"/>: a song that starts with some Surge in hand.</summary>
+    public void StartWithSurge(float meter) => SurgeMeter = Math.Clamp(meter, 0, 1);
+
     /// <summary>For the screenshot harness: force the Surge state.</summary>
     public void DebugSetSurge(float meter, bool active)
     {
@@ -347,8 +350,9 @@ public sealed class Judge
     }
 
     /// <param name="speed">How fast the song plays (1.5 = half again as fast). Every window is that much longer in song time, so a player has as long as ever.</param>
+    /// <param name="extraMs">Added to the hit window, both ways (the tour's LOOSE HANDS).</param>
     /// <param name="feel">HIT FEEL: the player's own hit window and graces, or null for the standard ones.</param>
-    public void SetLeniency(Leniency leniency, Difficulty difficulty = Difficulty.Expert, bool drums = false, double speed = 1, HitFeel? feel = null)
+    public void SetLeniency(Leniency leniency, Difficulty difficulty = Difficulty.Expert, bool drums = false, double speed = 1, HitFeel? feel = null, int extraMs = 0)
     {
         var (hit, perfect) = Windows(leniency, difficulty, drums);
         feel ??= HitFeel.Standard;
@@ -357,6 +361,7 @@ public sealed class Judge
             (hit, perfect) = (feel.HitMs / 1000.0, Math.Min(perfect, feel.HitMs / 1000.0 * 0.55)); // wider hits, never easier Perfects
         }
 
+        hit += extraMs / 1000.0;
         (_strumGrace, _releaseGrace, _bounceGuard) = (feel.StrumMs / 1000.0, feel.ReleaseMs / 1000.0, feel.BounceMs / 1000.0);
         (HitWindow, PerfectWindow, _speed) = (hit * speed, perfect * speed, speed);
     }

@@ -4,6 +4,14 @@
     "summary": "Set your own note speed, colors and shapes, play left-handed, and learn from your first note with LEARN TO PLAY. It also runs about twice as fast on integrated graphics.",
     "groups": [
       {
+        "area": "Tour",
+        "items": [
+          "TOUR: eight stops through your own songs, from a garage to a stadium, alone or with a band on your PC. It's on the PLAY page.",
+          "At every stop, pick one of three gigs and meet its goal to win fans and a boost. Miss three goals and the tour's over.",
+          "Your fans are yours for good, and every new rank adds something to your next tours."
+        ]
+      },
+      {
         "area": "Your highway",
         "items": [
           "NOTE SPEED: from half to two and a half times. The music and the timing stay the same.",
@@ -20,19 +28,12 @@
         ]
       },
       {
-        "area": "Race yourself",
+        "area": "Ways to play",
         "items": [
-          "RACE your best run, or a friend's: see how far ahead you are, or behind, at every moment of the song. A friend is the one whose best is just above yours.",
-          "WATCH MY BEST plays your best run on a part again. Both are where you pick your part, under MODIFIERS (F3 or Orange)."
-        ]
-      },
-      {
-        "area": "Modifiers",
-        "items": [
-          "Play a song your way: any speed from 50% to 200%, mirrored or shuffled frets, all strums, all hammer-ons, or notes that vanish. Press F3 or Orange where you pick your part.",
-          "Each combination keeps its own best scores.",
-          "HIT FEEL in Settings → GAMEPLAY tunes hits to your hands and your guitar, with one for worn-out strum bars. Share yours with a friend as a short code.",
-          "Practice at a slower speed keeps the notes and the music together: the music was a touch late."
+          "MODIFIERS: any speed from 50% to 200%, mirrored or shuffled frets, all strums, all hammer-ons, or notes that vanish. Press F3 or Orange where you pick your part. Each combination keeps its own bests.",
+          "RACE your best run, or a friend's, from the same place: see how far ahead or behind you are at every moment.",
+          "WATCH MY BEST plays your best run on a part again, press for press.",
+          "HIT FEEL in Settings → GAMEPLAY tunes hits to your hands and your guitar, with one for worn-out strum bars. Share yours with a friend as a short code."
         ]
       },
       {
@@ -57,7 +58,8 @@
         "items": [
           "About twice the frame rate on integrated graphics.",
           "Small text is bigger and brighter everywhere, so you can read it from the couch.",
-          "A window you drag to another monitor stays there when you press F11 or change its size. Picking the same monitor again moves it back."
+          "A window you drag to another monitor stays there when you press F11 or change its size. Picking the same monitor again moves it back.",
+          "Practice at a slower speed keeps the notes and the music together: the music was a touch late."
         ]
       },
       {

@@ -256,6 +256,17 @@ Riffover keeps the replay of your best run on every part of every song, on your 
 
 Both are on part select, under **MODIFIERS** (`F3`, or Orange on a guitar). They're for one player, on a song played as it was charted.
 
+## Tour
+
+**PLAY → TOUR** takes you through your own songs in eight stops: two garages, two clubs, two theaters, an arena and a stadium. It needs three songs on your setlist, and a band on this PC tours together.
+
+- **Gigs:** each stop offers three, with a song, a goal (notes hit, a streak, Perfect hits, or how happy the crowd is at the end) and the fans they're worth. The songs get longer and harder as you go. An arena is a set of two songs and a stadium is three.
+- **Chances:** you have three. Missing a goal, failing the song or leaving the gig costs one, and the same stop offers other gigs. With none left, the tour is over.
+- **Boosts:** win a gig and pick one of three. They last the whole tour. Songs played with **HOT START** or **LOOSE HANDS** keep their scores apart, on your PC.
+- **Fans:** harder difficulties bring more. They're yours for good, and each new rank adds something to your next tours.
+
+Play with all your songs, your favorites or any songlist. You can stop between songs and carry on later.
+
 ## Modifiers
 
 On the page where you pick your part, press `F3` (Orange on a guitar) for **MODIFIERS**: ways to play a song you already know.

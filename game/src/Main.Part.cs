@@ -71,6 +71,7 @@ public partial class Main
         }
 
         _watchNext = null;
+        (_onTour, _tourOutcome) = (from == Phase.Tour, null);
         _partSong = song;
         _modsPanel = false;
         _partReturn = from;
@@ -241,6 +242,13 @@ public partial class Main
 
         _crowd.MenuBack();
         _partSong = null;
+        if (_onTour)
+        {
+            EnterTour();
+            _tourGo = true;
+            return;
+        }
+
         _phase = InRoom ? Phase.Room : _partReturn; // in a room, back to its page: the song stays picked until the host picks another
         _roomAllReady = false;
     }

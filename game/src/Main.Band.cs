@@ -59,6 +59,7 @@ public partial class Main
                 : players > 1 ? "Your setlist, for the whole band: everyone picks a part once the song's chosen."
                 : "Your setlist. Friends on this PC join first with Green, Start or Enter on their own controller."),
             EnterSetlist));
+        list.Add(TourEntry()); // Main.Tour.cs
         foreach (var s in _lobby.Seats.Where(s => s.Owner.IsLocal && s.Index != _lobby.AccountSeat))
         {
             var p = _plays[s.Index];

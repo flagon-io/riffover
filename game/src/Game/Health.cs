@@ -20,6 +20,9 @@ public sealed class Health
 
     public float Value { get; private set; } = Start;
 
+    /// <summary>The tour's LOYAL CROWD: misses and stray strums cost half as much.</summary>
+    public bool Loyal { get; set; }
+
     public bool Empty => Value <= 0f;
 
     public void Reset(Difficulty difficulty)
@@ -43,7 +46,7 @@ public sealed class Health
 
     public void Hit(bool surge) => Value = Math.Min(1f, Value + (surge ? SurgeHitGain : HitGain));
 
-    public void Miss() => Value = Math.Max(0f, Value - _missLoss);
+    public void Miss() => Value = Math.Max(0f, Value - _missLoss * (Loyal ? 0.5f : 1));
 
-    public void Overstrum() => Value = Math.Max(0f, Value - _overstrumLoss);
+    public void Overstrum() => Value = Math.Max(0f, Value - _overstrumLoss * (Loyal ? 0.5f : 1));
 }

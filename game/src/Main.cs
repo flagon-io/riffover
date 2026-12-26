@@ -48,6 +48,7 @@ public partial class Main : Node
         Calibrate,
         Room,
         Setup, // Main.Setup.cs
+        Tour, // Main.Tour.cs
         Tutorial, // Main.Tutorial.cs: a lesson's page (the lesson itself is a practice run)
     }
 
@@ -223,6 +224,7 @@ public partial class Main : Node
         InitAccount();
         InitShare();
         InitSonglists();
+        _tour = ShotRequested ? new Tour() : Tour.Load(TourPath); // Main.Tour.cs
         EnterMenu("", "");
         InitShot();
         InitDeepLinks();
@@ -465,7 +467,7 @@ public partial class Main : Node
     /// <summary>"0.1.0-dev.42" on development builds, "0.1.0 (local)" otherwise: recorded in charts.</summary>
     private static string GameVersion => ThisBuild.Label;
 
-    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results or Phase.Tutorial
+    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results or Phase.Tour or Phase.Tutorial
         || (_phase == Phase.Calibrate && !CalibrationRunning) || (_phase == Phase.Setup && !PadTestRunning);
 
     private bool HandleGlobalKey(InputEventKey key)
@@ -625,7 +627,7 @@ public partial class Main : Node
         TickMicMonitor(now); // Settings → MICROPHONE shows the microphone hearing you (Main.Voice.cs)
         switch (_phase)
         {
-            case Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Paused or Phase.Results:
+            case Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Paused or Phase.Results or Phase.Tour:
                 DrainMenuInputs();
                 TickPendingStart(snap);
                 break;
@@ -741,6 +743,7 @@ public partial class Main : Node
         EndPractice();
         EndTutorial();
         (_watch, _watchNext, _ghost) = (null, null, null);
+        (_onTour, _tourOutcome) = (false, null);
         if (toast.Length > 0)
         {
             Toast(toast, sub);
@@ -1313,6 +1316,7 @@ public partial class Main : Node
             LoadJudge(position + 0.3);
             foreach (var p in OnStage)
             {
+                p.Health.Loyal = LoyalCrowd; // Main.Tour.cs
                 p.Health.Reset(p.Part.Difficulty);
             }
 
@@ -1511,6 +1515,7 @@ public partial class Main : Node
             return;
         }
 
+        TourSongEnded(finished: !abandoned); // Main.Tour.cs
         foreach (var p in _resultSeats.Where(p => p != AccountPlay))
         {
             ShowGuestResults(p, abandoned);

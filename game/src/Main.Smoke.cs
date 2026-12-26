@@ -20,7 +20,8 @@ namespace Riffover;
 /// real input events (DIFFICULTY with ◀ ▶, its dialog, back out, pick, Start to resume at the new difficulty), and the
 /// bot stops playing: with NO FAIL off, its default, the crowd must give up and the song fail. It prints <c>[smoke] PASS</c> or <c>[smoke] FAIL …</c>, and
 /// quits with 0 or 1. With <c>--smoke-watch</c> as well it does one thing instead: the bot plays alone, its run is
-/// watched back from its replay, and the score has to be the same at every moment. Run it with a throwaway user folder: it adds its song folder to the settings.
+/// watched back from its replay, and the score has to be the same at every moment. With <c>--smoke-tour</c>, the bot plays two
+/// gigs of a tour instead: it wins one, takes a boost, and walks out of the next. Run it with a throwaway user folder: it adds its song folder to the settings.
 /// </summary>
 public partial class Main
 {
@@ -141,6 +142,12 @@ public partial class Main
         if (SmokeWatch)
         {
             TickSmokeWatch(song);
+            return;
+        }
+
+        if (SmokeTour)
+        {
+            TickSmokeTour(song);
             return;
         }
 
@@ -282,6 +289,79 @@ public partial class Main
                         $"watched a run back: {shown} points, {_smokeOff} at most from the run's own (one frame is up to a chord)");
                 }
 
+                break;
+        }
+    }
+
+    private static readonly bool SmokeTour = OS.GetCmdlineUserArgs().Contains("--smoke-tour");
+
+    /// <summary>--smoke-tour: a gig from the cards to its results and back, a boost, and leaving the next one, all through the menus' own rows.</summary>
+    private void TickSmokeTour(SongEntry? song)
+    {
+        void Press(string id)
+        {
+            _entries = BuildEntries(_bridge.Current);
+            if (_entries.FirstOrDefault(e => e.Id == id) is not { Item.Enabled: true, Activate: { } go })
+            {
+                SmokeFinish(false, $"no {id} to choose at step {_smokeStep} on {_phase}: {string.Join(", ", _entries.Select(e => e.Id))}");
+                return;
+            }
+
+            go();
+            _smokeStep++;
+        }
+
+        switch (_smokeStep)
+        {
+            case 0 when song != null && Now > 2:
+                _settings.SetupDone = true;
+                EnterMenu("", "");
+                P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                EnterTour();
+                Press("start");
+                _tour.Run!.Offers[0] = _tour.Run.Offers[0] with { Goal = new TourGoal(GoalKind.Accuracy, 1) }; // the smoke run stops long before the song's end
+                break;
+            case 1:
+                Press("gig0");
+                break;
+            case 2 or 7 when _phase == Phase.Part:
+                PartConfirm(P1);
+                break;
+            case 2 when _phase == Phase.Playing && SongTimeAt(Now) > SmokeSeconds:
+                ShowResults(abandoned: false);
+                _smokeStep = 3;
+                break;
+            case 3 when _phase == Phase.Results:
+                Press("tour");
+                break;
+            case 4 when _phase == Phase.Tour:
+                if (_tour.Run is not { Stop: 1, Chances: 3, Fans: > 0 } run || _run.Modified)
+                {
+                    SmokeFinish(false, $"the first gig left stop {_tour.Run?.Stop}, {_tour.Run?.Chances} chances, {_tour.Run?.Fans} fans");
+                    break;
+                }
+
+                run.BoostOffers[0] = TourBoost.HotStart;
+                Press("boost0");
+                break;
+            case 5:
+                Press("gig1");
+                _smokeStep = 7;
+                break;
+            case 7 when _phase == Phase.Playing && SongTimeAt(Now) > 1:
+                if (P1.Judge.SurgeMeter < 0.5f || !_run.Modified)
+                {
+                    SmokeFinish(false, $"HOT START gave {P1.Judge.SurgeMeter:0.00} Surge (kept apart: {_run.Modified})");
+                    break;
+                }
+
+                OnEscapeInSong();
+                _smokeStep = 8;
+                break;
+            case 8 when _phase == Phase.Paused:
+                Press("leave");
+                SmokeFinish(_phase == Phase.Tour && _tour.Run is { Stop: 1, Chances: 2 } && Tour.Load(TourPath).Run is { Chances: 2 },
+                    $"toured: {_tour.Fans} fans, then left a gig with {_tour.Run?.Chances} chances to go");
                 break;
         }
     }
