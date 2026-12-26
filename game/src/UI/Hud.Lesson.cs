@@ -133,7 +133,7 @@ public partial class Hud
         var barColor = lesson.Drums ? colors[0] : Brand.Paper;
         d.DrawRect(bar, new Color(barColor, 0.1f + 0.9f * lit));
         d.DrawRect(bar, new Color(barColor, 0.5f), filled: false, width: 2);
-        d.DrawString(Brand.Tracked, new Vector2(bar.Position.X, bar.Position.Y + 20), lesson.Drums ? "KICK" : "STRUM", HorizontalAlignment.Center, bar.Size.X, 14, lit > 0.5f ? Brand.Ink : Brand.Paper);
+        d.DrawString(Brand.Tracked, new Vector2(bar.Position.X, bar.Position.Y + 20), lesson.Drums ? "KICK" : "STRUM", HorizontalAlignment.Center, bar.Size.X, 16, lit > 0.5f ? Brand.Ink : Brand.Paper);
     }
 
     /// <summary>The stage's gem from the front: a colored ring round a white cap, all cap for a hammer-on.</summary>

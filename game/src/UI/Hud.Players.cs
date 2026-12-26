@@ -119,7 +119,7 @@ public partial class Hud
         p.Eyebrow = Brand.Eyebrow(Who(seat), ink);
         p.Eyebrow.Position = new Vector2(24, 20);
         root.AddChild(p.Eyebrow);
-        p.DeviceLabel = Brand.Text("", Brand.Tracked, 11, Brand.Faint);
+        p.DeviceLabel = Brand.Text("", Brand.Tracked, 13, Brand.Faint);
         p.DeviceLabel.Position = new Vector2(24, 42);
         root.AddChild(p.DeviceLabel);
         p.Name = Brand.Text("", Brand.Display, 40, ink);
@@ -134,7 +134,7 @@ public partial class Hud
 
         p.Ready = Brand.Text("READY", Brand.Display, 40, Brand.Green);
         root.AddChild(p.Ready);
-        p.Footer = Brand.Text("", Brand.Tracked, 11, Brand.Dim);
+        p.Footer = Brand.Text("", Brand.Tracked, 13, Brand.Dim);
         p.Footer.Position = new Vector2(24, PartHeight - 52);
         root.AddChild(p.Footer);
         _part.AddChild(root);
@@ -152,6 +152,7 @@ public partial class Hud
         p.Width = width;
         p.Root.Size = new Vector2(width, PartHeight);
         Ellipsis(p.Name, width - 48);
+        Ellipsis(p.Eyebrow, width - 32);
         foreach (var row in p.Rows)
         {
             Ellipsis(row, width - 64);
@@ -162,7 +163,7 @@ public partial class Hud
 
     private void BuildPartSeats()
     {
-        _joinHint = Brand.Text("", Brand.Tracked, 13, Brand.Hot, HorizontalAlignment.Right);
+        _joinHint = Brand.Text("", Brand.Tracked, 18, Brand.Hot, HorizontalAlignment.Right);
         Brand.Shadow(_joinHint, 6);
         Place(_part, _joinHint, Control.LayoutPreset.TopRight, new Vector2(-Margin, ContentTop + 6 + PartHeight + 16), growLeft: true);
     }
@@ -228,7 +229,9 @@ public partial class Hud
         var ink = Brand.SeatInk(s.Seat);
         var keyboard = s.Device == "KEYBOARD";
         var choosing = s.Step == 0;
-        panel.Eyebrow.Text = $"{Who(s.Seat)}  ·  {(choosing ? "INSTRUMENT" : s.Step == 1 ? (s.Line.Length > 0 ? s.Line : "DIFFICULTY") : s.Line.Length > 0 ? $"READY · {s.Line}" : "READY")}";
+        // Three or four panels are too narrow for the step beside the name; the list below shows it anyway.
+        var narrow = panel.Width < 300;
+        panel.Eyebrow.Text = narrow && s.Line.Length == 0 && s.Step < 2 ? Who(s.Seat) : $"{Who(s.Seat)}  ·  {(choosing ? "INSTRUMENT" : s.Step == 1 ? (s.Line.Length > 0 ? s.Line : "DIFFICULTY") : s.Line.Length > 0 ? $"READY · {s.Line}" : "READY")}";
         panel.DeviceLabel.Text = s.Remote ? s.Device : keyboard ? "ON THE KEYBOARD" : "ON A GUITAR";
         var focused = s.Index < m.PartCards.Count ? m.PartCards[s.Index] : null;
         panel.Name.Visible = !choosing;
@@ -257,6 +260,7 @@ public partial class Hud
         panel.Band.Show(s.Step < 2 && focus < count && !s.Remote ? new Rect2(12, top + focus * PanelRowHeight, panel.Width - 36, PanelRowHeight - 4) : null);
         panel.Ready.Visible = s.Step == 2;
         panel.Ready.Position = new Vector2(24, top + count * PanelRowHeight + 10);
+        var dot = narrow ? "\n" : "  ·  ";
         var pick = keyboard ? "ENTER PICKS" : "GREEN PICKS";
         var back = keyboard ? "ESC" : "RED";
         var waitingFor = seats.Where(o => o.Seat != s.Seat && o.Step != 2).Select(o => o.Seat + 1).ToList();
@@ -266,10 +270,10 @@ public partial class Hud
         panel.Footer.Text = s.Remote ? (s.Step == 2 ? "READY" : s.RemoteNote.Length > 0 ? s.RemoteNote : "PICKING ON THEIR PC")
             : s.Step switch
             {
-                0 => $"{waiting}{pick}  ·  {back} {leave}",
-                1 => $"{waiting}{pick}  ·  {back} BACK",
+                0 => $"{waiting}{pick}{dot}{back} {leave}",
+                1 => $"{waiting}{pick}{dot}{back} BACK",
                 _ => waitingFor.Count == 0 ? "STARTING…"
-                    : $"WAITING FOR PLAYER{(waitingFor.Count > 1 ? "S" : "")} {string.Join(waitingFor.Count > 2 ? ", " : " AND ", waitingFor)}  ·  {back} BACK",
+                    : $"WAITING FOR {(narrow ? "" : waitingFor.Count > 1 ? "PLAYERS " : "PLAYER ")}{string.Join(waitingFor.Count > 2 ? ", " : " AND ", waitingFor)}{dot}{back} BACK",
             };
     }
 
@@ -283,11 +287,11 @@ public partial class Hud
             var w = _seatW[seat] = new SeatWidgets();
             var hud = w.Col = Col(8);
             hud.Alignment = BoxContainer.AlignmentMode.End;
-            w.Where = Brand.Text("", Brand.MonoTracked, 10, Brand.Dim, HorizontalAlignment.Right);
+            w.Where = Brand.Text("", Brand.MonoTracked, 13, Brand.Dim, HorizontalAlignment.Right);
             Brand.Shadow(w.Where, 6);
             w.Where.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
             hud.AddChild(w.Where);
-            w.Tag = Brand.Text("", Brand.MonoTracked, 12, ink, HorizontalAlignment.Right);
+            w.Tag = Brand.Text("", Brand.MonoTracked, 13, ink, HorizontalAlignment.Right);
             Brand.Shadow(w.Tag, 6);
             w.Tag.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
             hud.AddChild(w.Tag);
@@ -299,7 +303,7 @@ public partial class Hud
             hud.AddChild(streakBox);
             w.Pop = MakeStreakPop(streakBox, style, w.Streak);
             w.StreakBox = streakBox;
-            w.Accuracy = Brand.Text("", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f), HorizontalAlignment.Right);
+            w.Accuracy = Brand.Text("", Brand.MonoTracked, 14, Brand.Dim, HorizontalAlignment.Right);
             Brand.Shadow(w.Accuracy, 6);
             hud.AddChild(w.Accuracy);
             w.Hud = Group(root);
@@ -318,7 +322,7 @@ public partial class Hud
             w.Judge = Brand.Text("", Brand.Display, 30, Colors.White);
             Brand.Shadow(w.Judge, 8);
             Place(_play, w.Judge, Control.LayoutPreset.TopLeft, Vector2.Zero);
-            w.JudgeSub = Brand.Text("", Brand.MonoTracked, 11, Brand.Dim);
+            w.JudgeSub = Brand.Text("", Brand.MonoTracked, 13, Brand.Dim);
             Brand.Shadow(w.JudgeSub, 6);
             Place(_play, w.JudgeSub, Control.LayoutPreset.TopLeft, Vector2.Zero);
             w.Banner = Brand.Text("", Brand.Display, 44, ink, HorizontalAlignment.Center);
@@ -336,7 +340,7 @@ public partial class Hud
         style = Brand.HudBox();
         box.AddThemeStyleboxOverride("panel", style);
         var row = Row(14);
-        var l = Brand.Text(label, Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
+        var l = Brand.Text(label, Brand.MonoTracked, 14, Brand.Dim);
         l.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         row.AddChild(l);
         row.AddChild(value);
@@ -347,7 +351,7 @@ public partial class Hud
     /// <summary>The pop for a STREAK box; its "50 STREAK" tag hangs beside the box, outside the layout.</summary>
     private static StreakPop MakeStreakPop(PanelContainer box, StyleBoxFlat style, Label number)
     {
-        var tag = Brand.Text("", Brand.MonoTracked, 12, Brand.AmberHot);
+        var tag = Brand.Text("", Brand.MonoTracked, 14, Brand.AmberHot);
         Brand.Shadow(tag, 6);
         tag.Visible = false;
         var holder = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -724,7 +728,7 @@ public partial class Hud
 
     // --- Results ----------------------------------------------------------------
 
-    private const float CardWidth = 308;
+    private const float CardWidth = 328;
 
     /// <summary>A card per seat in place of the one big score (from the stars down to the best line): two side by side, or two rows of two.</summary>
     private void BuildResultsSeats(VBoxContainer col, Control first, Control last)
@@ -738,7 +742,7 @@ public partial class Hud
 
         var grid = _resBand = new GridContainer { Columns = 2, MouseFilter = Control.MouseFilterEnum.Ignore };
         grid.AddThemeConstantOverride("h_separation", 24);
-        grid.AddThemeConstantOverride("v_separation", 18);
+        grid.AddThemeConstantOverride("v_separation", 8);
         for (var c = 0; c < 4; c++)
         {
             var card = new ResultCard();
@@ -746,7 +750,7 @@ public partial class Hud
             var root = Col(2);
             card.Root = root;
             root.CustomMinimumSize = new Vector2(CardWidth, 0);
-            card.Tag = Ellipsis(Brand.Text("", Brand.Tracked, 12, Brand.AmberHot), CardWidth);
+            card.Tag = Ellipsis(Brand.Text("", Brand.Tracked, 14, Brand.AmberHot), CardWidth);
             root.AddChild(card.Tag);
             card.Verdict = Ellipsis(Brand.Text("", Brand.Display, 26, Colors.White), CardWidth);
             root.AddChild(card.Verdict);
@@ -793,7 +797,7 @@ public partial class Hud
                 cell.CustomMinimumSize = new Vector2(CardWidth / 2, 0);
                 var v = Brand.Text("", Brand.Display, 26);
                 cell.AddChild(v);
-                cell.AddChild(card.Labels[i] = Brand.Text(labels[i], Brand.Tracked, 10, Brand.Faint));
+                cell.AddChild(card.Labels[i] = Brand.Text(labels[i], Brand.Tracked, 13, Brand.Faint));
                 card.StatRows[i / 2].AddChild(cell);
                 card.Stats[i] = v;
                 card.Cells.Add(cell);
@@ -802,7 +806,7 @@ public partial class Hud
             root.AddChild(Gap(4));
             root.AddChild(Hairline(CardWidth, 0.12f));
             root.AddChild(Gap(6));
-            card.Best = Lines(Brand.Text("", Brand.Tracked, 11, Brand.Dim), CardWidth, 2);
+            card.Best = Lines(Brand.Text("", Brand.SansBold, 13, Brand.Dim), CardWidth, 2);
             root.AddChild(card.Best);
             grid.AddChild(root);
             _resCards.Add(card);
@@ -819,6 +823,7 @@ public partial class Hud
         foreach (var card in _resCards)
         {
             card.Verdict.Visible = !compact;
+            card.Root.AddThemeConstantOverride("separation", compact ? 0 : 2);
             card.Score.AddThemeFontSizeOverride("font_size", compact ? 40 : 56);
             var scoreRow = card.Score.GetParent<HBoxContainer>();
             if (compact && card.Stars.GetParent() != scoreRow)
@@ -854,7 +859,7 @@ public partial class Hud
 
     // Three or four cards put the four stats on one row: shorter labels, and room for the notes count.
     private static readonly string[] CompactLabels = { "ACC", "NOTES", "STREAK", "PERFECT" };
-    private static readonly float[] CompactCells = { 0.2f, 0.32f, 0.24f, 0.24f };
+    private static readonly float[] CompactCells = { 0.18f, 0.3f, 0.25f, 0.27f };
 
     private bool? _resCompact;
 
@@ -890,7 +895,7 @@ public partial class Hud
             _resCompact = compact;
             LayoutResultCards(compact);
             // Two rows of cards: a smaller verdict and tighter rows keep the credits clear of the footer.
-            _resBanner.AddThemeFontSizeOverride("font_size", compact ? 68 : 88);
+            _resBanner.AddThemeFontSizeOverride("font_size", compact ? 56 : 88);
             _resBand.AddThemeConstantOverride("v_separation", compact ? 8 : 18);
         }
 

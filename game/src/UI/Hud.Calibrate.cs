@@ -38,7 +38,7 @@ public partial class Hud
         Backdrop(_cal, 0.86f, 0.82f, 0.62f);
         _calHeader = Header(_cal, "Settings", "CALIBRATE", out var eyebrowRow);
         _calEyebrow = (Label)eyebrowRow.GetChild(0);
-        _calStep = Brand.Text("", Brand.Tracked, 13, Brand.Dim);
+        _calStep = Brand.Text("", Brand.Tracked, 15, Brand.Dim);
         eyebrowRow.AddChild(_calStep);
 
         var col = Col(12);
@@ -98,7 +98,7 @@ public partial class Hud
         _calMenu = new MenuView(MenuView.Look.Compact, 600);
         WireMenu(_calMenu);
         col.AddChild(_calMenu);
-        _calHint = Wrap(Brand.Text("", Brand.Sans, 15, Brand.Faint), 600);
+        _calHint = Wrap(Brand.Text("", Brand.Sans, 17, Brand.Faint), 600);
         col.AddChild(_calHint);
         Place(_cal, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop));
 
@@ -167,7 +167,7 @@ public partial class Hud
         if (!p.Drums)
         {
             Light(new Rect2(x + size + gap, 160, 3 * size + 2 * gap, 34), Brand.Paper, p.Seen[5], p.Held[5]);
-            d.DrawString(Brand.Tracked, new Vector2(x + size + gap, 224), "STRUM", HorizontalAlignment.Center, 3 * size + 2 * gap, 14, p.Seen[5] ? Brand.Paper : Brand.Faint);
+            d.DrawString(Brand.Tracked, new Vector2(x + size + gap, 224), "STRUM", HorizontalAlignment.Center, 3 * size + 2 * gap, 16, p.Seen[5] ? Brand.Paper : Brand.Faint);
         }
 
         void Light(Rect2 r, Color c, bool seen, bool held)

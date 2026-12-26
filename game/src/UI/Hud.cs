@@ -689,10 +689,10 @@ public partial class Hud : CanvasLayer
         _groups[Screen.Binding] = _bind;
         _groups[Screen.Calibrate] = _cal;
 
-        _help = Brand.Text("", Brand.Sans, 14, Brand.Faint);
+        _help = Brand.Text("", Brand.Sans, 16, Brand.Faint);
         Brand.Shadow(_help, 6, 0.6f);
         Place(root, _help, Control.LayoutPreset.BottomLeft, new Vector2(28, -16), growUp: true);
-        _debug = Brand.Text("", Brand.Sans, 12, new Color(1, 1, 1, 0.45f), HorizontalAlignment.Right);
+        _debug = Brand.Text("", Brand.Sans, 14, new Color(1, 1, 1, 0.45f), HorizontalAlignment.Right);
         Brand.Shadow(_debug, 6, 0.8f);
         Place(root, _debug, Control.LayoutPreset.TopRight, new Vector2(-28, 150), growLeft: true);
     }
@@ -865,7 +865,7 @@ public partial class Hud : CanvasLayer
     }
 
     /// <summary>A small all-caps status with a colored dot in front, instead of a pill.</summary>
-    private static (HBoxContainer Row, Drawn Dot, Label Text) Status(int size = 12)
+    private static (HBoxContainer Row, Drawn Dot, Label Text) Status(int size = 14)
     {
         var row = Row(8);
         var dot = Paint(new Vector2(8, 8), d =>
@@ -941,7 +941,7 @@ public partial class Hud : CanvasLayer
         _barPrompts.GrowVertical = Control.GrowDirection.Both;
         _bar.AddChild(_barPrompts);
 
-        var pad = Status(11);
+        var pad = Status(13);
         _barDot = pad.Dot;
         _barPad = pad.Text;
         pad.Row.AnchorLeft = pad.Row.AnchorRight = 1;
@@ -984,8 +984,8 @@ public partial class Hud : CanvasLayer
             foreach (var p in m.Prompts)
             {
                 var item = Row(8);
-                item.AddChild(Glyphs.Make(p.Key, 24));
-                var label = Brand.Text(p.Label, Brand.SansBold, 15, Brand.Paper);
+                item.AddChild(Glyphs.Make(p.Key, 28));
+                var label = Brand.Text(p.Label, Brand.SansBold, 17, Brand.Paper);
                 label.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
                 item.AddChild(label);
                 if (PromptClick(p.Key) is { } click)
@@ -1027,7 +1027,7 @@ public partial class Hud : CanvasLayer
         {
             DrawGemRow(d, 1);
         }));
-        var tag = Brand.Text("PLAY ALONG TO ANY SONG ON YOUR PC", Brand.Tracked, 12, Brand.Dim);
+        var tag = Brand.Text("PLAY ALONG TO ANY SONG ON YOUR PC", Brand.Tracked, 14, Brand.Dim);
         tag.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         gems.AddChild(tag);
         head.AddChild(gems);
@@ -1038,11 +1038,11 @@ public partial class Hud : CanvasLayer
         Place(_menu, _menuList, Control.LayoutPreset.TopLeft, new Vector2(Margin, 214));
 
         // Top right: which development build this is, so nobody mistakes it for a finished game.
-        _buildBadge = Brand.Text("", Brand.Tracked, 11, Brand.AmberHot, HorizontalAlignment.Right);
+        _buildBadge = Brand.Text("", Brand.Tracked, 13, Brand.AmberHot, HorizontalAlignment.Right);
         Place(_menu, _buildBadge, Control.LayoutPreset.TopRight, new Vector2(-28, 22), growLeft: true);
 
         // Under it: who's signed in (signed out, the menu has a SIGN IN row instead).
-        _accountTag = Brand.Text("", Brand.Tracked, 11, Brand.Dim, HorizontalAlignment.Right);
+        _accountTag = Brand.Text("", Brand.Tracked, 13, Brand.Dim, HorizontalAlignment.Right);
         Place(_menu, _accountTag, Control.LayoutPreset.TopRight, new Vector2(-28, 44), growLeft: true);
     }
 
@@ -1075,16 +1075,16 @@ public partial class Hud : CanvasLayer
         _setlist = Group(root);
         Backdrop(_setlist, 0.86f, 0.82f, 0.62f);
         Header(_setlist, "Your songs", "SETLIST", out var eyebrowRow);
-        _setCount = Brand.Text("", Brand.Tracked, 13, Brand.Dim);
+        _setCount = Brand.Text("", Brand.Tracked, 15, Brand.Dim);
         eyebrowRow.AddChild(_setCount);
 
         // Search and sort, top right: plain type on an underline, fixed widths.
         var tools = Row(28);
-        var search = SearchField(_searchText = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Dim), 260));
+        var search = SearchField(_searchText = Ellipsis(Brand.Text("", Brand.Mono, 17, Brand.Dim), 260));
         tools.AddChild(search);
         var sort = _sortRow = Row(10);
         sort.AddChild(Glyphs.Make("Tab", 22));
-        _sortText = Ellipsis(Brand.Text("", Brand.Tracked, 13, Colors.White), 180);
+        _sortText = Ellipsis(Brand.Text("", Brand.Tracked, 15, Colors.White), 180);
         _sortText.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         sort.AddChild(_sortText);
         Clickable(sort, () => Emit(UiKind.Sort));
@@ -1184,7 +1184,7 @@ public partial class Hud : CanvasLayer
             var v = Brand.Text("", Brand.Display, 30);
             v.ClipText = true;
             v.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            var l = Brand.Text("", Brand.Tracked, 10, Brand.Faint);
+            var l = Brand.Text("", Brand.Tracked, 13, Brand.Faint);
             sc.AddChild(v);
             sc.AddChild(l);
             cell.AddChild(sc);
@@ -1199,14 +1199,14 @@ public partial class Hud : CanvasLayer
 
         d.AddChild(stats);
         d.AddChild(Gap(6));
-        _dNote = Lines(Brand.Text("", Brand.SansBold, 13, Brand.AmberHot), ColumnWidth, 1);
+        _dNote = Lines(Brand.Text("", Brand.SansBold, 15, Brand.AmberHot), ColumnWidth, 1);
         d.AddChild(_dNote);
         d.AddChild(Gap(6));
 
         var head = Row(12);
         foreach (var (text, w, align) in new[] { ("DIFFICULTY", 104f, HorizontalAlignment.Left), ("", 96f, HorizontalAlignment.Left), ("NOTES", 70f, HorizontalAlignment.Right), ("BEST", 0f, HorizontalAlignment.Right) })
         {
-            var h = Brand.Text(text, Brand.Tracked, 10, Brand.Faint, align);
+            var h = Brand.Text(text, Brand.Tracked, 13, Brand.Faint, align);
             h.CustomMinimumSize = new Vector2(w, 0);
             h.SizeFlagsHorizontal = w == 0 ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
             head.AddChild(h);
@@ -1218,7 +1218,7 @@ public partial class Hud : CanvasLayer
         {
             var r = Row(12);
             r.CustomMinimumSize = new Vector2(0, 30);
-            var name = Brand.Text(Difficulties[i], Brand.Tracked, 13, Colors.White);
+            var name = Brand.Text(Difficulties[i], Brand.Tracked, 15, Colors.White);
             name.CustomMinimumSize = new Vector2(104, 0);
             name.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             r.AddChild(name);
@@ -1236,11 +1236,11 @@ public partial class Hud : CanvasLayer
             });
             meter.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             r.AddChild(meter);
-            var notes = Brand.Text("", Brand.Mono, 13, Brand.Dim, HorizontalAlignment.Right);
+            var notes = Brand.Text("", Brand.Mono, 15, Brand.Dim, HorizontalAlignment.Right);
             notes.CustomMinimumSize = new Vector2(70, 0);
             notes.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             r.AddChild(notes);
-            var best = Brand.Text("", Brand.SansBold, 14, Colors.White, HorizontalAlignment.Right);
+            var best = Brand.Text("", Brand.SansBold, 16, Colors.White, HorizontalAlignment.Right);
             best.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             best.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             best.ClipText = true;
@@ -1252,13 +1252,13 @@ public partial class Hud : CanvasLayer
 
         d.AddChild(Gap(6));
         var sourceRow = Row(12);
-        _dSource = Brand.Text("", Brand.Mono, 11, Brand.Faint);
+        _dSource = Brand.Text("", Brand.Mono, 13, Brand.Faint);
         _dSource.ClipText = true;
         _dSource.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _dSource.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         sourceRow.AddChild(_dSource);
         // Sharing charts is planned, not built: shown so it's clear where it will live.
-        var share = Brand.Text("SHARE  ·  SOON", Brand.Tracked, 10, new Color(1, 1, 1, 0.3f));
+        var share = Brand.Text("SHARE  ·  SOON", Brand.Tracked, 13, new Color(1, 1, 1, 0.3f));
         share.MouseFilter = Control.MouseFilterEnum.Pass;
         share.TooltipText = "Sharing charts on Riffover Explore is coming. Charts only, never the music.";
         sourceRow.AddChild(share);
@@ -1272,7 +1272,7 @@ public partial class Hud : CanvasLayer
         cta.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
         Clickable(cta, () => Emit(UiKind.Play));
         d.AddChild(cta);
-        _dHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 2);
+        _dHint = Lines(Brand.Text("", Brand.Sans, 16, Brand.Faint), ColumnWidth, 2);
         d.AddChild(_dHint);
         Place(_setlist, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop), growLeft: true);
 
@@ -1289,7 +1289,7 @@ public partial class Hud : CanvasLayer
         WireMenu(_listsMenu);
         ld.AddChild(_listsMenu);
         ld.AddChild(Gap(10));
-        _listsHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 3);
+        _listsHint = Lines(Brand.Text("", Brand.Sans, 16, Brand.Faint), ColumnWidth, 3);
         ld.AddChild(_listsHint);
         Place(_setlist, lbox, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop), growLeft: true);
     }
@@ -1298,20 +1298,20 @@ public partial class Hud : CanvasLayer
     {
         var row = new Control { Position = new Vector2(0, slot * SetRowHeight), Size = new Vector2(SetListWidth, SetRowHeight) };
         Clickable(row, () => Emit(UiKind.SongActivate, _m.SetlistTop + slot), () => Emit(UiKind.SongHover, _m.SetlistTop + slot));
-        var title = new Marquee(Brand.Text("", Brand.Display, 30), 450) { Position = new Vector2(Margin, 7) };
+        var title = new Marquee(Brand.Text("", Brand.Display, 30), 450) { Position = new Vector2(Margin, 3) };
         title.Size = new Vector2(450, 44);
         row.AddChild(title);
-        var sub = Brand.Text("", Brand.Sans, 14, Brand.Dim);
+        var sub = Brand.Text("", Brand.Sans, 16, Brand.Dim);
         sub.ClipText = true;
         sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        sub.Position = new Vector2(Margin, 44);
+        sub.Position = new Vector2(Margin, 39);
         sub.Size = new Vector2(450, 20);
         row.AddChild(sub);
         var best = Brand.Text("", Brand.Display, 22, Colors.White, HorizontalAlignment.Right);
         best.Position = new Vector2(SetListWidth - 170, 22);
         best.Size = new Vector2(140, 30);
         row.AddChild(best);
-        var tag = Brand.Text("", Brand.Tracked, 10, Brand.Green, HorizontalAlignment.Right);
+        var tag = Brand.Text("", Brand.Tracked, 13, Brand.Green, HorizontalAlignment.Right);
         tag.Position = new Vector2(SetListWidth - 200, 10);
         tag.Size = new Vector2(170, 14);
         row.AddChild(tag);
@@ -1365,7 +1365,7 @@ public partial class Hud : CanvasLayer
         col.AddChild(c.Body);
         col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
         c.Button = new PanelContainer { SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin, MouseFilter = Control.MouseFilterEnum.Ignore };
-        c.Action = Brand.Text("", Brand.Tracked, 12);
+        c.Action = Brand.Text("", Brand.Tracked, 14);
         c.Button.AddChild(c.Action);
         col.AddChild(c.Button);
         pad.AddChild(col);
@@ -1412,7 +1412,7 @@ public partial class Hud : CanvasLayer
         while (_setTabPool.Count < m.SetlistTabs.Count)
         {
             var tab = Col(6);
-            var text = Brand.Text("", Brand.Tracked, 13);
+            var text = Brand.Text("", Brand.Tracked, 15);
             tab.AddChild(text);
             var line = new ColorRect { Color = Brand.Amber, CustomMinimumSize = new Vector2(0, 3), MouseFilter = Control.MouseFilterEnum.Ignore };
             tab.AddChild(line);
@@ -1649,7 +1649,7 @@ public partial class Hud : CanvasLayer
         var qrText = Col(6);
         qrText.AddChild(Brand.Eyebrow("On your phone"));
         qrText.AddChild(Wrap(Brand.Text("Scan to open the sign-in page with the code filled in.", Brand.Sans, 16, Brand.Dim), ColumnWidth - QrSide - 18));
-        _settingsQrPage = Brand.Text("", Brand.MonoTracked, 13, Brand.Paper);
+        _settingsQrPage = Brand.Text("", Brand.MonoTracked, 15, Brand.Paper);
         qrText.AddChild(_settingsQrPage);
         qrRow.AddChild(qrText);
         _settingsQrBox = qrRow;
@@ -1758,7 +1758,7 @@ public partial class Hud : CanvasLayer
 
         col.AddChild(steps);
         col.AddChild(Gap(4));
-        _cueStatus = Wrap(Brand.Text("", Brand.SansBold, 14, Brand.Faint), 716);
+        _cueStatus = Wrap(Brand.Text("", Brand.SansBold, 16, Brand.Faint), 716);
         col.AddChild(_cueStatus);
         card.AddChild(col);
         Place(_cue, card, Control.LayoutPreset.Center, new Vector2(0, -10), center: true);
@@ -1804,7 +1804,7 @@ public partial class Hud : CanvasLayer
         Cut.AddChip(_toast, Cut.Md, () => Brand.Amber);
         var toastCol = Col(2);
         _toastText = Wrap(Brand.Text("", Brand.SansBold, 17, Brand.AmberHot), 380);
-        _toastSub = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Dim), 380);
+        _toastSub = Wrap(Brand.Text("", Brand.Sans, 16, Brand.Dim), 380);
         toastCol.AddChild(_toastText);
         toastCol.AddChild(_toastSub);
         _toast.AddChild(toastCol);

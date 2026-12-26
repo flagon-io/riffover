@@ -61,7 +61,9 @@ Everything works on all three systems, STUDIO with your music app included. What
 
 The first time Riffover opens it walks you through three short steps: your **screen** (fullscreen, borderless or a window, and which monitor or TV), your **controller** (with a test that lights up what you press), and **calibration**, which lines the notes up with your sound and picture. Each step can be skipped, and nothing in calibration starts until you press START. To go through it again, choose **Settings → HELP → RUN SETUP AGAIN**.
 
-Playing on a TV? Turn on the TV's game mode first (it cuts the picture's delay), then calibrate with the speakers you'll play through.
+When setup is done it offers **LEARN TO PLAY**: about three minutes of short lessons on your guitar, keyboard or drums (notes, long notes, chords, hammer-ons, Surge), each with a tip as you play, then a short song. You can't fail any of it, and you can skip a lesson or leave whenever you like. It's on the main menu until you've done it or played a song, and always in **Settings → HELP**.
+
+Playing on a TV? The menus are the same as on a monitor, made to be read from the couch and worked with the guitar alone. Turn on the TV's game mode first (it cuts the picture's delay), then calibrate with the speakers you'll play through.
 
 ## Your first song
 
@@ -233,7 +235,7 @@ Only friends see whether you're online. To hide it, turn off **Settings → PRIV
 
 - **Streak and multiplier:** every 10 notes in a row raise your multiplier, up to 4×. A miss resets it.
 - **Surge:** some phrases glow blue. Hit every note in one to charge the Surge meter on the highway's rail. With half a meter or more, activate Surge to double your multiplier until the meter drains. The whammy bar on blue sustains charges it faster. If tilting or Select is hard on your guitar, turn on **AUTO SURGE** in Settings: once Surge is ready it goes on by itself at a busy part of the song (on drums, at a fill), so it isn't wasted on a gap. It's off by default.
-- **The crowd meter:** the other rail shows how the audience feels. Hits lift it; misses and extra strums drag it down. If it empties, the crowd gives up and the song ends.
+- **The crowd meter:** the other rail shows how the audience feels. Hits lift it; misses and extra strums drag it down. If it empties, the crowd gives up and the song ends. Easy is forgiving: hit about two notes in five and you'll finish.
 - **NO FAIL:** turn it on in Settings to play to the end whatever the crowd thinks. It's off until you do.
 - **Section by section:** the results screen has a bar for each section of the song: as wide as the section runs, as tall as your accuracy in it. The weakest one is named underneath, with where it starts and ends. Charts with named sections (Verse, Chorus, Solo) use them; others are cut into stretches of about 20 seconds named by when they start.
 

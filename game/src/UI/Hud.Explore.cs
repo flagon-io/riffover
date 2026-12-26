@@ -64,13 +64,13 @@ public partial class Hud
         _explore = Group(root);
         Backdrop(_explore, 0.86f, 0.82f, 0.62f);
         Header(_explore, "Songs and charts from your sources", "EXPLORE", out var eyebrowRow);
-        _exploreBadge = Brand.Text("", Brand.Tracked, 11, new Color("ff8ac0"));
+        _exploreBadge = Brand.Text("", Brand.Tracked, 13, new Color("ff8ac0"));
         _exploreBadge.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        eyebrowRow.AddChild(Brand.Text("·", Brand.Tracked, 13, Brand.Faint));
+        eyebrowRow.AddChild(Brand.Text("·", Brand.Tracked, 15, Brand.Faint));
         eyebrowRow.AddChild(_exploreBadge);
 
         // Search, top right: just start typing.
-        var search = SearchField(_exploreSearch = Ellipsis(Brand.Text("", Brand.Mono, 15, Brand.Faint), 260));
+        var search = SearchField(_exploreSearch = Ellipsis(Brand.Text("", Brand.Mono, 17, Brand.Faint), 260));
         Place(_explore, search, Control.LayoutPreset.TopRight, new Vector2(-Margin, 66), growLeft: true);
 
         // Tabs: plain type on the header line, the current one lit with an amber underline.
@@ -81,7 +81,7 @@ public partial class Hud
         tabRow.AddChild(Glyphs.Make("▶", 22));
         Place(_explore, tabRow, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop - 6));
 
-        _exploreCount = Brand.Text("", Brand.MonoTracked, 11, Brand.Faint, HorizontalAlignment.Right);
+        _exploreCount = Brand.Text("", Brand.MonoTracked, 13, Brand.Faint, HorizontalAlignment.Right);
         _exploreCount.CustomMinimumSize = new Vector2(220, 0);
         Place(_explore, _exploreCount, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth - 220 - 10, ExploreTop + ExploreVisible * ExploreRowHeight + 4));
 
@@ -143,12 +143,12 @@ public partial class Hud
         for (var i = 0; i < ExploreFacts; i++)
         {
             var row = Row(10);
-            row.CustomMinimumSize = new Vector2(0, 23);
-            var l = Brand.Text("", Brand.Tracked, 10, Brand.Faint);
+            row.CustomMinimumSize = new Vector2(0, 21);
+            var l = Brand.Text("", Brand.Tracked, 13, Brand.Faint);
             l.CustomMinimumSize = new Vector2(130, 0);
             l.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             row.AddChild(l);
-            var v = Brand.Text("", Brand.Sans, 14, Colors.White);
+            var v = Brand.Text("", Brand.Sans, 15, Colors.White);
             v.ClipText = true;
             v.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             v.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -162,21 +162,21 @@ public partial class Hud
         }
 
         d.AddChild(Gap(6));
-        _mdParts = Lines(Brand.Text("", Brand.Mono, 12, Brand.Dim), ColumnWidth, 3);
+        _mdParts = Lines(Brand.Text("", Brand.Mono, 13, Brand.Dim), ColumnWidth, 3);
         d.AddChild(_mdParts);
-        _mdMatch = Lines(Brand.Text("", Brand.SansBold, 13, Brand.Green.Lightened(0.3f)), ColumnWidth, 2);
+        _mdMatch = Lines(Brand.Text("", Brand.SansBold, 14, Brand.Green.Lightened(0.3f)), ColumnWidth, 2);
         d.AddChild(_mdMatch);
         var spacer = new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore };
         d.AddChild(spacer);
         // Sits in the free space just above the buttons (it adds no height, so nothing moves), shown while focus is on them.
-        _mdActionsHint = Brand.Text("▶  PICK AN ACTION", Brand.Tracked, 11, Brand.Amber);
+        _mdActionsHint = Brand.Text("▶  PICK AN ACTION", Brand.Tracked, 13, Brand.Amber);
         _mdActionsHint.MouseFilter = Control.MouseFilterEnum.Ignore;
         spacer.AddChild(_mdActionsHint);
         spacer.Resized += () => _mdActionsHint.Position = new Vector2(0, spacer.Size.Y - 20);
         _mdActions = Row(8);
         d.AddChild(_mdActions);
         d.AddChild(Gap(2));
-        _mdFooter = Lines(Brand.Text("", Brand.Sans, 12, Brand.Faint), ColumnWidth, 2);
+        _mdFooter = Lines(Brand.Text("", Brand.Sans, 13, Brand.Faint), ColumnWidth, 2);
         d.AddChild(_mdFooter);
         Place(_explore, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ExploreTop), growLeft: true);
     }
@@ -185,26 +185,26 @@ public partial class Hud
     {
         var row = new Control { Position = new Vector2(0, slot * ExploreRowHeight), Size = new Vector2(SetListWidth, ExploreRowHeight) };
         Clickable(row, () => Emit(UiKind.ExploreActivate, _m.ExploreTop + slot), () => Emit(UiKind.ExploreHover, _m.ExploreTop + slot));
-        var title = new Marquee(Brand.Text("", Brand.Display, 28), 430) { Position = new Vector2(Margin, 6) };
+        var title = new Marquee(Brand.Text("", Brand.Display, 28), 430) { Position = new Vector2(Margin, 2) };
         title.Size = new Vector2(430, 42);
         row.AddChild(title);
-        var sub = Brand.Text("", Brand.Sans, 14, Brand.Dim);
+        var sub = Brand.Text("", Brand.Sans, 16, Brand.Dim);
         sub.ClipText = true;
         sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        sub.Position = new Vector2(Margin, 40);
+        sub.Position = new Vector2(Margin, 35);
         sub.Size = new Vector2(430, 20);
         row.AddChild(sub);
-        var tags = Brand.Text("", Brand.Tracked, 10, Brand.Faint);
+        var tags = Brand.Text("", Brand.Tracked, 13, Brand.Faint);
         tags.ClipText = true;
-        tags.Position = new Vector2(Margin, 58);
-        tags.Size = new Vector2(430, 14);
+        tags.Position = new Vector2(Margin, 54);
+        tags.Size = new Vector2(430, 17);
         row.AddChild(tags);
-        var badge = Brand.Text("", Brand.Tracked, 11, Brand.Green.Lightened(0.3f), HorizontalAlignment.Right);
-        badge.Position = new Vector2(SetListWidth - 230, 20);
+        var badge = Brand.Text("", Brand.Tracked, 13, Brand.Green.Lightened(0.3f), HorizontalAlignment.Right);
+        badge.Position = new Vector2(SetListWidth - 230, 16);
         badge.Size = new Vector2(200, 16);
         row.AddChild(badge);
-        var stat = Brand.Text("", Brand.Mono, 13, Brand.Faint, HorizontalAlignment.Right);
-        stat.Position = new Vector2(SetListWidth - 230, 40);
+        var stat = Brand.Text("", Brand.Mono, 15, Brand.Faint, HorizontalAlignment.Right);
+        stat.Position = new Vector2(SetListWidth - 230, 36);
         stat.Size = new Vector2(200, 18);
         row.AddChild(stat);
         _exploreRowsHost.AddChild(row);
@@ -219,7 +219,7 @@ public partial class Hud
         while (_mdActionPool.Count < actions.Length)
         {
             var pill = new PanelContainer();
-            var text = Brand.Text("", Brand.Tracked, 12);
+            var text = Brand.Text("", Brand.Tracked, 14);
             pill.AddChild(text);
             // The primary (amber) button carries the chip, like the site's main buttons.
             Cut.AddChip(pill, Cut.Sm, () => pill.GetThemeStylebox("panel") is StyleBoxFlat { BgColor: var c } && c == Brand.Amber ? Brand.Amber : null);
@@ -289,7 +289,7 @@ public partial class Hud
         while (_exploreTabPool.Count < m.ExploreTabs.Count)
         {
             var tab = Col(6);
-            var text = Brand.Text("", Brand.Tracked, 13);
+            var text = Brand.Text("", Brand.Tracked, 15);
             tab.AddChild(text);
             var line = new ColorRect { Color = Brand.Amber, CustomMinimumSize = new Vector2(0, 3), MouseFilter = Control.MouseFilterEnum.Ignore };
             tab.AddChild(line);
@@ -363,7 +363,7 @@ public partial class Hud
             sub.Text = string.Join("  ·  ", new[] { r.Artist, r.ByLine }.Where(x => x.Length > 0));
             sub.AddThemeColorOverride("font_color", on ? new Color(ink, 0.72f) : Brand.Dim);
             tags.Text = string.Join("  ·  ", r.Parts);
-            tags.AddThemeColorOverride("font_color", on ? new Color(ink, 0.6f) : Brand.Faint);
+            tags.AddThemeColorOverride("font_color", on ? new Color(ink, 0.75f) : Brand.Faint);
             badge.Text = r.Badge;
             badge.AddThemeColorOverride("font_color", on ? new Color(0.05f, 0.3f, 0.12f) : Brand.Green.Lightened(0.3f));
             stat.Text = r.Stat;

@@ -80,7 +80,7 @@ public partial class Hud
         _vocalJudge = Brand.Text("", Brand.Display, 26, Colors.White);
         Brand.Shadow(_vocalJudge, 8);
         _vocals.AddChild(_vocalJudge);
-        _vocalJudgeSub = Brand.Text("", Brand.MonoTracked, 11, Brand.Dim);
+        _vocalJudgeSub = Brand.Text("", Brand.MonoTracked, 13, Brand.Dim);
         _vocals.AddChild(_vocalJudgeSub);
         _vocalBanner = Brand.Text("", Brand.Display, 40, Brand.AmberHot, HorizontalAlignment.Center);
         Brand.Shadow(_vocalBanner, 12);
@@ -287,7 +287,7 @@ public partial class Hud
             d.DrawColoredPolygon(new[] { new Vector2(x0, gy0 - gh), new Vector2(x1, gy1 - gh), new Vector2(x1, gy1 + gh), new Vector2(x0, gy0 + gh) }, color);
             if (sung && g.X1 >= v.NowX && named.Add(v.GuideOf[i]))
             {
-                d.DrawString(Brand.MonoTracked, new Vector2(Math.Max(x0, nowX + 4), gy0 - gh - 4), who.Name, HorizontalAlignment.Left, -1, 10,
+                d.DrawString(Brand.MonoTracked, new Vector2(Math.Max(x0, nowX + 4), gy0 - gh - 4), who.Name, HorizontalAlignment.Left, -1, 13,
                     new Color(Brand.SeatInk(who.Seat), 0.85f));
             }
         }

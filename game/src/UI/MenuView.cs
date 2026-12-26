@@ -249,7 +249,7 @@ public partial class MenuView : Control
 
         row.Label = _look == Look.Big
             ? Brand.Text("", Brand.Display, 36)
-            : Brand.Text("", Brand.Tracked, 14);
+            : Brand.Text("", Brand.Tracked, 16);
         row.Label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         if (_look == Look.Big)
         {
@@ -287,7 +287,7 @@ public partial class MenuView : Control
         row.BadgeGap = new Control { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
         h.AddChild(row.BadgeGap);
         row.Badge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter, Visible = false };
-        row.BadgeText = Brand.Text("", Brand.Tracked, 11);
+        row.BadgeText = Brand.Text("", Brand.Tracked, 13);
         row.Badge.AddChild(row.BadgeText);
         h.AddChild(row.Badge);
         panel.AddChild(h);

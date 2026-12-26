@@ -35,7 +35,6 @@ public class HealthTests
     public void Twenty_misses_in_a_row_from_the_start_fail_on_hard() => Assert.True(Play(Difficulty.Hard, 0, 20).Empty);
 
     [Theory]
-    [InlineData(Difficulty.Easy)]
     [InlineData(Difficulty.Medium)]
     [InlineData(Difficulty.Hard)]
     [InlineData(Difficulty.Expert)]
@@ -43,6 +42,25 @@ public class HealthTests
     {
         Assert.False(Play(d, 0.7, 1000).Empty);
         Assert.True(Play(d, 0.4, 1000).Empty);
+    }
+
+    [Fact]
+    public void Easy_lets_a_beginner_finish_but_still_fails_someone_who_stops_playing()
+    {
+        Assert.False(Play(Difficulty.Easy, 0.42, 1000).Empty);
+        Assert.False(Play(Difficulty.Easy, 0, 40).Empty);
+        Assert.True(Play(Difficulty.Easy, 0, 45).Empty);
+        Assert.True(Play(Difficulty.Easy, 0.25, 1000).Empty);
+
+        // A wrong fret is a strum and a miss: together still less than one miss on Medium.
+        var h = new Health();
+        h.Reset(Difficulty.Easy);
+        h.Overstrum();
+        h.Miss();
+        var medium = new Health();
+        medium.Reset(Difficulty.Medium);
+        medium.Miss();
+        Assert.True(h.Value > medium.Value);
     }
 
     [Fact]

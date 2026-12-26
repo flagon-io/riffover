@@ -68,7 +68,7 @@ public partial class Hud
         WireMenu(_dialogMenu);
         col.AddChild(_dialogMenu);
         col.AddChild(Gap(16));
-        _dialogHint = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), inner, 2); // always two lines tall, so the panel doesn't resize
+        _dialogHint = Lines(Brand.Text("", Brand.Sans, 17, Brand.Dim), inner, 2); // always two lines tall, so the panel doesn't resize
         col.AddChild(_dialogHint);
     }
 

@@ -123,7 +123,7 @@ public partial class Main
                 // A preset (low, medium, high) for this run only.
                 if (Enum.TryParse<GraphicsPreset>(arg["--graphics=".Length..], true, out var preset))
                 {
-                    _graphics = GraphicsConfig.For(preset) with { Preset = preset };
+                    _graphics = _graphics.WithPreset(preset); // the display settings (VSync, the cap) stay
                     ApplyGraphics(save: false);
                 }
             }

@@ -94,7 +94,7 @@ public partial class Hud
         _confirmBody = Wrap(Brand.Text("", Brand.Sans, 18, Brand.Paper), inner);
         col.AddChild(_confirmBody);
         col.AddChild(Gap(8));
-        _confirmNote = Wrap(Brand.Text("", Brand.Sans, 15, Brand.Dim), inner);
+        _confirmNote = Wrap(Brand.Text("", Brand.Sans, 17, Brand.Dim), inner);
         col.AddChild(_confirmNote);
 
         _confirmField = new PanelContainer { CustomMinimumSize = new Vector2(inner, 0), Visible = false };
@@ -107,7 +107,7 @@ public partial class Hud
         _confirmField.AddChild(_confirmInput);
         col.AddChild(Gap(14));
         col.AddChild(_confirmField);
-        _confirmError = Wrap(Brand.Text("", Brand.Sans, 15, Brand.Danger.Lightened(0.2f)), inner);
+        _confirmError = Wrap(Brand.Text("", Brand.Sans, 17, Brand.Danger.Lightened(0.2f)), inner);
         col.AddChild(_confirmError);
         col.AddChild(Gap(24));
 
@@ -121,7 +121,7 @@ public partial class Hud
     private (PanelContainer Box, Label Text) ConfirmButton(Control parent, string text, ConfirmPointerKind click, ConfirmPointerKind hover)
     {
         var box = new PanelContainer { CustomMinimumSize = new Vector2(176, 0) };
-        var label = Brand.Text(text, Brand.Tracked, 15, align: HorizontalAlignment.Center);
+        var label = Brand.Text(text, Brand.Tracked, 17, align: HorizontalAlignment.Center);
         box.AddChild(label);
         Clickable(box, () => ConfirmPointer?.Invoke(click), () => ConfirmPointer?.Invoke(hover));
         parent.AddChild(box);

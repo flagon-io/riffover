@@ -52,7 +52,6 @@ public partial class Main
         var hz = DisplayServer.ScreenGetRefreshRate();
         _refreshSec = hz > 20 ? 1 / hz : 1 / 60.0;
         var vp = GetViewport();
-        vp.Scaling3DMode = g.Fsr && g.RenderScale < 100 ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
         vp.Scaling3DScale = g.RenderScale / 100f;
         vp.Msaa3D = g.AntiAliasing switch
         {
@@ -243,7 +242,7 @@ public partial class Main
             new("preset", new MenuItem("PRESET", presetValue, g.Preset switch
                 {
                     GraphicsPreset.Auto => "Measures your PC while the stage plays and picks LOW, MEDIUM or HIGH. If songs run slow for a while it steps down, between songs.",
-                    GraphicsPreset.Low => "For older laptops and integrated graphics: a smaller crowd, no light beams or glow, and the stage drawn at 67% and sharpened back up.",
+                    GraphicsPreset.Low => "For older laptops and integrated graphics: a smaller crowd, no light beams or glow, and the stage drawn at two thirds of the size and scaled up.",
                     GraphicsPreset.Medium => "For most PCs, including recent laptops' integrated graphics: a full crowd with outlines, beams and glow.",
                     GraphicsPreset.High => "For gaming PCs: the biggest crowd, LED wall detail and the smoothest edges.",
                     _ => "Your own mix. Pick a preset to start from one again.",
@@ -260,12 +259,9 @@ public partial class Main
                     _graphics = g.WithPreset(next, g.AutoPicked);
                     ApplyGraphics();
                 }),
-            new("scale", new MenuItem("RENDER SCALE", g.RenderScale == 100 ? "100%" : $"{g.RenderScale}%{(g.Fsr ? " · FSR" : "")}",
+            new("scale", new MenuItem("RENDER SCALE", g.RenderScale == 100 ? "100%" : $"{g.RenderScale}%",
                     "Draws the stage at fewer pixels and scales it up to your screen. The biggest boost on slow graphics; menus and text stay sharp.", Adjustable: true),
                 Adjust: d => Set(g with { RenderScale = StepIn(GraphicsConfig.RenderScales, g.RenderScale, d) })),
-            new("fsr", new MenuItem("UPSCALING", g.Fsr ? "FSR 1" : "BILINEAR",
-                    "How the stage is scaled up below 100%: AMD FSR 1 sharpens it back up, bilinear is softer and a little cheaper.", Adjustable: true),
-                () => Set(g with { Fsr = !g.Fsr }), _ => Set(g with { Fsr = !g.Fsr })),
             new("aa", new MenuItem("ANTI-ALIASING", g.AntiAliasing switch { AntiAliasing.Fxaa => "FXAA", AntiAliasing.Msaa2 => "MSAA 2X", AntiAliasing.Msaa4 => "MSAA 4X", _ => "OFF" },
                     "Smooths jagged edges. FXAA is nearly free; MSAA is sharper and costs more.", Adjustable: true),
                 Adjust: d => Set(g with { AntiAliasing = (AntiAliasing)Wrap((int)g.AntiAliasing + d, 4) })),

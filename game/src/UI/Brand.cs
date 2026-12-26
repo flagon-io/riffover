@@ -32,8 +32,8 @@ public static class Brand
 
     /// <summary>Destructive actions: the confirmation dialog's edge and its DELETE button.</summary>
     public static readonly Color Danger = new("ff4d5e");
-    public static readonly Color Dim = new(1, 1, 1, 0.62f);
-    public static readonly Color Faint = new(1, 1, 1, 0.4f);
+    public static readonly Color Dim = new(1, 1, 1, 0.78f);
+    public static readonly Color Faint = new(1, 1, 1, 0.6f);
 
     private static Font? _display;
     private static Font? _sans;
@@ -134,7 +134,7 @@ public static class Brand
     }
 
     /// <summary>Small all-caps tracked label, like the site's Eyebrow component.</summary>
-    public static Label Eyebrow(string text, Color? color = null, int size = 13)
+    public static Label Eyebrow(string text, Color? color = null, int size = 15)
     {
         return Text(text.ToUpperInvariant(), Tracked, size, color ?? Amber);
     }

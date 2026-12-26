@@ -247,6 +247,7 @@ sequenceDiagram
 ## First-time setup and settings
 
 - `Main.Setup.cs` (`Phase.Setup`): screen, controller (with a test), calibration. `MaybeFirstSetup` opens it when `Settings.SetupDone` is false and the game wasn't started with flags or a link; `--setup` forces it, and Settings → HELP → RUN SETUP AGAIN reopens it. Settings that already have offsets count as set up.
+- `Main.Tutorial.cs` (`Phase.Tutorial`): LEARN TO PLAY, offered after setup. Its song is generated, chart and sound (`Charts/TutorialSong.cs`, no Godot in it), and each lesson is a practice run over one section of it with live coaching. 60% passes a lesson; the Surge lesson passes when Surge is used. No scores are saved. `UI/Hud.Lesson.cs` draws the moving picture beside the instructions.
 - `Main.SettingsSections.cs` lists the settings sections and each one's rows, in order. A new row must be added to a section: an unlisted one lands in GAMEPLAY and logs a warning.
 - `Main.Graphics.cs` applies the window (`ApplyWindow`): a mode, a monitor (1-based; 0 lets the system choose) and a size. It leaves fullscreen before moving to another monitor.
 

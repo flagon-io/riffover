@@ -51,7 +51,6 @@ public sealed record GraphicsConfig
 
     // Quality (set by presets).
     public int RenderScale { get; init; } = 100;   // percent of the window's resolution the 3D stage renders at
-    public bool Fsr { get; init; } = true;          // upscale with AMD FSR 1 (else bilinear) below 100%
     public AntiAliasing AntiAliasing { get; init; } = AntiAliasing.Msaa2;
     public CrowdTier Crowd { get; init; } = CrowdTier.Medium;
     public bool CrowdOutlines { get; init; } = true;
@@ -102,17 +101,17 @@ public sealed record GraphicsConfig
     {
         GraphicsPreset.Low => new GraphicsConfig
         {
-            RenderScale = 67, Fsr = true, AntiAliasing = AntiAliasing.Off, Crowd = CrowdTier.Low, CrowdOutlines = false,
+            RenderScale = 67, AntiAliasing = AntiAliasing.Off, Crowd = CrowdTier.Low, CrowdOutlines = false,
             Beams = false, LedDetail = false, Glow = false, Fog = true, HighwayEffects = EffectsLevel.Reduced,
         },
         GraphicsPreset.High => new GraphicsConfig
         {
-            RenderScale = 100, Fsr = true, AntiAliasing = AntiAliasing.Msaa4, Crowd = CrowdTier.High, CrowdOutlines = true,
+            RenderScale = 100, AntiAliasing = AntiAliasing.Msaa4, Crowd = CrowdTier.High, CrowdOutlines = true,
             Beams = true, LedDetail = true, Glow = true, Fog = true, HighwayEffects = EffectsLevel.Full,
         },
         _ => new GraphicsConfig
         {
-            RenderScale = 100, Fsr = true, AntiAliasing = AntiAliasing.Fxaa, Crowd = CrowdTier.Medium, CrowdOutlines = true,
+            RenderScale = 100, AntiAliasing = AntiAliasing.Fxaa, Crowd = CrowdTier.Medium, CrowdOutlines = true,
             Beams = true, LedDetail = false, Glow = true, Fog = true, HighwayEffects = EffectsLevel.Full,
         },
     };
@@ -136,7 +135,7 @@ public sealed record GraphicsConfig
 
     /// <summary>The same quality settings as a preset's?</summary>
     public bool QualityEquals(GraphicsConfig o) =>
-        RenderScale == o.RenderScale && Fsr == o.Fsr && AntiAliasing == o.AntiAliasing && Crowd == o.Crowd && CrowdOutlines == o.CrowdOutlines
+        RenderScale == o.RenderScale && AntiAliasing == o.AntiAliasing && Crowd == o.Crowd && CrowdOutlines == o.CrowdOutlines
         && Beams == o.Beams && LedDetail == o.LedDetail && Glow == o.Glow && Fog == o.Fog && HighwayEffects == o.HighwayEffects;
 
     /// <summary>After the player changes one quality setting: CUSTOM, unless it now matches a preset exactly.</summary>

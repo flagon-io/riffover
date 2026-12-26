@@ -56,11 +56,11 @@ public partial class Hud
             var top = Row(10);
             _lobbyName[i] = Brand.Text("", Brand.SansBold, 20); // names are 24 characters at most: they fit beside the tag
             top.AddChild(_lobbyName[i]);
-            _lobbyTag[i] = Brand.Text("", Brand.Tracked, 11, Brand.Amber);
+            _lobbyTag[i] = Brand.Text("", Brand.Tracked, 13, Brand.Amber);
             _lobbyTag[i].SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             top.AddChild(_lobbyTag[i]);
             text.AddChild(top);
-            var status = Status(11);
+            var status = Status(13);
             _lobbyDot[i] = status.Dot;
             _lobbyLine[i] = status.Text;
             text.AddChild(status.Row);
@@ -68,10 +68,10 @@ public partial class Hud
             col.AddChild(row);
         }
 
-        _lobbyWatching = Lines(Brand.Text("", Brand.Tracked, 11, Brand.Dim), ColumnWidth, 2);
+        _lobbyWatching = Lines(Brand.Text("", Brand.Tracked, 13, Brand.Dim), ColumnWidth, 2);
         col.AddChild(_lobbyWatching);
         col.AddChild(Gap(6));
-        _lobbyHint = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), ColumnWidth, 4);
+        _lobbyHint = Lines(Brand.Text("", Brand.Sans, 16, Brand.Faint), ColumnWidth, 4);
         col.AddChild(_lobbyHint);
         box.Visible = false;
         Place(group, box, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);

@@ -25,7 +25,7 @@ public partial class Hud
         Place(_studio, _studioList, Control.LayoutPreset.TopLeft, new Vector2(Margin, ContentTop + 4));
 
         // What the music app is playing: a fixed column on the right. Only STUDIO shows it.
-        var (np, npCol) = Fixed(ColumnWidth, 300, 4);
+        var (np, npCol) = Fixed(ColumnWidth, 390, 4);
         _npEyebrow = Brand.Eyebrow("Now playing");
         npCol.AddChild(_npEyebrow);
         npCol.AddChild(Gap(2));
@@ -44,7 +44,7 @@ public partial class Hud
         _npStatus = status.Text;
         npCol.AddChild(status.Row);
         npCol.AddChild(Gap(4));
-        _npHint = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), ColumnWidth, 4);
+        _npHint = Lines(Brand.Text("", Brand.Sans, 17, Brand.Dim), ColumnWidth, 7);
         npCol.AddChild(_npHint);
         Place(_studio, np, Control.LayoutPreset.TopRight, new Vector2(-Margin + 8, ContentTop + 4), growLeft: true);
         _npBox = np;

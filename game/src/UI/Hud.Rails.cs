@@ -88,8 +88,8 @@ public partial class Hud
         {
             // The crowd rail can't end the song: say so beside it.
             const string nf = "NO FAIL";
-            var ns = Brand.MonoTracked.GetStringSize(nf, HorizontalAlignment.Left, -1, 10);
-            d.DrawString(Brand.MonoTracked, new Vector2(MultW - ns.X, MultH + 16), nf, HorizontalAlignment.Left, -1, 10, new Color(1, 1, 1, 0.6f));
+            var ns = Brand.MonoTracked.GetStringSize(nf, HorizontalAlignment.Left, -1, 13);
+            d.DrawString(Brand.MonoTracked, new Vector2(MultW - ns.X, MultH + 16), nf, HorizontalAlignment.Left, -1, 13, new Color(1, 1, 1, 0.6f));
         }
     }
 }

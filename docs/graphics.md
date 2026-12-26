@@ -21,15 +21,16 @@ The 3D stage's GPU time per frame, with a song playing, at a 1920x1080 window. A
 
 | Graphics chip | Preset | Render scale | GPU time (median) | Holds 60 fps? |
 | --- | --- | --- | --- | --- |
-| Intel UHD-class integrated graphics (13th-gen laptop chip) | LOW | 50% | 5.9 ms | Yes |
-| | LOW | 67% (LOW's default) | 8.2 ms | Yes |
-| | LOW | 100% | 11.4 ms | Yes |
-| | MEDIUM | 67% | 12.4 ms | Yes |
-| | MEDIUM | 100% | 19.3 ms | No: AUTO picks LOW here |
-| | HIGH | 100% | 23.5 ms | No |
-| NVIDIA RTX 4090 | LOW / MEDIUM / HIGH | 100% | 0.2 / 0.3 / 0.4 ms | Yes, with room to spare |
+| Intel UHD-class integrated graphics (13th-gen laptop chip) | LOW | 50% | 2.0 ms | Yes |
+| | LOW | 67% (LOW's default) | 2.8 ms | Yes |
+| | LOW | 100% | 4.7 ms | Yes |
+| | MEDIUM | 100% | 7.2 ms | Yes |
+| | HIGH | 100% | 10.3 ms | Yes |
+| NVIDIA RTX 4090 | LOW / MEDIUM / HIGH | 100% | 0.1 / 0.2 / 0.2 ms | Yes, with room to spare |
 
-Surge on adds about 0.3 ms on LOW, 0.7 ms on MEDIUM and 1 ms on HIGH on the integrated graphics above (8.3 → 8.6, 19.6 → 20.3 and 24.3 → 25.4 ms), so LOW still holds 60 fps with Surge going.
+Surge on adds about 1 ms on HIGH on the integrated graphics above (10.3 → 11.2 ms). The whole game, not only the stage, ran at about 175 fps on LOW, 98 on MEDIUM and 75 on HIGH there with sync off.
+
+The game uses Godot's Mobile renderer. The desktop one (Forward+) drew the same picture for two to three times the GPU time on that chip. Older and smaller chips than this one have less room, so AUTO may pick LOW on them.
 
 We haven't measured other chips yet. If you play on something that isn't here, the numbers are easy to get (see [Measuring](#measuring)) and we'd love to add them.
 
@@ -42,7 +43,7 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 **Settings → GRAPHICS** has four presets for how much the stage draws. The screen itself (mode, monitor, sync and frame rate) is on its own page, **Settings → DISPLAY**, and presets never change it. Change any setting and the preset shows CUSTOM. Settings apply as you change them and are saved.
 
 - **AUTO** (the default) measures your PC while the stage plays and picks LOW, MEDIUM or HIGH. If songs run slow for a while it steps down, between songs, never in the middle of one.
-- **LOW**: the stage at 67% scale with FSR upscaling, about 60 people in the crowd, no outlines, beams, glow or LED wall detail, and lighter highway effects. The band still plays and the crowd still bounces on the beat.
+- **LOW**: the stage at 67% scale, about 60 people in the crowd, no outlines, beams, glow or LED wall detail, and lighter highway effects. The band still plays and the crowd still bounces on the beat.
 - **MEDIUM**: full scale, about 120 people with outlines, beams and glow, FXAA.
 - **HIGH**: full scale, about 200 people, the LED wall's full detail, 4x MSAA.
 
@@ -51,7 +52,6 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 | Setting | What it does |
 | --- | --- |
 | Render scale | How much of the window's resolution the 3D stage renders at (50% to 100%). The menus and HUD stay sharp. |
-| Upscaling | FSR 1 or plain bilinear, for a render scale below 100%. |
 | Anti-aliasing | Off, FXAA, MSAA 2x or MSAA 4x. |
 | Crowd | LOW (about 60 people), MEDIUM (about 120) or HIGH (about 200). |
 | Crowd outlines | The ink outlines around the crowd and the band. |

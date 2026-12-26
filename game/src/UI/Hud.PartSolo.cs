@@ -47,7 +47,7 @@ public partial class Hud
         col.AddChild(Gap(4));
         _soloName = Brand.Text("", Brand.Display, 48, Brand.AmberHot);
         col.AddChild(_soloName);
-        _soloBlurb = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), SoloCardWidth - 56, 4);
+        _soloBlurb = Lines(Brand.Text("", Brand.Sans, 17, Brand.Dim), SoloCardWidth - 56, 4);
         col.AddChild(_soloBlurb);
         card.AddChild(col);
         view.AddChild(card);
@@ -81,7 +81,7 @@ public partial class Hud
             });
             meter.Size = new Vector2(180, 6);
             row.AddChild(meter);
-            var notes = Brand.Text("", Brand.Mono, 13, Brand.Faint);
+            var notes = Brand.Text("", Brand.Mono, 15, Brand.Faint);
             row.AddChild(notes);
             var best = Brand.Text("", Brand.SansBold, 17, Colors.White, HorizontalAlignment.Right);
             best.Size = new Vector2(190, 24);
@@ -133,8 +133,8 @@ public partial class Hud
             best.Position = new Vector2(SoloRowsWidth - 24 - 28 - 190, middle - (r.Best.Length > 0 ? 12 : 7));
             best.Text = r.Best.Length > 0 ? r.Best : "NOT PLAYED YET";
             best.AddThemeFontOverride("font", r.Best.Length > 0 ? Brand.SansBold : Brand.Tracked);
-            best.AddThemeFontSizeOverride("font_size", r.Best.Length > 0 ? 17 : 11);
-            best.AddThemeColorOverride("font_color", on ? (r.Best.Length > 0 ? ink : new Color(ink, 0.6f)) : r.Best.Length > 0 ? Colors.White : Brand.Faint);
+            best.AddThemeFontSizeOverride("font_size", r.Best.Length > 0 ? 17 : 13);
+            best.AddThemeColorOverride("font_color", on ? (r.Best.Length > 0 ? ink : new Color(ink, 0.75f)) : r.Best.Length > 0 ? Colors.White : Brand.Faint);
         }
 
         _soloRowBand.Show(new Rect2(0, SoloRowsTop + m.PartDifficulty * height + 4, SoloRowsWidth - 24, height - 8));

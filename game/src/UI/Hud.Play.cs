@@ -116,14 +116,14 @@ public partial class Hud
         });
         col.AddChild(_timeline);
         var times = Row(10);
-        _learnTimes = Brand.Text("", Brand.Mono, 15, Colors.White);
+        _learnTimes = Brand.Text("", Brand.Mono, 17, Colors.White);
         _learnTimes.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         times.AddChild(_learnTimes);
-        _learnLeft = Brand.Text("", Brand.MonoTracked, 12, Brand.Faint, HorizontalAlignment.Right);
+        _learnLeft = Brand.Text("", Brand.MonoTracked, 14, Brand.Faint, HorizontalAlignment.Right);
         _learnLeft.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         times.AddChild(_learnLeft);
         col.AddChild(times);
-        _learnHint = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Faint), 670);
+        _learnHint = Wrap(Brand.Text("", Brand.Sans, 16, Brand.Faint), 670);
         col.AddChild(_learnHint);
         card.AddChild(col);
         Place(_learn, card, Control.LayoutPreset.Center, new Vector2(0, -10), center: true);
@@ -185,7 +185,7 @@ public partial class Hud
             }
         });
         col.AddChild(_spinner);
-        col.AddChild(Brand.Text("Finding the beat, the hits and the riffs, for all four difficulties. A few seconds.", Brand.Sans, 15, Brand.Dim));
+        col.AddChild(Brand.Text("Finding the beat, the hits and the riffs, for all four difficulties. A few seconds.", Brand.Sans, 17, Brand.Dim));
         card.AddChild(col);
         Place(_analyze, card, Control.LayoutPreset.Center, new Vector2(0, -10), center: true);
         Strip(_analyze, card);
@@ -201,7 +201,7 @@ public partial class Hud
         // With three or four players their score cards fill the top: the title goes under them (ApplyIntro).
         _introPad = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         head.AddChild(_introPad);
-        _introEyebrow = Brand.Eyebrow("Now playing", null, 14);
+        _introEyebrow = Brand.Eyebrow("Now playing", null, 16);
         _introEyebrow.HorizontalAlignment = HorizontalAlignment.Center;
         head.AddChild(_introEyebrow);
         _introTitle = Brand.Text("", Brand.Display, 64, Colors.White, HorizontalAlignment.Center);
@@ -211,8 +211,8 @@ public partial class Hud
         Brand.Shadow(_introArtist, 6);
         head.AddChild(_introArtist);
         // A downloaded song's credit line: its license asks for it wherever the song plays.
-        _introCredit = Wrap(Brand.Text("", Brand.Sans, 14, Brand.Dim, HorizontalAlignment.Center), 900);
-        Brand.Shadow(_introCredit, 4);
+        _introCredit = Wrap(Brand.Text("", Brand.Sans, 16, Brand.Dim, HorizontalAlignment.Center), 900);
+        Brand.Shadow(_introCredit, 8);
         head.AddChild(_introCredit);
         Place(_intro, head, Control.LayoutPreset.CenterTop, new Vector2(0, 40), center: true);
 
@@ -317,9 +317,9 @@ public partial class Hud
         var song = _songCol = Col(0);
         _playTitle = Brand.Text("", Brand.Display, 30);
         Brand.Shadow(_playTitle, 8);
-        _playArtist = Brand.Text("", Brand.SansBold, 15, Brand.Dim);
+        _playArtist = Brand.Text("", Brand.SansBold, 17, Brand.Dim);
         Brand.Shadow(_playArtist, 6);
-        _songTime = Brand.Text("", Brand.MonoTracked, 12, Brand.Faint);
+        _songTime = Brand.Text("", Brand.MonoTracked, 14, Brand.Dim);
         Brand.Shadow(_songTime, 6);
         song.AddChild(_playTitle);
         song.AddChild(_playArtist);
@@ -330,18 +330,18 @@ public partial class Hud
         // the crowd and Surge are beside the notes instead: on the highway's rails (Hud.Rails.cs).
         var hud = _scoreCol = Col(8);
         hud.Alignment = BoxContainer.AlignmentMode.End;
-        _scoreWhere = Brand.Text("", Brand.MonoTracked, 10, Brand.Dim);
+        _scoreWhere = Brand.Text("", Brand.MonoTracked, 13, Brand.Dim);
         Brand.Shadow(_scoreWhere, 6);
         _scoreWhere.Visible = false; // THIS PC, in a room
         hud.AddChild(_scoreWhere);
-        _scoreTag = Brand.Text("", Brand.MonoTracked, 12, Brand.AmberHot);
+        _scoreTag = Brand.Text("", Brand.MonoTracked, 13, Brand.AmberHot);
         Brand.Shadow(_scoreTag, 6);
         _scoreTag.Visible = false; // "PLAYER 1 · GUITAR EXPERT", with two players
         hud.AddChild(_scoreTag);
         var scoreBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd };
         scoreBox.AddThemeStyleboxOverride("panel", Brand.HudBox());
         var scoreRow = Row(14);
-        var scoreLabel = _scoreLabel = Brand.Text("SCORE", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
+        var scoreLabel = _scoreLabel = Brand.Text("SCORE", Brand.MonoTracked, 14, Brand.Dim);
         scoreLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         scoreRow.AddChild(scoreLabel);
         _score = Brand.Text("0000000", Brand.MonoTracked, 24, Brand.Amber, HorizontalAlignment.Right);
@@ -353,7 +353,7 @@ public partial class Hud
         var streakStyle = Brand.HudBox();
         streakBox.AddThemeStyleboxOverride("panel", streakStyle);
         var streakRow = Row(14);
-        var streakLabel = _streakLabel = Brand.Text("STREAK", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f));
+        var streakLabel = _streakLabel = Brand.Text("STREAK", Brand.MonoTracked, 14, Brand.Dim);
         streakLabel.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         streakRow.AddChild(streakLabel);
         _streak = Brand.Text("0", Brand.Mono, 24, Colors.White, HorizontalAlignment.Right);
@@ -363,7 +363,7 @@ public partial class Hud
         hud.AddChild(streakBox);
         _p1Pop = MakeStreakPop(streakBox, streakStyle, _streak); // pops on a streak milestone (no banner for it)
         _p1StreakBox = streakBox;
-        _accuracy = Brand.Text("", Brand.MonoTracked, 12, new Color(1, 1, 1, 0.6f), HorizontalAlignment.Right);
+        _accuracy = Brand.Text("", Brand.MonoTracked, 14, Brand.Dim, HorizontalAlignment.Right);
         Brand.Shadow(_accuracy, 6);
         hud.AddChild(_accuracy);
         _scoreHud = Group(root);
@@ -377,7 +377,7 @@ public partial class Hud
         _judge = Brand.Text("", Brand.Display, 30, Colors.White);
         Brand.Shadow(_judge, 8);
         Place(_play, _judge, Control.LayoutPreset.TopLeft, Vector2.Zero);
-        _judgeSub = Brand.Text("", Brand.MonoTracked, 11, Brand.Dim);
+        _judgeSub = Brand.Text("", Brand.MonoTracked, 13, Brand.Dim);
         Brand.Shadow(_judgeSub, 6);
         Place(_play, _judgeSub, Control.LayoutPreset.TopLeft, Vector2.Zero);
         _banner = Brand.Text("", Brand.Display, 44, Brand.AmberHot, HorizontalAlignment.Center);
@@ -530,7 +530,7 @@ public partial class Hud
 
         // Left: the verdict, big. Right: what to do next.
         var col = Col(0);
-        _resTitle = Ellipsis(Brand.Text("", Brand.Tracked, 13, Brand.Amber), 640);
+        _resTitle = Ellipsis(Brand.Text("", Brand.Tracked, 15, Brand.Amber), 640);
         col.AddChild(_resTitle);
         _resBanner = Ellipsis(Brand.Text("", Brand.Display, 88, Brand.AmberHot), 640);
         Brand.Shadow(_resBanner, 12);
@@ -552,7 +552,7 @@ public partial class Hud
         });
         col.AddChild(_stars);
         col.AddChild(Gap(4));
-        col.AddChild(Brand.Text("SCORE", Brand.Tracked, 11, Brand.Faint));
+        col.AddChild(Brand.Text("SCORE", Brand.Tracked, 13, Brand.Faint));
         _resScore = Brand.Text("", Brand.Display, 84, Colors.White);
         Brand.Shadow(_resScore, 10);
         col.AddChild(_resScore);
@@ -574,7 +574,7 @@ public partial class Hud
             var bc = Col(0);
             var v = Brand.Text("", Brand.Display, 36);
             bc.AddChild(v);
-            bc.AddChild(Brand.Text(labels[i], Brand.Tracked, 10, Brand.Faint));
+            bc.AddChild(Brand.Text(labels[i], Brand.Tracked, 13, Brand.Faint));
             cell.AddChild(bc);
             stats.AddChild(cell);
             _statValues.Add(v);
@@ -586,22 +586,22 @@ public partial class Hud
         _resSections = Paint(new Vector2(640, 40), DrawSections);
         col.AddChild(_resSections);
         col.AddChild(Gap(4));
-        _resWeakest = Ellipsis(Brand.Text("", Brand.MonoTracked, 11, Brand.Dim), 640);
+        _resWeakest = Ellipsis(Brand.Text("", Brand.MonoTracked, 13, Brand.Dim), 640);
         col.AddChild(_resWeakest);
         col.AddChild(Gap(8));
         col.AddChild(Hairline(640, 0.12f));
         col.AddChild(Gap(10));
-        var best = Status(12);
+        var best = Status(14);
         _resBestDot = best.Dot;
         _resBest = best.Text;
         col.AddChild(best.Row);
         col.AddChild(Gap(4));
-        _resTiming = Brand.Text("", Brand.MonoTracked, 12, Brand.Dim);
+        _resTiming = Brand.Text("", Brand.MonoTracked, 14, Brand.Dim);
         col.AddChild(_resTiming);
-        _resAccount = Brand.Text("", Brand.MonoTracked, 11, Brand.Faint);
+        _resAccount = Brand.Text("", Brand.MonoTracked, 13, Brand.Faint);
         col.AddChild(_resAccount);
         col.AddChild(Gap(4));
-        _resCredit = Lines(Brand.Text("", Brand.Sans, 12, Brand.Faint), 640, 2);
+        _resCredit = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), 640, 2);
         col.AddChild(_resCredit);
         BuildResultsSeats(col, _stars, best.Row);
         Place(_results, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 52));
@@ -716,7 +716,7 @@ public partial class Hud
         col.AddChild(_bindEyebrow);
         _bindPrompt = Wrap(Brand.Text("", Brand.Display, 46), 590);
         col.AddChild(_bindPrompt);
-        _bindHint = Wrap(Brand.Text("Esc cancels.", Brand.Sans, 14, Brand.Faint), 590);
+        _bindHint = Wrap(Brand.Text("Esc cancels.", Brand.Sans, 16, Brand.Faint), 590);
         col.AddChild(_bindHint);
         card.AddChild(col);
         Place(_bind, card, Control.LayoutPreset.Center, Vector2.Zero, center: true);

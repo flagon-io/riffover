@@ -170,27 +170,27 @@ function GameHud({ song }: { song: Song }) {
       </div>
       <div className="absolute top-3 left-3.5 leading-tight [text-shadow:0_1px_6px_rgb(0_0_0/0.8)]">
         <span className="block font-display text-lg leading-none">Demo Song</span>
-        <span className="mt-0.5 block font-sans text-[10px] font-bold text-white/70">Riffover</span>
-        <span ref={time} className="block text-[8px] tracking-[0.2em] text-white/45" />
+        <span className="mt-0.5 block font-sans text-[10px] font-bold text-white/78">Riffover</span>
+        <span ref={time} className="block text-[9px] tracking-[0.2em] text-white/78" />
       </div>
       <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
         <div className="flex items-center gap-2 cut-sm border border-white/15 bg-black/55 px-2 py-1">
-          <span className="text-[8px] uppercase tracking-[0.2em] text-white/60">Score</span>
+          <span className="text-[9px] uppercase tracking-[0.2em] text-white/78">Score</span>
           <span ref={score} className="text-sm tabular-nums tracking-wider text-amber" />
         </div>
         <div className="relative">
           <div ref={streakBox} className="flex items-center gap-2 cut-sm border border-white/15 bg-black/55 px-2 py-1">
-            <span className="text-[8px] uppercase tracking-[0.2em] text-white/60">Streak</span>
+            <span className="text-[9px] uppercase tracking-[0.2em] text-white/78">Streak</span>
             <span ref={streak} className="min-w-6 text-right text-sm tabular-nums" />
           </div>
           {/* Beside the box, outside the layout, so nothing shifts. */}
           <span
             ref={streakTag}
             style={{ opacity: 0 }}
-            className="absolute top-1/2 right-full mr-3 -translate-y-1/2 text-[8px] whitespace-nowrap uppercase tracking-[0.2em] text-amber-hot [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]"
+            className="absolute top-1/2 right-full mr-3 -translate-y-1/2 text-[9px] whitespace-nowrap uppercase tracking-[0.2em] text-amber-hot [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]"
           />
         </div>
-        <span className="text-[7px] uppercase tracking-[0.2em] text-white/60 [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]">100% accuracy</span>
+        <span className="text-[8px] uppercase tracking-[0.2em] text-white/78 [text-shadow:0_1px_4px_rgb(0_0_0/0.8)]">100% accuracy</span>
       </div>
       <div ref={tile} style={{ visibility: "hidden" }} className="absolute flex -translate-x-full -translate-y-1/2 flex-col items-end gap-0.5">
         <div
@@ -204,11 +204,11 @@ function GameHud({ song }: { song: Song }) {
             ))}
           </span>
         </div>
-        <span className="text-[6px] uppercase tracking-[0.2em] text-white/60">No fail</span>
+        <span className="text-[7px] uppercase tracking-[0.2em] text-white/78">No fail</span>
       </div>
       <div ref={judge} style={{ visibility: "hidden" }} className="absolute top-0 left-0 flex flex-col leading-none [text-shadow:0_1px_6px_rgb(0_0_0/0.8)]">
         <span className="font-display text-base uppercase text-amber-hot">Perfect</span>
-        <span ref={judgeSub} className="pl-px text-[6px] uppercase tracking-[0.2em] text-white/60 empty:hidden" />
+        <span ref={judgeSub} className="pl-px text-[7px] uppercase tracking-[0.2em] text-white/78 empty:hidden" />
       </div>
     </div>
   );

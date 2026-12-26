@@ -112,7 +112,7 @@ To try a full room with nobody at the controllers, add these to each copy (sourc
 
 Put a song with its own audio in each folder's `Riffover/songs` (or download the same free song in both). Add `--net-delay=120,30` to either copy to play as if far apart: 120 ms more on every round trip to the relay, plus up to 30 ms of jitter. `--room=` and `--net-delay=` only work in builds you run from source; players join with the code or a `riffover://room/CODE` link. `RIFFOVER_TEST_RELAY=ws://localhost:8787/rooms` also runs the game's `RoomRelayTests` against it.
 
-`--setup` opens the first-time setup, which doesn't open by itself when the game is started with flags. `RIFFOVER_SENTRY=0` keeps test runs from sending crash or problem reports.
+`--setup` opens the first-time setup, which doesn't open by itself when the game is started with flags. `--tutorial` opens LEARN TO PLAY (`--tutorial=drums` for the drum lessons); add `--bot` and it plays itself through. `RIFFOVER_SENTRY=0` keeps test runs from sending crash or problem reports.
 
 A relay with `RIFFOVER_API` set (as on Cloudflare) only lets signed-in players open rooms. To test that, and friends, against the website on `localhost:3100`:
 

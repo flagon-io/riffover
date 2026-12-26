@@ -54,7 +54,7 @@ public partial class Hud
         var eyebrowRow = Row(12);
         _partEyebrow = Brand.Eyebrow("");
         eyebrowRow.AddChild(_partEyebrow);
-        _partStepText = Brand.Text("", Brand.Tracked, 13, Brand.Dim);
+        _partStepText = Brand.Text("", Brand.Tracked, 15, Brand.Dim);
         eyebrowRow.AddChild(_partStepText);
         header.AddChild(eyebrowRow);
         _partTitle = Ellipsis(Brand.Text("", Brand.Display, 54), 900);
@@ -100,7 +100,7 @@ public partial class Hud
         column.AddThemeConstantOverride("margin_top", 22);
         column.AddThemeConstantOverride("margin_bottom", 22);
         var col = Col(6);
-        var tag = Brand.Text("", Brand.Tracked, 11, Brand.Hot);
+        var tag = Brand.Text("", Brand.Tracked, 13, Brand.Hot);
         tag.CustomMinimumSize = new Vector2(0, 16);
         col.AddChild(tag);
         var icon = Paint(new Vector2(PartColumnWidth - 56, 170), d => DrawInstrument(d, index));
@@ -108,10 +108,10 @@ public partial class Hud
         col.AddChild(Gap(4));
         var name = Brand.Text("", Brand.Display, 48);
         col.AddChild(name);
-        var blurb = Lines(Brand.Text("", Brand.Sans, 15, Brand.Dim), PartColumnWidth - 56, 4);
+        var blurb = Lines(Brand.Text("", Brand.Sans, 17, Brand.Dim), PartColumnWidth - 56, 4);
         col.AddChild(blurb);
         col.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
-        var best = Lines(Brand.Text("", Brand.Tracked, 11, Brand.Faint), PartColumnWidth - 56, 1);
+        var best = Lines(Brand.Text("", Brand.Tracked, 13, Brand.Faint), PartColumnWidth - 56, 1);
         col.AddChild(best);
         column.AddChild(col);
 
@@ -158,10 +158,10 @@ public partial class Hud
             meter.Position = new Vector2(30, 46);
             meter.Size = new Vector2(110, 5);
             row.AddChild(meter);
-            var notes = Brand.Text("", Brand.Mono, 12, Brand.Faint);
+            var notes = Brand.Text("", Brand.Mono, 14, Brand.Faint);
             notes.Position = new Vector2(150, 38);
             row.AddChild(notes);
-            var best = Brand.Text("", Brand.SansBold, 14, Colors.White, HorizontalAlignment.Right);
+            var best = Brand.Text("", Brand.SansBold, 16, Colors.White, HorizontalAlignment.Right);
             best.Position = new Vector2(width - 200, 14);
             best.Size = new Vector2(176, 20);
             row.AddChild(best);
@@ -210,7 +210,7 @@ public partial class Hud
             column.AddThemeConstantOverride("margin_right", padRight);
             icon.CustomMinimumSize = new Vector2(inner, compact ? 140 : 170);
             name.AddThemeFontSizeOverride("font_size", compact ? (PartColumnWidth < 200 ? 30 : 38) : 48);
-            blurb.AddThemeFontSizeOverride("font_size", compact ? 13 : 15);
+            blurb.AddThemeFontSizeOverride("font_size", compact ? 15 : 17);
             Lines(blurb, inner, compact ? 5 : 4);
             Lines(best, inner, compact ? 2 : 1);
         }
@@ -231,14 +231,14 @@ public partial class Hud
                 best.HorizontalAlignment = HorizontalAlignment.Left;
                 best.Position = new Vector2(pad, 32);
                 best.Size = new Vector2(width - pad - 8, 18);
-                best.AddThemeFontSizeOverride("font_size", 12);
+                best.AddThemeFontSizeOverride("font_size", 14);
             }
             else
             {
                 best.HorizontalAlignment = HorizontalAlignment.Right;
                 best.Position = new Vector2(width - 200, 14);
                 best.Size = new Vector2(176, 20);
-                best.AddThemeFontSizeOverride("font_size", 14);
+                best.AddThemeFontSizeOverride("font_size", 16);
             }
         }
 
@@ -286,7 +286,7 @@ public partial class Hud
             blurb.Text = c.Playable ? c.Blurb : c.Soon;
             blurb.AddThemeColorOverride("font_color", lit ? new Color(ink, 0.75f) : Brand.Dim);
             best.Text = c.Best.ToUpperInvariant();
-            best.AddThemeColorOverride("font_color", lit ? new Color(ink, 0.6f) : Brand.Faint);
+            best.AddThemeColorOverride("font_color", lit ? new Color(ink, 0.75f) : Brand.Faint);
             tag.Text = c.Playable ? "" : c.Ribbon;
             tag.AddThemeColorOverride("font_color", c.Locked ? new Color("ff6aa8") : Brand.AmberHot);
             icon.QueueRedraw();
@@ -336,7 +336,7 @@ public partial class Hud
             var special = r.Kind >= 4;
             name.AddThemeColorOverride("font_color", on ? ink : special ? DifficultyColors[Math.Clamp(r.Kind, 0, DifficultyColors.Length - 1)] : Colors.White);
             notes.Text = r.Notes > 0 ? $"{r.Notes} NOTES" : "";
-            notes.AddThemeColorOverride("font_color", on ? new Color(ink, 0.65f) : Brand.Faint);
+            notes.AddThemeColorOverride("font_color", on ? new Color(ink, 0.75f) : Brand.Faint);
             best.Text = r.Best;
             best.AddThemeColorOverride("font_color", on ? ink : r.Best.Length > 0 ? Colors.White : Brand.Faint);
             meter.QueueRedraw();
@@ -365,7 +365,7 @@ public partial class Hud
         var fill = new Color(ink, ink.A * 0.14f);
         var c = d.Size / 2;
         // The art fits a 236 × 170 box; narrower columns scale it down about the middle.
-        var k = Math.Min(1f, Math.Min(d.Size.X / 236f, d.Size.Y / 170f));
+        var k = Math.Min(1f, Math.Min(d.Size.X / 236f, d.Size.Y / 196f)); // a little air above it, for the tag
         d.DrawSetTransform(c * (1 - k), 0, new Vector2(k, k));
         switch (card?.Icon ?? "guitar")
         {
