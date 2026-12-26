@@ -2,11 +2,11 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-26, with dev build #31.
+Last updated 2026-12-26, with dev build #32.
 
 ## Where things stand
 
-- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #31 (2026-12-26; #22 brought STUDIO to macOS and Linux, #20 was the macOS drum-kit fix); #14–17, #29 and #30 were dry runs or failed attempts, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
+- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #32 (2026-12-26; #22 brought STUDIO to macOS and Linux, #20 was the macOS drum-kit fix); #14–17, #29 and #30 were dry runs or failed attempts, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
 - **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-09 by that workflow, with eight PCs to a room. The workflow's `CLOUDFLARE_API_TOKEN` secret is a token scoped to the relay's Cloudflare account and the riffover.com zone.
 - **Multiplayer in build #18.** New since build #13:
   - PLAY opens the band lobby: up to four players on one PC.
@@ -23,6 +23,7 @@ Last updated 2026-12-26, with dev build #31.
 - **Build #22.** STUDIO on macOS and Linux: AUTO CHART, playing along with your music app, MUSIC APP, START DELAY and SONG AUDIO work there. Linux follows MPRIS players over D-Bus and hears them through libpulse (PulseAudio or PipeWire); checked in a container on both sound servers with a real player. macOS asks scriptable players with Apple events (a JavaScript for Automation monitor) and hears them with a ScreenCaptureKit helper (`tools/macos-listen`, macOS 13+); CI builds the helper and runs the monitor on a Mac, but nobody has played it on a Mac yet (see 1).
 - **Build #23.** Songlists played as a room: PLAY A SONGLIST on the room's page, song after song, parts kept, each song after the first starting by itself ([design](online-multiplayer.md#songlists)). Checked live with three copies on the local relay.
 - **Build #28** (2026-12-25). First-time setup (screen, controller test, calibration), calibration that waits for START, Settings → DISPLAY with a monitor choice, settings regrouped, REPORT A PROBLEM, and one guitar that shows up as two devices joining once. Still to try with people: two old USB guitars on one PC, a TV as the screen, and whether first-time players finish calibration on their own.
+- **Build #32** (2026-12-26). Updating shows its progress the whole way, and WHAT'S NEW is a popover. Still to try: a real update from #32 to the build after it, the first to use the new screen.
 - **Build #31** (2026-12-26). `game/patch_notes.json` has the whole list, in players' words. The big parts:
   - TOUR (alone, a band on one PC, or a room), five venues, and highway designs to earn.
   - Menu music, song previews, goals on every song, THIS WEEK'S SONG, album art, and SORT SONGS.
@@ -45,7 +46,7 @@ Last updated 2026-12-26, with dev build #31.
 
 Rooms, invites, head to head and the update prompt are tested in code (unit tests, and the relay over real sockets), but no build has been played online by people on different networks. This is the largest risk left for the release candidate. Play it on at least two PCs on different networks, ideally three or four, with one PC still on the previous build.
 
-- [ ] **Update prompt.** A PC on the previous build sees WHAT'S NEW with the new build's notes on the main menu, once. UPDATE NOW shows the download, the check and the installer starting, with something on screen the whole way (from a build after #31), then restarts, and the notes show once more on the new build; NOT NOW leaves it until the next build.
+- [ ] **Update prompt.** A PC on the previous build sees WHAT'S NEW with the new build's notes on the main menu, once. UPDATE NOW shows the download, the check and the installer starting, with something on screen the whole way (updating from #32 or later), then restarts, and the notes show once more on the new build; NOT NOW leaves it until the next build.
 - [ ] **Open and join.** A signed-in player opens a room. A guest (not signed in) joins with the code. A wrong code says so.
 - [ ] **Invites.** INVITE TO MY ROOM from a friend's page, INVITE A FRIEND from the room. The friend gets JOIN SAM'S ROOM? in the menus, and NOT NOW dismisses it.
 - [ ] **A song together.** The host picks, everyone chooses a part, READY, and the host starts the song with START THE SONG. Check that everyone starts together, that the other players' notes and scores show, and the results.
