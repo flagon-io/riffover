@@ -59,7 +59,7 @@ Riffover reads your controller 240 times a second while a song plays, whatever t
 | LED walls | Detailed (beat rings and sparkle) or simple screens behind the stage. |
 | Glow | Bloom around lights, notes and flames. |
 | Haze | The stage haze the lights shine through. |
-| Highway effects | Full, reduced or off: sparks when you hit notes, dust drifting in the lights, and Surge's lightning. Reduced (LOW) draws Surge lighter (no energy field under the board, fewer bolts); off keeps Surge to a steady glow with no lightning, flicker or flash. |
+| Highway effects | Full, reduced or off: sparks when you hit notes, dust drifting in the lights, and Surge's lightning. Reduced (LOW) draws Surge lighter (no depth under the board, plainer fire, bolts without forks); off keeps Surge to a steady glow with no lightning, flicker or flash. |
 | Crowd reacts | How the crowd shows you're playing well: from the front, all together, or big moments only. A matter of taste, not speed. |
 
 ## Display

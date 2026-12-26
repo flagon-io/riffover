@@ -46,6 +46,10 @@ public partial class Main
             case ("activate", 88):
                 _stage.DebugSurgeAge(0.12f);
                 break;
+            case ("on", 87):
+                _stage.DebugSurgeAge(3);   // well into Surge, a bolt just landed on the left rail
+                _stage.Strike(0, 0.02f);
+                break;
             case (_, 86):
                 _stage.Hit(1); // hits crackle while Surge is on
                 _stage.Hit(3);

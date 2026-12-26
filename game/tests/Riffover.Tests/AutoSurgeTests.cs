@@ -95,4 +95,38 @@ public class AutoSurgeTests
         Assert.Equal(1f, SurgeLook.Stutter(1.1, 0.01f, quality: 0)); // highway effects off: never
         Assert.Equal(1f, SurgeLook.Stutter(1.1, 0.5f, quality: 2));  // plenty left: steady
     }
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(144)]
+    [InlineData(200)]
+    [InlineData(300)]
+    public void Surge_bolts_land_on_beats_and_never_more_than_two_and_a_half_a_second(double bpm)
+    {
+        const float dt = 1 / 60f;
+        var strikes = 0;
+        var age = 99f;
+        for (var i = 1; i <= 60 * 60; i++)
+        {
+            age += dt;
+            var (before, now) = ((i - 1) * dt * bpm / 60, i * dt * bpm / 60);
+            if (SurgeLook.Strikes(before, now, age))
+            {
+                Assert.InRange(now - Math.Floor(now), 0, dt * bpm / 60 + 1e-6); // the frame a beat passed
+                strikes++;
+                age = 0;
+            }
+        }
+
+        Assert.InRange(strikes / 60.0, 0.9, SurgeLook.MaxDipsPerSecond);
+    }
+
+    [Fact]
+    public void Surge_bolts_skip_jumps_in_the_song()
+    {
+        Assert.False(SurgeLook.Strikes(3.5, 40.2, 9));
+        Assert.False(SurgeLook.Strikes(40.2, 3.5, 9));
+        Assert.False(SurgeLook.Strikes(3.9, 3.9, 9)); // paused
+        Assert.True(SurgeLook.Strikes(3.9, 4.0, 9));
+    }
 }

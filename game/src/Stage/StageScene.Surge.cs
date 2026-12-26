@@ -5,25 +5,26 @@ using Riffover.Game;
 namespace Riffover.Stage;
 
 /// <summary>
-/// Surge on the highway: electricity with depth, not a tint. Each highway draws its own from its own
+/// Surge on the highway: power with depth, not a tint. Each highway draws its own from its own
 /// player's Surge (player 2's highway is its own StageScene), in layers that sit around and under
 /// the notes, never over them:
-///   - the board (board.gdshader, surge_layers): it darkens and cools; an energy field glows 0.9
-///     units below it, seen through it with parallax, moving with the notes; arcs jump between
-///     nodes along the lane dividers; the lane edges glow; hits crackle out from the fret;
-///   - curtains (surge_curtain.gdshader) standing on both lane edges: a glow rising off them and
-///     lightning crawling along them toward the strike line, with branches flicking up;
+///   - the board (board.gdshader, surge_layers): it darkens and cools; plasma rushes at the player
+///     under the glass, seen with parallax; comets of light run down the lane dividers; the lane
+///     edges burn white-hot; a hit bursts a ring from its fret and fires a beam back up its lane;
+///   - curtains (surge_curtain.gdshader) standing on both lane edges: blue fire blown back off the
+///     rails, and on the beat a forked bolt that leaps along one rail, then the other, holding its
+///     shape as it burns out (<see cref="SurgeLook.Strikes"/>: at most 2.5 a second);
 ///   - spill: the light Surge throws on the floor beside the runway;
-///   - activation: a jagged front races up the board and both curtains, the strike line flashes
-///     white, sparks burst off every fret, and a short synthesized zap plays;
-///   - drain: as the meter empties the arcs thin out and the whole effect weakens, then falters
+///   - activation: a front races up the board, the fire leaping as it goes by, bolts strike both
+///     rails, the strike line flashes white, sparks burst off every fret, and a short zap plays;
+///   - drain: as the meter empties the fire sinks and the whole effect weakens, then falters
 ///     (<see cref="SurgeLook.Stutter"/>: at most 2.5 soft dips a second, never dark).
-/// Graphics: HIGHWAY EFFECTS FULL draws it all; REDUCED (LOW) drops the field's parallax and a
-/// bolt per edge, and thins the arcs; OFF keeps only a steady glow (no lightning, flicker or flash).
+/// Graphics: HIGHWAY EFFECTS FULL draws it all; REDUCED (LOW) drops the parallax, the finest detail
+/// and the bolts' forks; OFF keeps only a steady glow (nothing moves, flickers or flashes).
 /// </summary>
 public partial class StageScene
 {
-    private const float CurtainH = 0.8f;
+    private const float CurtainH = 1.5f;
     private const float CurtainLean = 0.5f; // radians outward from upright, so the camera sees it, over the crowd
     private const float CurtainNear = 0.8f; // the curtains start this far in front of the strike line
     private const float SpillW = 2.6f;
@@ -43,6 +44,10 @@ public partial class StageScene
     private readonly float[] _surgePrevFlash = new float[5];
     private readonly float[] _surgeHitX = new float[5];
     private float _surgeKick;
+    private readonly float[] _strikeAge = { 99, 99 }; // left, right
+    private readonly float[] _strikeSeed = new float[2];
+    private int _strikes;
+    private double _surgeBeat;
 
     private void BuildSurge()
     {
@@ -62,7 +67,7 @@ public partial class StageScene
         for (var i = 0; i < 2; i++)
         {
             var side = i == 0 ? -1 : 1;
-            // Each side its own material copy, so the two edges don't crackle in step.
+            // Each side its own material copy, so the two edges don't burn in step.
             var curtainMat = i == 0 ? _curtainMat : (ShaderMaterial)_curtainMat.Duplicate();
             curtainMat.SetShaderParameter("side", (float)side);
             _curtains[i] = new MeshInstance3D
@@ -103,6 +108,15 @@ public partial class StageScene
     {
         _surgeWasOn = true;
         _surgeAge = seconds;
+        Strike(0, seconds);
+        Strike(1, seconds);
+    }
+
+    /// <summary>A new bolt on one rail (0 left, 1 right). Screenshots call it for a strike partway through.</summary>
+    public void Strike(int rail, float age = 0)
+    {
+        _strikeAge[rail] = age;
+        _strikeSeed[rail] = ++_strikes * 1.7f % 97;
     }
 
     private void UpdateSurge(float dt)
@@ -118,7 +132,18 @@ public partial class StageScene
         _surgeAge += dt;
         _surgeShownFx = SurgeLook.Ease(_surgeShownFx, on, dt);
 
-        // Hits while Surge is on crackle (a fret's flash jumping up is a hit).
+        // Bolts leap on the beat, one rail and then the other.
+        var beat = (_time - _beatOrigin) / _beatLen;
+        _strikeAge[0] += dt;
+        _strikeAge[1] += dt;
+        if (on && SurgeLook.Strikes(_surgeBeat, beat, Math.Min(_strikeAge[0], _strikeAge[1])))
+        {
+            Strike(_strikes % 2);
+        }
+
+        _surgeBeat = beat;
+
+        // Hits while Surge is on fire their charge (a fret's flash jumping up is a hit).
         var decay = MathF.Exp(-dt * 9f);
         _surgeKick *= decay;
         for (var l = 0; l < 5; l++)
@@ -146,6 +171,8 @@ public partial class StageScene
         var flash = LessFlash ? 0 : SurgeLook.Flash(_surgeAge);
         var arcs = SurgeLook.Arcs(_surgeMeter);
         var t = (float)(_clock % 3600);
+        var bolts = quality > 0 ? 0.45f + 0.55f * arcs : 0f;
+        var (left, right) = (SurgeLook.Strike(_strikeAge[0]) * bolts, SurgeLook.Strike(_strikeAge[1]) * bolts);
 
         _board.SetShaderParameter("surge", strength);
         _board.SetShaderParameter("surge_quality", quality);
@@ -154,6 +181,8 @@ public partial class StageScene
         _board.SetShaderParameter("surge_wave", wave);
         _board.SetShaderParameter("surge_wave_k", waveK);
         _board.SetShaderParameter("surge_flash", flash);
+        _board.SetShaderParameter("strike_l", left);
+        _board.SetShaderParameter("strike_r", right);
         _board.SetShaderParameter("hit_x", _surgeHitX);
         _board.SetShaderParameter("hit_k", _surgeHit);
         _board.SetShaderParameter("kick_k", _surgeKick);
@@ -177,6 +206,8 @@ public partial class StageScene
                 m.SetShaderParameter("arcs", arcs);
                 m.SetShaderParameter("wave", wave < 0 ? -1f : wave + CurtainNear);
                 m.SetShaderParameter("wave_k", waveK);
+                m.SetShaderParameter("strike_k", i == 0 ? left : right);
+                m.SetShaderParameter("strike_seed", _strikeSeed[i]);
             }
 
             // The spill lies on the floor wherever this highway sits (two players move and shrink it).
@@ -190,6 +221,8 @@ public partial class StageScene
     private void SurgeActivated()
     {
         _surgeAge = 0;
+        Strike(0);
+        Strike(1);
         if (_effects != EffectsLevel.Off)
         {
             for (var l = 0; l < 5; l++)

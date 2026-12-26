@@ -12,7 +12,7 @@ const cards = [
     color: lanes.blue,
     kicker: "The stage",
     title: "A band and a crowd that play along",
-    body: "A band on the deck plays the song with you while a low-poly crowd bounces to the beat. Unleash Surge and lightning crawls up the highway.",
+    body: "A band on the deck plays the song with you while a low-poly crowd bounces to the beat. Unleash Surge and the highway burns blue, with lightning leaping off its rails on the beat.",
     points: [
       "Guitar, vocals, bass and drums on stage",
       "Real crowd recordings, and applause that follows how you played",

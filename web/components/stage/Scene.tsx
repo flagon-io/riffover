@@ -523,6 +523,8 @@ function Runway({ song, surge }: { song: Song; surge: SurgeFx }) {
           uSurgeWave: { value: -1 },
           uSurgeWaveK: { value: 0 },
           uSurgeFlash: { value: 0 },
+          uStrikeL: { value: 0 },
+          uStrikeR: { value: 0 },
           uHitX: { value: [0, 1, 2, 3, 4].map(laneX) },
           uHitK: { value: [0, 0, 0, 0, 0] },
         },
@@ -544,6 +546,8 @@ function Runway({ song, surge }: { song: Song; surge: SurgeFx }) {
     u.uSurgeWave.value = surge.wave;
     u.uSurgeWaveK.value = surge.waveK;
     u.uSurgeFlash.value = surge.flash;
+    u.uStrikeL.value = surge.strikeK[0];
+    u.uStrikeR.value = surge.strikeK[1];
     u.uHitK.value = surge.hitK;
   });
 
@@ -558,22 +562,23 @@ function Runway({ song, surge }: { song: Song; surge: SurgeFx }) {
 /* ---------- Surge ---------- */
 
 /*
- * Surge on the highway: electricity with depth, not a tint (the game's StageScene.Surge.cs), in layers
- * that sit around and under the notes, never over them:
- *   - the board (boardFragment, surgeLayers): it darkens and cools; an energy field glows 0.9 units
- *     below it, seen through it with parallax, moving with the notes; arcs jump between nodes along the
- *     lane dividers; the lane edges glow; hits crackle out from the fret;
- *   - curtains (surgeCurtainFragment) standing on both lane edges, leaning out over the crowd: a glow
- *     rising off them and lightning crawling along them toward the strike line, branches flicking up;
+ * Surge on the highway: power with depth, not a tint (the game's StageScene.Surge.cs), in layers that
+ * sit around and under the notes, never over them:
+ *   - the board (boardFragment, surgeLayers): it darkens and cools; plasma rushes at the player under
+ *     the glass, seen with parallax; comets of light run down the lane dividers; the lane edges burn
+ *     white-hot; a hit bursts a ring from its fret and fires a beam back up its lane;
+ *   - curtains (surgeCurtainFragment) standing on both lane edges, leaning out over the crowd: blue fire
+ *     blown back off the rails, and on the beat a forked bolt that leaps along one rail, then the other,
+ *     holding its shape as it burns out (surge.ts, strikes: at most 2.5 a second);
  *   - spill: the light Surge throws on the floor beside the runway;
- *   - activation: a jagged front races up the board and both curtains, the strike line flashes white,
- *     and sparks burst off every fret;
- *   - drain: as the meter empties the arcs thin out and the whole effect weakens, then falters
+ *   - activation: a front races up the board, the fire leaping as it goes by, bolts strike both rails,
+ *     the strike line flashes white, and sparks burst off every fret;
+ *   - drain: as the meter empties the fire sinks and the whole effect weakens, then falters
  *     (surge.ts: at most 2.5 soft dips a second, never dark).
- * Phones get the game's REDUCED look: no parallax under the board, a bolt less per edge, thinner arcs.
+ * Phones get the game's REDUCED look: no parallax, none of the finest detail, and bolts without forks.
  * The demo's meters (demoMeters) say when it's on.
  */
-const CURTAIN_H = 0.8;
+const CURTAIN_H = 1.5;
 const CURTAIN_LEAN = 0.5; // radians outward from upright, so the camera sees it, over the crowd
 const CURTAIN_NEAR = 0.8; // the curtains start this far in front of the strike line
 const SPILL_W = 2.6;
@@ -591,6 +596,12 @@ class SurgeFx {
   flash = 0;
   time = 0;
   readonly hitK = [0, 0, 0, 0, 0];
+  /** The bolt on each rail (left, right): how bright it still is, and its shape. */
+  readonly strikeK = [0, 0];
+  readonly strikeSeed = [0, 0];
+  private readonly strikeAge = [99, 99];
+  private strikes = 0;
+  private beat = 0;
   on = false;
   private started = false;
   private shown = 0;
@@ -609,7 +620,17 @@ class SurgeFx {
       this.started = true;
       this.shown = this.on ? 1 : 0;
     }
-    if (activated) this.age = 0;
+    this.strikeAge[0] += dt;
+    this.strikeAge[1] += dt;
+    const beat = song.time / BEAT;
+    if (activated) {
+      this.age = 0;
+      this.strike(0);
+      this.strike(1);
+    } else if (this.on && look.strikes(this.beat, beat, Math.min(...this.strikeAge))) {
+      this.strike(this.strikes % 2); // on the beat, one rail and then the other
+    }
+    this.beat = beat;
     this.age += dt;
     this.shown = look.ease(this.shown, this.on, dt);
     const decay = Math.exp(-dt * 9);
@@ -620,7 +641,13 @@ class SurgeFx {
     [this.wave, this.waveK] = look.wave(this.age);
     this.flash = look.flash(this.age);
     this.arcs = look.arcs(m.surge);
+    for (let r = 0; r < 2; r++) this.strikeK[r] = look.strike(this.strikeAge[r]) * (0.45 + 0.55 * this.arcs);
     return activated;
+  }
+
+  private strike(rail: number) {
+    this.strikeAge[rail] = 0;
+    this.strikeSeed[rail] = (++this.strikes * 1.7) % 97;
   }
 }
 
@@ -638,6 +665,8 @@ function curtainMaterial(mode: number, size: [number, number], side: number) {
       uArcs: { value: 1 },
       uWave: { value: -1 },
       uWaveK: { value: 0 },
+      uStrikeK: { value: 0 },
+      uStrikeSeed: { value: 0 },
     },
     transparent: true,
     depthWrite: false,
@@ -688,7 +717,7 @@ function SurgeEdges({ song, surge, sparks }: { song: Song; surge: SurgeFx; spark
     // Surge just went on: sparks fly off every fret as the front starts its run.
     if (surge.update(song, dt)) for (let l = 0; l < 5; l++) sparks.burst(laneX(l), SURGE_SPARK, 18);
     const visible = surge.strength > 0.002 || surge.waveK > 0.002;
-    for (const m of meshes.current) {
+    for (const [i, m] of meshes.current.entries()) {
       if (!m) continue;
       m.visible = visible;
       const u = uniformsOf(m);
@@ -699,6 +728,9 @@ function SurgeEdges({ song, surge, sparks }: { song: Song; surge: SurgeFx; spark
       u.uArcs.value = surge.arcs;
       u.uWave.value = surge.wave < 0 ? -1 : surge.wave + CURTAIN_NEAR;
       u.uWaveK.value = surge.waveK;
+      const rail = i < 2 ? 0 : 1; // two meshes a side, left first
+      u.uStrikeK.value = surge.strikeK[rail];
+      u.uStrikeSeed.value = surge.strikeSeed[rail];
     }
   });
 

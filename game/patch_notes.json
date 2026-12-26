@@ -13,6 +13,13 @@
         ]
       },
       {
+        "area": "Surge",
+        "items": [
+          "Surge looks like power now: blue fire roars off both rails, light rushes at you under the lanes, and lightning leaps along the rails on the beat.",
+          "Every note you hit during Surge fires a beam back up its lane."
+        ]
+      },
+      {
         "area": "Modifiers",
         "items": [
           "Play a song your way: any speed from 50% to 200%, mirrored or shuffled frets, all strums, all hammer-ons, or notes that vanish. Press F3 or Orange where you pick your part.",

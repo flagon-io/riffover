@@ -25,7 +25,20 @@ export function strength(shown: number, meter: number, time: number, quality: nu
   return shown * (0.55 + 0.45 * smooth(0, 0.3, meter)) * stutter(time, meter, quality);
 }
 
-/** How many arcs are alive, 0..1: they thin out as the meter drains. */
+/** The bolts that leap along the rails on the beat: never closer together than this, seconds (both rails counted). */
+export const STRIKE_GAP = 1 / MAX_DIPS_PER_SECOND;
+
+/**
+ * Whether a bolt strikes now: a beat went by since the last frame, and the last strike is at least
+ * STRIKE_GAP old. A jump in the song (a loop) strikes nothing.
+ */
+export const strikes = (beatBefore: number, beat: number, sinceLast: number) =>
+  sinceLast >= STRIKE_GAP && beat > beatBefore && beat - beatBefore < 1 && Math.floor(beat) > Math.floor(beatBefore);
+
+/** How bright a strike still is: it lands at 1 and burns out in about half a second. */
+export const strike = (age: number) => (age < 0 ? 0 : Math.exp(-age * 6));
+
+/** How much power is left to show, 0..1: the fire sinks and the current thins as the meter drains. */
 export const arcs = (meter: number) => 0.3 + 0.7 * smooth(0, 0.4, meter);
 
 /**

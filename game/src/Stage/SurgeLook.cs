@@ -40,7 +40,21 @@ public static class SurgeLook
         return shown * drain * Stutter(time, meter, quality);
     }
 
-    /// <summary>How many arcs are alive, 0..1: they thin out as the meter drains.</summary>
+    /// <summary>The bolts that leap along the rails on the beat: never closer together than this, seconds (both rails counted).</summary>
+    public const float StrikeGap = 1f / MaxDipsPerSecond;
+
+    /// <summary>
+    /// Whether a bolt strikes now: a beat went by since the last frame, and the last strike is at
+    /// least <see cref="StrikeGap"/> old (a fast song strikes on every other beat). A jump in the
+    /// song (a seek, a loop) strikes nothing.
+    /// </summary>
+    public static bool Strikes(double beatBefore, double beat, float sinceLast) =>
+        sinceLast >= StrikeGap && beat > beatBefore && beat - beatBefore < 1 && Math.Floor(beat) > Math.Floor(beatBefore);
+
+    /// <summary>How bright a strike still is: it lands at 1 and burns out in about half a second.</summary>
+    public static float Strike(float age) => age < 0 ? 0f : MathF.Exp(-age * 6f);
+
+    /// <summary>How much power is left to show, 0..1: the fire sinks and the current thins as the meter drains.</summary>
     public static float Arcs(float meter) => 0.3f + 0.7f * Smooth(0f, 0.4f, meter);
 
     /// <summary>

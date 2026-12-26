@@ -17,14 +17,16 @@ uniform float energy;
 uniform float surge;        // 0..1 while Surge is on: the board goes electric (StageScene.Surge.cs)
 // Surge's layers, all drawn here and only while surge > 0 (see StageScene.Surge.cs for what each is).
 uniform int surge_quality = 2;    // 0: a steady glow only (highway effects off), 1: lighter (LOW), 2: full
-uniform float surge_time;         // the stage clock, seconds: arcs keep crackling while paused
-uniform float surge_arcs = 1.0;   // 0..1: how many arcs are alive (thins out as the meter drains)
+uniform float surge_time;         // the stage clock, seconds: the power keeps flowing while paused
+uniform float surge_arcs = 1.0;   // 0..1: how much power is left (thins out as the meter drains)
 uniform float surge_wave = -1.0;  // the activation front's distance up the highway from the strike line (< 0: none)
 uniform float surge_wave_k;       // its strength, 1 at activation, fading as it runs
+uniform float strike_l;            // a strike on the left or right rail, 1 as it lands, burning out
+uniform float strike_r;
 uniform float surge_flash;        // the strike line's white flash at activation
-uniform float hit_x[5];           // hits while Surge is on: each lane's x and crackle, 0..1
+uniform float hit_x[5];           // hits while Surge is on: each lane's x and its charge, 1 at the hit, fading
 uniform float hit_k[5];
-uniform float kick_k;             // drums: the kick's crackle along the whole strike line
+uniform float kick_k;             // drums: the kick's charge, across the whole highway
 uniform vec3 fog_color;
 uniform float fog_density;
 // Where the board's mesh sits in its highway: lanes and beat lines are laid out in the highway's
@@ -47,23 +49,19 @@ float hash2(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-// Jagged noise in -1..1: straight runs between random kinks, like a lightning bolt.
-float jag(float x, float seed) {
-	float i = floor(x);
-	return mix(hash2(vec2(i, seed)), hash2(vec2(i + 1.0, seed)), fract(x)) * 2.0 - 1.0;
+// Smooth noise, 0..1. Its cells repeat every 289, so an hour on the clock is as smooth as the first second.
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	vec2 a = mod(i, 289.0);
+	vec2 b = mod(i + 1.0, 289.0);
+	return mix(mix(hash2(a), hash2(vec2(b.x, a.y)), f.x), mix(hash2(vec2(a.x, b.y)), hash2(b), f.x), f.y);
 }
 
-// A bolt at distance d (world units): a white-hot core a pixel or two wide and a soft glow.
-vec3 bolt(float d, float aa, float core_w, float glow_w) {
-	float w = max(core_w, aa);
-	float core = exp(-d * d / (w * w)) * min(1.0, core_w / w * 1.5);
-	float glow = exp(-abs(d) / glow_w);
-	return vec3(1.5, 1.9, 2.4) * core + vec3(0.08, 0.42, 1.0) * glow * 0.55;
-}
-
-const vec3 SURGE_DEEP = vec3(0.03, 0.09, 0.42);  // the energy field below the board
+const vec3 SURGE_DEEP = vec3(0.03, 0.09, 0.42);  // the plasma below the board
 const vec3 SURGE_GLOW = vec3(0.10, 0.55, 1.20);  // cyan glow (5cc8ff, pushed to bloom)
-const vec3 SURGE_CORE = vec3(1.40, 1.80, 2.30);  // the white-hot core of arcs and the front
+const vec3 SURGE_CORE = vec3(1.40, 1.80, 2.30);  // the white-hot core of the beams and the front
 
 // Surge's layers on the board, in the highway's space (x across, z along, s scrolled with the notes).
 vec3 surge_layers(vec3 col, float x, float z, float s, float half_w, float aa) {
@@ -71,113 +69,81 @@ vec3 surge_layers(vec3 col, float x, float z, float s, float half_w, float aa) {
 	float in_lanes = step(ax, half_w);
 	float t = surge_time;
 	float k = surge;
+	float up = strike_z - z; // how far up the highway from the strike line
 
 	// 1. The board darkens and cools, so the light on and under it reads as depth.
 	vec3 c = col * mix(vec3(1.0), vec3(0.3, 0.5, 0.95), k);
 
-	if (surge_quality >= 2) {
-		// 2. An energy field 0.9 units under the board, seen through it with real parallax: a
-		// circuit grid moving with the notes, its nodes lit, and charge running down its traces.
-		vec3 dir = normalize(lane_pos - cam_pos);
-		float depth = 0.9;
-		vec3 q = lane_pos + dir * (depth / max(-dir.y, 0.05));
-		float qz = q.z - (song_time - beat_origin) * speed;
-		float cell_z = lane_w * 1.6;
-		vec2 g = vec2(q.x / lane_w + 0.5, qz / cell_z);
-		vec2 f = abs(fract(g) - 0.5);
-		vec2 gw = fwidth(g) * 1.2 + 0.008;
-		float grid = max(1.0 - smoothstep(0.0, gw.x, 0.5 - f.x), 1.0 - smoothstep(0.0, gw.y, 0.5 - f.y));
-		float node = exp(-dot(0.5 - f, 0.5 - f) * 90.0);
-		vec2 cell = floor(g);
-		// Charge: a pulse runs down every other trace toward the player.
-		float lane_line = 1.0 - smoothstep(0.0, gw.x, 0.5 - f.x);
-		float col_id = floor(q.x / lane_w + 1.0);
-		float run = fract(qz / (cell_z * 5.0) + t * 0.9 + hash2(vec2(col_id, 3.0)));
-		float charge = exp(-abs(run - 0.5) * 30.0) * lane_line * step(0.5, hash2(vec2(col_id, 9.0)));
-		float lit = 0.45 + 0.55 * hash2(cell + floor(t * 1.5));
-		float far_fade = smoothstep(far_z, far_z + 14.0, q.z) * exp(-max(0.0, depth / max(-dir.y, 0.05) - 1.0) * 0.25);
-		vec3 field = SURGE_DEEP * (grid * 0.55 + 0.1) + SURGE_GLOW * (node * lit * 0.3 + charge * 0.7);
-		c += field * far_fade * in_lanes * k * 0.75;
-	} else if (surge_quality == 1) {
-		// LOW: the field's grid on the board itself, no parallax.
-		float gx = abs(fract(x / lane_w + 0.5) - 0.5);
-		float gz = abs(fract(s / (lane_w * 1.6)) - 0.5);
-		float grid = max(smoothstep(0.47, 0.5, gx), smoothstep(0.47, 0.5, gz));
-		c += SURGE_DEEP * (grid * 0.6 + 0.2) * in_lanes * k;
+	float edge_d = max(0.0, half_w - ax);
+	if (surge_quality == 0) {
+		c += (SURGE_DEEP * 0.25 + SURGE_GLOW * exp(-edge_d / 0.1) * 0.55) * in_lanes * k;
 	} else {
-		c += SURGE_DEEP * 0.25 * in_lanes * k;
-	}
+		// 2. Plasma under the glass, rushing at the player: 0.7 units down, seen with real parallax
+		// (LOW: on the board itself, one layer).
+		vec3 q = vec3(x, 0.0, z);
+		if (surge_quality >= 2) {
+			vec3 dir = normalize(lane_pos - cam_pos);
+			q = lane_pos + dir * (0.7 / max(-dir.y, 0.12));
+		}
+		vec2 p = vec2(q.x / lane_w, q.z);
+		float warp = vnoise(vec2(p.x * 1.1, p.y * 0.3 - t * 2.4));
+		float n = vnoise(vec2(p.x * 1.7 + warp * 2.2, p.y * 0.24 - t * 3.4));
+		if (surge_quality >= 2) {
+			n = n * 0.62 + vnoise(vec2(p.x * 5.0 + warp * 3.0, p.y * 0.5 - t * 8.0)) * 0.38;
+		}
+		float heat = smoothstep(0.38, 0.86, n);
+		float depth_fade = smoothstep(far_z + 1.0, far_z + 12.0, z);
+		vec3 field = SURGE_DEEP * (0.12 + 1.1 * n * n) + SURGE_GLOW * heat * heat * 0.13;
+		c += field * depth_fade * in_lanes * k * (0.55 + 0.45 * surge_arcs);
 
-	// 3. Glow along both lane edges, the light the arcs on the rails throw onto the board.
-	float edge = exp(-max(0.0, half_w - ax) / 0.1) * in_lanes;
-	float flow = 0.75 + 0.25 * sin(z * 1.3 + t * 7.0);
-	c += SURGE_GLOW * edge * 0.55 * k * (surge_quality == 0 ? 1.0 : flow);
-
-	if (surge_quality > 0) {
-		// 4. Arcs jumping between nodes along the lane dividers: each a jagged bolt pinned at both
-		// ends, its shape re-rolled 14 times a second, fading in and out on its own (never a strobe).
-		float zc = z + t * 3.0; // they creep toward the player
-		float seg_len = 2.4;
-		float seg = floor(zc / seg_len);
-		float u = fract(zc / seg_len);
-		float shape = floor(t * 14.0);
-		for (int i = 1; i <= 4; i++) {
-			if (float(i) > lanes - 0.5) {
-				break;
-			}
-			float x0 = (float(i) - lanes * 0.5) * lane_w;
-			if (abs(x - x0) > 0.3) {
-				continue;
-			}
-			float id = float(i) * 17.0 + seg * 3.1;
-			float phase = t * 1.1 + hash2(vec2(id, 1.0)) * 7.0;
-			float life = fract(phase);
-			float alive = step(hash2(vec2(id, floor(phase))), 0.6 * surge_arcs) * sin(3.14159 * life);
-			if (alive <= 0.0) {
-				continue;
-			}
-			float sd = id + shape * 7.3;
-			float off = jag(zc * 2.6, sd) * 0.07 + jag(zc * 8.0, sd + 5.0) * 0.025;
-			if (surge_quality >= 2) {
-				off += jag(zc * 21.0, sd + 9.0) * 0.009;
-			}
-			off *= sin(3.14159 * u); // pinned at its two nodes
-			vec3 b = bolt(x - x0 - off, aa, 0.007, 0.05) * alive;
-			b += SURGE_GLOW * exp(-length(vec2(x - x0, (u - 0.0) * seg_len)) / 0.06) * alive; // its nodes
-			c += b * k * smoothstep(far_z + 2.0, far_z + 10.0, z);
+		// 3. The lane dividers carry current: a steady line of light, and comets running down it.
+		float lane_at = x / lane_w + lanes * 0.5;
+		float divider = floor(lane_at + 0.5);
+		if (divider > 0.5 && divider < lanes - 0.5) {
+			float dx = abs(lane_at - divider) * lane_w;
+			float w = max(0.011, aa);
+			float core = exp(-dx * dx / (w * w)) * min(1.0, 0.011 / w * 1.6);
+			float gap = 11.0;
+			float run = fract(z / gap - t * 1.7 + hash2(vec2(divider, 3.0)));
+			float comet = exp(-(1.0 - run) * gap / 1.5) * smoothstep(1.0, 0.985, run) * surge_arcs;
+			c += (SURGE_GLOW * core * 0.5 + (SURGE_CORE * core * 1.3 + SURGE_GLOW * exp(-dx / 0.055) * 0.8) * comet) * k * depth_fade;
 		}
 
-		// 5. Hits while Surge is on crackle: short bolts out from the fret, for a moment.
+		// 4. Both lane edges burn: a white-hot beam and its glow over the lanes beside it, brighter
+		// where the power runs through, and flaring with a strike on that rail.
+		float flow = 0.55 + 0.75 * vnoise(vec2(z * 0.8 - t * 9.0, x > 0.0 ? 4.0 : 11.0));
+		float strike = x > 0.0 ? strike_r : strike_l;
+		c += SURGE_CORE * exp(-edge_d / 0.02) * (0.45 + strike * 0.6) * in_lanes * k;
+		c += SURGE_GLOW * (exp(-edge_d / 0.09) * 0.42 * flow + exp(-edge_d / 0.35) * (0.04 + strike * 0.13)) * in_lanes * k;
+
+		// 5. A hit fires its charge: a ring bursts from the fret and a bolt of light shoots back up
+		// the lane, under the notes.
 		for (int i = 0; i < 5; i++) {
 			if (hit_k[i] < 0.02) {
 				continue;
 			}
-			vec2 p = vec2(x - hit_x[i], (z - strike_z) * 1.2);
-			float r = length(p);
-			float reach = 0.3 + 0.55 * hit_k[i];
-			if (r > reach + 0.1 || r < 0.22) {
-				continue;
-			}
-			float a = atan(p.y, p.x) / 6.28318 * 7.0;
-			float b_id = floor(a);
-			float sd = b_id + float(i) * 13.0 + floor(t * 20.0) * 3.7;
-			float da = (fract(a) - 0.5 - (hash2(vec2(sd, 2.0)) - 0.5) * 0.5) * 6.28318 / 7.0 * r;
-			da += jag(r * 16.0, sd) * 0.03;
-			float span = smoothstep(0.22, 0.3, r) * (1.0 - smoothstep(reach - 0.15, reach + 0.05, r));
-			c += bolt(da, aa, 0.006, 0.03) * span * hit_k[i] * 0.9;
+			float age = -log(hit_k[i]) / 9.0; // hit_k decays as exp(-9 t)
+			float dx = x - hit_x[i];
+			float r = length(vec2(dx, up));
+			float ring = (r - 0.2 - age * 5.0) / (0.05 + age * 0.25);
+			c += (SURGE_CORE * 0.2 + SURGE_GLOW * 0.6) * exp(-ring * ring) * hit_k[i] * in_lanes;
+			float shot = up - age * 34.0;
+			float in_lane = 1.0 - smoothstep(lane_w * 0.3, lane_w * 0.5, abs(dx));
+			float beam = step(0.0, up) * (shot < 0.0 ? exp(shot * 0.35) : exp(-shot * shot * 6.0));
+			c += (SURGE_GLOW * in_lane * 0.22 + SURGE_CORE * exp(-dx * dx / 0.003) * 0.35) * beam * sqrt(hit_k[i]) * in_lanes;
 		}
 		if (kick_k > 0.02) {
-			float d = z - strike_z - jag(x * 5.0, floor(t * 20.0)) * 0.08 * kick_k;
-			c += bolt(d, aa, 0.007, 0.05) * kick_k * in_lanes * 0.8;
+			float age = -log(kick_k) / 9.0;
+			float shot = (up - age * 16.0) / (0.12 + age * 0.8);
+			c += (SURGE_CORE * 0.25 + SURGE_GLOW * 0.7) * exp(-shot * shot) * kick_k * in_lanes * 0.9;
 		}
 
-		// 6. The activation front: a jagged wall of charge racing up the highway, lighting what it passes.
+		// 6. The activation front: a wall of charge racing up the highway, lighting what it passes.
 		if (surge_wave >= 0.0) {
-			float zf = strike_z - surge_wave + jag(x * 6.0, floor(t * 24.0)) * 0.18;
-			float dz = z - zf;
-			float front = exp(-dz * dz / 0.2);
-			float trail = step(0.0, dz) * exp(-dz * 0.22) * step(z, strike_z + 0.5);
-			c += (SURGE_CORE * front * 1.1 + SURGE_GLOW * trail * 0.7) * surge_wave_k * in_lanes;
+			float dz = surge_wave - up + (vnoise(vec2(x * 5.0, t * 22.0)) - 0.5) * 0.9;
+			float front = exp(-dz * dz / (dz > 0.0 ? 0.5 : 0.06));
+			float trail = step(0.0, dz) * exp(-dz * 0.2) * step(-0.5, up) * (0.5 + 0.8 * n);
+			c += (SURGE_CORE * front * 0.8 + SURGE_GLOW * trail * 0.28) * surge_wave_k * in_lanes;
 		}
 	}
 

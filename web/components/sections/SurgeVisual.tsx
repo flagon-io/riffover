@@ -5,10 +5,10 @@ import { fretColors } from "@/components/sections/GameScreen";
 import * as surge from "@/components/stage/surge";
 
 /*
- * Surge on the Features page: the game's electric highway (game/src/Stage/StageScene.Surge.cs) drawn on a small 2D
- * canvas, so it costs a few hundred path strokes a frame and nothing to download. It loops: Surge goes on (a jagged
- * charge front races up the highway, the strike line flashes, sparks fly off the frets), runs with lightning
- * crawling along both edges, arcs jumping between the lanes and an energy grid moving under the board, falters as
+ * Surge on the Features page: the game's highway under power (game/src/Stage/StageScene.Surge.cs) drawn on a small 2D
+ * canvas, so it costs a few hundred small draws a frame and nothing to download. It loops: Surge goes on (a front
+ * races up the highway, the strike line flashes, sparks fly off the frets), runs with blue fire blown back off both
+ * rails, light rushing down the lanes and a forked bolt leaping along a rail every half second, falters as
  * the meter runs out, goes off for a beat, and goes on again. With prefers-reduced-motion it's one still frame,
  * and it only animates while it's on screen.
  */
@@ -48,6 +48,33 @@ function jag(x: number, seed: number) {
   return (hash(i, seed) * (1 - f) + hash(i + 1, seed) * f) * 2 - 1;
 }
 
+/** Smooth noise, 0..1. */
+function noise(x: number, seed: number) {
+  const i = Math.floor(x);
+  const f = x - i;
+  const e = f * f * (3 - 2 * f);
+  return hash(i % 289, seed) * (1 - e) + hash((i + 1) % 289, seed) * e;
+}
+
+/** A round soft light in one color, drawn once and stretched wherever it's needed. */
+const sprites = new Map<string, HTMLCanvasElement>();
+function glowSprite(rgb: string) {
+  let c = sprites.get(rgb);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const x = c.getContext("2d")!;
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, `rgba(${rgb},1)`);
+    g.addColorStop(0.4, `rgba(${rgb},0.45)`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = g;
+    x.fillRect(0, 0, 64, 64);
+    sprites.set(rgb, c);
+  }
+  return c;
+}
+
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; rgb: string };
 type State = { sparks: Spark[]; hits: Set<string>; cycle: number };
 
@@ -73,7 +100,6 @@ function draw(ctx: CanvasRenderingContext2D, t: number, state: State, dt: number
   // Surge's timing is the game's (stage/surge.ts, shared with the 3D stage).
   const k = on ? surge.strength(Math.min(1, cyc * 6), meter, t, 2) : 0.55 * fadeOut;
   const age = cyc;
-  const shape = Math.floor(t * 14);
 
   ctx.globalCompositeOperation = "source-over";
   ctx.clearRect(0, 0, W, H);
@@ -97,43 +123,39 @@ function draw(ctx: CanvasRenderingContext2D, t: number, state: State, dt: number
   ctx.save();
   ctx.clip();
 
+  /** A soft light: an ellipse that fades to nothing at its edge. */
+  const light = (x: number, y: number, rx: number, ry: number, turn: number, rgb: string, a: number) => {
+    if (a <= 0.01) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(turn);
+    ctx.globalAlpha = Math.min(1, a);
+    ctx.drawImage(glowSprite(rgb), -rx, -ry, rx * 2, ry * 2);
+    ctx.restore();
+  };
+
   ctx.globalCompositeOperation = "lighter";
   const scroll = (t * SPEED) % 1.4;
   if (k > 0) {
-    // The energy grid under the board: drawn from a camera a little higher (so it sits deeper), moving with the notes.
+    // Plasma under the board: soft streaks rushing at the player, from a camera a little higher (so they sit deeper).
     const deep = (x: number, z: number) => {
       const d = z + 2.2;
       return [W / 2 + (x * F * XK) / d, HORIZON + (1.32 * F) / d] as const;
     };
-    ctx.lineWidth = 1;
-    for (let i = -5; i <= 5; i++) {
-      const x = i * 0.56 + 0.28;
-      const [ax, ay] = deep(x, -0.9);
-      const [bx, by] = deep(x, FAR);
-      ctx.strokeStyle = `rgba(${DEEP},${0.32 * k})`;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-    }
-    for (let z = -scroll - 0.4; z < FAR; z += 1.4) {
-      const fade = 1 - z / FAR;
-      const [ax, ay] = deep(-3, z);
-      const [bx] = deep(3, z);
-      ctx.strokeStyle = `rgba(${DEEP},${0.32 * k * fade})`;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, ay);
-      ctx.stroke();
-      for (let i = -5; i <= 5; i += 2) {
-        const [nx, ny] = deep(i * 0.56 + 0.28, z);
-        ctx.fillStyle = `rgba(${GLOW},${0.5 * k * fade * (0.4 + 0.6 * hash(i, Math.floor(z + t * SPEED)))})`;
-        ctx.fillRect(nx - 1, ny - 0.6, 2, 1.2);
-      }
+    for (let i = 0; i < 26; i++) {
+      const run = t * (0.45 + 0.35 * hash(i, 1)) + hash(i, 2);
+      const x = (hash(i, 3 + Math.floor(run)) - 0.5) * 4;
+      const z = (1 - (run - Math.floor(run))) * FAR - 1.4;
+      const [ax, ay] = deep(x, Math.max(-1.2, z));
+      const [bx, by] = deep(x, Math.max(-1.2, z) + 3.5 + 3 * hash(i, 4));
+      const near = 1 - Math.max(0, z) / FAR;
+      const long = Math.hypot(ax - bx, ay - by);
+      light((ax + bx) / 2, (ay + by) / 2, 4 + 20 * near * near, long * 0.7, Math.atan2(bx - ax, ay - by), i % 3 ? DEEP : GLOW, (i % 3 ? 0.75 : 0.35) * k * near);
     }
   }
 
   // Beat lines and lane dividers on the surface.
+  ctx.lineWidth = 1;
   for (let z = (1.4 - scroll) % 1.4; z < FAR; z += 1.4) {
     const [ax, ay] = proj(-HALF, z);
     const [bx] = proj(HALF, z);
@@ -191,26 +213,27 @@ function draw(ctx: CanvasRenderingContext2D, t: number, state: State, dt: number
       ctx.stroke();
     }
 
-    // Arcs between nodes along the lane dividers, creeping toward the player, each fading in and out on its own.
-    const creep = t * 3;
-    for (let i = 1; i <= 4; i++) {
-      const x0 = -HALF + i * 0.56;
-      for (let seg = Math.floor(creep / 2.4) - 1; seg * 2.4 - creep < FAR * 0.85; seg++) {
-        const id = i * 17 + seg * 3.1;
-        const phase = t * 1.1 + hash(id, 1) * 7;
-        const life = phase - Math.floor(phase);
-        const alive = hash(id, Math.floor(phase)) < 0.42 * surge.arcs(meter) ? Math.sin(Math.PI * life) : 0;
-        if (alive <= 0 || !on) continue;
-        const sd = id + shape * 7.3;
-        const pts: [number, number][] = [];
-        for (let u = 0; u <= 1.0001; u += 1 / 16) {
-          const zc = seg * 2.4 + u * 2.4;
-          const z = zc - creep;
-          if (z < -0.5) continue; // behind the near end
-          const off = (jag(zc * 2.6, sd) * 0.09 + jag(zc * 8, sd + 5) * 0.035) * Math.sin(Math.PI * u);
-          pts.push([...proj(x0 + off, z)] as [number, number]);
+    // Comets of light running down the lane dividers.
+    for (let i = 1; i <= 4 && on; i++) {
+      const x = -HALF + i * 0.56;
+      for (let c = 0; c < 3; c++) {
+        const run = t * 0.75 + hash(i, 7) + c / 3;
+        const z = (1 - (run - Math.floor(run))) * (FAR + 3) - 2;
+        const [ax, ay] = proj(x, Math.max(-0.9, z));
+        const [bx, by] = proj(x, Math.max(-0.9, z) + 3);
+        const a = surge.arcs(meter) * k * Math.min(1, (FAR - z) / 8);
+        if (a <= 0) continue;
+        for (const [width, rgb, alpha] of [[5, GLOW, 0.35], [1.5, "238,249,255", 1]] as const) {
+          const g = ctx.createLinearGradient(0, by, 0, ay + 0.01);
+          g.addColorStop(0, `rgba(${rgb},0)`);
+          g.addColorStop(1, `rgba(${rgb},${alpha * a})`);
+          ctx.strokeStyle = g;
+          ctx.lineWidth = width;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
         }
-        bolt(pts, alive * k * (1 - Math.max(0, seg * 2.4 - creep) / FAR), 0.7);
       }
     }
   }
@@ -218,44 +241,78 @@ function draw(ctx: CanvasRenderingContext2D, t: number, state: State, dt: number
 
   ctx.globalCompositeOperation = "lighter";
   if (k > 0 && on) {
-    // Lightning crawling along both edges toward the strike line, on curtains leaning out over the crowd.
+    const power = surge.arcs(meter);
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const seed = i * 7.31 + s * 3.7;
-        const run = 4 + 3 * hash(seed, 4);
-        const c = t * (0.22 + 0.12 * hash(seed, 5)) + hash(seed, 6);
-        const head = (1 - (c - Math.floor(c))) * (FAR * 0.8 + run) - run * 0.5;
-        const sd = seed + Math.floor(t * 12) * 5.1;
+      // The rail itself burns.
+      const [rx, ry] = proj(s * EDGE, 0.1);
+      const [qx, qy] = proj(s * EDGE, FAR * 0.8);
+      for (const [width, rgb, alpha] of [[7, DEEP, 0.5], [3, GLOW, 0.5], [1.2, "238,249,255", 0.9]] as const) {
+        const g = ctx.createLinearGradient(0, qy, 0, ry);
+        g.addColorStop(0, `rgba(${rgb},0)`);
+        g.addColorStop(0.75, `rgba(${rgb},${alpha * k})`);
+        g.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.strokeStyle = g;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(qx, qy);
+        ctx.stroke();
+      }
+
+      // Blue fire blown back off the rail: soft lights that rise, shrink and stream toward the player.
+      for (let i = 0; i < 240; i++) {
+        const run = t * (1.5 + 1.1 * hash(i, 11)) + hash(i, 12);
+        const life = run - Math.floor(run); // 0 at the rail, 1 gone
+        const seed = i + 131 * (Math.floor(run) % 97);
+        const u = hash(seed, s + 13);
+        const from = 0.5 + u * u * FAR * 0.7; // more of them near the player, where it's big
+        const d = from - life * 1.1;
+        const gust = 0.45 + 0.9 * noise(from * 0.9 + t * 3, s * 5);
+        const h = life * 0.42 * gust * (0.45 + 0.55 * power);
+        const [x, y] = proj(s * (EDGE + 0.02 + h * 1.1), d, h);
+        const r = (40 / (d + 2.2)) * (1 - life * 0.75) * (0.6 + 0.6 * hash(seed, 14));
+        light(x, y, r, r * 2.4, s * 0.75, life < 0.22 ? "96,176,255" : DEEP, 0.62 * k * (1 - life) * Math.min(1, 0.3 + life * 6));
+      }
+
+      // A forked bolt on the beat, one rail and then the other: it holds its shape and burns out.
+      const beats = cyc / 0.5;
+      const mine = Math.floor(beats) % 2 === (s < 0 ? 0 : 1) ? Math.floor(beats) : Math.floor(beats) - 1;
+      const a = mine < 0 ? 0 : surge.strike((beats - mine) * 0.5) * k * (0.45 + 0.55 * power);
+      if (a > 0.02) {
+        const seed = (mine + 1) * 1.7 + Math.floor(t / CYCLE) * 13;
+        const start = 0.8 + hash(seed, 1);
+        const len = 6 + 4 * hash(seed, 2);
+        const height = (d: number) => {
+          const env = Math.max(0, Math.sin((Math.PI * (d - start)) / len));
+          const j = jag(d * 0.8, seed) * 0.26 + jag(d * 2.1, seed + 1) * 0.13 + jag(d * 5.7, seed + 2) * 0.06;
+          return Math.max(0, 0.5 * Math.sqrt(env) + j * Math.min(1, env * 2.5)) * 0.55;
+        };
+        const at = (d: number, h: number) => [...proj(s * (EDGE + h * 1.2), d, h)] as [number, number];
         const main: [number, number][] = [];
-        const branch: [number, number][] = [];
-        for (let u = 0; u <= 1.0001; u += 1 / 28) {
-          const d = head + u * run;
-          if (d < 0.3 || d > FAR * 0.8) continue;
-          const taper = Math.sin(Math.PI * u);
-          const h = (0.12 + 0.2 * (0.5 + 0.5 * jag(d * 1.4, sd)) + jag(d * 5.5, sd + 1) * 0.06) * taper * 0.4; // the game's heights, for a camera 2.5 up
-          main.push([...proj(s * (EDGE + h * 1.4), d, h)] as [number, number]);
-          const fork = Math.max(0, Math.min(1, (jag(d * 0.9, sd + 3) - 0.35) / 0.4));
-          if (fork > 0) {
-            const hb = h + fork * (0.16 + 0.12 * jag(d * 3, sd + 4)) * taper * 0.4;
-            branch.push([...proj(s * (EDGE + hb * 1.4), d, hb)] as [number, number]);
-          } else if (branch.length) {
-            bolt(branch.splice(0), 0.6 * k, 0.7);
+        for (let u = 0; u <= 1.0001; u += 1 / 60) main.push(at(start + u * len, height(start + u * len)));
+        bolt(main, a, 1.3);
+        for (let b = 0; b < 3; b++) {
+          const from = start + len * (0.15 + 0.25 * b);
+          const run = 0.8 + hash(seed, 5 + b);
+          const fork: [number, number][] = [];
+          for (let u = 0; u <= 1.0001; u += 1 / 10) {
+            const d = from + u * run;
+            fork.push(at(d, height(from) + (0.3 * u + jag(d * 4, seed + b + 9) * 0.08 * Math.min(1, u * 4)) * 0.55));
           }
+          bolt(fork, a * 0.6, 0.6);
         }
-        bolt(main, k, 1.2);
-        bolt(branch, 0.6 * k, 0.7);
       }
     }
   }
 
-  // The activation front: a jagged wall of charge racing up the highway, and the strike line's flash.
+  // The activation front: a wall of charge racing up the highway, and the strike line's flash.
   const [front, wk] = surge.wave(age);
   if (front >= 0) {
     const dist = front * (34 / surge.WAVE_SPEED); // this camera's highway is shorter
 
     const pts: [number, number][] = [];
     for (let x = -EDGE; x <= EDGE + 0.001; x += 0.1) {
-      pts.push([...proj(x, dist + jag(x * 6, Math.floor(t * 24)) * 0.18)] as [number, number]);
+      pts.push([...proj(x, dist + (noise(x * 5 + 20, Math.floor(t * 24)) - 0.5) * 0.5)] as [number, number]);
     }
     const [, ty] = proj(0, dist);
     const trail = ctx.createLinearGradient(0, ty, 0, STRIKE_Y);
@@ -385,7 +442,7 @@ function mix(a: string, b: string, t: number) {
   return `rgb(${Math.round(ar + (br - ar) * t)},${Math.round(ag + (bg - ag) * t)},${Math.round(ab + (bb - ab) * t)})`;
 }
 
-/** Surge from behind the strike line: the electric highway, its meter draining, then going on again. */
+/** Surge from behind the strike line: the highway under power, its meter draining, then going on again. */
 export default function SurgeVisual() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const meterRef = useRef<HTMLDivElement>(null);
