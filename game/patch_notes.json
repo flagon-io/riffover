@@ -13,6 +13,14 @@
         ]
       },
       {
+        "area": "Modifiers",
+        "items": [
+          "Play a song your way: any speed from 50% to 200%, mirrored or shuffled frets, all strums, all hammer-ons, or notes that vanish. Press F3 or Orange where you pick your part.",
+          "Each combination keeps its own best scores.",
+          "Practice at a slower speed keeps the notes and the music together: the music was a touch late."
+        ]
+      },
+      {
         "area": "Setlist and results",
         "items": [
           "SONG PREVIEWS: rest on a song in the setlist to hear a bit of it, if it has its own audio.",

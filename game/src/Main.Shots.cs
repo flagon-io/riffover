@@ -18,7 +18,8 @@ namespace Riffover;
 /// Fakes the state, renders a few frames, saves the viewport and quits. The music app is ignored.
 /// --size sets the window size (default: the project's 1280x720), to check the layout from a small
 /// window up to 1920x1080. setlist-long swaps in very long names, to check nothing resizes.
-/// --look=lefty,shapes,redgreen,150 sets every highway's look (left-handed, shapes, a color set, note speed).
+/// --look=lefty,shapes,redgreen,150 sets every highway's look (left-handed, shapes, a color set, note speed),
+/// and the modifiers: speed120, mirror or shuffle, strums or hopos, vanish.
 /// --meters=crowd:0.2,surge:0.6,on,fail,earn sets the highway's rails for the in-song shots: the crowd
 /// meter, the Surge meter (on: active), fail on (NO FAIL otherwise), and earn: a Surge phrase completes
 /// just before the capture, to show its flash.
@@ -89,6 +90,13 @@ public partial class Main
             else if (arg.StartsWith("--look=", StringComparison.Ordinal))
             {
                 var look = arg["--look=".Length..].Split(',');
+                _mods = new Game.RunMods
+                {
+                    Speed = look.Select(x => x.StartsWith("speed", StringComparison.Ordinal) && int.TryParse(x[5..], out var n) ? n : 0).Append(100).First(n => n > 0),
+                    Order = look.Contains("mirror") ? NoteOrder.Mirror : look.Contains("shuffle") ? NoteOrder.Shuffle : NoteOrder.Charted,
+                    Strike = look.Contains("strums") ? NoteStrike.Strums : look.Contains("hopos") ? NoteStrike.Hopos : NoteStrike.Charted,
+                    Vanish = look.Contains("vanish"),
+                };
                 foreach (var l in _settings.Looks)
                 {
                     l.Lefty = look.Contains("lefty");
@@ -474,10 +482,15 @@ public partial class Main
                 EnterExplore();
                 ExploreNav(Math.Max(0, FreeSongs.FindIndex(s => _catalog.Installed.ContainsKey(s.Id))));
                 break;
-            case "part" or "part-difficulty" or "part-soon" when song != null:
+            case "part" or "part-difficulty" or "part-soon" or "part-mods" when song != null:
                 EnterPartSelect(song, Phase.Setlist);
                 P1.Step = _shot == "part-difficulty" ? 1 : 0;
                 P1.Instrument = _shot == "part-soon" ? 1 : 0;
+                if (_shot == "part-mods")
+                {
+                    OpenMods();
+                }
+
                 break;
             case "part-expert-plus" when song != null:
                 // Drums with a 2x kick: five difficulties, Expert+ in its own color.

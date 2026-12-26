@@ -139,6 +139,7 @@ public partial class Main
         m.Menu = _entries.Select(e => e.Item).ToList();
         m.MenuIndex = SelectedIndex(_entries);
         ApplyLookToHud(m); // MY HIGHWAY, the same way (Main.Look.cs)
+        ApplyModsToHud(m); // MODIFIERS over part select, and what's on (Main.Mods.cs)
         ApplyDifficultyToHud(m); // the DIFFICULTY dialog over the pause menu (Main.Difficulty.cs)
 
         if (_phase == Phase.Setlist)
@@ -170,7 +171,7 @@ public partial class Main
         m.AccountQr = signingIn ? _signInQr : null;
         m.AccountPage = signingIn ? _signInShown!.VerificationUri.Replace("https://", "").Replace("http://", "") : "";
         // In a band the account seat's card carries it; an unranked run says NOT SAVED instead.
-        m.AccountStatus = _phase == Phase.Results && !_resultsMulti && _run.Ranked ? AccountStatus : "";
+        m.AccountStatus = _phase == Phase.Results && !_resultsMulti && _run.Ranked ? _run.Modified ? $"{RunRules.SavedHereLine} · {Mods.Label.Replace("  ·  ", " · ")}" : AccountStatus : "";
 
         m.CueStatus = _phase == Phase.Cue ? CueStatus(snap) : "";
         m.CueLoading = _phase == Phase.Cue && _localWait != null;
@@ -319,6 +320,8 @@ public partial class Main
     private Prompt[] PromptsFor(bool guitar)
     {
         static Prompt P(string key, string label) => new(key, label);
+        Prompt[] ModsPrompt(params Prompt[] prompts) =>
+            ModsAllowed ? prompts[..^1].Append(P(guitar ? "orange" : "F3", "Modifiers")).Append(prompts[^1]).ToArray() : prompts;
         return _phase switch
         {
             Phase.Menu => guitar
@@ -332,6 +335,9 @@ public partial class Main
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Close") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Close") },
             Phase.Setlist => SetlistPrompts(guitar),
+            Phase.Part when ModsOpen => guitar
+                ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Close") }
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Close") },
             Phase.Part when P1.Step == 2 && RoomCanStart => guitar
                 ? new[] { P("green", "Start the song"), P("red", "Change part") }
                 : new[] { P("Enter", "Start the song"), P("Esc", "Change part") },
@@ -339,14 +345,14 @@ public partial class Main
                 ? new[] { P("red", "Change part") }
                 : new[] { P("Esc", "Change part") },
             Phase.Part when P1.Step == 0 => guitar
-                ? new[] { P("yellow/blue", "Instrument"), P("green", "Pick"), P("red", InRoom ? "Room" : "Back") }
-                : new[] { P("◀▶", "Instrument"), P("Enter", "Pick"), P("Esc", InRoom ? "Room" : "Back") },
+                ? ModsPrompt(P("yellow/blue", "Instrument"), P("green", "Pick"), P("red", InRoom ? "Room" : "Back"))
+                : ModsPrompt(P("◀▶", "Instrument"), P("Enter", "Pick"), P("Esc", InRoom ? "Room" : "Back")),
             Phase.Part when PicksLine(P1) => guitar // a song with harmonies: the singer picks a line too
-                ? new[] { P("strum", "Difficulty"), P("yellow/blue", "Line"), P("green", "Start"), P("red", "Instrument") }
-                : new[] { P("↑↓", "Difficulty"), P("◀▶", "Line"), P("Enter", "Start"), P("Esc", "Instrument") },
+                ? ModsPrompt(P("strum", "Difficulty"), P("yellow/blue", "Line"), P("green", "Start"), P("red", "Instrument"))
+                : ModsPrompt(P("↑↓", "Difficulty"), P("◀▶", "Line"), P("Enter", "Start"), P("Esc", "Instrument")),
             Phase.Part => guitar
-                ? new[] { P("strum", "Difficulty"), P("green", "Start"), P("red", "Instrument") }
-                : new[] { P("↑↓", "Difficulty"), P("Enter", "Start"), P("Esc", "Instrument") },
+                ? ModsPrompt(P("strum", "Difficulty"), P("green", "Start"), P("red", "Instrument"))
+                : ModsPrompt(P("↑↓", "Difficulty"), P("Enter", "Start"), P("Esc", "Instrument")),
             Phase.Explore when OnCatalogTab => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("green", "Get / Play"), P("start", "Switch chart"), P("select", "Delete"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("F4", "Add sources"), P("Del", "Delete"), P("Esc", "Back") },

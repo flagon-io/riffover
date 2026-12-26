@@ -39,7 +39,7 @@ public partial class Hud
     private Control _scoreHud = null!;
     private Label _scoreLabel = null!, _streakLabel = null!;
     private Control _p1StreakBox = null!;
-    private Label _playTitle = null!, _playArtist = null!, _score = null!, _streak = null!, _accuracy = null!, _songTime = null!;
+    private Label _playTitle = null!, _playArtist = null!, _playMods = null!, _score = null!, _streak = null!, _accuracy = null!, _songTime = null!;
     private Drawn _progress = null!;
     private Label _judge = null!, _judgeSub = null!, _banner = null!;
     private int _judgeSerial = -1, _bannerSerial = -1;
@@ -324,6 +324,9 @@ public partial class Hud
         song.AddChild(_playTitle);
         song.AddChild(_playArtist);
         song.AddChild(_songTime);
+        _playMods = Brand.Text("", Brand.MonoTracked, 14, Brand.Amber);
+        Brand.Shadow(_playMods, 6);
+        song.AddChild(_playMods);
         Place(_play, song, Control.LayoutPreset.TopLeft, new Vector2(28, 22));
 
         // Score and streak: the website's stage HUD (web/components/stage/Stage.tsx). The multiplier,
@@ -425,6 +428,8 @@ public partial class Hud
         var m = _m;
         _playTitle.Text = m.Title;
         _playArtist.Text = m.Artist;
+        _playMods.Text = m.ModsLabel;
+        _playMods.Visible = m.ModsLabel.Length > 0;
         _songTime.Text = m.SongDuration > 0 ? $"{Time(m.SongTime)} / {Time(m.SongDuration)}" : "";
         ApplyScoreHud();
         _progress.QueueRedraw();
@@ -551,7 +556,6 @@ public partial class Hud
             }
         });
         col.AddChild(_stars);
-        col.AddChild(Gap(4));
         col.AddChild(Brand.Text("SCORE", Brand.Tracked, 13, Brand.Faint));
         _resScore = Brand.Text("", Brand.Display, 84, Colors.White);
         Brand.Shadow(_resScore, 10);
@@ -581,16 +585,16 @@ public partial class Hud
         }
 
         col.AddChild(stats);
-        col.AddChild(Gap(10));
+        col.AddChild(Gap(6));
         // Section by section: a bar per section in song order, as wide as it runs and as tall as its accuracy (50-100%).
         _resSections = Paint(new Vector2(640, 40), DrawSections);
         col.AddChild(_resSections);
         col.AddChild(Gap(4));
         _resWeakest = Ellipsis(Brand.Text("", Brand.MonoTracked, 13, Brand.Dim), 640);
         col.AddChild(_resWeakest);
-        col.AddChild(Gap(8));
+        col.AddChild(Gap(6));
         col.AddChild(Hairline(640, 0.12f));
-        col.AddChild(Gap(10));
+        col.AddChild(Gap(6));
         var best = Status(14);
         _resBestDot = best.Dot;
         _resBest = best.Text;
@@ -598,13 +602,13 @@ public partial class Hud
         col.AddChild(Gap(4));
         _resTiming = Brand.Text("", Brand.MonoTracked, 14, Brand.Dim);
         col.AddChild(_resTiming);
-        _resAccount = Brand.Text("", Brand.MonoTracked, 13, Brand.Faint);
+        _resAccount = Ellipsis(Brand.Text("", Brand.MonoTracked, 13, Brand.Faint), 640);
         col.AddChild(_resAccount);
         col.AddChild(Gap(4));
         _resCredit = Lines(Brand.Text("", Brand.Sans, 14, Brand.Faint), 640, 2);
         col.AddChild(_resCredit);
         BuildResultsSeats(col, _stars, best.Row);
-        Place(_results, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 52));
+        Place(_results, col, Control.LayoutPreset.TopLeft, new Vector2(Margin, 44));
 
         var right = Col(8);
         right.AddChild(Brand.Eyebrow("What's next"));

@@ -5,7 +5,8 @@ namespace Riffover.Game;
 /// this PC is saved here only, and a remote seat's score belongs to its own PC. A run where anyone
 /// changed difficulty mid-song (pause → DIFFICULTY) is unranked: no upload, no replay (the server
 /// judges a replay at one difficulty), and no local best, since a mixed-difficulty score would
-/// mislead in a difficulty's bests. Practice is unranked the same way.
+/// mislead in a difficulty's bests. Practice is unranked the same way. A run with modifiers (<see cref="RunMods"/>) is
+/// saved here among that combination's own bests, but never uploaded.
 /// </summary>
 public sealed class RunRules
 {
@@ -17,14 +18,18 @@ public sealed class RunRules
 
     public bool Practicing { get; private set; }
 
+    /// <summary>Played with modifiers.</summary>
+    public bool Modified { get; private set; }
+
     public bool Ranked => !DifficultyChanged && !Practicing;
 
     /// <summary>Why an unranked run isn't saved, for the results screen.</summary>
     public string NotSaved => Practicing ? PracticeLine : NotSavedLine;
 
     /// <summary>A new run (start, restart, play again).</summary>
-    public void Begin()
+    public void Begin(bool modified = false)
     {
+        Modified = modified;
         DifficultyChanged = false;
         Practicing = false;
     }
@@ -36,7 +41,7 @@ public sealed class RunRules
     public void ChangeDifficulty() => DifficultyChanged = true;
 
     /// <summary>Whether this seat's run is recorded as a replay and uploaded: the account seat's, on a ranked run.</summary>
-    public bool Uploads(Lobby lobby, int seat) => Ranked && lobby.IsAccountSeat(seat) && lobby.Seats[seat].Owner.IsLocal;
+    public bool Uploads(Lobby lobby, int seat) => Ranked && !Modified && lobby.IsAccountSeat(seat) && lobby.Seats[seat].Owner.IsLocal;
 
     /// <summary>Whether this seat's score may go in this PC's bests: a ranked run, played here, finished.</summary>
     public bool SavesBest(Lobby lobby, int seat, bool finished) => Ranked && finished && lobby.Seats[seat].Owner.IsLocal;

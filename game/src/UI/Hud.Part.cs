@@ -256,7 +256,7 @@ public partial class Hud
         var solo = !choosing && m.PartSeats.Count <= 1 && !_partPanelsOnly;
         _partSolo.Visible = solo;
         _partEyebrow.Text = _partPanelsOnly ? "CHOOSE YOUR PARTS" : $"{m.PartPlayer}  ·  CHOOSE YOUR PART".ToUpperInvariant();
-        _partStepText.Text = choosing ? "·  INSTRUMENT" : "·  DIFFICULTY";
+        _partStepText.Text = (choosing ? "·  INSTRUMENT" : "·  DIFFICULTY") + (m.ModsLabel.Length > 0 ? $"  ·  {m.ModsLabel}" : "");
         _partTitle.Text = m.Title;
         _partArtist.Text = m.Artist;
         var ink = new Color(0.04f, 0.03f, 0.06f);

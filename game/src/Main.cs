@@ -547,7 +547,7 @@ public partial class Main : Node
         }
 
         _barLines = chart.BarLines();
-        _run.Begin();
+        _run.Begin(Mods.Any);
         if (_edit != null)
         {
             _replayRec = null; // TEST FROM HERE is never a scored run
@@ -1219,7 +1219,7 @@ public partial class Main : Node
                 }
 
                 // The game's own player starts on the next audio mix: only the output latency to cover.
-                var latency = PlayingLocal ? AudioServer.GetOutputLatency() : _settings.PlayLatencyFor(PlayerApps.Key(_songSnap.AppId)) / 1000.0;
+                var latency = PlayingLocal ? _switch.Local.DelaySec : _settings.PlayLatencyFor(PlayerApps.Key(_songSnap.AppId)) / 1000.0;
                 if (!_playSent && now >= _songStartAt - latency)
                 {
                     _ = _bridge.PlayAsync();

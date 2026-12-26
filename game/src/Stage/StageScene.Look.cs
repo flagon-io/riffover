@@ -16,6 +16,17 @@ public partial class StageScene
     /// <summary>Holds the camera still and slows the moving lights.</summary>
     public static bool LessMotion { get; set; }
 
+    /// <summary>Notes disappear before the strike line (the VANISHING NOTES modifier).</summary>
+    public bool Vanish { get; set; }
+
+    /// <summary>How much of a note still shows at this point: 1, or falling to 0 before the strike line with <see cref="Vanish"/>.</summary>
+    private float Seen(float z) => Vanish ? 1f - Smoothstep(VanishZ, VanishZ + (StrikeZ - FarZ) * 0.12f, z) : 1f;
+
+    private const float VanishZ = FarZ + (StrikeZ - FarZ) * 0.68f;
+
+    /// <summary>The nearest point a sustain still coming is drawn from: its tail goes with its note.</summary>
+    private float TailFrom => Vanish ? VanishZ : StrikeZ;
+
     private const float CalmFlash = 0.3f;
 
     private readonly PlayerLook _look = new();

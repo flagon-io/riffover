@@ -71,6 +71,7 @@ public partial class Main
         }
 
         _partSong = song;
+        _modsPanel = false;
         _partReturn = from;
         _partChoices = Instruments.OfferedFor(song);
         LoadPartLines(song); // Main.Vocals.cs: harmonies a singer can pick
@@ -387,7 +388,7 @@ public partial class Main
         {
             var state = song == null ? PartState.NotInChart : Instruments.StateOf(song, info.Instrument);
             var (ribbon, why) = Instruments.Explain(state, info);
-            var best = state == PartState.Ready ? _scores.Top(song!.TrackKey, info.Instrument) : null;
+            var best = state == PartState.Ready ? _scores.Top(song!.TrackKey + Mods.For(info.Instrument).Key, info.Instrument) : null;
             var line = state != PartState.Ready ? ""
                 : best == null ? "NOT PLAYED YET"
                 : $"BEST {best.Value.Best.Line} ON {Chart.DisplayName(best.Value.Difficulty).ToUpperInvariant()}";

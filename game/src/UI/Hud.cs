@@ -56,6 +56,9 @@ public enum UiKind
     /// <summary>Pointer over a part-select choice (Index: instrument card, or 100 + difficulty).</summary>
     PartHover,
 
+    /// <summary>Part select's MODIFIERS button clicked.</summary>
+    Mods,
+
     /// <summary>A part-select choice clicked (same Index as <see cref="PartHover"/>).</summary>
     PartActivate,
 
@@ -294,6 +297,9 @@ public sealed class HudModel
 
     /// <summary>The vocal line being picked ("◀ HARMONY 2 ▶") on a song with harmonies, else empty.</summary>
     public string PartLine = "";
+
+    /// <summary>The modifiers in play ("120% SPEED  ·  MIRROR"), or "".</summary>
+    public string ModsLabel = "";
 
     // A band on part select (Hud.Players.cs).
     /// <summary>"PLAYER 2: PRESS GREEN TO JOIN" while a seat is open and a device without one could take it; else "".</summary>
@@ -971,6 +977,7 @@ public partial class Hud : CanvasLayer
         "enter" or "green" => UiKind.Play,
         "esc" or "red" => UiKind.Back,
         "tab" or "orange" when _m.Screen == Screen.Setlist => UiKind.Sort,
+        "f3" or "orange" when _m.Screen == Screen.Part => UiKind.Mods,
         _ => null,
     };
 

@@ -276,6 +276,8 @@ public partial class Main
         return line == "" ? PartLabel(p.Part) : p.VocalLine <= 0 ? $"LEAD VOCALS {difficulty}" : $"{line} {difficulty}"; // short: "HARMONY 2 EXPERT"
     }
 
-    /// <summary>Where a seat's bests live: the song's, or the song's for a harmony line, so a harmony never beats the lead's best.</summary>
-    private string ScoreKeyFor(SeatPlay p, string songKey) => p.Seat.OnVocals && p.VocalLine > 0 ? $"{songKey}#harm{p.VocalLine}" : songKey;
+    /// <summary>Where a seat's bests live: the song's, or the song's for a harmony line, so a harmony never beats the lead's best.
+    /// Modifiers have bests of their own too (<see cref="RunMods.Key"/>).</summary>
+    private string ScoreKeyFor(SeatPlay p, string songKey) =>
+        (p.Seat.OnVocals && p.VocalLine > 0 ? $"{songKey}#harm{p.VocalLine}" : songKey) + Mods.For(p.Part.Instrument).Key;
 }

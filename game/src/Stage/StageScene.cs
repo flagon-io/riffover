@@ -978,7 +978,7 @@ public partial class StageScene : Node3D
             }
 
             var x = X(n.Lane);
-            var fadeIn = Smoothstep(FarZ + 1, FarZ + 7, headZ);
+            var fadeIn = Smoothstep(FarZ + 1, FarZ + 7, headZ) * (n.Missed ? 1 : Seen(headZ));
             var lane = n.Missed ? missed : _laneLin[n.Lane];
             if (Drums && n.Lane == DrumKickLane)
             {
@@ -996,7 +996,7 @@ public partial class StageScene : Node3D
                 var open = n.Missed ? missed : n.Hopo ? OpenLinear * 1.8f : OpenLinear;
                 if (n.Len > 0 && ti < MaxTails)
                 {
-                    var z0 = n.Missed ? headZ : Math.Min(headZ, StrikeZ);
+                    var z0 = n.Missed ? headZ : Math.Min(headZ, n.Sustaining ? StrikeZ : TailFrom);
                     var len = z0 - endZ;
                     if (len > 0.05f)
                     {
@@ -1019,7 +1019,7 @@ public partial class StageScene : Node3D
 
             if (n.Len > 0 && ti < MaxTails)
             {
-                var z0 = n.Missed ? headZ : Math.Min(headZ, StrikeZ);
+                var z0 = n.Missed ? headZ : Math.Min(headZ, n.Sustaining ? StrikeZ : TailFrom);
                 var len = z0 - endZ;
                 if (len > 0.05f)
                 {

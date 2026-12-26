@@ -340,8 +340,14 @@ public sealed class Judge
         };
     }
 
-    public void SetLeniency(Leniency leniency, Difficulty difficulty = Difficulty.Expert, bool drums = false) =>
-        (HitWindow, PerfectWindow) = Windows(leniency, difficulty, drums);
+    /// <param name="speed">How fast the song plays (1.5 = half again as fast). Every window is that much longer in song time, so a player has as long as ever.</param>
+    public void SetLeniency(Leniency leniency, Difficulty difficulty = Difficulty.Expert, bool drums = false, double speed = 1)
+    {
+        var (hit, perfect) = Windows(leniency, difficulty, drums);
+        (HitWindow, PerfectWindow, _speed) = (hit * speed, perfect * speed, speed);
+    }
+
+    private double _speed = 1;
 
     /// <param name="beatLengthAt">Seconds per beat at a song time, for HOPO spacing (null: no natural HOPOs).</param>
     /// <param name="hopos">Guitar-style: HOPOs, taps and open notes count. Drums have none.</param>
@@ -452,7 +458,7 @@ public sealed class Judge
     /// <summary>Advance time: expire a pending strum and missed notes, score held sustains.</summary>
     public void Update(double songTime, double dt, bool[] held)
     {
-        if (!double.IsNaN(_pendingStrum) && songTime - _pendingStrum > StrumGrace)
+        if (!double.IsNaN(_pendingStrum) && songTime - _pendingStrum > StrumGrace * _speed)
         {
             _pendingStrum = double.NaN;
             WrongFretStrums++;
@@ -544,7 +550,7 @@ public sealed class Judge
         {
             foreach (var c in _chords.Where(c => lane.Contains(c.T)))
             {
-                c.Late = LaneLateWindow;
+                c.Late = LaneLateWindow * _speed;
                 if (trillsAsTaps && lane.Kind == LaneKind.Double)
                 {
                     c.Tap = c.Hopo = true;
@@ -759,7 +765,7 @@ public sealed class Judge
                         n.ReleasedAt = songTime;
                     }
 
-                    if (songTime - n.ReleasedAt > ReleaseGrace)
+                    if (songTime - n.ReleasedAt > ReleaseGrace * _speed)
                     {
                         n.SustainActive = false;
                     }
@@ -794,7 +800,7 @@ public sealed class Judge
 
         if (!double.IsNaN(_pendingStrum))
         {
-            if (t - _pendingStrum < BounceGuard)
+            if (t - _pendingStrum < BounceGuard * _speed)
             {
                 return; // strum-bar bounce while we wait for the frets
             }
@@ -819,7 +825,7 @@ public sealed class Judge
             return;
         }
 
-        if (t - _lastHitAt < BounceGuard)
+        if (t - _lastHitAt < BounceGuard * _speed)
         {
             return; // bounce after a hit, or strumming a note that was already hammered on
         }

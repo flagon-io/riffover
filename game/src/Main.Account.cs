@@ -441,7 +441,7 @@ public partial class Main
 
         if (!_run.Uploads(_lobby, _lobby.AccountSeat))
         {
-            GD.Print("[replay] not saved: the difficulty changed mid-song, so this run is unranked");
+            GD.Print($"[replay] not saved: {(_run.Modified ? "played with modifiers" : "the difficulty changed mid-song, so this run is unranked")}");
             return; // the server judges a replay at one difficulty; a mixed run is never queued
         }
 

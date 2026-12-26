@@ -102,6 +102,7 @@ public partial class Main
             _ => Sectioned(WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu())))),
         },
         Phase.Setlist when _listsOpen => ListsMenu(),
+        Phase.Part when ModsOpen => ModsMenu(), // Main.Mods.cs, over part select
         Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
         Phase.Paused when PickingDifficulty != null => DifficultyMenu(), // Main.Difficulty.cs, over the pause menu
         Phase.Paused when SettingLook != null => LookMenu(), // Main.Look.cs, over the pause menu
@@ -856,6 +857,13 @@ public partial class Main
             case Key.Escape when !echo:
                 Back();
                 return true;
+            case Key.F3 when !echo && ModsOpen:
+                _crowd.MenuBack();
+                CloseMods();
+                return true;
+            case Key.F3 when !echo && _phase == Phase.Part:
+                OpenMods();
+                return true;
             case Key.F3 when !echo && SongsShown:
                 OpenListsPanel();
                 return true;
@@ -963,7 +971,22 @@ public partial class Main
                 continue;
             }
 
-            if (!input.FromGuitar || HandlePlayersPad(input))
+            if (input is { FromGuitar: true, Kind: PlayInputKind.FretDown, Lane: 4 } && _phase == Phase.Part && ModsAllowed && _lobby.SeatOf(input.Device) >= 0)
+            {
+                _menuDevice = input.Device;
+                if (ModsOpen)
+                {
+                    CloseMods();
+                }
+                else
+                {
+                    OpenMods(); // anyone playing: they're for the whole band
+                }
+
+                continue;
+            }
+
+            if (!input.FromGuitar || (!ModsOpen && HandlePlayersPad(input)))
             {
                 continue; // keys go through HandleMenuKey; guests on part select through Main.Players.cs
             }
@@ -1095,7 +1118,10 @@ public partial class Main
             case UiKind.Sort when !_listsOpen:
                 CycleSort();
                 break;
-            case UiKind.PartHover or UiKind.PartActivate when _phase == Phase.Part:
+            case UiKind.Mods:
+                OpenMods();
+                break;
+            case UiKind.PartHover or UiKind.PartActivate when _phase == Phase.Part && !ModsOpen:
                 PartPointer(e);
                 break;
             case UiKind.ExploreTab or UiKind.ExploreHover or UiKind.ExploreActivate or UiKind.ExploreAction when _phase == Phase.Explore:
@@ -1106,7 +1132,7 @@ public partial class Main
 
     private void Nav(int delta)
     {
-        if (_phase == Phase.Part)
+        if (_phase == Phase.Part && !ModsOpen)
         {
             PartNav(P1, delta);
             return;
@@ -1181,7 +1207,7 @@ public partial class Main
             case Phase.Setlist when SongsShown:
                 PlaySelected();
                 return;
-            case Phase.Part:
+            case Phase.Part when !ModsOpen:
                 PartConfirm(P1);
                 return;
             case Phase.Explore:
@@ -1237,7 +1263,7 @@ public partial class Main
             return;
         }
 
-        if (_phase == Phase.Part)
+        if (_phase == Phase.Part && !ModsOpen)
         {
             PartSide(P1, dir); // ◀ ▶: the vocal line on a song with harmonies
             return;
@@ -1346,6 +1372,10 @@ public partial class Main
                 _crowd.MenuBack();
                 _exploreMatch = null;
                 _phase = Phase.Menu;
+                break;
+            case Phase.Part when ModsOpen:
+                _crowd.MenuBack();
+                CloseMods();
                 break;
             case Phase.Part:
                 PartBack(P1);

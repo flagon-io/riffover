@@ -355,7 +355,7 @@ public partial class Main
             }
         }
 
-        if (_phase != Phase.Part)
+        if (_phase != Phase.Part || ModsOpen)
         {
             _lobby.Used(InputDevices.Keyboard);
             return false;
@@ -416,7 +416,7 @@ public partial class Main
             return true;
         }
 
-        if (_phase != Phase.Part || e is not InputEventJoypadButton { Pressed: true } b)
+        if (_phase != Phase.Part || ModsOpen || e is not InputEventJoypadButton { Pressed: true } b)
         {
             return false;
         }
@@ -576,10 +576,11 @@ public partial class Main
 
         var drums = instrument == Instrument.Drums;
         var judge = p.Judge;
-        judge.SetLeniency(_settings.Leniency, difficulty, drums);
-        judge.Load(chart.NotesFor(instrument, difficulty), playableFrom, chart.BeatLengthAt, hopos: !drums,
+        var mods = Mods.For(instrument);
+        judge.SetLeniency(_settings.Leniency, difficulty, drums, PlayingLocal && _practice == null ? mods.Speed / 100.0 : 1);
+        judge.Load(mods.Apply(chart.NotesFor(instrument, difficulty), instrument, _songKey), playableFrom, chart.BeatLengthAt, hopos: !drums,
             chart.HopoThreshold, chart.SurgeFor(instrument, difficulty) ?? SurgePlanner.Plan(chart, instrument));
-        judge.UseLanes(chart.LanesFor(instrument, difficulty), trillsAsTaps: !drums);
+        judge.UseLanes(chart.LanesFor(instrument, difficulty), trillsAsTaps: !drums && mods.Strike != NoteStrike.Strums);
         judge.UseSolos(chart.SolosFor(instrument, difficulty));
         if (drums)
         {
@@ -915,6 +916,7 @@ public partial class Main
             CallFullCombo(p);
             p.Highway.Drums = p.Seat.OnDrums;
             p.Highway.SetLook(LookOf(p));
+            p.Highway.Vanish = Mods.Vanish;
             p.Highway.SetSong(t, beatLen, origin, p.Gems, HeldNow(p), state.SurgeMeter, state.SurgeActive, _barLines);
             p.Highway.SetCrowd(state.Health, NoFail);
         }
@@ -1142,7 +1144,7 @@ public partial class Main
 
             var saved = !_run.Ranked && !p.Remote ? _run.NotSaved
                 : p.Remote ? "SAVED ON THEIR PC"
-                : p == AccountPlay ? AccountLine()
+                : p == AccountPlay && !_run.Modified ? AccountLine()
                 : RunRules.SavedHereLine;
             m.ResultSeats.Add(new SeatResultHud(p.Index, $"{p.Label}  ·  {PartLabelOf(p)}", r, saved));
         }

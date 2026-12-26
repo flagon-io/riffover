@@ -244,6 +244,17 @@ Only friends see whether you're online. To hide it, turn off **Settings → PRIV
 - **Full combo:** hit every note with no stray strums and the crowd roars, the results say so, and the setlist marks that difficulty **FC** for good, even if a later run scores higher.
 - **Section by section:** the results screen has a bar for each section of the song: as wide as the section runs, as tall as your accuracy in it. The weakest one is named underneath, with where it starts and ends. Charts with named sections (Verse, Chorus, Solo) use them; others are cut into stretches of about 20 seconds named by when they start.
 
+## Modifiers
+
+On the page where you pick your part, press `F3` (Orange on a guitar) for **MODIFIERS**: ways to play a song you already know.
+
+- **SONG SPEED:** 50% to 200%, at the same pitch. It needs the song's own audio, since a music app plays at its own speed. You get as much time to hit each note as ever.
+- **FRETS:** **MIRROR** plays every note on the opposite side; **SHUFFLE** moves notes to other frets, the same way each time you play that song.
+- **STRUMMING:** **ALL STRUMS**, or **ALL HAMMER-ONS**.
+- **VANISHING NOTES:** notes disappear before they reach the line.
+
+They apply to everyone playing on this PC and stay on until you take them off or close Riffover. Each combination keeps its own best scores on this PC, apart from the song's usual ones, and none of them go on the online leaderboards. Rooms always play songs as charted.
+
 ## Practice
 
 Pause and pick **PRACTICE** to work on the section you're in, or pick **PRACTICE** on the results screen to loop the weakest one. While practicing, the pause menu changes the **SECTION** (◀ ▶), the **SPEED** (down to 50%, same pitch), and **LOOP**: on goes round the section until you pause, off plays on to the end of the song. Each time round, a note says how the section went.

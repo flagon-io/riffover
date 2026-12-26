@@ -19,8 +19,8 @@ public partial class Main
     /// <summary>From the results: practice from this song time when the song next starts (the chart isn't loaded yet).</summary>
     private double? _practiceAt;
 
-    /// <summary>The speed the song plays at: slower only in practice, on the song's own audio.</summary>
-    private double PlayRate => _practice != null && PlayingLocal ? _practice.Speed : 1;
+    /// <summary>The speed the song plays at: practice's, or the modifiers', and only on the song's own audio.</summary>
+    private double PlayRate => !PlayingLocal ? 1 : _practice != null ? _practice.Speed : Mods.Speed / 100.0;
 
     /// <summary>Whether this song can be practiced now: one player, not singing, on a player that can seek.</summary>
     private bool CanPractice => !Multi && _rec == null && _edit == null && !P1.Seat.OnVocals && _bridge.Current.CanSeek;

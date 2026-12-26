@@ -470,7 +470,7 @@ public partial class Hud
         _songCol.Visible = !band;
         Reanchor(_songCol, two ? Control.LayoutPreset.CenterTop : Control.LayoutPreset.TopLeft, two ? new Vector2(0, 22) : new Vector2(28, 22),
             two ? Control.GrowDirection.Both : Control.GrowDirection.End);
-        foreach (var label in new[] { _playTitle, _playArtist, _songTime })
+        foreach (var label in new[] { _playTitle, _playArtist, _songTime, _playMods })
         {
             label.HorizontalAlignment = two ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         }

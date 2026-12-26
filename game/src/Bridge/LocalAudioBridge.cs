@@ -70,8 +70,8 @@ public sealed partial class LocalAudioBridge : Node, IMediaBridge
     private const string BusName = "Song";
 
     /// <summary>
-    /// The song's own bus, sending to Master, with a pitch shifter that's on only while practice slows the song: the
-    /// player's pitch scale slows it (and drops its pitch), and the shifter puts the pitch back.
+    /// The song's own bus, sending to Master, with a pitch shifter that's on only while the song plays at
+    /// another speed: the player's pitch scale changes the speed and the pitch, and the shifter puts the pitch back.
     /// </summary>
     private static string SongBus()
     {
@@ -90,8 +90,16 @@ public sealed partial class LocalAudioBridge : Node, IMediaBridge
 
     private double _rate = 1;
 
+    private const int ShifterSamples = 2048;
+
     /// <summary>
-    /// Playback speed, 1 or slower for practice, at the same pitch. Main thread. Takes effect at once, playing or not;
+    /// How long a sound takes from the mix to the speakers: the output's latency and, at any speed but the recorded one, the
+    /// pitch shifter's. It can only work on a whole window of sound, so everything comes out a window late (measured: 46 ms at 44.1 kHz).
+    /// </summary>
+    public double DelaySec => AudioServer.GetOutputLatency() + (_rate != 1 ? ShifterSamples / AudioServer.GetMixRate() : 0);
+
+    /// <summary>
+    /// Playback speed (1 = as recorded), at the same pitch. Main thread. Takes effect at once, playing or not;
     /// positions stay in song seconds.
     /// </summary>
     public double Rate
@@ -99,7 +107,7 @@ public sealed partial class LocalAudioBridge : Node, IMediaBridge
         get => _rate;
         set
         {
-            var rate = Math.Clamp(value, 0.25, 1);
+            var rate = Math.Clamp(value, 0.25, 2);
             if (rate == _rate)
             {
                 return;
@@ -115,7 +123,7 @@ public sealed partial class LocalAudioBridge : Node, IMediaBridge
             if (bus >= 0 && AudioServer.GetBusEffect(bus, 0) is AudioEffectPitchShift shift)
             {
                 shift.PitchScale = (float)(1 / rate);
-                AudioServer.SetBusEffectEnabled(bus, 0, rate < 1);
+                AudioServer.SetBusEffectEnabled(bus, 0, rate != 1);
             }
         }
     }
@@ -380,7 +388,7 @@ public sealed partial class LocalAudioBridge : Node, IMediaBridge
         }
 
         // The time since the mix and the output latency are real seconds: in song seconds they're scaled by the speed.
-        return _player.GetPlaybackPosition() + (AudioServer.GetTimeSinceLastMix() - AudioServer.GetOutputLatency()) * _rate;
+        return _player.GetPlaybackPosition() + (AudioServer.GetTimeSinceLastMix() - DelaySec) * _rate;
     }
 
     private MediaSnapshot Build()
