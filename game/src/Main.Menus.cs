@@ -106,6 +106,7 @@ public partial class Main
         Phase.Paused => PauseMenu(),
         Phase.Calibrate when !CalibrationRunning => CalibrationMenu(),
         Phase.Setup when !PadTestRunning => SetupMenu(), // Main.Setup.cs
+        Phase.Tutorial => TutorialMenu(), // Main.Tutorial.cs
         Phase.Results => ResultsMenu(),
         _ => new List<MenuEntry>(),
     };
@@ -192,6 +193,12 @@ public partial class Main
                 ? "Your band, then your setlist. Up to four players on this PC, each on their own controller; PLAY ONLINE in there brings friends on other PCs."
                 : "Your band, then your setlist. Up to four players on this PC: each joins with Green, Start or Enter on their own controller."),
             () => EnterRoomScreen(online: false)));
+
+        if (NewPlayer && !InRoom)
+        {
+            // Until something's been played: first in line when there's nothing to play yet, right under PLAY when there is.
+            list.Insert(count == 0 ? list.Count - 1 : list.Count, TutorialEntry());
+        }
 
         if (_account.SignedIn)
         {
@@ -623,7 +630,7 @@ public partial class Main
 
         if (_practice != null)
         {
-            return PracticePauseMenu(); // Main.Practice.cs
+            return _tutorial != null ? TutorialPauseMenu() : PracticePauseMenu(); // Main.Tutorial.cs, Main.Practice.cs
         }
 
         if (InRoom)
@@ -1260,6 +1267,10 @@ public partial class Main
             case Phase.Setup:
                 _crowd.MenuBack();
                 SetupBack();
+                break;
+            case Phase.Tutorial:
+                _crowd.MenuBack();
+                TutorialBack();
                 break;
             case Phase.Room:
                 RoomBack();

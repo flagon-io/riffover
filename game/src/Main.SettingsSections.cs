@@ -38,8 +38,8 @@ public partial class Main
         new("account", "", "", Array.Empty<string>()),
         new("privacy", "PRIVACY", "Whether friends see when you're online, who can join your rooms, and crash reports.",
             new[] { "presence", "roomprivacy", "crashreports" }),
-        new("help", "HELP", "Something wrong? Tell us from here. Or go through the first-time setup again.",
-            new[] { "report", "setup" }),
+        new("help", "HELP", "Learn to play, tell us when something's wrong, or go through the first-time setup again.",
+            new[] { "tutorial", "report", "setup" }),
     };
 
     /// <summary>The section open on the main settings page, or null for the list of sections.</summary>
@@ -69,7 +69,7 @@ public partial class Main
     {
         all.AddRange(VoiceEntries());
         all.AddRange(DisplayEntries());
-        all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
+        all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
         var back = new MenuEntry("back", new MenuItem("BACK"), () => Back());
         var pages = SettingsSections.Where(s => s.Rows.Length == 0).Select(s => s.Id).ToHashSet();
         all.RemoveAll(e => e.Id == "back");

@@ -104,6 +104,12 @@ public partial class Main
     /// <summary>The section is over: score the lap and go round again.</summary>
     private void PracticeLap()
     {
+        if (_tutorial != null)
+        {
+            LessonOver(); // Main.Tutorial.cs: a lesson is played once, then its page says how it went
+            return;
+        }
+
         var pr = _practice!;
         var pct = pr.Lap(P1.Judge.Notes);
         GD.Print($"[practice] lap {pr.Loops} of {pr.Label}: {pct?.ToString() ?? "-"}%");

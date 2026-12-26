@@ -159,6 +159,11 @@ public partial class Main
     /// </summary>
     private string? DuckStem(Part part)
     {
+        if (_tutorial != null)
+        {
+            return Chart.Key(part.Instrument);
+        }
+
         if (_localSong != null)
         {
             return part.Instrument == Instrument.Guitar ? "guitar" : null;

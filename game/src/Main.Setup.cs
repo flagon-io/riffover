@@ -46,7 +46,11 @@ public partial class Main
     private void MaybeFirstSetup()
     {
         var args = OS.GetCmdlineUserArgs();
-        if (args.Contains("--setup") || (!_settings.SetupDone && args.Length == 0 && DeepLink.FindIn(AllCmdlineArgs()) == null))
+        if (args.Any(a => a.StartsWith("--tutorial", StringComparison.Ordinal)))
+        {
+            EnterTutorial(offer: true); // dev builds: --tutorial, or --tutorial=drums; with --bot it plays itself through
+        }
+        else if (args.Contains("--setup") || (!_settings.SetupDone && args.Length == 0 && DeepLink.FindIn(AllCmdlineArgs()) == null))
         {
             EnterSetup();
         }
@@ -95,6 +99,13 @@ public partial class Main
         _settings.SetupDone = true;
         _settings.Save();
         GD.Print(skipped ? "[setup] skipped" : "[setup] done");
+        if (!skipped && NewPlayer)
+        {
+            EnterMenu("", "");
+            EnterTutorial(offer: true); // everything works: want to learn how to play?
+            return;
+        }
+
         EnterMenu(skipped ? "" : "You're all set", skipped ? "" : "Change any of it in Settings.");
     }
 
@@ -294,20 +305,27 @@ public partial class Main
 
     // --- The page ------------------------------------------------------------------
 
-    /// <summary>The setup's page, in the calibration screen's layout (Hud.Calibrate.cs).</summary>
-    private void BuildSetupHud(HudModel m, double now)
+    /// <summary>A guided page (Hud.Calibrate.cs) with nothing on it, for the setup and the tutorial to fill in.</summary>
+    private static void ClearGuidedPage(HudModel m)
     {
-        m.CalEyebrow = _setupTestOnly ? "SETTINGS" : "SETUP";
-        m.CalHeader = _setupTestOnly ? "CONTROLLER TEST" : "WELCOME TO RIFFOVER";
-        m.CalStep = _setupTestOnly ? "" : _setupStage == SetupStage.Screen ? "STEP 1 OF 3  ·  SCREEN" : "STEP 2 OF 3  ·  CONTROLLER";
-        m.CalRunning = PadTestRunning;
-        m.CalVideo = false;
+        m.CalStep = m.CalTitle = m.CalLede = m.CalStatus = "";
+        m.CalRunning = m.CalVideo = false;
         m.CalGems.Clear();
         m.CalPoints = Array.Empty<string>();
         m.CalDots = 0;
         m.CalProgress = -1;
-        m.CalStatus = "";
         m.CalPads = null;
+        m.CalLesson = null;
+    }
+
+    /// <summary>The setup's page, in the calibration screen's layout (Hud.Calibrate.cs).</summary>
+    private void BuildSetupHud(HudModel m, double now)
+    {
+        ClearGuidedPage(m);
+        m.CalEyebrow = _setupTestOnly ? "SETTINGS" : "SETUP";
+        m.CalHeader = _setupTestOnly ? "CONTROLLER TEST" : "WELCOME TO RIFFOVER";
+        m.CalStep = _setupTestOnly ? "" : _setupStage == SetupStage.Screen ? "STEP 1 OF 3  ·  SCREEN" : "STEP 2 OF 3  ·  CONTROLLER";
+        m.CalRunning = PadTestRunning;
         var name = ControllerPlugged ? _controllerNames[0].ToUpperInvariant() : "";
         switch (_setupStage)
         {

@@ -47,7 +47,7 @@ public partial class Main
 
         // Once per build, back in the menus with nothing else asked: update now?
         if (state == UpdateState.Available && _updater.Latest is { } latest && latest.Build != _updateAsked
-            && IsMenuPhase && _phase is not (Phase.Setup or Phase.Calibrate) && Asking == null && !ShotRequested)
+            && IsMenuPhase && _phase is not (Phase.Setup or Phase.Calibrate or Phase.Tutorial) && Asking == null && !ShotRequested)
         {
             _updateAsked = latest.Build;
             AskUpdate(latest);

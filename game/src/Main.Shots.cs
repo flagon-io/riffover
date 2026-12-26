@@ -261,6 +261,37 @@ public partial class Main
                 }
 
                 break;
+            case "tutorial" or "tutorial-first" or "tutorial-hammer" or "tutorial-surge" or "tutorial-retry" or "tutorial-end" or "tutorial-drums" or "tutorial-play" or "tutorial-pause":
+                _controllerDrums = _shot == "tutorial-drums"; // no controller in a shot: the keyboard's wording
+                EnterTutorial(offer: _shot == "tutorial");
+                if (_shot is "tutorial-hammer" or "tutorial-surge")
+                {
+                    _controls.LastInputWasGuitar = true;
+                    _tutorial!.Index = _shot == "tutorial-hammer" ? 3 : 4;
+                    _tutorial.LastPct = 92;
+                }
+                else if (_shot == "tutorial-retry")
+                {
+                    _tutorial!.LastPct = 38;
+                    GoTutorial(TutorialStage.Retry);
+                }
+                else if (_shot == "tutorial-end")
+                {
+                    _tutorial!.LastPct = 87;
+                    GoTutorial(TutorialStage.End);
+                }
+                else if (_shot is "tutorial-play" or "tutorial-pause")
+                {
+                    _tutorial!.Audio.Wait();
+                    _tutorial.Index = 2;
+                    StartLesson();
+                    _practice = Practice.At(SectionBreakdown.SectionsOf(_chart!), _chart!.DurationSec, TutorialLessonNow.Start);
+                    _clock.Set(TutorialLessonNow.Start - 1.2, Now, running: _shot == "tutorial-play");
+                    LoadPractice();
+                    _phase = _shot == "tutorial-play" ? Phase.Playing : Phase.Paused;
+                }
+
+                break;
             case "report" or "report-note":
                 EnterReport(fromMenu: false);
                 if (_shot == "report-note")

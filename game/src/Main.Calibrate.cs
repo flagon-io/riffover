@@ -327,6 +327,7 @@ public partial class Main
     /// <summary>What the calibration screen shows.</summary>
     private void BuildCalibrationHud(HudModel m, double now)
     {
+        m.CalLesson = null;
         var micStage = _calStage is CalStage.MicReady or CalStage.MicRun or CalStage.MicDone;
         var audio = _calStage is CalStage.AudioReady or CalStage.AudioRun or CalStage.AudioDone;
         var guitar = _controls.LastInputWasGuitar;

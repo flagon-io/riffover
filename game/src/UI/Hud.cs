@@ -213,6 +213,10 @@ public sealed class HudModel
     public string MessageSub = "";
     public double MessageAge;
 
+    /// <summary>LEARN TO PLAY's line over the highway: what to do, or (Good) well done. Empty in any other song.</summary>
+    public string Coach = "";
+    public bool CoachGood;
+
     // The current menu (main, settings, pause, results).
     public IReadOnlyList<MenuItem> Menu = Array.Empty<MenuItem>();
     public int MenuIndex;
@@ -250,6 +254,9 @@ public sealed class HudModel
 
     /// <summary>The controller test's lights, or null.</summary>
     public PadLights? CalPads;
+
+    /// <summary>LEARN TO PLAY's picture of the lesson being played (Hud.Lesson.cs), or null.</summary>
+    public LessonDemo? CalLesson;
 
     public IReadOnlyList<string> SetlistTabs = Array.Empty<string>();
     public int SetlistTab;
@@ -1949,6 +1956,7 @@ public partial class Hud : CanvasLayer
                 break;
         }
 
+        ApplyCoach();
         ApplyDialog();
         ApplyConfirm();
         ApplyToast();

@@ -383,7 +383,41 @@ public partial class Hud
         _banner = Brand.Text("", Brand.Display, 44, Brand.AmberHot, HorizontalAlignment.Center);
         Brand.Shadow(_banner, 12);
         Place(_play, _banner, Control.LayoutPreset.TopLeft, Vector2.Zero);
+        // LEARN TO PLAY's coaching, top middle, over the far end of the highway.
+        _coachBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _coachStyle = Brand.PanelStyle(0.86f);
+        _coachStyle.ContentMarginTop = _coachStyle.ContentMarginBottom = 12;
+        _coachBox.AddThemeStyleboxOverride("panel", _coachStyle);
+        _coach = Brand.Text("", Brand.Display, 26, Colors.White, HorizontalAlignment.Center);
+        _coach.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _coach.CustomMinimumSize = new Vector2(CoachWidth, 0);
+        _coachBox.AddChild(_coach);
+        root.AddChild(_coachBox);
         BuildPlaySeats(root);
+    }
+
+    private const float CoachWidth = 600;
+    private PanelContainer _coachBox = null!;
+    private StyleBoxFlat _coachStyle = null!;
+    private Label _coach = null!;
+
+    /// <summary>In the count-in and the song both, so the line is up before the first note.</summary>
+    private void ApplyCoach()
+    {
+        _coachBox.Visible = _m.Coach.Length > 0 && _m.Screen is Screen.Intro or Screen.Playing;
+        if (!_coachBox.Visible)
+        {
+            return;
+        }
+
+        if (_coach.Text != _m.Coach)
+        {
+            _coach.Text = _m.Coach;
+            _coachBox.ResetSize();
+        }
+
+        _coach.AddThemeColorOverride("font_color", _m.CoachGood ? Brand.Green : Colors.White);
+        _coachBox.Position = new Vector2((((Control)_coachBox.GetParent()).Size.X - _coachBox.Size.X) / 2, 24);
     }
 
     private void ApplyPlay()

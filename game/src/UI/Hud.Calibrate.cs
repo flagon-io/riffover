@@ -109,6 +109,7 @@ public partial class Hud
         Place(_cal, _calLane, Control.LayoutPreset.TopRight, new Vector2(-Margin - 160, ContentTop + 10), growLeft: true);
         _calPads = Paint(new Vector2(420, 300), DrawPads);
         Place(_cal, _calPads, Control.LayoutPreset.TopRight, new Vector2(-Margin, ContentTop + 60), growLeft: true);
+        BuildLesson(); // Hud.Lesson.cs
     }
 
     private void DrawCalLane(Drawn d)
@@ -218,5 +219,6 @@ public partial class Hud
         _calLane.QueueRedraw();
         _calPads.Visible = m.CalPads != null;
         _calPads.QueueRedraw();
+        ApplyLesson();
     }
 }

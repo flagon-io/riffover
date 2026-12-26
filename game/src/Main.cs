@@ -48,6 +48,7 @@ public partial class Main : Node
         Calibrate,
         Room,
         Setup, // Main.Setup.cs
+        Tutorial, // Main.Tutorial.cs: a lesson's page (the lesson itself is a practice run)
     }
 
     private enum IntroStage
@@ -344,6 +345,14 @@ public partial class Main : Node
             return;
         }
 
+        if (TutorialGuarded && e is not (InputEventMouse or InputEventKey { PhysicalKeycode: Key.Escape }))
+        {
+            _controls.Handle(e, now); // the frets held stay right
+            _controls.ClearQueue();
+            MarkHandled();
+            return;
+        }
+
         if (IsMenuPhase)
         {
             // Joining on part select, and whose keyboard or guitar it is (Main.Players.cs).
@@ -452,7 +461,7 @@ public partial class Main : Node
     /// <summary>"0.1.0-dev.42" on development builds, "0.1.0 (local)" otherwise: recorded in charts.</summary>
     private static string GameVersion => ThisBuild.Label;
 
-    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results
+    private bool IsMenuPhase => _phase is Phase.Menu or Phase.Room or Phase.Studio or Phase.Setlist or Phase.Part or Phase.Explore or Phase.Settings or Phase.Cue or Phase.Paused or Phase.Results or Phase.Tutorial
         || (_phase == Phase.Calibrate && !CalibrationRunning) || (_phase == Phase.Setup && !PadTestRunning);
 
     private bool HandleGlobalKey(InputEventKey key)
@@ -643,6 +652,10 @@ public partial class Main : Node
             case Phase.Setup:
                 DrainMenuInputs();
                 break;
+            case Phase.Tutorial:
+                DrainMenuInputs();
+                TickTutorial();
+                break;
         }
 
         DriveStage(now);
@@ -707,6 +720,7 @@ public partial class Main : Node
     {
         GD.Print($"[flow] menu: {toast} {sub}".TrimEnd());
         EndPractice();
+        EndTutorial();
         if (toast.Length > 0)
         {
             Toast(toast, sub);
@@ -1327,6 +1341,7 @@ public partial class Main : Node
         }
 
         TickVocals(now, songTime, snap.State == PlaybackState.Playing); // Main.Vocals.cs
+        TickCoach(); // Main.Tutorial.cs
 
         if (_failPending)
         {

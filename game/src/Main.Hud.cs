@@ -95,7 +95,7 @@ public partial class Main
             Phase.Paused => Screen.Paused,
             Phase.Results => Screen.Results,
             Phase.Binding => Screen.Binding,
-            Phase.Calibrate or Phase.Setup => Screen.Calibrate,
+            Phase.Calibrate or Phase.Setup or Phase.Tutorial => Screen.Calibrate,
             _ => Screen.Menu,
         };
 
@@ -140,6 +140,10 @@ public partial class Main
         {
             BuildSetupHud(m, Now);
         }
+        else if (_phase == Phase.Tutorial)
+        {
+            BuildTutorialHud(m);
+        }
         else if (_phase == Phase.Part)
         {
             BuildPart(m);
@@ -168,7 +172,7 @@ public partial class Main
         m.CountIn = _phase == Phase.Intro ? _clicksPlayed : 0;
         m.Resuming = _resuming;
         m.Editing = _edit is { Testing: false };
-        m.PauseTitle = _edit is { Testing: false } ? "EDITOR" : _practice != null ? "PRACTICE" : "PAUSED";
+        m.PauseTitle = _edit is { Testing: false } ? "EDITOR" : _practice != null && _tutorial == null ? "PRACTICE" : "PAUSED";
         if (_edit is { Testing: false } ed)
         {
             m.EditSnap = ed.Edit.SnapLabel;
@@ -193,6 +197,11 @@ public partial class Main
         m.SongTime = Math.Max(0, SongTimeAt(now));
         m.SongDuration = _songSnap.DurationSec;
         m.SongProgress = _songSnap.DurationSec > 0 ? m.SongTime / _songSnap.DurationSec : 0;
+        if (TutorialPlaying)
+        {
+            LessonSongLine(m); // the lesson's own name and time, not the whole recording's
+        }
+
         BuildVocalHud(m);
         m.HighwayCount = _stage.Highways;
         // A singer has no highway: their feedback goes on the vocal track (Hud.Vocals), not beside a strike line.
@@ -206,6 +215,8 @@ public partial class Main
         m.BannerText = p1Sings ? "" : P1.BannerText;
         m.BannerSerial = P1.BannerSerial;
         m.Results = _results;
+        m.Coach = TutorialPlaying && _phase != Phase.Paused ? _tutorial!.Coach : "";
+        m.CoachGood = _tutorial?.CoachGood ?? false;
         BuildPlaySeats(m);
         BuildResultSeats(m);
 
@@ -358,7 +369,7 @@ public partial class Main
             Phase.Setup when SelectedAdjustable => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },
-            Phase.Calibrate or Phase.Setup => guitar
+            Phase.Calibrate or Phase.Setup or Phase.Tutorial => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Learning or Phase.Analyzing or Phase.Binding => new[] { P("Esc", "Cancel") },

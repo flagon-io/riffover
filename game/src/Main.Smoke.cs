@@ -31,7 +31,7 @@ public partial class Main
 
     private const string SmokeTitle = "Riffover smoke test";
     private const double SmokeLength = 140; // seconds of song, past any smoke run
-    private const double SmokeTimeout = 180; // seconds from launch before giving up
+    private const double SmokeTimeout = 215; // seconds from launch before giving up
 
     private int _smokeStep;
     private double _smokePlayingAt = -1;
@@ -319,8 +319,31 @@ public partial class Main
                 _smokeBeat = 0;
                 Next(0.1, JoyButton.A);
                 return _calStage == CalStage.VideoReady ? null : "the picture step didn't wait on its page";
+            case 14:
+                Next(0.3, JoyButton.A);
+                return _phase == Phase.Tutorial && _tutorial?.Stage == TutorialStage.Offer && row == "start" ? null : "finishing didn't offer LEARN TO PLAY";
+            case 15:
+                Next(0, JoyButton.A); // too soon after the page opened, like a fret still held: it must not start
+                return _tutorial?.Stage == TutorialStage.Ready ? null : "SHOW ME didn't open the first lesson";
+            case 16 when Now - _tutorial!.PageAt < TutorialGuardSec + 0.2:
+                return _phase == Phase.Tutorial && !_tutorial.Waiting ? null : "a lesson started without START";
+            case 16:
+                Next(1, JoyButton.A);
+                return null;
+            case 17 when _phase is Phase.Intro or Phase.Playing || _tutorial is { Waiting: true }:
+                return Now - _smokePressAt > 60 ? "the first lesson never ended" : null; // the bot plays it
+            case 17:
+                GD.Print($"[smoke] first lesson: {_tutorial?.LastPct}%, now on {_tutorial?.Index}");
+                Next(TutorialGuardSec + 0.3);
+                return _phase == Phase.Tutorial && _tutorial is { LastPct: >= 90, Index: 1, Stage: TutorialStage.Ready } ? null : "playing the first lesson didn't open the second";
+            case 18:
+                Next(0.4, JoyButton.B);
+                return null;
+            case 19:
+                Next(0.5, JoyButton.DpadDown, JoyButton.A); // from STAY to LEAVE
+                return Asking != null ? null : "Red on a lesson's page didn't ask before leaving";
             default:
-                var ok = _phase == Phase.Menu && _settings is { SetupDone: true, Calibrated: true };
+                var ok = _phase == Phase.Menu && _tutorial == null && !PlayingLocal && _settings is { SetupDone: true, Calibrated: true };
                 _settings.AudioOffsetMs = _settings.VideoOffsetMs = 0; // the bot plays the song without them
                 _settings.Save();
                 _smokeSetUp = true;

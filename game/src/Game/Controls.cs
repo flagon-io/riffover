@@ -65,7 +65,7 @@ public sealed class Controls
     }
 
     /// <summary>True when the most recent gameplay input came from a joypad.</summary>
-    public bool LastInputWasGuitar { get; private set; }
+    public bool LastInputWasGuitar { get; set; } // set from outside only by the screenshots
 
     /// <summary>Whether a fret press alone counts as a hit (keyboard tap mode).</summary>
     public bool TapMode => DrumMode || (!LastInputWasGuitar && _settings.KeyboardTapMode);
