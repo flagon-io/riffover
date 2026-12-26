@@ -27,6 +27,9 @@ public sealed record RunMods
     /// <summary>Notes disappear before they reach the strike line.</summary>
     public bool Vanish { get; init; }
 
+    /// <summary>FREESTYLE SOLOS: play anything in a solo (<see cref="Game.Freestyle"/>). Only for songs with their own audio.</summary>
+    public bool FreeSolos { get; init; }
+
     /// <summary>The player's HIT FEEL (Settings → GAMEPLAY). Not a modifier to pick, but a run with one is kept apart the same way.</summary>
     public HitFeel Feel { get; init; } = HitFeel.Standard;
 
@@ -80,6 +83,11 @@ public sealed record RunMods
             yield return "VANISHING";
         }
 
+        if (FreeSolos)
+        {
+            yield return "FREESTYLE SOLOS";
+        }
+
         if (SurgeStart > 0 || ExtraMs > 0)
         {
             yield return "TOUR BOOSTS";
@@ -119,6 +127,11 @@ public sealed record RunMods
             if (Vanish)
             {
                 parts.Add("vanish");
+            }
+
+            if (FreeSolos)
+            {
+                parts.Add("freestyle");
             }
 
             if (SurgeStart > 0)

@@ -66,6 +66,12 @@ public partial class Main
             var info = Input.GetJoyInfo(id);
             string Hex(string key) => info.TryGetValue(key, out var v) ? $"{v.AsInt32():X4}" : "?";
             GD.Print($"[devices] {id}: {Input.GetJoyName(id)} {Hex("vendor_id")}:{Hex("product_id")}{(info.TryGetValue("xinput_index", out var x) ? $" XInput {x}" : "")}");
+            MapInstrument(id, info);
+        }
+
+        foreach (var gone in _padKinds.Keys.Where(id => !ids.Contains(id)).ToList())
+        {
+            _padKinds.Remove(gone);
         }
 
         _padIds = ids;
@@ -74,6 +80,30 @@ public partial class Main
             _twins.Keep(ids);
         }
     }
+
+    /// <summary>The joypads that are guitars and drum kits for other consoles (<see cref="InstrumentPad"/>).</summary>
+    private readonly Dictionary<int, InstrumentPad> _padKinds = new();
+
+    private void MapInstrument(int id, Godot.Collections.Dictionary info)
+    {
+        int Number(string key) => info.TryGetValue(key, out var v) ? v.AsInt32() : 0;
+        _padKinds.Remove(id);
+        var guid = Input.GetJoyGuid(id);
+        if (InstrumentPad.Find(Number("vendor_id"), Number("product_id"), InstrumentPad.VersionOf(guid)) is not { } kind)
+        {
+            return;
+        }
+
+        _padKinds[id] = kind;
+        if (!Input.IsJoyKnown(id))
+        {
+            Input.AddJoyMapping(kind.Mapping(guid), updateExisting: true);
+            GD.Print($"[devices] {id} is a {kind.Name}: mapped like one for Xbox 360");
+        }
+    }
+
+    /// <summary>A joypad's name: what it is, for the ones known by their USB ids, whose own names can mislead (some drum kits call themselves "Guitar Hero").</summary>
+    private string PadName(int id) => _padKinds.TryGetValue(id, out var kind) ? kind.Name : Input.GetJoyName(id);
 
     /// <summary>Called for every input: a pressed button or a pushed axis on any controller counts.</summary>
     private void StampControllerInput(InputEvent e)
@@ -99,7 +129,7 @@ public partial class Main
         names.AddRange(_midiInputs.Where(n => !names.Contains(n, StringComparer.OrdinalIgnoreCase)));
         foreach (var id in Input.GetConnectedJoypads())
         {
-            var name = Input.GetJoyName(id);
+            var name = PadName(id);
             name = string.IsNullOrWhiteSpace(name) ? "Controller" : name.Trim();
             if (!names.Contains(name, StringComparer.OrdinalIgnoreCase))
             {

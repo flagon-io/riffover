@@ -26,6 +26,9 @@ public sealed record SongEntry(
     /// <summary>Its place on the album, or 0.</summary>
     public int Track { get; init; }
 
+    /// <summary>The parts with a solo long enough for FREESTYLE SOLOS.</summary>
+    public IReadOnlyCollection<Instrument> Solos { get; init; } = Array.Empty<Instrument>();
+
     /// <summary>How long it is to a person: <see cref="DurationSec"/>, or where its last note ends when the song files don't say. Never used for matching.</summary>
     public double LengthSec { get => _lengthSec > 0 ? _lengthSec : DurationSec; init => _lengthSec = value; }
 

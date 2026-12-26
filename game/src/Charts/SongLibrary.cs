@@ -136,6 +136,7 @@ public static partial class SongLibrary
             chart.PartCounts())
         {
             Genre = SongFacts.Genre(chart.Meta), Year = SongFacts.Year(chart.Meta), Track = SongFacts.Track(chart.Meta), LengthSec = SongFacts.Length(chart),
+            Solos = Game.Freestyle.PartsWithSolos(chart),
         };
     }
 
@@ -172,6 +173,7 @@ public static partial class SongLibrary
             parts)
         {
             Genre = s.Genre, Year = s.Year, Track = s.Track, LengthSec = s.LengthSec,
+            Solos = s.Solos.Select(k => Enum.TryParse<Instrument>(k, true, out var i) ? i : (Instrument?)null).OfType<Instrument>().ToArray(),
         };
     }
 

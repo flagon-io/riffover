@@ -41,7 +41,8 @@
       {
         "area": "Ways to play",
         "items": [
-          "MODIFIERS: any speed from 50% to 200%, mirrored or shuffled frets, all strums, all hammer-ons, or notes that vanish. Press F3 or Orange where you pick your part. Each combination keeps its own bests.",
+          "MODIFIERS: any speed from 50% to 200%, mirrored or shuffled frets, all strums, all hammer-ons, or notes that vanish. Press F3 or Orange where you pick your part.",
+          "FREESTYLE SOLOS, a modifier: the song's part drops out in the solos and you play anything. It always fits, and you can't miss.",
           "RACE your best run, or a friend's, from the same place: see how far ahead or behind you are at every moment.",
           "WATCH MY BEST plays your best run on a part again, press for press.",
           "HIT FEEL in Settings → GAMEPLAY tunes hits to your hands and your guitar, with one for worn-out strum bars. Share yours with a friend as a short code."
@@ -63,6 +64,7 @@
         "items": [
           "LEARN TO PLAY: short lessons for guitar, keyboard or drums with live coaching, then a song you can't fail. It follows the first-time setup, and it's in Settings → HELP.",
           "PLAYERS on the pause menu: a friend joins in the middle of a song on their own controller, or leaves, and everyone else plays on.",
+          "Guitars and drum kits for PlayStation 3 and Wii play with nothing to set up, and so do Santroller guitars. If yours is off, press B on the main menu to bind it, and tell us.",
           "Easy forgives more: a miss or a stray strum costs less of the crowd."
         ]
       },

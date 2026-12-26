@@ -197,6 +197,7 @@ public partial class Main : Node
         InitGraphics();
         _crowd = new Crowd { Name = "Crowd", VolumeDb = _settings.CrowdVolumeDb };
         AddChild(_crowd);
+        InitFreestyle();
         _preview = new Audio.SongPreview { Name = "SongPreview" };
         AddChild(_preview);
         _hud = new Hud { Name = "Hud" };

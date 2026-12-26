@@ -45,7 +45,7 @@ public partial class Main
             return "GUITAR";
         }
 
-        var name = Input.GetJoyName(device);
+        var name = PadName(device);
         return name.Length == 0 ? "CONTROLLER" : Short(name, 24).ToUpperInvariant();
     }
 

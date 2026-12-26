@@ -78,7 +78,7 @@ public partial class Main
         public readonly List<GemView> Gems = new();
         public readonly List<StageZone> Zones = new(); // the part's marked stretches
         public readonly List<StageZone> ZoneViews = new();
-        public bool InSolo, InEnding;
+        public bool InSolo, InEnding, Freestyling;
 
         public string JudgeText = "", JudgeSub = "", BannerText = "";
         public Color JudgeColor = Colors.White;
@@ -216,6 +216,7 @@ public partial class Main
             }
         };
         WireVocals(p); // Main.Vocals.cs
+        WireFreestyle(p); // Main.Freestyle.cs
     }
 
     /// <summary>Each frame: back on the main menu, guests go home; with remote seats, this PC's seats are shared.</summary>
@@ -267,7 +268,7 @@ public partial class Main
     /// <summary>What a device can play (a joypad's name tells a drum kit or a guitar apart; a MIDI kit has pads).</summary>
     private PartInputs DeviceDrives(int device) => device switch
     {
-        >= 0 and < InputDevices.FirstXboxOne => InputDevices.Drives(device, Input.GetJoyName(device)),
+        >= 0 and < InputDevices.FirstXboxOne => InputDevices.Drives(device, PadName(device)),
         >= InputDevices.FirstXboxOne and < InputDevices.FirstMidi when _guitars.IsDrums(device) => PartInputs.Pads,
         _ => InputDevices.Drives(device),
     };
@@ -621,6 +622,7 @@ public partial class Main
             judge.StartWithSurge(mods.SurgeStart / 100f); // the tour's HOT START
         }
 
+        var free = LoadFreestyle(p, chart); // Main.Freestyle.cs
         judge.UseLanes(chart.LanesFor(instrument, difficulty), trillsAsTaps: !drums && mods.Strike != NoteStrike.Strums);
         judge.UseSolos(chart.SolosFor(instrument, difficulty));
         if (drums)
@@ -642,7 +644,8 @@ public partial class Main
             p.Zones.AddRange(lanes.Select(l => new StageZone(lane.T, lane.Len, ZoneKind.Lane, l)));
         }
 
-        p.Zones.AddRange((chart.SolosFor(instrument, difficulty) ?? new List<Phrase>()).Select(ph => new StageZone(ph.T, ph.Len, ZoneKind.Solo)));
+        p.Zones.AddRange((chart.SolosFor(instrument, difficulty) ?? new List<Phrase>()).Where(ph => !free.Exists(f => f.Contains(ph.T))).Select(ph => new StageZone(ph.T, ph.Len, ZoneKind.Solo)));
+        p.Zones.AddRange(free.SelectMany(ph => Enumerable.Range(drums ? 1 : 0, drums ? 4 : 5).Select(l => new StageZone(ph.T, ph.Len, ZoneKind.Freestyle, l))));
         if (drums)
         {
             p.Zones.AddRange((chart.FillsFor(instrument, difficulty) ?? new List<Phrase>()).Select(ph => new StageZone(ph.T, ph.Len, ZoneKind.Fill)));
@@ -838,7 +841,8 @@ public partial class Main
 
         if (m.Axis == JoyAxis.RightX)
         {
-            _plays[seat].PadWhammy = Math.Clamp((m.AxisValue + 1) / 2, 0, 1); // rests at -1
+            // Rests at -1; the PlayStation 3's in the middle.
+            _plays[seat].PadWhammy = Math.Clamp(_padKinds.TryGetValue(m.Device, out var kind) && kind.Whammy ? m.AxisValue : (m.AxisValue + 1) / 2, 0, 1);
         }
         else if (m.Axis == JoyAxis.RightY)
         {

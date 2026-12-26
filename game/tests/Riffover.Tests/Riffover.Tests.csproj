@@ -43,6 +43,7 @@
     <Compile Include="../../src/Charts/Import/*.cs" Link="Linked/Import/%(Filename)%(Extension)" />
     <Compile Include="../../src/Audio/OpusFile.cs" Link="Linked/OpusFile.cs" />
     <Compile Include="../../src/Audio/OpusCut.cs" Link="Linked/OpusCut.cs" />
+    <Compile Include="../../src/Audio/LeadTones.cs" Link="Linked/LeadTones.cs" />
     <Compile Include="../../src/Catalog/CatalogIndex.cs" Link="Linked/CatalogIndex.cs" />
     <Compile Include="../../src/Catalog/SourceSong.cs" Link="Linked/SourceSong.cs" />
     <!-- Explore's sources: URL checks, the protocol parser, merging, packages, the client and the hub. -->
@@ -85,6 +86,7 @@
     <Compile Include="../../src/Game/RunRules.cs" Link="Linked/RunRules.cs" />
     <!-- Drum kits: the General MIDI note map, per-kit maps, the hit-each-pad flow and the pad debounce. -->
     <Compile Include="../../src/Game/DrumPads.cs" Link="Linked/DrumPads.cs" />
+    <Compile Include="../../src/Game/InstrumentPads.cs" Link="Linked/InstrumentPads.cs" />
     <!-- Verified scores: the canonical judge chart (fingerprint), replays and the replay runner. Shared fixtures in tools/fixtures/judge-replays.json. -->
     <Compile Include="../../src/Online/JudgeChart.cs" Link="Linked/Online/JudgeChart.cs" />
     <Compile Include="../../src/Online/Replay.cs" Link="Linked/Online/Replay.cs" />
@@ -110,6 +112,7 @@
     <Compile Include="../../src/Online/Rooms/Lan/*.cs" Link="Linked/Online/Rooms/Lan/%(Filename)%(Extension)" />
     <Compile Include="../../src/Game/Songlists.cs" Link="Linked/Songlists.cs" />
     <Compile Include="../../src/Game/SetlistSort.cs" Link="Linked/SetlistSort.cs" />
+    <Compile Include="../../src/Game/Freestyle.cs" Link="Linked/Freestyle.cs" />
     <Compile Include="../../src/Game/SongPack.cs" Link="Linked/SongPack.cs" />
     <Compile Include="../../src/Game/PlayerLook.cs" Link="Linked/PlayerLook.cs" />
     <Compile Include="../../src/Game/TimingReport.cs" Link="Linked/TimingReport.cs" />

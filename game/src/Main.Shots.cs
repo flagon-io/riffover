@@ -100,6 +100,7 @@ public partial class Main
                     Order = look.Contains("mirror") ? NoteOrder.Mirror : look.Contains("shuffle") ? NoteOrder.Shuffle : NoteOrder.Charted,
                     Strike = look.Contains("strums") ? NoteStrike.Strums : look.Contains("hopos") ? NoteStrike.Hopos : NoteStrike.Charted,
                     Vanish = look.Contains("vanish"),
+                    FreeSolos = look.Contains("freestyle"),
                 };
                 _shotReplay = look.Contains("replay");
                 _shotVenue = look.Select(x => Enum.TryParse<VenueSize>(x, true, out var v) && !char.IsDigit(x[0]) ? v : (VenueSize?)null).FirstOrDefault(v => v != null);

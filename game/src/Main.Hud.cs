@@ -29,6 +29,7 @@ public partial class Main
         _stage.PlayView = live && !(_chart != null && OnStage.All(Sings)); // everyone singing: no highway, so the camera takes in the band
         _stage.Drums = OnDrums;
         _controls.DrumMode = live && KeyboardOnDrums; // keys become kick and pads (for whichever seat has the keyboard)
+        TickFreestyle(SongTimeAt(now)); // Main.Freestyle.cs
         if (!live)
         {
             _stage.Highways = 1;

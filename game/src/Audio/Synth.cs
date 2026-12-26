@@ -315,7 +315,7 @@ public static class Synth
         return result;
     }
 
-    private static AudioStreamWav ToStream(float[] samples, bool stereo = false)
+    internal static AudioStreamWav ToStream(float[] samples, bool stereo = false)
     {
         var data = new byte[samples.Length * 2];
         for (var i = 0; i < samples.Length; i++)

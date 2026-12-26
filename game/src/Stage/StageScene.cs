@@ -32,6 +32,9 @@ public enum ZoneKind
 
     /// <summary>A solo.</summary>
     Solo,
+
+    /// <summary>One lane of a freestyle solo: play anything.</summary>
+    Freestyle,
 }
 
 /// <summary>A marked stretch of the highway in song time: a lane (<see cref="Lane"/>) for <see cref="ZoneKind.Lane"/>, the whole width otherwise.</summary>
@@ -107,7 +110,7 @@ public partial class StageScene : Node3D
     private readonly List<StageZone> _zones = new();
     private MultiMesh _zoneStrips = null!;
     private MultiMesh _cymbals = null!;
-    private const int MaxZones = 24;
+    private const int MaxZones = 48;
     private IReadOnlyList<double>? _barLines;
     private readonly float[] _barZ = new float[16];
 
@@ -881,12 +884,12 @@ public partial class StageScene : Node3D
 
             var lanes = Drums ? 4 : 5;
             var laneW = Drums ? PadW : LaneW;
-            var (x, width) = z.Kind == ZoneKind.Lane
+            var (x, width) = z.Kind is ZoneKind.Lane or ZoneKind.Freestyle
                 ? (X(z.Lane), laneW * 0.9f)
                 : (0f, laneW * lanes);
             var color = z.Kind switch
             {
-                ZoneKind.Lane => (Drums ? _drumRgb : _guitarRgb)[Math.Clamp(z.Lane, 0, 4)],
+                ZoneKind.Lane or ZoneKind.Freestyle => (Drums ? _drumRgb : _guitarRgb)[Math.Clamp(z.Lane, 0, 4)],
                 ZoneKind.Fill => ZoneFill,
                 ZoneKind.Ending => ZoneEnding,
                 _ => ZoneSolo,
@@ -894,11 +897,12 @@ public partial class StageScene : Node3D
             var alpha = z.Kind switch
             {
                 ZoneKind.Lane => 0.07f,
+                ZoneKind.Freestyle => LessFlash ? 0.13f : 0.13f + 0.05f * MathF.Sin((float)_clock * 5f + z.Lane * 1.2f), // a slow wave across the lanes
                 ZoneKind.Fill => 0.1f + 0.04f * MathF.Sin((float)_clock * 6f),
                 ZoneKind.Ending => 0.12f + 0.04f * MathF.Sin((float)_clock * 8f),
                 _ => 0.015f,
             };
-            var y = DeckY + (z.Kind == ZoneKind.Lane ? 0.016f : 0.012f);
+            var y = DeckY + (z.Kind is ZoneKind.Lane or ZoneKind.Freestyle ? 0.016f : 0.012f);
             _zoneStrips.SetInstanceTransform(zi, new Transform3D(Basis.Identity.Scaled(new Vector3(width, 1, nearZ - farZ)), new Vector3(x, y, (nearZ + farZ) / 2)));
             _zoneStrips.SetInstanceColor(zi, new Color(color, alpha));
             zi++;

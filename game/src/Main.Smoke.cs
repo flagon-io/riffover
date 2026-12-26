@@ -20,7 +20,8 @@ namespace Riffover;
 /// real input events (DIFFICULTY with ◀ ▶, its dialog, back out, pick, Start to resume at the new difficulty), and the
 /// bot stops playing: with NO FAIL off, its default, the crowd must give up and the song fail. It prints <c>[smoke] PASS</c> or <c>[smoke] FAIL …</c>, and
 /// quits with 0 or 1. With <c>--smoke-watch</c> as well it does one thing instead: the bot plays alone, its run is
-/// watched back from its replay, and the score has to be the same at every moment. With <c>--smoke-tour</c>, the bot plays two
+/// watched back from its replay, and the score has to be the same at every moment. With <c>--smoke-freestyle</c> on top, the bot improvises a
+/// solo with FREESTYLE SOLOS on instead, and nothing outside the solo may be missed. With <c>--smoke-tour</c>, the bot plays two
 /// gigs of a tour instead: it wins one, takes a boost, and walks out of the next. Run it with a throwaway user folder: it adds its song folder to the settings.
 /// </summary>
 public partial class Main
@@ -75,7 +76,7 @@ public partial class Main
         const int res = 192;
         var sb = new StringBuilder();
         sb.Append("[Song]\n{\n  Name = \"").Append(SmokeTitle).Append("\"\n  Artist = \"Riffover\"\n  Charter = \"Riffover\"\n  Resolution = ")
-            .Append(res).Append("\n  Offset = 0\n}\n[SyncTrack]\n{\n  0 = TS 4\n  0 = B 120000\n}\n[Events]\n{\n}\n");
+            .Append(res).Append("\n  Offset = 0\n}\n[SyncTrack]\n{\n  0 = TS 4\n  0 = B 120000\n}\n[Events]\n{\n").Append(SmokeFreestyle ? "  1920 = E \"section Guitar Solo\"\n  4224 = E \"section Outro\"\n" : "").Append("}\n"); // seconds 5 to 11
         SmokeNotes(sb, "ExpertSingle");
         SmokeNotes(sb, "HardSingle"); // a second difficulty, to switch to
         return sb.ToString();
@@ -261,7 +262,9 @@ public partial class Main
     }
 
     private static readonly bool SmokeWatch = OS.GetCmdlineUserArgs().Contains("--smoke-watch");
+    private static readonly bool SmokeFreestyle = OS.GetCmdlineUserArgs().Contains("--smoke-freestyle");
     private Online.GhostRun? _smokeGhost;
+    private int _smokeSolo;
     private int _smokeOff;
 
     /// <summary>--smoke-watch: play alone, end the run, WATCH IT BACK, and compare the score with the run's own all the way.</summary>
@@ -274,10 +277,19 @@ public partial class Main
                 _settings.SetupDone = true;
                 EnterMenu("", "");
                 P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+                _mods = _mods with { FreeSolos = SmokeFreestyle };
+                P1.Judge.FreestyleEnded += r => _smokeSolo = r.Notes;
                 StartSong(song);
                 _smokeStep = 1;
                 break;
             case 1 when _phase == Phase.Playing && t > SmokeSeconds:
+                if (SmokeFreestyle)
+                {
+                    SmokeFinish(_smokeSolo >= 10 && P1.Judge.Misses == 0 && P1.Judge.Hits > 10 && _run.Modified,
+                        $"{_smokeSolo} notes in the freestyle solo, {P1.Judge.Hits} hits and {P1.Judge.Misses} misses outside it");
+                    break;
+                }
+
                 ShowResults(abandoned: false);
                 _smokeStep = 2;
                 break;

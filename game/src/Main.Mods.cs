@@ -70,6 +70,7 @@ public partial class Main
             new("modvanish", new MenuItem("VANISHING NOTES", OnOff(_mods.Vanish), "Notes disappear before they reach the line. Play them from memory.", Adjustable: true),
                 () => _mods = _mods with { Vanish = !_mods.Vanish }, _ => _mods = _mods with { Vanish = !_mods.Vanish }),
         };
+        list.Add(FreestyleEntry(own));
         if (_mods.Any)
         {
             list.Add(new("modclear", new MenuItem("TAKE THEM ALL OFF"), () =>

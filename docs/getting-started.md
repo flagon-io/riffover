@@ -172,7 +172,13 @@ Menus work with the mouse, the keyboard or a guitar.
 
 On the keyboard, Riffover starts in **tap mode**: holding the right fret as the note crosses the line counts as a hit, with no strum. You can turn it off in Settings.
 
-A guitar always needs a strum. Hold the note's fret and strum; holding lower frets as well is fine, higher ones isn't. Xbox 360 guitars and newer Xbox guitars work with no setup. For any other guitar, press `B` on the main menu to bind it.
+A guitar always needs a strum. Hold the note's fret and strum; holding lower frets as well is fine, higher ones isn't. These guitars work with no setup:
+
+- **Xbox 360**, and newer **Xbox One and Series** guitars.
+- **PlayStation 3** and **Wii** guitars from Guitar Hero and Rock Band, through their own USB dongle, and the Guitar Hero World Tour guitar for PC.
+- **PlayStation 4 and 5** guitars, wired or through their dongle, and **Santroller** guitars.
+
+We haven't had the PlayStation, Wii and Santroller ones in our hands yet, so if yours plays the wrong frets, press `B` on the main menu to bind it, and tell us with [REPORT A PROBLEM](#report-a-problem). Any other guitar can be bound the same way. The tilt on some of them can't be read: use Select for Surge.
 
 Drums are tapped: every pad press is a hit.
 
@@ -181,7 +187,7 @@ Drums are tapped: every pad press is a hit.
 Riffover reads two kinds of drum kit. Neither has been tested on a real kit yet, so tell us how yours does (see below).
 
 - **USB-MIDI electronic kits** (most electronic kits with a USB port): plug the kit in by USB and switch it on, before starting Riffover or before going back to the main menu, which looks for kits again; **Settings → DRUM KITS** shows what it found and looks again when you press `Enter`. Pads are read by the notes they send, the standard General MIDI drum notes: the kick plays the kick; the snare red; the hi-hat and high tom yellow; the ride and mid tom blue; the crashes and floor tom green. If a pad lands on the wrong lane, run **Settings → BIND DRUMS** and hit each drum when it asks (`Enter` skips one your kit doesn't have). The mapping is kept for that kit.
-- **Drum controllers** that Windows sees as a game controller (Rock Band and Guitar Hero kits for Xbox 360, and others that call themselves drums): the kick pedal on the left bumper and the pads on B (red), Y (yellow), X (blue) and A (green) work as they are. Any other layout: **Settings → BIND DRUMS**, then hit the kick and each pad when asked. Xbox One and Series drum kits are read only if Windows calls them drums; that's untested.
+- **Drum controllers** that Windows sees as a game controller (Rock Band and Guitar Hero kits for Xbox 360, PlayStation 3 and Wii, and others that call themselves drums): the kick pedal on the left bumper and the pads on B (red), Y (yellow), X (blue) and A (green) work as they are. Any other layout: **Settings → BIND DRUMS**, then hit the kick and each pad when asked. Xbox One and Series drum kits are read only if Windows calls them drums; that's untested.
 
 A drum kit starts part select on drums, but you can pick any part: the pads play five lanes too (kick green, red, yellow, blue, green pad orange). In menus the green pad picks, red goes back, and yellow and blue move up and down. Start pauses on a controller kit; on a MIDI kit, use `Esc` on the keyboard. Each kit is its own player in local multiplayer.
 
@@ -303,6 +309,7 @@ On the page where you pick your part, press `F3` (Orange on a guitar) for **MODI
 - **FRETS:** **MIRROR** plays every note on the opposite side; **SHUFFLE** moves notes to other frets, the same way each time you play that song.
 - **STRUMMING:** **ALL STRUMS**, or **ALL HAMMER-ONS**.
 - **VANISHING NOTES:** notes disappear before they reach the line.
+- **FREESTYLE SOLOS:** the song's own part drops out in the solos, the lanes light up, and you play whatever you like. It always fits the song's key, and you can't miss or lose your streak. Strum for a new note, change frets while it rings for a hammer-on, let go to stop it, and bend it with the whammy bar. Playing in time, mixing up the frets and keeping it going pay best. It needs the song's own audio and a solo marked on your part.
 
 They apply to everyone playing on this PC and stay on until you take them off or close Riffover. Each combination keeps its own best scores on this PC, apart from the song's usual ones, and none of them go on the online leaderboards. Rooms always play songs as charted.
 

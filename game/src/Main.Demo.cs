@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Riffover.Charts;
 using Riffover.Game;
+using Riffover.Online;
 
 namespace Riffover;
 
@@ -12,6 +13,8 @@ namespace Riffover;
 /// "Online rooms"). Dev builds only, never exported ones:
 /// <list type="bullet">
 /// <item><c>--bot</c>: every player on this PC hits every note on time.</item>
+/// <item><c>--song=TEXT</c>: starts the first song on the setlist with that in its title, alone, on guitar at Expert. With
+/// <c>--look=freestyle</c> its solos are free, and the bot improvises.</item>
 /// <item><c>--guests=N</c>: N more players on this PC join the band (on stand-in devices nobody can press).</item>
 /// <item><c>--watch</c>: in a room, this PC watches.</item>
 /// <item><c>--start-when=N</c>: the host picks its first song once N PCs are in the room; part select confirms
@@ -32,6 +35,7 @@ public partial class Main
     private static string? DemoArg(string name) => DemoArgs.FirstOrDefault(a => a.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
 
     private static readonly bool DemoBot = DemoArgs.Contains("--bot");
+    private static readonly string? DemoSong = DemoArg("--song");
     private static readonly bool DemoWatch = DemoArgs.Contains("--watch");
     private static readonly int DemoGuests = int.TryParse(DemoArg("--guests"), out var g) ? Math.Clamp(g, 0, Lobby.MaxSeats - 1) : 0;
     private static readonly int DemoStartWhen = int.TryParse(DemoArg("--start-when"), out var n) ? n : 0;
@@ -42,7 +46,7 @@ public partial class Main
     private static readonly string? DemoSnapDir = DemoArg("--snap-dir");
     private static readonly double DemoSnapEvery = double.TryParse(DemoArg("--snap-every"), System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 10;
 
-    private static bool DemoOn => DemoBot || DemoSing || DemoWatch || DemoGuests > 0 || DemoStartWhen > 0 || DemoSnapDir != null;
+    private static bool DemoOn => DemoBot || DemoSong != null || DemoSing || DemoWatch || DemoGuests > 0 || DemoStartWhen > 0 || DemoSnapDir != null;
 
     private double _demoNext, _demoSnapAt;
     private double _demoTourAt;
@@ -61,6 +65,11 @@ public partial class Main
         {
             var due = p.Judge.Notes.Where(x => !x.Resolved && x.Note.T <= songTime && x.Note.T > songTime - 0.06).GroupBy(x => x.Note.T).ToList();
             var replay = SmokeOn && p.Index == _lobby.AccountSeat ? _replayRec : null; // only the smoke test's bot leaves a replay
+            if (p.Judge.InFreestyle(songTime))
+            {
+                Improvise(p, songTime, replay);
+            }
+
             foreach (var chord in due)
             {
                 var t = chord.Key;
@@ -95,6 +104,38 @@ public partial class Main
         }
     }
 
+    private readonly int[] _demoLick = new int[8];
+
+    /// <summary>The bot's solo: eighths up and down the frets, every fourth beat left empty.</summary>
+    private void Improvise(SeatPlay p, double t, ReplayRecorder? replay)
+    {
+        var step = (int)Math.Floor(BeatAt(_chart!)(t) * 2);
+        if (step == _demoLick[p.Index % 8])
+        {
+            return;
+        }
+
+        _demoLick[p.Index % 8] = step;
+        if (step / 2 % 4 == 3)
+        {
+            return;
+        }
+
+        var lane = new[] { 0, 1, 2, 4, 3, 2, 3, 1 }[step % 8];
+        if (p.Seat.OnDrums)
+        {
+            p.Judge.Tap(t, lane);
+            return;
+        }
+
+        var held = new bool[Seat.LaneCount];
+        held[lane] = true;
+        p.Judge.FretsChanged(t, held);
+        p.Judge.Strum(t, held);
+        replay?.Frets(t, held);
+        replay?.Strum(t, held);
+    }
+
     /// <summary>Twice a second: seat the stand-in guests, watch, pick and confirm parts, start the room's song; and screenshots.</summary>
     private void TickDemo()
     {
@@ -124,6 +165,13 @@ public partial class Main
                 JoinSeat(device);
                 _demoGuestsSeated++;
             }
+        }
+
+        if (DemoSong != null && !_demoPicked && _phase == Phase.Menu && _library.FirstOrDefault(s => s.Title.Contains(DemoSong, StringComparison.OrdinalIgnoreCase)) is { } asked)
+        {
+            _demoPicked = true;
+            P1.Part = new Part(Instrument.Guitar, Difficulty.Expert);
+            StartSong(asked);
         }
 
         if (DemoWatch && !_demoWatched && InRoom && _phase == Phase.Room)

@@ -105,6 +105,8 @@ public readonly record struct Judgement(JudgementKind Kind, double OffsetSec, in
 ///   for hitting them all.
 /// - A big rock ending (<see cref="UseBigRockEnding"/>): inside it the notes don't count and every
 ///   hit adds to a bonus, paid if the note after it is hit and lost if it's missed.
+/// - Freestyle solos (<see cref="UseFreestyle"/>): inside one no note counts and nothing breaks the streak; every press
+///   is played and scored by a <see cref="FreestyleRun"/>.
 /// Pure C#: no Godot types.
 /// </summary>
 public sealed class Judge
@@ -154,6 +156,9 @@ public sealed class Judge
     private Func<double, double>? _beatLengthAt;
     private readonly List<int> _surgeLeft = new(); // unresolved notes per phrase
     private readonly List<(int Total, int Left, int Hit)> _solos = new();
+    private readonly List<FreestyleRun> _freestyle = new();
+    private IReadOnlyList<Phrase> _surgePhrases = Array.Empty<Phrase>();
+    private int _freestyleMask = -1; // the frets of the note that's ringing, or -1
     private Phrase? _ending;
     private int _endingPoints;
     private double _lastEndingHit = double.NegativeInfinity;
@@ -249,6 +254,14 @@ public sealed class Judge
 
     /// <summary>A solo finished: notes hit, notes in it, and the bonus scored.</summary>
     public event Action<int, int, int>? SoloEnded;
+
+    /// <summary>A note was played in a freestyle solo; null when it was let go.</summary>
+    public event Action<FreestyleNote?>? FreestylePlayed;
+
+    public event Action<FreestyleResult>? FreestyleEnded;
+
+    /// <summary>Song time is inside a freestyle solo.</summary>
+    public bool InFreestyle(double t) => _freestyle.Exists(f => f.Phrase.Contains(t));
 
     /// <summary>The big rock ending was settled: whether it paid, and its points.</summary>
     public event Action<bool, int>? EndingSettled;
@@ -429,8 +442,11 @@ public sealed class Judge
         }
 
         _beatLengthAt = beatLengthAt;
-        UseSurgePhrases(surge ?? Array.Empty<Phrase>());
+        UseSurgePhrases(_surgePhrases = surge ?? Array.Empty<Phrase>());
         _solos.Clear();
+        _freestyle.Clear();
+        _ended = null;
+        _freestyleMask = -1;
         _ending = null;
         _endingNote = null;
         _endingPoints = 0;
@@ -541,6 +557,10 @@ public sealed class Judge
 
         UpdateSustains(songTime, dt, held);
         UpdateSurge(songTime, dt);
+        while (_freestyle.Count > 0 && songTime > _freestyle[0].End)
+        {
+            EndFreestyle(_freestyle[0]);
+        }
     }
 
     private void UpdateSurge(double songTime, double dt)
@@ -624,6 +644,94 @@ public sealed class Judge
             _solos.Add((members.Count, members.Count, 0));
         }
     }
+
+    /// <summary>
+    /// Solos to play freely (call right after <see cref="Load"/>, before the other Use calls): their notes don't count, and
+    /// a solo played well makes up for the Surge phrases that were in it.
+    /// </summary>
+    public void UseFreestyle(IReadOnlyList<Phrase> solos, Func<double, double> beatAt)
+    {
+        foreach (var solo in solos.OrderBy(p => p.T))
+        {
+            var inside = _notes.Where(n => !n.Skipped && solo.Contains(n.T)).ToList();
+            if (inside.Count == 0)
+            {
+                continue; // behind us already (a difficulty change mid-song)
+            }
+
+            foreach (var n in inside)
+            {
+                n.Skipped = true;
+            }
+
+            _freestyle.Add(new FreestyleRun(solo, inside.Count, beatAt, _speed));
+        }
+
+        foreach (var n in _notes)
+        {
+            n.SurgePhrase = -1;
+        }
+
+        UseSurgePhrases(_surgePhrases);
+        Playable = _notes.FindAll(n => !n.Skipped).Count;
+    }
+
+    private void EndFreestyle(FreestyleRun run)
+    {
+        _freestyle.Remove(run);
+        _ended = run;
+        _freestyleMask = -1;
+        var result = run.Finish();
+        Score += result.Bonus;
+        if (result.Rating >= 0.4 && _surgePhrases.Any(p => run.Phrase.Contains(p.T)))
+        {
+            SurgeMeter = Math.Min(1f, SurgeMeter + SurgePhraseFill);
+        }
+
+        FreestylePlayed?.Invoke(null);
+        FreestyleEnded?.Invoke(result);
+    }
+
+    private FreestyleRun? _ended; // the last one, for a strum just past its end
+
+    /// <summary>A press with no charted note for it: played, when it's in (or right at the edge of) a freestyle solo. True when it was.</summary>
+    private bool FreestylePress(double t, int mask, bool strum)
+    {
+        var run = _freestyle.Find(f => f.Takes(t));
+        if (run == null)
+        {
+            return strum && _ended != null && _ended.Takes(t); // just after the end: free, and silent
+        }
+
+        if (!run.Phrase.Contains(t))
+        {
+            return strum; // just before the start
+        }
+
+        if (!strum)
+        {
+            // Fretting alone: a hammer-on or pull-off while a note rings, and letting go of every fret stops it.
+            if (_freestyleMask < 0 || Top(mask) == Top(_freestyleMask))
+            {
+                return true;
+            }
+
+            if (mask == 0)
+            {
+                _freestyleMask = -1;
+                FreestylePlayed?.Invoke(null);
+                return true;
+            }
+        }
+
+        _freestyleMask = mask;
+        var note = run.Play(t, mask, legato: !strum);
+        Score += note.Points * Multiplier;
+        FreestylePlayed?.Invoke(note);
+        return true;
+    }
+
+    private static int Top(int mask) => mask == 0 ? -1 : System.Numerics.BitOperations.Log2((uint)mask);
 
     /// <summary>
     /// A big rock ending (call after <see cref="Load"/>): the notes inside it don't count; every hit
@@ -840,6 +948,11 @@ public sealed class Judge
             return;
         }
 
+        if (FreestylePress(t, HeldMask(held) & FretBits, strum: true))
+        {
+            return;
+        }
+
         if (OpenChordNear(t) != null)
         {
             // Wrong frets right now, but a note is here: give the fingers _strumGrace to land.
@@ -881,7 +994,10 @@ public sealed class Judge
         {
             HopoHits++;
             HitChord(c, t, counted: false);
+            return;
         }
+
+        FreestylePress(t, HeldMask(held) & FretBits, strum: false);
     }
 
     /// <summary>
@@ -900,7 +1016,7 @@ public sealed class Judge
         {
             HitChord(c, t, counted: true);
         }
-        else
+        else if (!FreestylePress(t, 0, strum: true))
         {
             GhostTaps++;
         }
@@ -939,7 +1055,10 @@ public sealed class Judge
             }
         }
 
-        GhostTaps++;
+        if (!FreestylePress(t, 1 << lane, strum: true))
+        {
+            GhostTaps++;
+        }
     }
 
     private Chord? OpenChordNear(double t)

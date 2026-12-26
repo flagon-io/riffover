@@ -41,6 +41,9 @@ public sealed class ImportSummary
     /// <summary>Its length for people: to the end of the last note when <see cref="DurationSec"/> isn't known.</summary>
     public double LengthSec { get; set; }
 
+    /// <summary>Instrument keys with a solo to freestyle in.</summary>
+    public List<string> Solos { get; set; } = new();
+
     public string Genre { get; set; } = "";
     public int Year { get; set; }
 
@@ -59,6 +62,7 @@ public sealed class ImportSummary
         Bpm = chart.Bpm,
         DurationSec = chart.DurationSec,
         LengthSec = SongFacts.Length(chart),
+        Solos = Game.Freestyle.PartsWithSolos(chart).Select(i => Chart.Key(i)).ToList(),
         Genre = SongFacts.Genre(chart.Meta),
         Year = SongFacts.Year(chart.Meta),
         Track = SongFacts.Track(chart.Meta),
@@ -97,7 +101,7 @@ public sealed record ImportScanResult(int Found, int Skipped, int Converted, int
 public static class ImportScanner
 {
     /// <summary>Bump when what's read into the index changes, so every source is read again on the next scan.</summary>
-    public const int ConverterVersion = 6;
+    public const int ConverterVersion = 7;
 
     public const string IndexFile = "index.json";
     private const int MaxDepth = 16;
