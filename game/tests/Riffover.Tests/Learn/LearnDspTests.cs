@@ -232,6 +232,12 @@ public class LearnDspTests
                 Assert.Contains(loaded.Beats, l => Math.Abs(l - b) < 0.0015);
             }
 
+            // Every part it wrote is there to pick, at each difficulty.
+            Assert.Equal(chart.Bass["expert"].Count, loaded.NotesFor(Instrument.Bass, Difficulty.Expert).Count);
+            Assert.NotEmpty(chart.Bass["expert"]);
+            Assert.Equal(4, loaded.Difficulties(Instrument.Bass).Count());
+            Assert.Equal(4, loaded.Difficulties(Instrument.Drums).Count());
+
             foreach (var d in loaded.Difficulties(Instrument.Guitar))
             {
                 var notes = loaded.NotesFor(d);

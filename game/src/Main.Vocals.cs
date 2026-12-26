@@ -77,7 +77,7 @@ public partial class Main
 
         var judge = p.Vocal;
         _voice.Poll(now, SongTimeAt, judge.Sing);
-        judge.Advance(songTime - _voice.LagSec); // a reading lands this late: settle a phrase only once its last readings are in
+        judge.Advance(songTime - _voice.LagSec * _clock.Rate); // a reading lands this late: settle a phrase only once its last readings are in
         if (p.Health.Empty && !NoFail && _edit == null)
         {
             SeatEmptied(p);
@@ -278,6 +278,6 @@ public partial class Main
 
     /// <summary>Where a seat's bests live: the song's, or the song's for a harmony line, so a harmony never beats the lead's best.
     /// Modifiers have bests of their own too (<see cref="RunMods.Key"/>).</summary>
-    private string ScoreKeyFor(SeatPlay p, string songKey) =>
-        (p.Seat.OnVocals && p.VocalLine > 0 ? $"{songKey}#harm{p.VocalLine}" : songKey) + Mods.For(p.Part.Instrument).Key;
+    private string ScoreKeyFor(SeatPlay p, string songKey, Instrument? part = null) =>
+        (p.Seat.OnVocals && p.VocalLine > 0 ? $"{songKey}#harm{p.VocalLine}" : songKey) + ModsFor(part ?? p.Part.Instrument).Key;
 }

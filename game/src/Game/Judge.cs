@@ -495,9 +495,7 @@ public sealed class Judge
     {
         if (!double.IsNaN(_pendingStrum) && songTime - _pendingStrum > _strumGrace * _speed)
         {
-            _pendingStrum = double.NaN;
-            WrongFretStrums++;
-            Overstrum();
+            WrongFretStrums += PendingStrumMissed() ? 1 : 0;
         }
 
         while (_cursor < _chords.Count && _chords[_cursor].Resolved)
@@ -700,12 +698,12 @@ public sealed class Judge
         var run = _freestyle.Find(f => f.Takes(t));
         if (run == null)
         {
-            return strum && _ended != null && _ended.Takes(t); // just after the end: free, and silent
+            return strum && _ended != null && _ended.Takes(t) && OpenChordNear(t) == null; // just after the end: free, and silent
         }
 
         if (!run.Phrase.Contains(t))
         {
-            return strum; // just before the start
+            return strum && OpenChordNear(t) == null; // just before the start. With a note here, it's that note's strum, frets a moment behind
         }
 
         if (!strum)
@@ -920,6 +918,20 @@ public sealed class Judge
         }
     }
 
+    /// <summary>The frets never came. Beside a freestyle solo that's still part of playing freely.</summary>
+    private bool PendingStrumMissed()
+    {
+        var t = _pendingStrum;
+        _pendingStrum = double.NaN;
+        if (_freestyle.Exists(f => f.Takes(t)) || _ended?.Takes(t) == true)
+        {
+            return false;
+        }
+
+        Overstrum();
+        return true;
+    }
+
     /// <summary>Strum mode: a strum at song time t with the given frets held.</summary>
     public void Strum(double t, bool[] held)
     {
@@ -935,8 +947,7 @@ public sealed class Judge
                 return; // strum-bar bounce while we wait for the frets
             }
 
-            _pendingStrum = double.NaN;
-            Overstrum();
+            PendingStrumMissed();
         }
 
         var match = MatchingChord(t, held);

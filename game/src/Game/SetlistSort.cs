@@ -143,11 +143,13 @@ public static class SetlistSort
             case SongSort.Year:
                 return f.Year <= 0 ? new("NO YEAR", true, "", 0) : new($"{f.Year / 10 * 10}s", false, "", f.Year);
             case SongSort.Length:
-                return f.LengthSec <= 0 ? new("LENGTH UNKNOWN", true, "", 0) : new(LengthGroup(f.LengthSec), false, "", Math.Round(f.LengthSec));
+                var length = Math.Round(f.LengthSec); // grouped by what it's sorted by, or a group comes round twice
+                return f.LengthSec <= 0 ? new("LENGTH UNKNOWN", true, "", 0) : new(LengthGroup(length), false, "", length);
             case SongSort.Difficulty:
+                var scaled = Math.Round((f.NotesPerSec ?? 0) * paceScale, 1);
                 return f.NotesPerSec is not { } pace ? new(partLess, true, "", 0)
                     : pace <= 0 ? new("LENGTH UNKNOWN", true, "", 0)
-                    : new(PaceGroup(pace * paceScale), false, "", Math.Round(pace, 1));
+                    : new(PaceGroup(scaled), false, "", scaled);
             case SongSort.Best:
                 return f.Accuracy is not { } pct ? new("NOT PLAYED YET", true, "", 0)
                     : new(BestGroup(pct, f.FullCombo), false, "", f.FullCombo ? -101 : -pct);

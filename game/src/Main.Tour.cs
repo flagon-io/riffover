@@ -155,6 +155,11 @@ public partial class Main
 
     private void StartTour()
     {
+        if (TourSongs(_tourFrom).Count < Tour.MinSongs)
+        {
+            _tourFrom = ""; // the list has been emptied since it was picked
+        }
+
         _tour.Start(Random.Shared.Next(), _tourFrom, TourSongs(_tourFrom));
         SaveTour();
         GoOnTour();
@@ -209,7 +214,14 @@ public partial class Main
     {
         if (_tour.Run is { } run)
         {
-            return new List<MenuEntry>
+            var others = !TouringTogether || run.BoostOffers.Count > 0 ? null : new MenuEntry("others", new MenuItem("OTHER SONGS", "SWAP THEM",
+                run.SongInSet > 0 ? "Someone here can't play the next song? This puts another in its place. It costs nothing." : "Someone here can't play what's on offer? This draws three other gigs. It costs nothing.", Badge: "THE ROOM"), () =>
+            {
+                _tour.OtherSongs(TourSongs());
+                SaveTour();
+                GoOnTour();
+            });
+            var menu = new List<MenuEntry>
             {
                 new("go", new MenuItem("BACK ON THE ROAD", "CONTINUE",
                     $"Stop {run.Stop + 1} of {Tour.Stops}, {run.Chances} chance{(run.Chances == 1 ? "" : "s")} left and {run.Fans:N0} fans won so far.", Badge: "YOUR TOUR"), GoOnTour),
@@ -221,6 +233,12 @@ public partial class Main
                         _menuSel.Remove(Phase.Tour);
                     })),
             };
+            if (others != null)
+            {
+                menu.Insert(1, others);
+            }
+
+            return menu;
         }
 
         var count = TourSongs(_tourFrom).Count;
@@ -287,6 +305,7 @@ public partial class Main
 
     private void DecideGig(bool finished)
     {
+        _tourSettleAt = 0;
         _tourOutcome = _tour.SongEnded(TourBand(over: true), finished, TourSongs());
         _onTour = false;
         SaveTour();

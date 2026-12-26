@@ -8,6 +8,12 @@ public sealed class ConfirmQuestionTests
 {
     private static ConfirmQuestion Ask() => new("DELETE “X”?", "It goes.", "DELETE");
 
+    [Theory]
+    [InlineData("ab", "a")]
+    [InlineData("a\U0001F3B8", "a")]
+    [InlineData("", "")]
+    public void Erasing_takes_a_whole_character(string text, string left) => Assert.Equal(left, Typed.Erase(text));
+
     [Fact]
     public void Cancel_is_selected_first()
     {

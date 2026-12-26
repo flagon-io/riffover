@@ -24,8 +24,10 @@ public partial class Main
     /// <summary>The host's gig this PC is at (a guest's, or one that watches), kept from its pick until the menus.</summary>
     private RoomTour? _roomTour;
 
-    /// <summary>This PC's players are playing the gig, so its fans are theirs too.</summary>
+    /// <summary>This PC's players played the gig <see cref="_roomTourKey"/>, so its fans are theirs too. Kept until they're in, also past the results.</summary>
     private bool _roomTourFans;
+
+    private string _roomTourKey = "";
 
     /// <summary>When the host's game decides how the gig's song went (seconds), or 0.</summary>
     private double _tourSettleAt;
@@ -86,12 +88,13 @@ public partial class Main
     {
         _roomTour = _room is { InRoom: true, IsHost: false, Tour: { Result: null } t } && t.Key == songKey ? t : null;
         _roomTourFans = starting && _roomTour != null && !Spectating;
+        _roomTourKey = _roomTour?.Key ?? "";
         _roomTourRank = "";
     }
 
-    private void OnRoomTour(RoomClient room)
+    private void OnRoomTour(RoomClient room, RoomTour? heard)
     {
-        if (room.IsHost || room.Tour is not { } t)
+        if (room.IsHost || heard is not { } t)
         {
             return;
         }
@@ -102,18 +105,18 @@ public partial class Main
             return;
         }
 
-        if (_roomTour?.Key != t.Key)
+        var here = _roomTour?.Key == t.Key;
+        if (here)
         {
-            return; // this PC wasn't there
+            _roomTour = t;
         }
 
-        _roomTour = t;
-        if (_phase is Phase.Intro or Phase.Playing or Phase.Paused && !result.Met)
+        if (here && _phase is Phase.Intro or Phase.Playing or Phase.Paused && !result.Met)
         {
             Toast($"{room.NameOf(room.Host)} left the gig", "That's a missed goal for the tour. Play on: the song still counts for you.");
         }
 
-        if (!_roomTourFans)
+        if (!_roomTourFans || _roomTourKey != t.Key)
         {
             return;
         }
@@ -121,6 +124,11 @@ public partial class Main
         _roomTourFans = false;
         _roomTourRank = _tour.PlayedWith(t.Stop, result.Fans);
         SaveTour();
+        if (!here && result.Met)
+        {
+            Toast($"Goal met: +{result.Fans:N0} fans", _roomTourRank.Length > 0 ? $"Your band is now {_roomTourRank}." : $"From {room.NameOf(room.Host)}'s tour."); // already off the results
+        }
+
         GD.Print($"[tour] with {room.NameOf(room.Host)}: {(result.Met ? "met" : "missed")} {t.Goal.Kind} {result.Percent}/{t.Goal.Percent}, +{result.Fans} fans");
     }
 
@@ -166,7 +174,7 @@ public partial class Main
         {
             list.Add(mine);
         }
-        else if (_roomTour != null && _room is { InRoom: true } room)
+        else if (_roomTour != null && _room is { InRoom: true, IsHost: false, Tour: not null } room)
         {
             var host = room.NameOf(room.Host);
             list.Add(new MenuEntry("tourwait", new MenuItem(_roomTour.Result is { TourOver: true } ? "THE TOUR'S OVER" : "ON TOUR", _roomTour.Result is { TourOver: true } ? "" : $"STOP {_roomTour.Stop + 1} OF {Tour.Stops}",

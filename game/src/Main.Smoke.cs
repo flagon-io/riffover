@@ -436,6 +436,8 @@ public partial class Main
                 EnterTour();
                 Press("start");
                 _tour.Run!.Offers[0] = _tour.Run.Offers[0] with { Goal = new TourGoal(GoalKind.Accuracy, 1) }; // the smoke run stops long before the song's end
+                _tour.Run.Boosts.AddRange(new[] { TourBoost.LoyalCrowd, TourBoost.LooseHands });
+                _mods = RunMods.None with { Order = NoteOrder.Mirror }; // left on from before: no part of a gig
                 break;
             case 1:
                 Press("gig0");
@@ -444,14 +446,26 @@ public partial class Main
                 PartConfirm(P1);
                 break;
             case 2 when _phase == Phase.Playing && SongTimeAt(Now) > SmokeSeconds:
+                if (!P1.Health.Loyal)
+                {
+                    SmokeFinish(false, "LOYAL CROWD did nothing");
+                    break;
+                }
+
                 ShowResults(abandoned: false);
                 _smokeStep = 3;
                 break;
             case 3 when _phase == Phase.Results:
+                if (_scores.Get(_songKey, Instrument.Guitar, Difficulty.Expert) != null || _scores.Get(_songKey + "#ms10", Instrument.Guitar, Difficulty.Expert) == null)
+                {
+                    SmokeFinish(false, "a gig with LOOSE HANDS wasn't kept apart from the song's own best");
+                    break;
+                }
+
                 Press("tour");
                 break;
             case 4 when _phase == Phase.Tour:
-                if (_tour.Run is not { Stop: 1, Chances: 3, Fans: > 0 } run || _run.Modified)
+                if (_tour.Run is not { Stop: 1, Chances: 3, Fans: > 0 } run || !_run.Modified)
                 {
                     SmokeFinish(false, $"the first gig left stop {_tour.Run?.Stop}, {_tour.Run?.Chances} chances, {_tour.Run?.Fans} fans");
                     break;

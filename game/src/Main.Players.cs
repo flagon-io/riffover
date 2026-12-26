@@ -589,6 +589,7 @@ public partial class Main
         }
 
         var (instrument, difficulty) = (p.Part.Instrument, p.Part.Difficulty);
+        p.Health.Loyal = LoyalCrowd; // Main.Tour.cs
         if (instrument == Instrument.Vocals)
         {
             if (carry != null)
@@ -608,7 +609,7 @@ public partial class Main
 
         var drums = instrument == Instrument.Drums;
         var judge = p.Judge;
-        var mods = Mods.For(instrument);
+        var mods = ModsFor(instrument);
         if (Rewatching)
         {
             playableFrom = _watch!.PlayableFrom / 1e6;
@@ -743,7 +744,7 @@ public partial class Main
 
     private void OnJudged(SeatPlay p, Judgement j)
     {
-        var ms = (int)Math.Round(j.OffsetSec * 1000);
+        var ms = (int)Math.Round(j.OffsetSec * 1000 / PlayRate); // judged in song time, heard in real time
         DuckOnJudgement(j.Kind, p.Part);
         if (_phase == Phase.Playing)
         {

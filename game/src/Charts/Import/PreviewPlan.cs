@@ -18,6 +18,9 @@ public sealed record PreviewPlan(IReadOnlyList<StemSource> Stems, double? StartS
     /// <summary>How long a preview plays.</summary>
     public const double Seconds = 28;
 
+    /// <summary>A stem bigger than this is left out: it'd all be read to play half a minute.</summary>
+    private const long MaxBytes = 96L * 1024 * 1024;
+
     public static PreviewPlan? For(string importedFrom, IReadOnlyList<StemSource> stems)
     {
         try
@@ -63,7 +66,7 @@ public sealed record PreviewPlan(IReadOnlyList<StemSource> Stems, double? StartS
         {
             try
             {
-                var bytes = SongAudio.Read(Stems[i]);
+                var bytes = SongAudio.Read(Stems[i], MaxBytes);
                 read[i] = Stems[i].Extension == ".opus"
                     ? (new StemAudio { Source = Stems[i], Pcm = OpusCut.Decode(bytes, StartIn(lengthSec > 0 ? lengthSec : OpusCut.LengthSec(bytes)), seconds + 1) }, true)
                     : (new StemAudio { Source = Stems[i], Encoded = bytes }, false);

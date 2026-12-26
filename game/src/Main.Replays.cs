@@ -152,7 +152,7 @@ public partial class Main
         }
 
         _ghost = null;
-        if (_onTour || _settings.Race == Rival.Off || !ReplaysAllowed || Mods.For(P1.Part.Instrument).Any || Rewatching)
+        if (_onTour || _settings.Race == Rival.Off || !ReplaysAllowed || ModsFor(P1.Part.Instrument).Any || Rewatching)
         {
             return;
         }
@@ -194,9 +194,9 @@ public partial class Main
         var row = P1.Step == 0 ? PartRowOf(P1, P1.Part.Difficulty) : P1.Difficulty;
         var have = PartDifficulties(P1);
         var part = new Part(_partChoices[Math.Clamp(P1.Instrument, 0, _partChoices.Count - 1)].Instrument, have[Math.Clamp(row, 0, have.Count - 1)]);
-        var mods = Mods.For(part.Instrument);
+        var mods = ModsFor(part.Instrument);
         var has = !mods.Any && Bests.Has(song.TrackKey, part);
-        var why = mods.Any && !_mods.For(part.Instrument).Any ? "Only with the standard HIT FEEL. It's in Settings → GAMEPLAY."
+        var why = mods.Any && (mods with { Feel = HitFeel.Standard }).Any == false ? "Only with the standard HIT FEEL. It's in Settings → GAMEPLAY."
             : mods.Any ? "Only on a song played as it was charted: take the modifiers off."
             : $"Finish {PartLabel(part)} once and your best run is kept to race and to watch.";
         return new[]

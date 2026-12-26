@@ -50,7 +50,7 @@ public sealed partial class SongPreview : Node
     private Func<Loaded?>? _read;
     private double _rested;
     private bool _started;
-    private Task<Loaded?>? _load;
+    private Task<Loaded?>? _load, _last;
     private Loaded? _playing;
     private double _left;
     private int _round;
@@ -106,10 +106,10 @@ public sealed partial class SongPreview : Node
         if (!_started)
         {
             _rested += delta;
-            if (_rested >= _restSec)
+            if (_rested >= _restSec && _last is not { IsCompleted: false }) // one at a time: a song scrolled past may still be loading
             {
                 _started = true;
-                _load = Task.Run(_read);
+                _last = _load = Task.Run(_read);
             }
 
             return;

@@ -180,7 +180,7 @@ public partial class Main
         m.AccountQr = signingIn ? _signInQr : null;
         m.AccountPage = signingIn ? _signInShown!.VerificationUri.Replace("https://", "").Replace("http://", "") : "";
         // In a band the account seat's card carries it; an unranked run says NOT SAVED instead.
-        m.AccountStatus = _phase == Phase.Results && !_resultsMulti && _run.Ranked ? _run.Modified ? $"{RunRules.SavedHereLine} · {Mods.Label.Replace("  ·  ", " · ")}" : AccountStatus : "";
+        m.AccountStatus = _phase == Phase.Results && !_resultsMulti && _run.Ranked ? _run.Modified ? $"{RunRules.SavedHereLine} · {ModsFor(AccountPlay.Part.Instrument).Label.Replace("  ·  ", " · ")}" : AccountStatus : "";
 
         m.CueStatus = _phase == Phase.Cue ? CueStatus(snap) : "";
         m.CueLoading = _phase == Phase.Cue && _localWait != null;
@@ -371,10 +371,10 @@ public partial class Main
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Tab"), P("green", "Get / Play"), P("start", "Switch chart"), P("select", "Delete"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Tab"), P("Enter", "Get / Play"), P("F5", "Switch chart"), P("F4", "Add sources"), P("Del", "Delete"), P("Esc", "Back") },
             Phase.Explore => ExplorePrompts(guitar),
-            Phase.Settings when !SelectedAdjustable => guitar
+            Phase.Settings or Phase.Room when !SelectedAdjustable => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Back") },
-            Phase.Settings => guitar
+            Phase.Settings or Phase.Room => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Back") }
                 : new[] { P("↑↓", "Choose"), P("◀▶", "Change"), P("Enter", "Select"), P("Esc", "Back") },
             Phase.Cue => PinnedMissing

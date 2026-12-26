@@ -42,10 +42,10 @@ public partial class Main
         switch (_phase)
         {
             case Phase.Setlist when _library.Count > 0:
-                Hear(_settings.SongPreviews && _setIndex < _filtered.Count ? _filtered[_setIndex] : null);
+                Hear(_settings.SongPreviews && _room == null && _setIndex < _filtered.Count ? _filtered[_setIndex] : null);
                 break;
             case Phase.Part:
-                Hear(_settings.SongPreviews ? _partSong : null);
+                Hear(_settings.SongPreviews && _room == null ? _partSong : null);
                 break;
             case Phase.Results:
                 Hear(_settings.MenuMusic && _room == null ? _library.FirstOrDefault(s => s.TrackKey == _songKey) : null, restSec: ResultsRestSec);

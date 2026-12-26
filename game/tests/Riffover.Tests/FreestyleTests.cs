@@ -85,6 +85,17 @@ public class FreestyleTests
         Assert.Equal(score + 50, judge.Score);
     }
 
+    [Fact]
+    public void The_first_note_after_a_solo_still_waits_for_the_fingers()
+    {
+        var judge = Solo();
+        Run(judge, 0, 12.98, x => { if (x is >= 1 and < 5 && Math.Abs(x * 2 - Math.Round(x * 2)) < 1e-9) judge.Strum(x, Held(1)); });
+        judge.Update(13.01, 0.01, Held());
+        judge.Strum(13.01, Held()); // the strum lands first
+        judge.FretsChanged(13.04, Held(1));
+        Assert.Equal((9, 0, 0), (judge.Hits, judge.Misses, judge.Overstrums));
+    }
+
     [Theory]
     [InlineData(4.88)] // a little early
     [InlineData(13.2)] // still going when it ends, before the next note

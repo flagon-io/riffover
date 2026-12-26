@@ -21,13 +21,33 @@ public partial class Main
     /// <summary>How long the setlist rests on a song before its cover is read, so scrolling past doesn't read them all.</summary>
     private const double ArtRestSec = 0.12;
 
-    private readonly Dictionary<string, SongArt> _artIn = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, SongArt> _artIn = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (Texture2D? Picture, long Used)> _art = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _artAsked = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentQueue<(string Key, Image? Image)> _artRead = new();
     private long _artUses;
     private string _artRests = "";
     private double _artRestsAt;
+
+    /// <summary>What pictures the library's songs have, looked up in the background as the songs come in, so scrolling never waits for the disk.</summary>
+    private void FindArt()
+    {
+        var folders = _library.Where(s => s.Imported).Select(s => s.Provenance?.ImportedFrom ?? "").Where(f => f.Length > 0 && !_artIn.ContainsKey(f)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (folders.Count == 0 || _artFinding is { IsCompleted: false })
+        {
+            return;
+        }
+
+        _artFinding = Task.Run(() =>
+        {
+            foreach (var folder in folders)
+            {
+                _artIn.TryAdd(folder, SongArt.In(folder));
+            }
+        });
+    }
+
+    private Task? _artFinding;
 
     private SongArt ArtOf(SongEntry? song)
     {

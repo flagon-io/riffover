@@ -120,13 +120,13 @@ public class SetlistSortTests
         var random = new Random(4);
         var songs = Enumerable.Range(0, 400).Select(i => new SortSong($"Title {random.Next(90)}", $"{"ABCDEFG123"[random.Next(10)]}rtist {random.Next(40)}",
             random.Next(4) == 0 ? "" : $"Album {random.Next(30)}", $"Pack {random.Next(5)}", new[] { "Rock", "rock", "Nu-Metal", "Nu Metal", "" }[random.Next(5)],
-            random.Next(5) == 0 ? 0 : random.Next(1960, 2025), random.Next(12), random.Next(0, 600), random.Next(6) == 0 ? null : random.NextDouble() * 10,
+            random.Next(5) == 0 ? 0 : random.Next(1960, 2025), random.Next(12), random.NextDouble() * 600, random.Next(6) == 0 ? null : random.NextDouble() * 10,
             random.Next(3) == 0 ? null : random.Next(40, 101), random.Next(9) == 0, Now.AddHours(-random.Next(9000)), random.Next(2) == 0 ? null : Now.AddHours(-random.Next(9000)))).ToArray();
         foreach (var sort in Enum.GetValues<SongSort>())
         {
-            foreach (var reversed in new[] { false, true })
+            foreach (var (reversed, scale) in new[] { (false, 1.0), (true, 1.0), (false, 2.5), (true, 2.5) }) // 2.5: a singer's pace
             {
-                var groups = Order(sort, reversed, songs).Select(x => x.Group).ToList();
+                var groups = SetlistSort.Order(songs, s => s, sort, reversed, Now, paceScale: scale).Select(x => x.Group).ToList();
                 Assert.Equal(400, groups.Count);
                 Assert.DoesNotContain("", groups);
                 var runs = groups.Where((g, i) => i == 0 || groups[i - 1] != g).ToList();

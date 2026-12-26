@@ -181,6 +181,7 @@ public partial class Main
             p.Part = p.Part with { Difficulty = p.PendingDifficulty!.Value };
             LoadSeat(p, _chart, at, tally);
             _run.ChangeDifficulty();
+            _ghost = null; // and the run it raced was at the old one
             _replayRec = null; // the server judges a replay at one difficulty: this run isn't one
             GD.Print($"[flow] player {p.Index + 1} switched to {p.Part} at {at:0.0}s; this run is unranked");
             Banner(p, $"{Chart.DisplayName(p.Part.Difficulty).ToUpperInvariant()}");

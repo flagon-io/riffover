@@ -191,6 +191,7 @@ public partial class Main
         GD.Print($"[players] player {p.Index + 1} dropped out at {SongTimeAt(Now):0.0}s");
         p.Clear();
         p.Results = null;
+        _playedDevice = null; // what player 1 played on before the band says nothing about now
         _failPending = OnStage.All(s => StateOf(s).Out); // the ones left had all failed: the song's over
         Toast($"Player {p.Index + 1} left the stage", _lobby.Multiplayer ? "" : "One player again: every controller plays as player 1.");
         ClosePlayers("resume");

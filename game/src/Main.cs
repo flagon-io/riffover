@@ -528,11 +528,14 @@ public partial class Main : Node
     /// <summary>Load the chart's notes for my part into the judge, with the chart's HOPO rule and Surge phrases.</summary>
     private void LoadJudge(double playableFrom)
     {
+        _failPending = false; // a run left while it was about to fail has nothing to say about this one
         if (_rec != null)
         {
             LoadRecording();
             return;
         }
+
+        FixStageMods(); // Main.Mods.cs
 
         // Every seat on stage loads its part, player 1's like everyone else's; seats off stage are emptied.
         var chart = _chart!;
@@ -551,7 +554,7 @@ public partial class Main : Node
         }
 
         _barLines = chart.BarLines();
-        _run.Begin(Mods.For(AccountPlay.Part.Instrument).Any);
+        _run.Begin(ModsFor(AccountPlay.Part.Instrument).Any);
         if (Rewatching)
         {
             StartWatched(); // Main.Replays.cs
@@ -751,7 +754,7 @@ public partial class Main : Node
         EndTutorial();
         (_watch, _watchNext, _ghost) = (null, null, null);
         SettleRoomTour(now: true); // Main.RoomTour.cs
-        (_onTour, _tourOutcome, _roomTour, _roomTourFans) = (false, null, null, false);
+        (_onTour, _tourOutcome, _roomTour, _roomTourFans) = (false, null, null, _roomTourFans && _phase == Phase.Results); // a gig played to the end is still owed its fans
         if (toast.Length > 0)
         {
             Toast(toast, sub);
@@ -1137,6 +1140,8 @@ public partial class Main : Node
         _resuming = false;
         _phase = Phase.Intro;
         _introStage = IntroStage.Pausing;
+        _stageMods = null;
+        _playedDevice = null; // Main.DropIn.cs
         _clicksPlayed = 0;
         _playSent = false;
         _clock.Reset();
@@ -1283,6 +1288,11 @@ public partial class Main : Node
     private void StartCountIn(double resumePos, double now)
     {
         // Practice can slow the song: the clicks, the clock and the player all run at that speed.
+        if (!_resuming)
+        {
+            FixStageMods();
+        }
+
         var rate = PlayRate;
         _switch.Local.Rate = rate;
         _clock.Rate = rate;
@@ -1313,6 +1323,11 @@ public partial class Main : Node
 
     private void StartPlaying(double position)
     {
+        if (!_resuming)
+        {
+            FixStageMods();
+        }
+
         _clock.Rate = _switch.Local.Rate = PlayRate;
         _clock.Set(position, Now, running: true);
         if (_practice != null && !_resuming)
@@ -1322,12 +1337,6 @@ public partial class Main : Node
         else if (!_resuming)
         {
             LoadJudge(position + 0.3);
-            foreach (var p in OnStage)
-            {
-                p.Health.Loyal = LoyalCrowd; // Main.Tour.cs
-                p.Health.Reset(p.Part.Difficulty);
-            }
-
             _failPending = false;
         }
 
@@ -1369,7 +1378,7 @@ public partial class Main : Node
             {
                 if (!p.Seat.Out && !Sings(p))
                 {
-                    p.Judge.Update(songTime, delta, HeldNow(p));
+                    p.Judge.Update(songTime, delta * _clock.Rate, HeldNow(p)); // in song time: Surge lasts as many beats at any speed
                 }
             }
         }
@@ -1631,10 +1640,10 @@ public partial class Main : Node
     private void RefreshLibrary()
     {
         _libraryDirty = false;
-        _artIn.Clear();
         _stemsBySource.Clear(); // a rescan may have changed what's in the songs folder
         EnsureCatalogCharts();
         _library = SongLibrary.Scan();
+        FindArt(); // Main.Art.cs
         VersionsChanged();
         _diskSize.Clear();
         _learnedKeys = _library.Select(s => s.TrackKey).ToHashSet();

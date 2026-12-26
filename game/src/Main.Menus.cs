@@ -870,13 +870,13 @@ public partial class Main
                 CloseListsPanel();
                 return true;
             case Key.Backspace when _listsOpen && _listName.Length > 0:
-                _listName = _listName[..^1];
+                _listName = Typed.Erase(_listName);
                 return true;
             case Key.Backspace when SongsShown && _query.Length > 0:
-                SetQuery(_query[..^1]);
+                SetQuery(Typed.Erase(_query));
                 return true;
             case Key.Backspace when _phase == Phase.Explore && _exploreQuery.Length > 0:
-                ExploreSetQuery(_exploreQuery[..^1]);
+                ExploreSetQuery(Typed.Erase(_exploreQuery));
                 return true;
             case Key.Backspace when !echo:
                 Back();

@@ -313,6 +313,30 @@ public sealed class Tour
         run.SongInSet = 0;
     }
 
+    /// <summary>Somebody in the room can't play the song: another for the set's next one, or three other gigs.</summary>
+    public void OtherSongs(IReadOnlyList<TourSong> songs)
+    {
+        if (Run is not { BoostOffers.Count: 0 } run)
+        {
+            return;
+        }
+
+        if (run is not { SongInSet: > 0, Gig: { } gig })
+        {
+            DrawGigs(songs);
+            return;
+        }
+
+        var others = songs.Where(s => !gig.Songs.Contains(s.Key)).ToList();
+        var now = songs.FirstOrDefault(s => s.Key == gig.Songs[run.SongInSet]);
+        if (others.Count > 0)
+        {
+            var rng = new Random(unchecked(run.Seed * 397 ^ ++run.Draws * 7919));
+            // About as hard as the one it replaces.
+            gig.Songs[run.SongInSet] = others.OrderBy(s => now is null ? 0 : Math.Abs(Weight(s) - Weight(now))).Take(6).OrderBy(_ => rng.Next()).First().Key;
+        }
+    }
+
     private static double Weight(TourSong s) => s.Nps * (0.75 + Math.Clamp(s.Seconds, 60, 480) / 720);
 
     /// <param name="step">0 for the safe gig, 1, or 2 for the hard one.</param>
@@ -483,6 +507,9 @@ public sealed class Tour
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
+    /// <summary>The file was there and couldn't be opened (another program had it): saving over it would lose the career in it.</summary>
+    private bool _keepFile;
+
     public static Tour Load(string path)
     {
         try
@@ -497,9 +524,21 @@ public sealed class Tour
                 return tour;
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        catch (JsonException)
         {
-            // Unreadable: a new career, rather than no tour at all.
+            // Unreadable: a new career, rather than no tour at all. The old file stays beside it.
+            try
+            {
+                File.Copy(path, path + ".bad", overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return new Tour { _keepFile = true };
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new Tour { _keepFile = true };
         }
 
         return new Tour();
@@ -507,6 +546,11 @@ public sealed class Tour
 
     public void Save(string path)
     {
+        if (_keepFile)
+        {
+            return;
+        }
+
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
         File.Move(tmp, path, overwrite: true);

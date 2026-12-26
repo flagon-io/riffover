@@ -239,10 +239,69 @@ public sealed class TourTests
 
             File.WriteAllText(path, "{ not json");
             Assert.Equal(0, Tour.Load(path).Fans);
+            Assert.Equal("{ not json", File.ReadAllText(path + ".bad")); // kept, before a new career is saved over it
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bad");
+        }
+    }
+
+    [Fact]
+    public void A_file_another_program_has_open_is_never_saved_over()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"riffover-tour-{Guid.NewGuid():N}.json");
+        try
+        {
+            new Tour { Fans = 5000 }.Save(path);
+            Tour held;
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                held = Tour.Load(path);
+            }
+
+            held.Fans = 10;
+            held.Save(path);
+            Assert.Equal(5000, Tour.Load(path).Fans);
         }
         finally
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public void Other_songs_swap_the_sets_next_one_or_draw_other_gigs()
+    {
+        var songs = Songs(40);
+        var tour = OnTour(songs);
+        var offered = tour.Run!.Offers.SelectMany(o => o.Songs).ToList();
+        tour.OtherSongs(songs);
+        Assert.Equal(3, tour.Run.Offers.Count);
+        Assert.NotEqual(offered, tour.Run.Offers.SelectMany(o => o.Songs));
+
+        while (tour.Run.Stop < 6 || tour.Run.Gig == null || tour.Run.SongInSet == 0) // into an arena's set
+        {
+            if (tour.Run.BoostOffers.Count > 0)
+            {
+                tour.TakeBoost(0, songs);
+                continue;
+            }
+
+            if (tour.Run.Gig == null)
+            {
+                tour.Play(0);
+            }
+
+            tour.SongEnded(Flawless, true, songs);
+        }
+
+        var (set, chances) = (tour.Run.Gig!.Songs.ToList(), tour.Run.Chances);
+        tour.OtherSongs(songs);
+        Assert.Equal(set[0], tour.Run.Gig.Songs[0]); // already played
+        Assert.NotEqual(set[1], tour.SongNow);
+        Assert.DoesNotContain(tour.SongNow!, set);
+        Assert.Equal(chances, tour.Run.Chances);
     }
 }

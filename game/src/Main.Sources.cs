@@ -372,7 +372,7 @@ public partial class Main
             case Key.Backspace:
                 if (_sourceInput.Length > 0)
                 {
-                    _sourceInput = _sourceInput[..^1];
+                    _sourceInput = Game.Typed.Erase(_sourceInput);
                 }
 
                 return true;

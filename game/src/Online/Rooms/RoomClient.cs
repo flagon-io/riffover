@@ -84,7 +84,7 @@ public sealed record RoomSongCleared : RoomEvent;
 public sealed record RoomSetlistChanged : RoomEvent;
 
 /// <summary>The host's tour took the room to a gig, or it's been played (<see cref="RoomClient.Tour"/>).</summary>
-public sealed record RoomTourChanged : RoomEvent;
+public sealed record RoomTourChanged(RoomTour? Tour) : RoomEvent;
 
 /// <summary>
 /// The room passed to another PC (<see cref="RoomClient.Host"/>): the host left, was away too long, or passed it on.
@@ -945,7 +945,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                 break;
             case "tour" when from == Host:
                 Tour = RoomTour.Parse(m);
-                _events.Enqueue(new RoomTourChanged());
+                _events.Enqueue(new RoomTourChanged(Tour));
                 break;
             case "song" when ((string?)m["key"] ?? "").Length == 0:
                 Song = null;

@@ -98,7 +98,7 @@ public sealed class ConfirmQuestion
             return false;
         }
 
-        Text = Text[..^1];
+        Text = Typed.Erase(Text);
         Error = "";
         return true;
     }

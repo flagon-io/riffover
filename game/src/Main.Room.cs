@@ -337,8 +337,8 @@ public partial class Main
 
                 _roomListHeard = room.Setlist?.Name ?? "";
                 break;
-            case RoomTourChanged when _room is { } room:
-                OnRoomTour(room); // Main.RoomTour.cs
+            case RoomTourChanged heard when _room is { } room:
+                OnRoomTour(room, heard.Tour); // Main.RoomTour.cs
                 break;
             case RoomSongCleared when _room is { IsHost: false }:
                 _roomReadyKey = "";
@@ -386,6 +386,10 @@ public partial class Main
             case RoomResumeRequested when _room is { IsHost: true } && _phase == Phase.Paused:
                 ResumeRoom();
                 break;
+            case RoomResumeRequested when _room is { IsHost: true } room && _phase is not (Phase.Intro or Phase.Playing) && _roomPausedAt >= 0:
+                room.ResumeIn(_roomPausedAt, 4000); // the host left the song: the ones still in it count back in without this PC
+                _roomPausedAt = -1;
+                break;
             case RoomCatchUp catchUp:
                 _roomCatchUp = catchUp; // acted on once this PC's clock has settled (TickRoomCatchUp)
                 break;
@@ -406,6 +410,7 @@ public partial class Main
     private void OnRoomClosed(RoomClosed closed)
     {
         GD.Print($"[room] closed: {closed.Code} {closed.Message}");
+        SettleRoomTour(now: true); // a gig that was waiting for the others' notes: what's in is what counts
         if (closed.Code != "lost")
         {
             ForgetRoomPlace(); // a lost connection keeps its place a while: the next launch can come back
@@ -982,6 +987,7 @@ public partial class Main
         }
 
         _roomStartAt = start.AtLocalMs / 1000;
+        _roomPickPlayed = true; // should this PC become the host
         _room!.NewRun();
         _roomPausedAt = -1;
         var song = _partSong;
@@ -1205,6 +1211,7 @@ public partial class Main
         GD.Print($"[room] coming back into {song.TrackKey} at {from:0.0}s");
         Toast("Back in the room", $"Coming in at {(int)from / 60}:{(int)from % 60:00} of “{Short(song.Title)}”.");
         _roomStartAt = land;
+        _roomPickPlayed = true; // should this PC become the host
         _roomJoinFrom = Math.Max(0, from);
         _room?.NewRun();
         _roomPausedAt = -1;

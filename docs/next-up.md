@@ -2,7 +2,7 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-25, after dev build #28.
+Last updated 2026-12-26, before the next dev build after #28.
 
 ## Where things stand
 
@@ -23,7 +23,20 @@ Last updated 2026-12-25, after dev build #28.
 - **Build #22.** STUDIO on macOS and Linux: AUTO CHART, playing along with your music app, MUSIC APP, START DELAY and SONG AUDIO work there. Linux follows MPRIS players over D-Bus and hears them through libpulse (PulseAudio or PipeWire); checked in a container on both sound servers with a real player. macOS asks scriptable players with Apple events (a JavaScript for Automation monitor) and hears them with a ScreenCaptureKit helper (`tools/macos-listen`, macOS 13+); CI builds the helper and runs the monitor on a Mac, but nobody has played it on a Mac yet (see 1).
 - **Build #23.** Songlists played as a room: PLAY A SONGLIST on the room's page, song after song, parts kept, each song after the first starting by itself ([design](online-multiplayer.md#songlists)). Checked live with three copies on the local relay.
 - **Build #28** (2026-12-25). First-time setup (screen, controller test, calibration), calibration that waits for START, Settings → DISPLAY with a monitor choice, settings regrouped, REPORT A PROBLEM, and one guitar that shows up as two devices joining once. Still to try with people: two old USB guitars on one PC, a TV as the screen, and whether first-time players finish calibration on their own.
-- **After build #28.** LEARN TO PLAY (a playable tutorial for guitar, keyboard and drums), the Mobile renderer (the same picture for about half the GPU time or less, see [graphics](graphics.md)), bigger and brighter small text across the one interface for monitors and TVs, and a forgiving Easy. Still to try with people: the tutorial on a real guitar and a real drum kit, reading the menus from a couch, and how often newcomers fail on Medium and up.
+- **After build #28.** `game/patch_notes.json` has the whole list, in players' words. The big parts:
+  - TOUR (alone, a band on one PC, or a room), five venues, and highway designs to earn.
+  - Menu music, song previews, goals on every song, THIS WEEK'S SONG, album art, and SORT SONGS.
+  - LEARN TO PLAY, a forgiving Easy, bigger small text, and the Mobile renderer (the same picture for about half the GPU time or less, see [graphics](graphics.md)).
+  - Each player's own highway (speed, left-handed, colors, shapes), MODIFIERS, FREESTYLE SOLOS, races, watching runs back, MY TIMING and HIT FEEL.
+  - PLAYERS on the pause menu (join or leave mid-song), and instruments for PlayStation 3, Wii and Santroller.
+  - AUTO CHART writes bass, and patch notes show in the game and on the site.
+
+  Still to try with people:
+  - The tutorial, sorting and HIT FEEL on a real guitar, and the tutorial on a real drum kit.
+  - The PlayStation 3, Wii and Santroller instruments: they're mapped from their published layouts, and none has been plugged in.
+  - Reading the menus from a couch, and how often newcomers fail on Medium and up.
+  - How the tour is balanced, and a tour in a room of real people, including the host leaving in the middle of it.
+  - How freestyle solos, previews and the menu music sound.
 - **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players (the second on a guitar that shows up as two devices, which must join once) and plays 20 seconds with a bot hitting every note, then works the pause menu with a gamepad's buttons (DIFFICULTY and its dialog), resumes at the new difficulty and stops playing. After that it plays the tutorial's first lesson and leaves. The build is only published if both players scored, every press did what it should, and the song failed (`game/src/Main.Smoke.cs`). It caught a Linux crash before build #18: opening MIDI drum kits with Godot's Dummy audio driver (no working sound) crashed at startup, so the game now skips MIDI there.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.625, bass F1 0.625, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.

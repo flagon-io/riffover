@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Riffover.Charts;
 using Riffover.Game;
 using Riffover.UI;
 
@@ -22,7 +23,60 @@ public partial class Main
     private bool ModsAllowed => !InRoom && !_onTour && _rec == null && _edit == null && _tutorial == null;
 
     /// <summary>What the song on stage (or about to be) is played with: MODIFIERS, and this PC's HIT FEEL.</summary>
-    private RunMods Mods => _onTour ? TourMods() : _roomTour is { } t ? RunMods.None with { SurgeStart = t.SurgeStart, ExtraMs = t.ExtraMs } : ModsAllowed ? _mods with { Feel = _settings.HitFeel } : RunMods.None;
+    private RunMods Mods => _stageMods is { } onStage && _phase is Phase.Intro or Phase.Playing or Phase.Paused or Phase.Results ? onStage : ChosenMods;
+
+    /// <summary>The run on stage's, fixed as its notes load: the results score it as it was played, whatever has changed since (a gig decided, a room left).</summary>
+    private RunMods? _stageMods;
+    private List<Instrument> _stageSolos = new();
+
+    private RunMods ChosenMods
+    {
+        get
+        {
+            if (Rewatching)
+            {
+                return RunMods.None; // only a run without any is kept to watch
+            }
+
+            if (_onTour)
+            {
+                return TourMods();
+            }
+
+            if (_roomTour is { } t)
+            {
+                return RunMods.None with { SurgeStart = t.SurgeStart, ExtraMs = t.ExtraMs };
+            }
+
+            if (!ModsAllowed)
+            {
+                return RunMods.None;
+            }
+
+            var mods = _mods with { Feel = _settings.HitFeel };
+            // A music app plays at its own speed, and there's no part to take out of it.
+            return (_phase == Phase.Part && _partSong is { } song ? SongHasOwnAudio(song) : PlayingLocal) ? mods : mods with { Speed = 100, FreeSolos = false };
+        }
+    }
+
+    private void FixStageMods()
+    {
+        _stageMods = ChosenMods;
+        _stageSolos = _stageMods.FreeSolos && _chart is { } chart ? Freestyle.PartsWithSolos(chart) : new();
+    }
+
+    /// <summary>What <see cref="Mods"/> come to on one part of the song: FREESTYLE SOLOS is nothing on a part without any.</summary>
+    private RunMods ModsFor(Instrument instrument)
+    {
+        var mods = Mods.For(instrument);
+        if (!mods.FreeSolos)
+        {
+            return mods;
+        }
+
+        var solos = _phase == Phase.Part ? _partSong?.Solos.Contains(instrument) == true : _stageSolos.Contains(instrument);
+        return solos ? mods : mods with { FreeSolos = false };
+    }
 
     private void OpenMods()
     {
@@ -87,7 +141,7 @@ public partial class Main
 
     private void ApplyModsToHud(HudModel m)
     {
-        m.ModsLabel = _phase is Phase.Part or Phase.Intro or Phase.Playing or Phase.Paused ? Mods.Label : "";
+        m.ModsLabel = _phase is Phase.Part or Phase.Intro or Phase.Playing or Phase.Paused ? ModsFor(_phase == Phase.Part ? PartUnderCursor : AccountPlay.Part.Instrument).Label : "";
         ApplyReplayToHud(m);
         if (ModsOpen)
         {

@@ -107,6 +107,8 @@ The host can take the room on their tour (TOUR on the room's page, `Main.Tour.cs
 
 Code: `Main.RoomTour.cs`, `RoomTour`.
 
+When someone in the room can't play what's on offer, the host backs out to the tour's first page and picks **OTHER SONGS**: three other gigs, or another song for the set they're in. It costs nothing. A guest who moves on from the results before the host's game has counted everyone's notes still gets the gig's fans. If the host's game vanishes in the middle of a gig, nobody decides it: the song plays on, and the gig is the host's to play again.
+
 ## Harmonies
 
 A PC has one microphone input, so it has one singer. On a song with harmonies, several singers means one on each PC, each singing a different line of the same song (the lead, or harmony 1-3).

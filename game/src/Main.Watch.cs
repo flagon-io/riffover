@@ -159,6 +159,7 @@ public partial class Main
 
         GD.Print($"[room] watching {start.Key}");
         _roomStartAt = start.AtLocalMs / 1000;
+        _roomPickPlayed = true;
         _room!.NewRun();
         _roomPausedAt = -1;
         _partSong = null;

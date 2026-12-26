@@ -25,12 +25,11 @@ public partial class Main
 
     private LeadPlayer _lead = null!;
 
-    /// <summary>The root of the scale for each solo, by its start, found in the background while the song starts.</summary>
-    private Task<Dictionary<double, int>>? _soloRoots;
+    /// <summary>The root of the scale for each solo, by its start, found in the background while the song starts. One set per
+    /// player: their solos may be at different times. Two on the same solos share the work.</summary>
+    private readonly Dictionary<int, (string For, Task<Dictionary<double, int>> Found)> _soloRoots = new();
 
-    private string _soloRootsFor = "";
-
-    private bool FreestyleOn => Mods.FreeSolos && PlayingLocal && _practice == null && _tutorial == null && _rec == null && _edit == null;
+    private bool FreestyleOn(Instrument instrument) => ModsFor(instrument).FreeSolos && PlayingLocal && _practice == null && _tutorial == null && _rec == null && _edit == null;
 
     private void InitFreestyle()
     {
@@ -42,7 +41,7 @@ public partial class Main
     private List<Phrase> LoadFreestyle(SeatPlay p, Chart chart)
     {
         p.Freestyling = false;
-        if (!FreestyleOn)
+        if (!FreestyleOn(p.Part.Instrument))
         {
             return new();
         }
@@ -55,7 +54,11 @@ public partial class Main
 
         p.Judge.UseFreestyle(solos, BeatAt(chart));
         _lead.Prepare(p.Part.Instrument);
-        FindRoots(solos);
+        if (p.Part.Instrument != Instrument.Drums)
+        {
+            FindRoots(p.Index, solos);
+        }
+
         GD.Print($"[freestyle] player {p.Index + 1}: {solos.Count} solo{(solos.Count == 1 ? "" : "s")}, {string.Join(", ", solos.Select(s => $"{FormatTime(s.T)} for {s.Len:0} s"))}");
         return solos;
     }
@@ -77,15 +80,16 @@ public partial class Main
         };
     }
 
-    private void FindRoots(List<Phrase> solos)
+    private void FindRoots(int player, List<Phrase> solos)
     {
         var song = $"{_localImported}|{_localSong?.Id}|{string.Join(',', solos.Select(s => s.T))}";
-        if (_soloRootsFor == song)
+        if (_soloRoots.Values.FirstOrDefault(r => r.For == song) is { Found: not null } same)
         {
+            _soloRoots[player] = same;
             return;
         }
 
-        _soloRootsFor = song;
+        _soloRoots.Remove(player);
         List<Func<(byte[] Bytes, string Extension)>> files;
         if (_localSong is { } catalog)
         {
@@ -103,7 +107,7 @@ public partial class Main
             return;
         }
 
-        _soloRoots = Task.Run(() =>
+        var roots = Task.Run(() =>
         {
             var chroma = solos.ToDictionary(s => s.T, _ => new double[12]);
             foreach (var file in files)
@@ -130,14 +134,15 @@ public partial class Main
 
             return chroma.ToDictionary(c => c.Key, c => ScaleFinder.Root(c.Value) ?? UnknownRoot);
         });
-        _soloRoots.ContinueWith(done => GD.Print(done.IsCompletedSuccessfully
+        _soloRoots[player] = (song, roots);
+        roots.ContinueWith(done => GD.Print(done.IsCompletedSuccessfully
             ? $"[freestyle] minor pentatonic roots: {string.Join(", ", done.Result.Select(r => $"{FormatTime(r.Key)} {"C C# D D# E F F# G G# A A# B".Split(' ')[r.Value]}"))}"
             : $"[freestyle] no key found: {done.Exception?.GetBaseException().Message}"));
     }
 
-    private int RootAt(double t)
+    private int RootAt(int player, double t)
     {
-        if (_soloRoots is not { IsCompletedSuccessfully: true } found || found.Result.Count == 0)
+        if (!_soloRoots.TryGetValue(player, out var mine) || mine.Found is not { IsCompletedSuccessfully: true } found || found.Result.Count == 0)
         {
             return UnknownRoot;
         }
@@ -164,7 +169,7 @@ public partial class Main
             }
             else
             {
-                _lead.Play(p.Index, instrument, Freestyle.Pitch(note.Mask, RootAt(note.T), instrument, note.High), note.Legato);
+                _lead.Play(p.Index, instrument, Freestyle.Pitch(note.Mask, RootAt(p.Index, note.T), instrument, note.High), note.Legato);
                 if (note.Mask == 0)
                 {
                     p.Highway.HitOpen();
@@ -234,10 +239,13 @@ public partial class Main
         }
     }
 
+    /// <summary>The part player 1 is looking at on part select.</summary>
+    private Instrument PartUnderCursor => _partChoices.Count > 0 ? _partChoices[Math.Clamp(P1.Instrument, 0, _partChoices.Count - 1)].Instrument : MyPart.Instrument;
+
     /// <summary>The MODIFIERS row. The listing says which parts have solos, so nobody turns it on for a song without any.</summary>
     private MenuEntry FreestyleEntry(bool ownAudio)
     {
-        var instrument = _partChoices.Count > 0 ? _partChoices[Math.Clamp(P1.Instrument, 0, _partChoices.Count - 1)].Instrument : MyPart.Instrument;
+        var instrument = PartUnderCursor;
         var has = _partSong?.Solos.Contains(instrument) == true;
         var name = Instruments.Info(instrument).Name.ToLowerInvariant();
         return new("modfree", new MenuItem("FREESTYLE SOLOS", ownAudio ? OnOff(_mods.FreeSolos) : "OFF",

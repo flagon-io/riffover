@@ -408,7 +408,7 @@ public partial class Main
         {
             var state = song == null ? PartState.NotInChart : Instruments.StateOf(song, info.Instrument);
             var (ribbon, why) = Instruments.Explain(state, info);
-            var best = state == PartState.Ready ? _scores.Top(song!.TrackKey + Mods.For(info.Instrument).Key, info.Instrument) : null;
+            var best = state == PartState.Ready ? _scores.Top(song!.TrackKey + ModsFor(info.Instrument).Key, info.Instrument) : null;
             var line = state != PartState.Ready ? ""
                 : best == null ? "NOT PLAYED YET"
                 : $"BEST {best.Value.Best.Line} ON {Chart.DisplayName(best.Value.Difficulty).ToUpperInvariant()}";
@@ -420,13 +420,13 @@ public partial class Main
         m.PartLine = PicksLine(P1) ? PartLineOf(P1) : "";
         m.PartRows = PartDifficulties(P1).Select(d =>
         {
-            var b = song == null ? null : _scores.Get(ScoreKeyFor(P1, song.TrackKey), instrument, d);
+            var b = song == null ? null : _scores.Get(ScoreKeyFor(P1, song.TrackKey, instrument), instrument, d);
             return new PartRow(Chart.DisplayName(d).ToUpperInvariant(), (int)d < counts.Length ? counts[(int)d] : 0, b == null ? "" : b.Line, (int)d); // no line at all until there's a best
         }).ToList();
 
         var row = Math.Clamp(P1.Difficulty, 0, Math.Max(0, m.PartRows.Count - 1));
         m.PartGoals = song == null || m.PartRows.Count == 0 ? Array.Empty<GoalHud>()
-            : GoalsHud(ScoreKeyFor(P1, song.TrackKey), new Part(instrument, PartDifficulties(P1)[row]), instrument == Instrument.Vocals ? 0 : m.PartRows[row].Notes);
+            : GoalsHud(ScoreKeyFor(P1, song.TrackKey, instrument), new Part(instrument, PartDifficulties(P1)[row]), instrument == Instrument.Vocals ? 0 : m.PartRows[row].Notes);
 
         // A band: a panel per seat (player 1's only shows with three or four), and the join hint.
         m.JoinHint = JoinHint();

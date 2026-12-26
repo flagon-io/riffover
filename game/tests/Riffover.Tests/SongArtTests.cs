@@ -15,6 +15,33 @@ public class SongArtTests
         return b;
     }
 
+    private static byte[] Jpeg(int w, int h) => new byte[]
+    {
+        0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, // a note first
+        0xFF, 0xFF, 0xC2, 0, 11, 8, (byte)(h >> 8), (byte)h, (byte)(w >> 8), (byte)w, 1, 0, 0, 0, 0,
+    };
+
+    private static byte[] Webp(string kind, int w, int h)
+    {
+        var b = new byte[40];
+        "RIFF1234WEBP"u8.CopyTo(b);
+        System.Text.Encoding.ASCII.GetBytes(kind).CopyTo(b, 12);
+        switch (kind)
+        {
+            case "VP8L":
+                BitConverter.GetBytes((uint)(w - 1) | (uint)(h - 1) << 14).CopyTo(b, 21);
+                break;
+            case "VP8X":
+                (b[24], b[25], b[27], b[28]) = ((byte)(w - 1), (byte)((w - 1) >> 8), (byte)(h - 1), (byte)((h - 1) >> 8));
+                break;
+            default:
+                (b[26], b[27], b[28], b[29]) = ((byte)w, (byte)(w >> 8), (byte)h, (byte)(h >> 8));
+                break;
+        }
+
+        return b;
+    }
+
     [Fact]
     public void Finds_the_cover_and_the_background_by_name()
     {
@@ -29,8 +56,17 @@ public class SongArtTests
         Assert.Equal(SongArt.PictureKind.Png, SongArt.KindOf(Png(512, 512)));
         Assert.Equal(SongArt.PictureKind.None, SongArt.KindOf(Png(100_000, 100_000)));
         Assert.Equal(SongArt.PictureKind.None, SongArt.KindOf(Png(0, 10)));
-        Assert.Equal(SongArt.PictureKind.Jpeg, SongArt.KindOf(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0 }));
-        Assert.Equal(SongArt.PictureKind.Webp, SongArt.KindOf("RIFF1234WEBPVP8 "u8));
+        Assert.Equal(SongArt.PictureKind.Jpeg, SongArt.KindOf(Jpeg(640, 480)));
+        Assert.Equal(SongArt.PictureKind.None, SongArt.KindOf(Jpeg(20_000, 20_000)));
+        Assert.Equal(SongArt.PictureKind.None, SongArt.KindOf(new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0, 0 })); // no size in it
+        Assert.Equal(SongArt.PictureKind.None, SongArt.KindOf(Jpeg(640, 480)[..12]));
+        foreach (var kind in new[] { "VP8 ", "VP8L", "VP8X" })
+        {
+            Assert.Equal(SongArt.PictureKind.Webp, SongArt.KindOf(Webp(kind, 512, 300)));
+            Assert.Equal(SongArt.PictureKind.None, SongArt.KindOf(Webp(kind, 16_000, 300)));
+        }
+
+        Assert.Equal(SongArt.PictureKind.None, SongArt.KindOf(Webp("ANIM", 512, 300)));
         Assert.Equal(SongArt.PictureKind.None, SongArt.KindOf("<html></html>....."u8));
     }
 
