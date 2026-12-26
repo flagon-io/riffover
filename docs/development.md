@@ -60,7 +60,7 @@ Warnings fail the build in CI (`-warnaserror`), and nullable warnings fail it ev
 
 The first build also downloads Sentry's native libraries for crash reports (about 40 MB, checked against a pinned SHA-256, into the git-ignored `game/addons/sentry/bin`). Open the Godot editor once afterwards, or run `godot --headless --path game --import`, so Godot registers the extension. Builds you make yourself don't send crash reports; set `RIFFOVER_SENTRY=1` to try them (see [Crash reports](architecture.md#crash-reports-gamesrcplatformcrashreportscs-crashscrubcs)).
 
-The game charts songs itself, in C# (`game/src/Charts/Learn/`). That code is the one and only charter: improve it there, and measure it against hand-made charts with [`tools/eval`](https://github.com/flagon-io/riffover/blob/main/tools/eval/README.md).
+The game charts songs itself, in C# (`game/src/Charts/Learn/`). That code is the one and only charter: improve it there, and measure it against hand-made charts with [`tools/eval`](https://github.com/flagon-io/riffover/blob/main/tools/eval/README.md). [AUTO CHART: where it stands](auto-chart.md) says what to work on next.
 
 ### Run it from VS Code
 

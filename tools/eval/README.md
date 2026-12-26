@@ -1,5 +1,7 @@
 # Chart evaluation
 
+Where AUTO CHART stands and what to work on next is in [docs/auto-chart.md](../../docs/auto-chart.md). This page is the tool and every measurement.
+
 Scores the game's charter against songs that come with **hand-made charts**, so changes to how notes are placed can be measured instead of eyeballed.
 
 It compiles in the charter sources from `game/src/Charts/Learn` (the same code the game ships), so it measures exactly what players get.

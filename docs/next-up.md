@@ -2,11 +2,11 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-26, before the next dev build after #28.
+Last updated 2026-12-26, with dev build #31.
 
 ## Where things stand
 
-- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #28 (2026-12-25; #22 brought STUDIO to macOS and Linux, #20 was the macOS drum-kit fix); #14–17 were dry runs and a failed attempt, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
+- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #31 (2026-12-26; #22 brought STUDIO to macOS and Linux, #20 was the macOS drum-kit fix); #14–17, #29 and #30 were dry runs or failed attempts, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
 - **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-09 by that workflow, with eight PCs to a room. The workflow's `CLOUDFLARE_API_TOKEN` secret is a token scoped to the relay's Cloudflare account and the riffover.com zone.
 - **Multiplayer in build #18.** New since build #13:
   - PLAY opens the band lobby: up to four players on one PC.
@@ -23,7 +23,7 @@ Last updated 2026-12-26, before the next dev build after #28.
 - **Build #22.** STUDIO on macOS and Linux: AUTO CHART, playing along with your music app, MUSIC APP, START DELAY and SONG AUDIO work there. Linux follows MPRIS players over D-Bus and hears them through libpulse (PulseAudio or PipeWire); checked in a container on both sound servers with a real player. macOS asks scriptable players with Apple events (a JavaScript for Automation monitor) and hears them with a ScreenCaptureKit helper (`tools/macos-listen`, macOS 13+); CI builds the helper and runs the monitor on a Mac, but nobody has played it on a Mac yet (see 1).
 - **Build #23.** Songlists played as a room: PLAY A SONGLIST on the room's page, song after song, parts kept, each song after the first starting by itself ([design](online-multiplayer.md#songlists)). Checked live with three copies on the local relay.
 - **Build #28** (2026-12-25). First-time setup (screen, controller test, calibration), calibration that waits for START, Settings → DISPLAY with a monitor choice, settings regrouped, REPORT A PROBLEM, and one guitar that shows up as two devices joining once. Still to try with people: two old USB guitars on one PC, a TV as the screen, and whether first-time players finish calibration on their own.
-- **After build #28.** `game/patch_notes.json` has the whole list, in players' words. The big parts:
+- **Build #31** (2026-12-26). `game/patch_notes.json` has the whole list, in players' words. The big parts:
   - TOUR (alone, a band on one PC, or a room), five venues, and highway designs to earn.
   - Menu music, song previews, goals on every song, THIS WEEK'S SONG, album art, and SORT SONGS.
   - LEARN TO PLAY, a forgiving Easy, bigger small text, and the Mobile renderer (the same picture for about half the GPU time or less, see [graphics](graphics.md)).
@@ -69,18 +69,9 @@ Rooms, invites, head to head and the update prompt are tested in code (unit test
 
 File what breaks as GitHub issues, with the build number and each PC's log (Godot's `user://logs/godot.log`, in the game's user folder).
 
-## 2. AUTO CHART: lanes and drums stay as they are for now
+## 2. AUTO CHART: keep improving it
 
-AUTO CHART writes bass too since charter 1.5.0, and there the frets do follow the music (0.719 of moves go the right way): the bass is nearly alone in the low end, so its pitch can be heard in the mix.
-
-On guitar, notes land at the right times (F1 0.625; the 0.544 reported before was a bug in the eval's MIDI reader), but which way the frets move barely follows the music: when both our chart and the hand-made one move, ours goes the same way 0.556 of the time, where chance is 0.5. On 2026-12-09 both fixes were measured and neither is worth shipping (the eval README's "Lanes: the signal is the limit" and "Separation models on the larger set"):
-
-- **The planner isn't the limit.** Learned move odds and distrusting big pitch jumps didn't beat it, and on the songs' own guitar stems it reaches 0.650 unchanged.
-- **No separation model we may ship gets near that.** Spleeter 4-stem (the only one with weights we may ship) gives 0.561 at a cost in note timing (F1 0.482), or 0.540 used for pitch alone. Even Demucs' guitar stem, which we may not ship, reaches only 0.586.
-
-Drums are at the same limit (2026-12-10, the eval README's "Drums: separation isn't worth it either"): charting from the songs' own clean drum stems only lifts drum F1 from 0.672 to 0.711, and charting fewer kicks on easy and medium loses more than it gains.
-
-What would move it: a separation model of our own, trained on audio we have the rights to. That's a project of its own, not release-candidate work.
+This one stays open. [AUTO CHART: where it stands and what to do next](auto-chart.md) has the scoreboard, the open problems in order, what's been tried and how to run a round. Start with what players say about build #31, then bass riffs that repeat and the extra notes on expert.
 
 ## 3. Sign the Windows builds
 
@@ -99,7 +90,7 @@ Everything else on the [README](../README.md) roadmap is built, including (2026-
 
 1. **Xbox One/Series guitars off Windows.** macOS and Linux don't hand their wireless dongle's guitars to Godot as joypads (`Capabilities` `XboxOneGuitars`/`GuitarExtras` are Windows-only). A raw USB/HID reader behind `IXboxOneGuitars` could do it, but needs the hardware to build against; do it only with a tester who has one.
 
-Not building work, and waiting on others: the online playtest with people (1), Mac and Linux STUDIO reports (1), signing (3), Steamworks, moving the relay to Flagon's Cloudflare (Known gaps), tested microphones and drum kits (people with the hardware), better AUTO CHART notes (2: a separation model of our own), STUDIO's polish pass and go-live (Later).
+Not building work, and waiting on others: the online playtest with people (1), Mac and Linux STUDIO reports (1), signing (3), Steamworks, moving the relay to Flagon's Cloudflare (Known gaps), tested microphones and drum kits (people with the hardware), guitar frets that follow the guitar (2: a separation model of our own), STUDIO's polish pass and go-live (Later).
 
 ## Known gaps
 
