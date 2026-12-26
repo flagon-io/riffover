@@ -21,8 +21,8 @@ public partial class Main
 
     private bool ModsAllowed => !InRoom && _rec == null && _edit == null && _tutorial == null;
 
-    /// <summary>What the song on stage (or about to be) is played with.</summary>
-    private RunMods Mods => ModsAllowed ? _mods : RunMods.None;
+    /// <summary>What the song on stage (or about to be) is played with: MODIFIERS, and this PC's HIT FEEL.</summary>
+    private RunMods Mods => ModsAllowed ? _mods with { Feel = _settings.HitFeel } : RunMods.None;
 
     private void OpenMods()
     {

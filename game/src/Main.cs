@@ -547,7 +547,7 @@ public partial class Main : Node
         }
 
         _barLines = chart.BarLines();
-        _run.Begin(Mods.Any);
+        _run.Begin(Mods.For(AccountPlay.Part.Instrument).Any);
         if (Rewatching)
         {
             StartWatched(); // Main.Replays.cs

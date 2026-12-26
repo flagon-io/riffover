@@ -516,7 +516,7 @@ public partial class Main
                 P1.Instrument = 1;
                 P1.Step = _shot == "part-six-difficulty" ? 1 : 0;
                 break;
-            case "settings" or "settings-sync" or "settings-play" or "settings-controllers" or "settings-display" or "settings-songs" or "settings-privacy" or "settings-help" or "settings-highway":
+            case "settings" or "settings-sync" or "settings-play" or "settings-controllers" or "settings-display" or "settings-songs" or "settings-privacy" or "settings-help" or "settings-highway" or "settings-feel":
                 _phase = Phase.Settings;
                 if (_shot != "settings")
                 {

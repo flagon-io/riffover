@@ -290,6 +290,17 @@ If your hits feel early or late, or the gems don't look like they cross the line
 
 The **timing window** is how far off a hit can be and still count: ±70 ms on Expert, widening to ±100 ms on Easy, with drums 5 ms more. Relaxed adds 30 ms; Strict takes away 10.
 
+### Hit feel
+
+**Settings → GAMEPLAY → HIT FEEL** goes further, for a worn guitar or your own taste. Pick a ready-made feel (**EASYGOING**, **SHARP**, **WORN GUITAR**) or set the numbers:
+
+- **HIT WINDOW:** how early or late a hit can be, the same on every difficulty.
+- **LATE FRETS:** how long after a strum your fingers can land.
+- **SUSTAIN GRIP:** how long a held fret can slip before the sustain ends.
+- **DOUBLE STRUMS:** how soon after a hit a second strum is ignored.
+
+**COPY CODE** turns yours into a short code like `FEEL-110-100-180-120`, and **PASTE CODE** uses a friend's, even from the middle of a message. Scores with a feel of your own stay on your PC, apart from your others, and don't go on the leaderboards. Rooms always play the standard feel.
+
 Bluetooth headphones add a lot of delay. Wired headphones or speakers are easier to play with.
 
 ## Screen

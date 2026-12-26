@@ -19,6 +19,7 @@ Riffover is pre-alpha, so this list will change a lot. If something here is wron
 - **AUTO SURGE.** For players who can't tilt the guitar or reach Select, Settings → GAMEPLAY → AUTO SURGE turns Surge on by itself once it's ready, at a busy part of the song. Off by default.
 - **Fewer flashing effects on the highway.** Surge's lightning flickers softly (never more than 2.5 dips a second, and never dark), and Settings → GRAPHICS → HIGHWAY EFFECTS OFF turns its lightning, flicker and activation flash off, leaving a steady glow.
 - **TIMING WINDOW.** A more forgiving timing window in Settings → GAMEPLAY gives you more time to hit each note.
+- **HIT FEEL.** Below it, for slower or less steady hands: up to 150 ms either way on every difficulty, more time for your frets to land after a strum, sustains that forgive a slipping finger, and a guard against accidental double strums. Scores with it are kept on your PC.
 - **Timing calibration.** Settings → CALIBRATION → CALIBRATE measures your setup (strum to clicks, then to a gem with the sound off). Each part waits on its instructions until you choose START, gives you four beats to settle in, and can be stopped or tried again. FIX MY TIMING, AUDIO OFFSET and VIDEO OFFSET line the notes up with what you hear and see, including over Bluetooth headphones.
 - **MISS SOUNDS** can be turned off. Crowd volume has its own setting.
 - **Difficulties for every part.** Easy through Expert.

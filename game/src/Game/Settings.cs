@@ -262,6 +262,13 @@ public sealed class Settings
 
     public Leniency Leniency { get; set; } = Leniency.Standard;
 
+    /// <summary>HIT FEEL's numbers when they aren't the standard ones.</summary>
+    public HitFeel? Feel { get; set; }
+
+    /// <summary>The feel this PC plays with, in range whatever the file says.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public HitFeel HitFeel => Feel?.Clean() ?? HitFeel.Standard;
+
     /// <summary>
     /// No fail: play to the end however the crowd meter goes. Off in every build until the player turns it on
     /// (null: never chosen, so off).

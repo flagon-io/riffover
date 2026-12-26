@@ -145,7 +145,7 @@ public partial class Main
 
         b.AppendLine($"Window: {g.WindowMode}, {DisplayServer.WindowGetSize()}, VSync {OnOff(g.VSync)}, VRR {OnOff(g.Vrr)}, cap {g.FpsCap}, preset {g.Preset} ({g.AutoPicked}), {Engine.GetFramesPerSecond():0} FPS");
         b.AppendLine($"Audio: {AudioServer.OutputDevice}, latency {AudioServer.GetOutputLatency() * 1000:0} ms, mix {AudioServer.GetMixRate():0} Hz");
-        b.AppendLine($"Offsets: audio {s.AudioOffsetMs} ms, video {s.VideoOffsetMs} ms, calibrated {s.Calibrated}, window {s.Leniency}, no fail {OnOff(NoFail)}, local players {OnOff(s.LocalPlayers)}");
+        b.AppendLine($"Offsets: audio {s.AudioOffsetMs} ms, video {s.VideoOffsetMs} ms, calibrated {s.Calibrated}, window {s.Leniency}, feel {s.HitFeel.Code}, no fail {OnOff(NoFail)}, local players {OnOff(s.LocalPlayers)}");
         b.AppendLine().AppendLine("Controllers:");
         foreach (var id in Input.GetConnectedJoypads())
         {

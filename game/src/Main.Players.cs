@@ -587,7 +587,7 @@ public partial class Main
             playableFrom = _watch!.PlayableFrom / 1e6;
         }
 
-        judge.SetLeniency(_watch?.Leniency ?? _settings.Leniency, difficulty, drums, PlayingLocal && _practice == null ? mods.Speed / 100.0 : 1);
+        judge.SetLeniency(_watch?.Leniency ?? _settings.Leniency, difficulty, drums, PlayingLocal && _practice == null ? mods.Speed / 100.0 : 1, mods.Feel);
         judge.Load(mods.Apply(chart.NotesFor(instrument, difficulty), instrument, _songKey), playableFrom, chart.BeatLengthAt, hopos: !drums,
             chart.HopoThreshold, chart.SurgeFor(instrument, difficulty) ?? SurgePlanner.Plan(chart, instrument));
         judge.UseLanes(chart.LanesFor(instrument, difficulty), trillsAsTaps: !drums && mods.Strike != NoteStrike.Strums);

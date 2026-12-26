@@ -27,6 +27,9 @@ public sealed record RunMods
     /// <summary>Notes disappear before they reach the strike line.</summary>
     public bool Vanish { get; init; }
 
+    /// <summary>The player's HIT FEEL (Settings → GAMEPLAY). Not a modifier to pick, but a run with one is kept apart the same way.</summary>
+    public HitFeel Feel { get; init; } = HitFeel.Standard;
+
     public bool Any => this != None;
 
     /// <summary>The next speed up (dir 1) or down (-1), staying at the ends.</summary>
@@ -70,6 +73,11 @@ public sealed record RunMods
         {
             yield return "VANISHING";
         }
+
+        if (!Feel.IsStandard)
+        {
+            yield return Feel.Preset < 0 ? "YOUR OWN FEEL" : $"{Feel.Name} FEEL";
+        }
     }
 
     public static string OrderLabel(NoteOrder order) => order switch { NoteOrder.Mirror => "MIRROR", NoteOrder.Shuffle => "SHUFFLE", _ => "AS CHARTED" };
@@ -102,6 +110,11 @@ public sealed record RunMods
                 parts.Add("vanish");
             }
 
+            if (!Feel.IsStandard)
+            {
+                parts.Add(Feel.Code.ToLowerInvariant());
+            }
+
             return parts.Count == 0 ? "" : "#" + string.Join("+", parts);
         }
     }
@@ -110,7 +123,7 @@ public sealed record RunMods
     public RunMods For(Instrument instrument) => instrument switch
     {
         Instrument.Vocals => None with { Speed = Speed },
-        Instrument.Drums => this with { Strike = NoteStrike.Charted },
+        Instrument.Drums => this with { Strike = NoteStrike.Charted, Feel = Feel.For(instrument) },
         _ => this,
     };
 

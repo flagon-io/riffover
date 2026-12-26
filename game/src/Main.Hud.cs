@@ -58,7 +58,8 @@ public partial class Main
             _ => SettingsSections.FirstOrDefault(x => x.Id == _settingsSection).Label ?? "",
         };
         m.SettingsPageParent = _phase == Phase.Settings && _settingsPage == SettingsPage.Sources && _sourceOpen != null && _addConfirm == null ? "EXPLORE SOURCES"
-            : _phase == Phase.Settings && _settingsPage == SettingsPage.Friends && _personOpen != null ? "FRIENDS" : "";
+            : _phase == Phase.Settings && _settingsPage == SettingsPage.Friends && _personOpen != null ? "FRIENDS"
+            : _phase == Phase.Settings && _settingsPage == SettingsPage.Main && _settingsSection == FeelSection ? "GAMEPLAY" : "";
         m.StudioPage = _phase != Phase.Studio ? "" : _studioMade is { } made ? Short(made.Title).ToUpperInvariant() : _studioLearn ? "CREATE" : "";
         m.StudioMade = _phase == Phase.Studio && _studioMade != null;
         m.StudioCard = _phase == Phase.Studio ? TakeCard() ?? VersionsCard() : null;

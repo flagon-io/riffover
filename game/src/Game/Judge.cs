@@ -79,7 +79,7 @@ public readonly record struct Judgement(JudgementKind Kind, double OffsetSec, in
 /// Scoring rules, Guitar Hero style, tuned to feel forgiving rather than twitchy:
 /// - Notes that start together are a chord and are played with one strum.
 /// - Strum mode: hold the note's fret (lower frets may stay down: "anchoring") and strum within
-///   the hit window. The frets may land a little after the strum (StrumGrace) and still count.
+///   the hit window. The frets may land a little after the strum (_strumGrace) and still count.
 /// - HOPOs (fast notes after a different note) can be fretted without strumming, as long as
 ///   the note before was hit. Strumming them as well is fine. The natural rule is the
 ///   community's: a single note within the threshold of the previous chord, not on its lane
@@ -109,14 +109,14 @@ public readonly record struct Judgement(JudgementKind Kind, double OffsetSec, in
 /// </summary>
 public sealed class Judge
 {
-    // Frets may go down this long after the strum and still make the hit.
-    private const double StrumGrace = 0.07;
+    // Frets may go down this long after the strum and still make the hit. (These three: HIT FEEL, UseFeel.)
+    private double _strumGrace = 0.07;
 
     // A second strum this soon after a hit (or a pending strum) is bounce, not an overstrum.
-    private const double BounceGuard = 0.1;
+    private double _bounceGuard = 0.1;
 
     // Letting go of a sustain for less than this doesn't end it.
-    private const double ReleaseGrace = 0.09;
+    private double _releaseGrace = 0.09;
 
     // Notes closer together than this start "together" (a chord).
     private const double ChordEpsilon = 0.012;
@@ -208,7 +208,7 @@ public sealed class Judge
 
     /// <summary>
     /// Diagnostics: how hits happened (strum on the note, strum completed by the fingers within
-    /// StrumGrace, hammer-on/pull-off), and the frets held (bit 0 green … bit 4 orange) against
+    /// _strumGrace, hammer-on/pull-off), and the frets held (bit 0 green … bit 4 orange) against
     /// the chord's frets on each strummed hit. Logged after a song to check fret rules on real guitars.
     /// </summary>
     public int StrumHits { get; private set; }
@@ -347,9 +347,17 @@ public sealed class Judge
     }
 
     /// <param name="speed">How fast the song plays (1.5 = half again as fast). Every window is that much longer in song time, so a player has as long as ever.</param>
-    public void SetLeniency(Leniency leniency, Difficulty difficulty = Difficulty.Expert, bool drums = false, double speed = 1)
+    /// <param name="feel">HIT FEEL: the player's own hit window and graces, or null for the standard ones.</param>
+    public void SetLeniency(Leniency leniency, Difficulty difficulty = Difficulty.Expert, bool drums = false, double speed = 1, HitFeel? feel = null)
     {
         var (hit, perfect) = Windows(leniency, difficulty, drums);
+        feel ??= HitFeel.Standard;
+        if (feel.HitMs > 0)
+        {
+            (hit, perfect) = (feel.HitMs / 1000.0, Math.Min(perfect, feel.HitMs / 1000.0 * 0.55)); // wider hits, never easier Perfects
+        }
+
+        (_strumGrace, _releaseGrace, _bounceGuard) = (feel.StrumMs / 1000.0, feel.ReleaseMs / 1000.0, feel.BounceMs / 1000.0);
         (HitWindow, PerfectWindow, _speed) = (hit * speed, perfect * speed, speed);
     }
 
@@ -464,7 +472,7 @@ public sealed class Judge
     /// <summary>Advance time: expire a pending strum and missed notes, score held sustains.</summary>
     public void Update(double songTime, double dt, bool[] held)
     {
-        if (!double.IsNaN(_pendingStrum) && songTime - _pendingStrum > StrumGrace * _speed)
+        if (!double.IsNaN(_pendingStrum) && songTime - _pendingStrum > _strumGrace * _speed)
         {
             _pendingStrum = double.NaN;
             WrongFretStrums++;
@@ -476,15 +484,18 @@ public sealed class Judge
             _cursor++;
         }
 
+        // With LATE FRETS above the standard, a note waits for the fingers of a strum that was on time. The standard feel
+        // doesn't, and can't: the website judges its replays the same way.
+        var due = !double.IsNaN(_pendingStrum) && _strumGrace * 1000 > HitFeel.Standard.StrumMs + 0.5 ? _pendingStrum : songTime;
         for (var i = _cursor; i < _chords.Count; i++)
         {
             var c = _chords[i];
-            if (c.T > songTime - HitWindow)
+            if (c.T > due - HitWindow)
             {
                 break;
             }
 
-            if (c.Resolved || c.T > songTime - LateOf(c))
+            if (c.Resolved || c.T > due - LateOf(c))
             {
                 continue;
             }
@@ -771,7 +782,7 @@ public sealed class Judge
                         n.ReleasedAt = songTime;
                     }
 
-                    if (songTime - n.ReleasedAt > ReleaseGrace * _speed)
+                    if (songTime - n.ReleasedAt > _releaseGrace * _speed)
                     {
                         n.SustainActive = false;
                     }
@@ -806,7 +817,7 @@ public sealed class Judge
 
         if (!double.IsNaN(_pendingStrum))
         {
-            if (t - _pendingStrum < BounceGuard * _speed)
+            if (t - _pendingStrum < _bounceGuard * _speed)
             {
                 return; // strum-bar bounce while we wait for the frets
             }
@@ -826,12 +837,12 @@ public sealed class Judge
 
         if (OpenChordNear(t) != null)
         {
-            // Wrong frets right now, but a note is here: give the fingers StrumGrace to land.
+            // Wrong frets right now, but a note is here: give the fingers _strumGrace to land.
             _pendingStrum = t;
             return;
         }
 
-        if (t - _lastHitAt < BounceGuard * _speed)
+        if (t - _lastHitAt < _bounceGuard * _speed)
         {
             return; // bounce after a hit, or strumming a note that was already hammered on
         }

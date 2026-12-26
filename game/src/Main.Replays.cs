@@ -152,7 +152,7 @@ public partial class Main
         }
 
         _ghost = null;
-        if (_settings.Race == Rival.Off || !ReplaysAllowed || Mods.Any || Rewatching)
+        if (_settings.Race == Rival.Off || !ReplaysAllowed || Mods.For(P1.Part.Instrument).Any || Rewatching)
         {
             return;
         }
@@ -194,14 +194,16 @@ public partial class Main
         var row = P1.Step == 0 ? PartRowOf(P1, P1.Part.Difficulty) : P1.Difficulty;
         var have = PartDifficulties(P1);
         var part = new Part(_partChoices[Math.Clamp(P1.Instrument, 0, _partChoices.Count - 1)].Instrument, have[Math.Clamp(row, 0, have.Count - 1)]);
-        var has = !Mods.Any && Bests.Has(song.TrackKey, part);
-        var why = Mods.Any ? "Only on a song played as it was charted: take the modifiers off."
+        var mods = Mods.For(part.Instrument);
+        var has = !mods.Any && Bests.Has(song.TrackKey, part);
+        var why = mods.Any && !_mods.For(part.Instrument).Any ? "Only with the standard HIT FEEL. It's in Settings → GAMEPLAY."
+            : mods.Any ? "Only on a song played as it was charted: take the modifiers off."
             : $"Finish {PartLabel(part)} once and your best run is kept to race and to watch.";
         return new[]
         {
             new MenuEntry("ghost", new MenuItem("RACE", _settings.Race switch { Rival.Best => "MY BEST", Rival.Friend => "A FRIEND", _ => "OFF" }, _settings.Race switch
                 {
-                    _ when Mods.Any => why,
+                    _ when mods.Any => why,
                     Rival.Friend when !_account.SignedIn => "Sign in to race your friends. Until then you race your own best run.",
                     Rival.Friend => "The friend whose best is just above yours. If none of them have played it, you race your own best.",
                     Rival.Best => has ? "See how far ahead of your best run you are, all the way through." : why,

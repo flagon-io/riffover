@@ -23,7 +23,9 @@ public partial class Main
         new("sync", "CALIBRATION", "Notes feel early or late? CALIBRATE lines them up with your TV or monitor, your speakers and your controller. It takes about a minute.",
             new[] { "calibrate", "offset", "video", "resetoffsets" }),
         new("play", "GAMEPLAY", "No fail, how close a hit has to be, Auto Surge, and playing together on this PC.",
-            new[] { "nofail", "timing", "autosurge", "localplayers" }),
+            new[] { "nofail", "timing", "feel", "autosurge", "localplayers" }),
+        new(FeelSection, "HIT FEEL", "", // opened by GAMEPLAY's row, not on the list
+            new[] { "feelpreset", "feelhit", "feelstrum", "feelrelease", "feelbounce", "feelcopy", "feelpaste" }),
         new(LookSection, "NOTES & HIGHWAY", "How fast notes come, left-handed, and colors and shapes that are easier to tell apart. Each player has their own.",
             new[] { "lookplayer", "notespeed", "lefty", "notecolors", "noteshapes", "showinputs" }),
         new("controllers", "CONTROLLERS", "Test your guitar or drums, set up their buttons, and choose how the keyboard plays.",
@@ -73,6 +75,7 @@ public partial class Main
         all.AddRange(DisplayEntries());
         all.AddRange(ComfortEntries());
         all.AddRange(LookSettings());
+        all.AddRange(FeelEntries());
         all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PreviewsEntry(), PatchNotesEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
         var back = new MenuEntry("back", new MenuItem("BACK"), () => Back());
         var pages = SettingsSections.Where(s => s.Rows.Length == 0).Select(s => s.Id).ToHashSet();
@@ -92,6 +95,11 @@ public partial class Main
             if (s.Rows.Length == 0)
             {
                 list.AddRange(all.Where(e => e.Id == s.Id));
+                continue;
+            }
+
+            if (s.Id == FeelSection)
+            {
                 continue;
             }
 
@@ -130,7 +138,8 @@ public partial class Main
     private void CloseSettingsSection()
     {
         _crowd.MenuBack();
-        _menuSel[Phase.Settings] = "section:" + _settingsSection;
-        _settingsSection = null;
+        var inPlay = _settingsSection == FeelSection;
+        _menuSel[Phase.Settings] = inPlay ? FeelSection : "section:" + _settingsSection;
+        _settingsSection = inPlay ? "play" : null;
     }
 }
