@@ -86,7 +86,10 @@ public partial class MenuView : Control
 
     private const float SepHeight = 22;
 
-    private float RowHeight(int count) => _look == Look.Big ? (count >= 7 ? 48 : 56) : 42;
+    /// <summary>Compact rows a little closer together: a dialog with a long list.</summary>
+    public bool Tight { get; set; }
+
+    private float RowHeight(int count) => _look == Look.Big ? (count >= 7 ? 48 : 56) : Tight ? 37 : 42;
 
     public void Apply(IReadOnlyList<MenuItem> items, int index)
     {

@@ -29,7 +29,8 @@ Your songs are never copied, converted or changed. The scan reads each song once
 %APPDATA%\Riffover\imported\
   index.json      per song folder or .sng: a fingerprint (sizes and modified times of song.ini,
                   the chart files or the .sng), what the setlist shows (title, artist, album,
-                  charter, tempo, length, note counts per part and difficulty) or why it was
+                  charter, tempo, length, genre, year, album track, note counts per part and
+                  difficulty) or why it was
                   skipped, and when it was first found
 ```
 

@@ -145,6 +145,7 @@ public partial class Main
         ApplyLookToHud(m); // MY HIGHWAY, the same way (Main.Look.cs)
         ApplyTimingToHud(m); // MY TIMING over the results (Main.Timing.cs)
         ApplyModsToHud(m);
+        ApplySortToHud(m);
         ApplyTourToHud(m); // Main.Tour.cs // MODIFIERS over part select, and what's on (Main.Mods.cs)
         ApplyPlayersToHud(m); // PLAYERS over the pause menu (Main.DropIn.cs)
         ApplyDifficultyToHud(m); // the DIFFICULTY dialog over the pause menu (Main.Difficulty.cs)
@@ -254,7 +255,8 @@ public partial class Main
             Phase.Studio => guitar ? "Strum ▲▼ choose · Green select · Red back" : "↑↓ choose · Enter select · Esc back",
             Phase.Setlist or Phase.Tour when SetlistEmpty || _phase == Phase.Tour => guitar ? "Strum, Yellow or Blue choose · Green select · Red back" : "◀ ▶ choose · Enter select · Esc back",
             Phase.Setlist when _listsOpen => guitar ? "Strum ▲▼ choose · Green select · Red or Orange close" : "↑↓ choose · Enter select · type to name a list · Esc close",
-            Phase.Setlist => guitar ? "Strum ▲▼ choose · Yellow/Blue list · Green play · Orange lists · Start sort · hold strum to jump · Red back · Select forget" : "↑↓ choose · ◀ ▶ list · Enter play · F3 lists · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
+            Phase.Setlist when _sortOpen => guitar ? "Strum ▲▼ choose · Yellow/Blue turn it round · Green sort · Red close" : "↑↓ choose · ◀ ▶ turn it round · Enter sort · Esc close",
+            Phase.Setlist => guitar ? "Strum ▲▼ choose · Yellow/Blue list · Green play · Orange lists · Start sort · hold strum to skip ahead · Red back · Select forget" : "↑↓ choose · ◀ ▶ list · Enter play · F3 lists · type to search · Tab sort · F5 re-learn · F6 export chart · Del forget · Esc back",
             Phase.Part => P1.Step == 0
                 ? guitar ? "Strum ▲▼ or Yellow/Blue choose · Green pick · Red back" : "◀ ▶ choose instrument · Enter pick · Esc back"
                 : guitar ? "Strum ▲▼ choose · Green start · Red change instrument" : "↑↓ choose difficulty · Enter start · Esc change instrument",
@@ -342,6 +344,9 @@ public partial class Main
             Phase.Setlist when _listsOpen => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Close") }
                 : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("Esc", "Close") },
+            Phase.Setlist when _sortOpen => guitar
+                ? new[] { P("strum", "Choose"), P("yellow/blue", "Turn it round"), P("green", "Sort"), P("red", "Close") }
+                : new[] { P("↑↓", "Choose"), P("◀▶", "Turn it round"), P("Enter", "Sort"), P("Esc", "Close") },
             Phase.Setlist => SetlistPrompts(guitar),
             Phase.Part when ModsOpen => guitar
                 ? new[] { P("strum", "Choose"), P("yellow/blue", "Change"), P("green", "Select"), P("red", "Close") }
@@ -472,17 +477,22 @@ public partial class Main
     private void BuildSetlist(MediaSnapshot snap, HudModel m)
     {
         var rows = new List<SetlistRow>();
-        for (var i = _setTop; i < Math.Min(_filtered.Count, _setTop + SetlistVisible); i++)
+        for (var i = _setTop; i < Math.Min(_filtered.Count, _setTop + SetlistWindow.Fits(_setGroups, _setTop) + 1); i++)
         {
             var s = _filtered[i];
             var top = _scores.Top(s.TrackKey);
             var best = top == null ? "NEW" : $"{top.Value.Best.Accuracy} {Chart.DisplayName(top.Value.Difficulty).ToUpperInvariant()}";
-            rows.Add(new SetlistRow(s.Title, s.Artist, $"{s.Bpm:0} BPM · {FormatTime(s.DurationSec)}", best,
-                snap.HasTrack && KeyOf(snap) == s.TrackKey, _songlists.IsFavorite(s.TrackKey)));
+            rows.Add(new SetlistRow(s.Title, s.Artist, SortedDetail(s), best,
+                snap.HasTrack && KeyOf(snap) == s.TrackKey, _songlists.IsFavorite(s.TrackKey))
+            {
+                Group = SetlistWindow.HasHeader(_setGroups, _setTop, i) ? _setGroups[i] : "",
+                GroupCount = _groupCounts.GetValueOrDefault(_setGroups[i]),
+            });
         }
 
         m.Setlist = rows;
         m.SetlistTop = _setTop;
+        m.SetlistLastTop = SetlistWindow.LastTop(_setGroups);
         m.SetlistIndex = _setIndex;
         m.SetlistTotal = _filtered.Count;
         m.SetlistEmpty = SetlistEmpty;
@@ -513,7 +523,7 @@ public partial class Main
             }
 
             var downloaded = CatalogSongFor(s.TrackKey);
-            var length = s.DurationSec > 0 ? FormatTime(s.DurationSec) : "—"; // imported charts may not say
+            var length = s.LengthSec > 0 ? FormatTime(s.LengthSec) : "—"; // imported charts may not say
             var added = s.Imported ? "IMPORTED" : "LEARNED";
             var meta = downloaded != null
                 ? $"{s.Bpm:0} BPM  ·  {length}  ·  FREE SONG  ·  {downloaded.License.Name}"

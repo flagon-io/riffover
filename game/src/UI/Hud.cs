@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Riffover.Game;
 
 namespace Riffover.UI;
 
@@ -82,7 +83,13 @@ public enum UiKind
 /// <summary>A mouse interaction, reported to Main (keyboard and guitar are handled there directly).</summary>
 public readonly record struct UiEvent(UiKind Kind, int Index = 0, int Dir = 0);
 
-public sealed record SetlistRow(string Title, string Artist, string Detail, string Best, bool Current, bool Favorite = false);
+public sealed record SetlistRow(string Title, string Artist, string Detail, string Best, bool Current, bool Favorite = false)
+{
+    /// <summary>The group's name when it starts with this row (or the list does), shown as a header over it; else "".</summary>
+    public string Group { get; init; } = "";
+
+    public int GroupCount { get; init; }
+}
 
 /// <summary>The setlist's selected song: per-difficulty note counts and bests.</summary>
 /// <param name="Source">Where the chart came from: which charter version, in which game build, from which app.</param>
@@ -299,6 +306,9 @@ public sealed class HudModel
 
     /// <summary>First song shown in the setlist window (it scrolls to keep the selection visible).</summary>
     public int SetlistTop;
+
+    /// <summary>The furthest down <see cref="SetlistTop"/> goes: 0 when every song fits.</summary>
+    public int SetlistLastTop;
 
     // Part select: instrument, then difficulty, for one player.
     public string PartPlayer = "";
@@ -655,6 +665,7 @@ public partial class Hud : CanvasLayer
     private HBoxContainer _setTabs = null!;
     private readonly List<(Control Tab, Label Text, ColorRect Line)> _setTabPool = new();
     private readonly List<Drawn> _rowHearts = new();
+    private readonly List<Control> _rowHeaders = new();
     private Marquee _listsTitle = null!;
     private Label _listsHint = null!;
     private MenuView _listsMenu = null!;
@@ -667,6 +678,7 @@ public partial class Hud : CanvasLayer
     private readonly List<(Label Notes, Label Best, Drawn Meter)> _dRows = new();
     private float _setOffset;
     private int _setLastTop = -1;
+    private readonly Dictionary<int, float> _setRowAt = new();
     private double _setMovedAt = double.NegativeInfinity;
     private float _setDim;
 
@@ -1121,8 +1133,11 @@ public partial class Hud : CanvasLayer
 
     // --- Setlist -------------------------------------------------------------------
 
-    private const int SetlistVisible = 7;
-    private const float SetRowHeight = 66;
+    private const float SetRowHeight = SetlistWindow.RowHeight;
+    private const float SetListHeight = SetlistWindow.Height;
+
+    /// <summary>The most rows that can show: a list that's all one group, and the row cut off at its foot.</summary>
+    private const int SetlistRows = (int)(SetListHeight / SetRowHeight) + 1;
 
     /// <summary>Where the song rows start: under the tabs (ALL, FAVORITES, the player's lists).</summary>
     private const float SetTop = 178;
@@ -1145,7 +1160,7 @@ public partial class Hud : CanvasLayer
         tools.AddChild(search);
         var sort = _sortRow = Row(10);
         sort.AddChild(Glyphs.Make("Tab", 22));
-        _sortText = Ellipsis(Brand.Text("", Brand.Tracked, 15, Colors.White), 180);
+        _sortText = Ellipsis(Brand.Text("", Brand.Tracked, 15, Colors.White), 220);
         _sortText.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         sort.AddChild(_sortText);
         Clickable(sort, () => Emit(UiKind.Sort));
@@ -1154,7 +1169,7 @@ public partial class Hud : CanvasLayer
         _setTools = tools;
 
         // The list: rows of big type, the focused one on the amber band that runs off the left edge.
-        _setClip = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(SetListWidth + 40, SetlistVisible * SetRowHeight) };
+        _setClip = new Control { ClipContents = true, MouseFilter = Control.MouseFilterEnum.Pass, CustomMinimumSize = new Vector2(SetListWidth + 40, SetListHeight) };
         _setClip.GuiInput += e =>
         {
             if (e is InputEventMouseButton { Pressed: true } mb && mb.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
@@ -1169,23 +1184,24 @@ public partial class Hud : CanvasLayer
         _setRowsHost = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         _setRowsHost.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _setClip.AddChild(_setRowsHost);
-        for (var i = 0; i < SetlistVisible; i++)
+        for (var i = 0; i < SetlistRows; i++)
         {
             _rowPool.Add(MakeSetRow(i));
         }
 
         Place(_setlist, _setClip, Control.LayoutPreset.TopLeft, new Vector2(0, SetTop));
 
-        _setScroll = Paint(new Vector2(3, SetlistVisible * SetRowHeight - 16), d =>
+        _setScroll = Paint(new Vector2(3, SetListHeight - 16), d =>
         {
-            if (_m.SetlistTotal <= SetlistVisible)
+            var last = _m.SetlistLastTop;
+            if (last <= 0)
             {
                 return;
             }
 
             d.DrawRect(new Rect2(Vector2.Zero, d.Size), new Color(1, 1, 1, 0.08f));
-            var h = d.Size.Y * SetlistVisible / _m.SetlistTotal;
-            d.DrawRect(new Rect2(0, d.Size.Y * _m.SetlistTop / _m.SetlistTotal, d.Size.X, h), Brand.Amber);
+            var h = Math.Max(18, d.Size.Y * (_m.SetlistTotal - last) / _m.SetlistTotal);
+            d.DrawRect(new Rect2(0, (d.Size.Y - h) * Math.Min(1, (float)_m.SetlistTop / last), d.Size.X, h), Brand.Amber);
         });
         Place(_setlist, _setScroll, Control.LayoutPreset.TopLeft, new Vector2(SetListWidth + 34, SetTop + 8));
 
@@ -1372,7 +1388,7 @@ public partial class Hud : CanvasLayer
 
     private (Control Row, Marquee Title, Label Sub, Label Best, Label Tag) MakeSetRow(int slot)
     {
-        var row = new Control { Position = new Vector2(0, slot * SetRowHeight), Size = new Vector2(SetListWidth, SetRowHeight) };
+        var row = new Control { Size = new Vector2(SetListWidth, SetRowHeight) };
         Clickable(row, () => Emit(UiKind.SongActivate, _m.SetlistTop + slot), () => Emit(UiKind.SongHover, _m.SetlistTop + slot));
         var title = new Marquee(Brand.Text("", Brand.Display, 30), 410) { Position = new Vector2(Margin, 3) };
         title.Size = new Vector2(410, 44);
@@ -1380,7 +1396,7 @@ public partial class Hud : CanvasLayer
         var sub = Brand.Text("", Brand.Sans, 16, Brand.Dim);
         sub.ClipText = true;
         sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        sub.Position = new Vector2(Margin, 39);
+        sub.Position = new Vector2(Margin, 40);
         sub.Size = new Vector2(410, 20);
         row.AddChild(sub);
         var best = Brand.Text("", Brand.Display, 22, Colors.White, HorizontalAlignment.Right);
@@ -1398,7 +1414,27 @@ public partial class Hud : CanvasLayer
         row.AddChild(heart);
         _rowHearts.Add(heart);
         _setRowsHost.AddChild(row);
+        _rowHeaders.Add(MakeSetHeader());
         return (row, title, sub, best, tag);
+    }
+
+    /// <summary>A group's header over its first row: its name, a rule, and how many songs it has.</summary>
+    private Control MakeSetHeader()
+    {
+        var header = new Control { Size = new Vector2(SetListWidth, SetlistWindow.HeaderHeight), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        var name = Brand.Text("", Brand.Tracked, 16, Brand.Amber);
+        name.ClipText = true;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        name.Position = new Vector2(Margin, 8);
+        name.Size = new Vector2(520, 20);
+        header.AddChild(name);
+        var count = Brand.Text("", Brand.Tracked, 14, Brand.Faint, HorizontalAlignment.Right);
+        count.Position = new Vector2(SetListWidth - 110, 9);
+        count.Size = new Vector2(80, 18);
+        header.AddChild(count);
+        header.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.1f), Position = new Vector2(Margin, SetlistWindow.HeaderHeight - 3), Size = new Vector2(SetListWidth - 30 - Margin, 1), MouseFilter = Control.MouseFilterEnum.Ignore });
+        _setRowsHost.AddChild(header);
+        return header;
     }
 
     /// <summary>A heart filling the control: two lobes and a point. Its color is the control's own SelfModulate.</summary>
@@ -1585,6 +1621,16 @@ public partial class Hud : CanvasLayer
             return;
         }
 
+        // Each row under the ones before it, and under its group's header when it starts one.
+        var y = new float[m.Setlist.Count];
+        var at = 0f;
+        for (var i = 0; i < y.Length; i++)
+        {
+            at += m.Setlist[i].Group.Length > 0 ? SetlistWindow.HeaderHeight : 0;
+            y[i] = at;
+            at += SetRowHeight;
+        }
+
         // Scrolling eases: when the window moves, the rows start where they were and glide in.
         // Held down (a step every 75 ms), a full-row glide per step never settles and the list zips: fast steps only
         // nudge the rows a little and dim them, and they brighten back once the list stops.
@@ -1592,9 +1638,20 @@ public partial class Hud : CanvasLayer
         {
             var fast = _clock - _setMovedAt < 0.2;
             var step = Math.Sign(m.SetlistTop - _setLastTop);
+
+            // How far the list really moved: a row that's in both the old window and the new one, before and after.
+            var moved = (m.SetlistTop - _setLastTop) * SetRowHeight;
+            for (var i = m.Setlist.Count - 1; i >= 0; i--)
+            {
+                if (_setRowAt.TryGetValue(m.SetlistTop + i, out var was))
+                {
+                    moved = was - y[i];
+                    break;
+                }
+            }
             _setOffset = fast
                 ? Math.Clamp(_setOffset + step * 14f, -20f, 20f)
-                : Math.Clamp(_setOffset + (m.SetlistTop - _setLastTop) * SetRowHeight, -SetRowHeight * 2, SetRowHeight * 2);
+                : Math.Clamp(_setOffset + moved, -SetRowHeight * 2, SetRowHeight * 2);
             if (fast)
             {
                 _setDim = 1;
@@ -1604,6 +1661,12 @@ public partial class Hud : CanvasLayer
         }
 
         _setLastTop = m.SetlistTop;
+        _setRowAt.Clear();
+        for (var i = 0; i < y.Length; i++)
+        {
+            _setRowAt[m.SetlistTop + i] = y[i];
+        }
+
         _setOffset *= MathF.Exp(-(float)delta * 22f);
         if (MathF.Abs(_setOffset) < 0.5f)
         {
@@ -1622,12 +1685,22 @@ public partial class Hud : CanvasLayer
         {
             var (row, title, sub, best, tag) = _rowPool[i];
             row.Visible = i < m.Setlist.Count;
+            var header = _rowHeaders[i];
+            header.Visible = row.Visible && m.Setlist[i].Group.Length > 0;
             if (!row.Visible)
             {
                 continue;
             }
 
             var r = m.Setlist[i];
+            row.Position = new Vector2(0, y[i]);
+            if (header.Visible)
+            {
+                header.Position = new Vector2(0, y[i] - SetlistWindow.HeaderHeight);
+                header.GetChild<Label>(0).Text = r.Group;
+                header.GetChild<Label>(1).Text = $"{r.GroupCount}";
+            }
+
             var on = m.SetlistTop + i == m.SetlistIndex;
             title.Text = r.Title;
             title.Active = on;
@@ -1646,7 +1719,7 @@ public partial class Hud : CanvasLayer
 
         var sel = m.SetlistIndex - m.SetlistTop;
         _setBand.Show(sel >= 0 && sel < m.Setlist.Count
-            ? new Rect2(0, sel * SetRowHeight + _setOffset + 4, SetListWidth - 20, SetRowHeight - 8)
+            ? new Rect2(0, y[sel] + _setOffset + 3, SetListWidth - 20, SetRowHeight - 6)
             : null);
         _setScroll.QueueRedraw();
 

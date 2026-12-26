@@ -38,6 +38,15 @@ public sealed class ImportSummary
     public double Bpm { get; set; }
     public double DurationSec { get; set; }
 
+    /// <summary>Its length for people: to the end of the last note when <see cref="DurationSec"/> isn't known.</summary>
+    public double LengthSec { get; set; }
+
+    public string Genre { get; set; } = "";
+    public int Year { get; set; }
+
+    /// <summary>Its place on the album.</summary>
+    public int Track { get; set; }
+
     /// <summary>Note counts per difficulty (easy..expert, expert_plus; 0 where the part has none), by instrument key ("guitar").</summary>
     public Dictionary<string, int[]> Parts { get; set; } = new();
 
@@ -49,6 +58,10 @@ public sealed class ImportSummary
         Charter = chart.Provenance?.Author,
         Bpm = chart.Bpm,
         DurationSec = chart.DurationSec,
+        LengthSec = SongFacts.Length(chart),
+        Genre = SongFacts.Genre(chart.Meta),
+        Year = SongFacts.Year(chart.Meta),
+        Track = SongFacts.Track(chart.Meta),
         Parts = chart.PartCounts().ToDictionary(kv => Chart.Key(kv.Key), kv => kv.Value),
     };
 }
@@ -84,7 +97,7 @@ public sealed record ImportScanResult(int Found, int Skipped, int Converted, int
 public static class ImportScanner
 {
     /// <summary>Bump when what's read into the index changes, so every source is read again on the next scan.</summary>
-    public const int ConverterVersion = 5;
+    public const int ConverterVersion = 6;
 
     public const string IndexFile = "index.json";
     private const int MaxDepth = 16;

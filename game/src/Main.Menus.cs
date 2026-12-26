@@ -28,53 +28,11 @@ public partial class Main
     private int _timingFixMs;
 
     // Setlist
-    private enum SortMode
-    {
-        Recent,
-        Title,
-        Artist,
-        Album,
-        Pack,
-    }
-
-    /// <summary>The songs folder a song sits in under its pack (Guitar Hero World Tour/Song → "Guitar Hero World Tour"), or "".</summary>
-    private static string PackOf(SongEntry s) =>
-        s.Provenance?.ImportedFrom is { } from ? System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(System.IO.Path.TrimEndingDirectorySeparator(from))) ?? "" : "";
-
-    private static string AlbumOf(SongEntry s) => s.Provenance?.Source.Album ?? "";
-
-    /// <summary>What the setlist is sorted on, for jumping a group at a time (Recent has none).</summary>
-    private string SortKey(SongEntry s) => _sort switch
-    {
-        SortMode.Title => s.Title,
-        SortMode.Artist => s.Artist,
-        SortMode.Album => AlbumOf(s),
-        SortMode.Pack => PackOf(s),
-        _ => "",
-    };
-
-    /// <summary>
-    /// The group a song is in when jumping: the first letter (digits and symbols together as #), or the whole pack name
-    /// when sorted by pack (a pack is a group of its own).
-    /// </summary>
-    private string SortGroup(SongEntry s)
-    {
-        var key = SortKey(s).TrimStart();
-        if (_sort == SortMode.Pack)
-        {
-            return key;
-        }
-
-        var lead = key.TrimStart('(', '[', '"', '\'', '.').FirstOrDefault();
-        return char.IsLetter(lead) ? char.ToUpperInvariant(lead).ToString() : "#";
-    }
-
     private List<SongEntry> _filtered = new();
     private int _setIndex;
     private int _setTop;
     private string _query = "";
-    private SortMode _sort = SortMode.Recent;
-    private const int SetlistVisible = 7;
+    private const int SetlistPage = 6;
 
     // Cue (waiting for the music app to play the picked song)
     private SongEntry? _cueSong;
@@ -102,6 +60,7 @@ public partial class Main
             _ => Sectioned(WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu())))),
         },
         Phase.Setlist when _listsOpen => ListsMenu(),
+        Phase.Setlist when _sortOpen => SortMenu(), // Main.Sort.cs, over the setlist
         Phase.Part when ModsOpen => ModsMenu(), // Main.Mods.cs, over part select
         Phase.Setlist when SetlistEmpty => EmptySetlistMenu(snap),
         Phase.Paused when DroppingIn => PlayersMenu(), // Main.DropIn.cs, over the pause menu
@@ -861,6 +820,9 @@ public partial class Main
         var echo = key.Echo;
         switch (key.PhysicalKeycode)
         {
+            case Key.Up or Key.Down when key.CtrlPressed && SongsShown:
+                JumpSetlistGroup(key.PhysicalKeycode == Key.Up ? -1 : 1);
+                return true;
             case Key.Up:
                 Nav(-1);
                 return true;
@@ -868,10 +830,10 @@ public partial class Main
                 Nav(1);
                 return true;
             case Key.Pageup:
-                Nav(-SetlistVisible);
+                Nav(-SetlistPage);
                 return true;
             case Key.Pagedown:
-                Nav(SetlistVisible);
+                Nav(SetlistPage);
                 return true;
             case Key.Home when _phase == Phase.Setlist:
                 Nav(-100000);
@@ -910,7 +872,7 @@ public partial class Main
             case Key.Backspace when _listsOpen && _listName.Length > 0:
                 _listName = _listName[..^1];
                 return true;
-            case Key.Backspace when _phase == Phase.Setlist && !_listsOpen && _query.Length > 0:
+            case Key.Backspace when SongsShown && _query.Length > 0:
                 SetQuery(_query[..^1]);
                 return true;
             case Key.Backspace when _phase == Phase.Explore && _exploreQuery.Length > 0:
@@ -931,7 +893,11 @@ public partial class Main
                 ExportSelected();
                 return true;
             case Key.Tab when !echo && SongsShown:
-                CycleSort();
+                OpenSort();
+                return true;
+            case Key.Tab when !echo && _sortOpen:
+                _crowd.MenuBack();
+                CloseSort();
                 return true;
             case Key.Tab when !echo && _phase == Phase.Explore:
                 CycleExploreFilter();
@@ -948,7 +914,7 @@ public partial class Main
         }
 
         // Typing searches the setlist and EXPLORE.
-        if (_phase is Phase.Setlist or Phase.Explore && !SetlistEmpty && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
+        if (_phase is Phase.Setlist or Phase.Explore && !SetlistEmpty && !_sortOpen && key.Unicode >= 32 && !key.CtrlPressed && !key.AltPressed)
         {
             var c = char.ConvertFromUtf32((int)key.Unicode);
             if (_listsOpen)
@@ -1115,8 +1081,8 @@ public partial class Main
                 _menuSel[_phase] = _entries[e.Index].Id;
                 Adjust(e.Dir);
                 break;
-            case UiKind.SongHover or UiKind.SongActivate when _listsOpen:
-                break; // the LISTS panel is on top
+            case UiKind.SongHover or UiKind.SongActivate when _listsOpen || _sortOpen:
+                break; // the LISTS panel or SORT SONGS is on top
             case UiKind.SetlistTab when SongsShown && e.Index + _setTabFirst < SetlistTabs().Count:
                 SetSetlistTab(SetlistTabs()[e.Index + _setTabFirst].Id);
                 break;
@@ -1132,6 +1098,7 @@ public partial class Main
                 else
                 {
                     _setIndex = e.Index;
+                    KeepSelectionVisible(); // a row cut off by the list's edge comes all the way in
                     _crowd.MenuMove();
                 }
 
@@ -1139,9 +1106,9 @@ public partial class Main
             case UiKind.Scroll when _phase == Phase.Explore:
                 ExploreScroll(e.Dir);
                 break;
-            case UiKind.Scroll when _phase == Phase.Setlist && !_listsOpen:
-                _setTop = Math.Clamp(_setTop + e.Dir, 0, Math.Max(0, _filtered.Count - SetlistVisible));
-                _setIndex = Math.Clamp(_setIndex, _setTop, Math.Min(_filtered.Count - 1, _setTop + SetlistVisible - 1));
+            case UiKind.Scroll when SongsShown:
+                _setTop = Math.Clamp(_setTop + e.Dir, 0, SetlistWindow.LastTop(_setGroups));
+                _setIndex = Math.Clamp(_setIndex, _setTop, Math.Max(_setTop, _setTop + SetlistWindow.Fits(_setGroups, _setTop) - 1));
                 break;
             case UiKind.Scroll when _phase != Phase.Part:
                 Nav(e.Dir); // menus (Settings, STUDIO, results…): the wheel moves the selection, and long lists follow it
@@ -1152,8 +1119,8 @@ public partial class Main
             case UiKind.Play:
                 Confirm();
                 break;
-            case UiKind.Sort when !_listsOpen:
-                CycleSort();
+            case UiKind.Sort:
+                OpenSort();
                 break;
             case UiKind.Mods:
                 OpenMods();
@@ -1356,6 +1323,10 @@ public partial class Main
                 break;
             case Phase.Setlist when _listsOpen:
                 CloseListsPanel();
+                break;
+            case Phase.Setlist when _sortOpen:
+                _crowd.MenuBack();
+                CloseSort();
                 break;
             case Phase.Setlist when _query.Length > 0:
                 SetQuery("");
@@ -1632,7 +1603,7 @@ public partial class Main
         SettleRoomTour(now: true);
         (_tourOutcome, _roomTour) = (null, null);
         _phase = Phase.Setlist;
-        _listsOpen = false;
+        (_listsOpen, _sortOpen) = (false, false);
         RefilterSetlist();
 
         // Start on the song that's playing now, if it's in the list.
@@ -1651,13 +1622,6 @@ public partial class Main
     {
         var selectedKey = _setIndex < _filtered.Count ? _filtered[_setIndex].TrackKey : null;
         IEnumerable<SongEntry> songs = _library;
-        if (_query.Length > 0)
-        {
-            var words = _query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            songs = songs.Where(s => words.All(w =>
-                s.Title.Contains(w, StringComparison.OrdinalIgnoreCase) || s.Artist.Contains(w, StringComparison.OrdinalIgnoreCase)));
-        }
-
         if (_setTab.Length > 0 && _songlists.Find(_setTab) == null)
         {
             _setTab = ""; // the list was deleted (here, or on another PC)
@@ -1669,92 +1633,31 @@ public partial class Main
             songs = songs.Where(s => keys.Contains(s.TrackKey));
         }
 
-        songs = _sort switch
-        {
-            SortMode.Title => songs.OrderBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
-            SortMode.Artist => songs.OrderBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
-            SortMode.Album => songs.OrderBy(s => AlbumOf(s).Length == 0).ThenBy(AlbumOf, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
-            SortMode.Pack => songs.OrderBy(s => PackOf(s).Length == 0).ThenBy(PackOf, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(s => s.Artist, StringComparer.OrdinalIgnoreCase).ThenBy(s => s.Title, StringComparer.OrdinalIgnoreCase),
-            _ => songs.OrderByDescending(s => s.LearnedAt),
-        };
-        _filtered = songs.ToList();
+        SortSetlist(songs);
 
         var keep = selectedKey == null ? -1 : _filtered.FindIndex(s => s.TrackKey == selectedKey);
         _setIndex = keep >= 0 ? keep : Math.Clamp(_setIndex, 0, Math.Max(0, _filtered.Count - 1));
         KeepSelectionVisible();
     }
 
-    /// <summary>
-    /// Moves the setlist selection to the first song of the next (or this, then the previous) group of the sort: the next
-    /// letter on A–Z, ARTIST and ALBUM, the next pack on PACK, a page on RECENT.
-    /// </summary>
+    /// <summary>Moves the setlist selection to the next group's first song (a letter, a pack, a decade), or back to this one's, then the one before.</summary>
     private void JumpSetlistGroup(int dir)
     {
-        if (_filtered.Count == 0)
-        {
-            return;
-        }
-
-        var at = Math.Clamp(_setIndex, 0, _filtered.Count - 1);
-        int to;
-        if (_sort == SortMode.Recent)
-        {
-            to = Math.Clamp(at + dir * SetlistVisible, 0, _filtered.Count - 1);
-        }
-        else if (dir > 0)
-        {
-            var group = SortGroup(_filtered[at]);
-            to = at;
-            while (to < _filtered.Count - 1 && SortGroup(_filtered[to]) == group)
-            {
-                to++;
-            }
-        }
-        else
-        {
-            // Up: the start of this group, or of the one before when already at its start.
-            to = at;
-            if (to > 0 && SortGroup(_filtered[to - 1]) == SortGroup(_filtered[to]))
-            {
-                while (to > 0 && SortGroup(_filtered[to - 1]) == SortGroup(_filtered[at]))
-                {
-                    to--;
-                }
-            }
-            else if (to > 0)
-            {
-                to--;
-                var group = SortGroup(_filtered[to]);
-                while (to > 0 && SortGroup(_filtered[to - 1]) == group)
-                {
-                    to--;
-                }
-            }
-        }
-
-        if (to != _setIndex)
+        var to = SetlistWindow.Jump(_setGroups, _setIndex, dir);
+        if (_filtered.Count > 0 && to != _setIndex)
         {
             _setIndex = to;
+            if (dir > 0 && SetlistWindow.Fits(_setGroups, to) is > 0)
+            {
+                _setTop = Math.Min(to, SetlistWindow.LastTop(_setGroups)); // the group from its start, not its first song at the foot of the list
+            }
+
             KeepSelectionVisible();
             _crowd.MenuMove();
         }
     }
 
-    private void KeepSelectionVisible()
-    {
-        if (_setIndex < _setTop)
-        {
-            _setTop = _setIndex;
-        }
-        else if (_setIndex >= _setTop + SetlistVisible)
-        {
-            _setTop = _setIndex - SetlistVisible + 1;
-        }
-
-        _setTop = Math.Clamp(_setTop, 0, Math.Max(0, _filtered.Count - SetlistVisible));
-    }
+    private void KeepSelectionVisible() => _setTop = SetlistWindow.Keep(_setGroups, _setTop, _setIndex);
 
     private void SetQuery(string q)
     {
@@ -1764,14 +1667,6 @@ public partial class Main
         RefilterSetlist();
         _setIndex = 0;
         KeepSelectionVisible();
-    }
-
-    private void CycleSort(int dir = 1)
-    {
-        var modes = Enum.GetValues<SortMode>().Length;
-        _sort = (SortMode)(((int)_sort + Math.Sign(dir) + modes) % modes);
-        RefilterSetlist();
-        _crowd.MenuMove();
     }
 
     private void Forget()

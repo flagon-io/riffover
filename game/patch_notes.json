@@ -50,11 +50,12 @@
       {
         "area": "Setlist and results",
         "items": [
+          "SORT SONGS: by artist, title, pack, album, difficulty, your best, last played, date added, length, year or genre, either way round. Songs come in groups, and your choice is kept.",
           "WATCH IT BACK on the results plays your run again, press for press.",
-          "MY TIMING on the results screen graphs how early or late your hits were, and counts your extra presses.",
-          "SHOW MY INPUTS puts your frets and strums under your highway while you play. It's in Settings → NOTES & HIGHWAY.",
-          "Album art: imported songs that come with a cover show it on the setlist, and on the big screens in the arena and the stadium.",
-          "Full combos count: the crowd roars, the results say so, and the setlist remembers them."
+          "MY TIMING on the results graphs how early or late you hit.",
+          "SHOW MY INPUTS puts your frets and strums under your highway.",
+          "Album art from your songs shows on the setlist and the big screens.",
+          "Full combos count, and the setlist remembers them."
         ]
       },
       {

@@ -383,7 +383,7 @@ public partial class Main : Node
                 return;
             }
 
-            // Select forgets the highlighted setlist song and Start changes the sort (guitar or pad). Re-learning is in
+            // Select forgets the highlighted setlist song and Start opens SORT SONGS (guitar or pad). Re-learning is in
             // the song's own menu (and F5): with community charts, sorting is what a guitar needs most.
             if (SongsShown && e is InputEventJoypadButton { Pressed: true } pad
                 && pad.ButtonIndex is JoyButton.Back or JoyButton.Start)
@@ -394,7 +394,7 @@ public partial class Main : Node
                 }
                 else
                 {
-                    CycleSort();
+                    OpenSort();
                 }
 
                 MarkHandled();

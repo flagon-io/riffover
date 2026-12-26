@@ -143,7 +143,18 @@ On a song, press `F3` (Orange on a guitar) to open its **LISTS** panel:
 - **FAVORITES** or any list: `Enter` adds the song, or takes it out. Favorites have a pink heart in the setlist.
 - **NEW LIST**: type a name and press `Enter`, or press `Enter` straight away for MY LIST. The song goes in the new list.
 - **RENAME THIS LIST** and **DELETE THIS LIST**, when you're on one of your lists. Deleting a list never touches the songs.
-- **SORT SONGS**: `◀` `▶` change the sort (on the keyboard, `Tab` does it from the setlist).
+- **SORT SONGS**: see below.
+
+### Sorting and finding songs
+
+The setlist is sorted by artist until you pick something else. `Tab` (Start on a guitar) opens **SORT SONGS**: artist, song title, pack, album, difficulty, your best, last played, date added, length, year or genre. `◀` `▶` turn a sort round (hardest first, longest first, not played yet first), and Riffover remembers your choice.
+
+- Songs come in groups with a header each: a letter, a pack, a decade. `Ctrl`+`↑` `↓` jump a group at a time, and so does holding the strum bar.
+- The, A and An at the front of a name don't count, so The Black Keys are under B. Numbers and symbols come after Z.
+- **Difficulty** goes by how many notes a second your instrument gets at the top difficulty, measured the same way for every song.
+- **Pack** is the folder a song sits in inside your songs folder.
+- Type to search titles and artists: `acdc` finds AC/DC. If nothing matches, it looks in albums, packs, genres and years.
+
 
 Lists are kept on your computer, so they work signed out. Signed in, they sync with your account: your other computers and [Settings → Songlists](https://www.riffover.com/settings/songlists) on the website see the same ones. A song on a list that isn't on this computer is counted as NOT ON THIS PC until you get it.
 
@@ -183,6 +194,7 @@ If a kit doesn't work, or a pad plays the wrong lane even after BIND DRUMS, tell
 | --- | --- | --- |
 | Menus: move, select, back | `↑` `↓`, `Enter`, `Esc` | Strum, green, red |
 | Part select: instrument | `◀` `▶` | Strum, or yellow and blue |
+| Setlist: jump a group | `Ctrl`+`↑` `↓` | Hold strum |
 | Setlist: search, sort, chart again, forget | Type, `Tab`, `F5`, `Delete` twice | —, orange, Start, Select |
 | EXPLORE: search, row, filter, source, scroll | Type, `◀` `▶`, `Tab`, `F5`, mouse wheel | —, yellow and blue, orange, Start, strum |
 | Whammy (Surge sustains) | | Whammy bar |

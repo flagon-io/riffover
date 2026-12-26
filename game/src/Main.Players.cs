@@ -544,7 +544,7 @@ public partial class Main
     }
 
     /// <summary>The strum bar held in menus repeats: on part select, for whichever seat holds it.</summary>
-    /// <summary>Holding the strum bar this long on the setlist jumps a group at a time (a letter, a pack, or a page on RECENT).</summary>
+    /// <summary>Holding the strum bar this long on the setlist jumps a group at a time (a letter, a pack, a decade).</summary>
     private const double StrumJumpAfter = 1.0;
 
     private void StrumRepeatNav(int dir)

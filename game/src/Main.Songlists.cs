@@ -48,7 +48,7 @@ public partial class Main
     private static SongRef RefOf(SongEntry s) => new(s.TrackKey, s.Title, s.Artist);
 
     /// <summary>The setlist's song list is what the page is showing (not the empty page's cards, not the LISTS panel).</summary>
-    private bool SongsShown => _phase == Phase.Setlist && !SetlistEmpty && !_listsOpen;
+    private bool SongsShown => _phase == Phase.Setlist && !SetlistEmpty && !_listsOpen && !_sortOpen;
 
     private void InitSonglists()
     {
@@ -284,18 +284,13 @@ public partial class Main
                     })));
         }
 
-        list.Add(new MenuEntry("sort", new MenuItem("SORT SONGS", SortLabel, "◀ ▶ to change how the setlist is sorted.", Adjustable: true),
-            () => CycleSort(), d => CycleSort(d)));
+        list.Add(new MenuEntry("sort", new MenuItem("SORT SONGS", SortLabel, "By artist, pack, difficulty, your best and more."),
+            () =>
+            {
+                CloseListsPanel();
+                OpenSort();
+            }));
         list.Add(new MenuEntry("done", new MenuItem("BACK"), CloseListsPanel));
         return list;
     }
-
-    private string SortLabel => _sort switch
-    {
-        SortMode.Title => "A–Z",
-        SortMode.Artist => "ARTIST",
-        SortMode.Album => "ALBUM",
-        SortMode.Pack => "PACK",
-        _ => "RECENT",
-    };
 }

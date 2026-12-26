@@ -167,8 +167,15 @@ public partial class Main
 
                 break;
             case 0 when _phase == Phase.Menu && song != null:
-                EnterRoomScreen(online: false); // PLAY: the band lobby
-                _smokeStep = 1;
+                EnterSetlist();
+                (_smokePress, _smokeStep) = (0, 10);
+                break;
+            case 10:
+                if (Now >= _smokePressAt && SmokeSort() is { } sortWrong)
+                {
+                    SmokeFinish(false, $"SORT SONGS: {sortWrong} (press {_smokePress}, on {_phase}, {_settings.SongSort}, row {_menuSel.GetValueOrDefault(_phase)})");
+                }
+
                 break;
             case 1 when BandLobbyOpen && song != null:
                 // Player 2 joins with a guitar that shows up as two devices, pressing Green twice: still one player.
@@ -579,6 +586,53 @@ public partial class Main
                 _smokeSetUp = true;
                 _smokePress = 0;
                 return ok ? null : "finishing didn't go to the main menu";
+        }
+    }
+
+    /// <summary>One press on the setlist's SORT SONGS, by keyboard and by controller, after checking what the one before did.</summary>
+    private string? SmokeSort()
+    {
+        var row = _entries.Count == 0 ? "" : _entries[SelectedIndex(_entries)].Id;
+        var (sort, turned) = (_settings.SongSort, _settings.SongSortReversed);
+        (bool Ok, string Wrong, Action? Next) step = _smokePress switch
+        {
+            0 => (SongsShown && sort == SongSort.Artist && !turned, "a new player's setlist isn't by artist", () => SmokePressKey(Key.Tab)),
+            1 => (_sortOpen && row == SortId(SongSort.Artist), "Tab didn't open it on the current sort", () => SmokePressKey(Key.Down)),
+            2 => (row == SortId(SongSort.Title) && sort == SongSort.Artist, "down didn't move to the next sort", () => SmokePressKey(Key.Right)),
+            3 => (sort == SongSort.Title && _sortOpen, "right didn't sort by the row", () => SmokePressKey(Key.Right)),
+            4 => (sort == SongSort.Title && turned, "right again didn't turn it round", () => SmokePressKey(Key.X)),
+            5 => (_sortOpen && _query.Length == 0, "typing went to the search behind it", () => SmokePressKey(Key.Enter)),
+            6 => (SongsShown && sort == SongSort.Title && turned, "Enter didn't keep the sort and close", () => SmokePressPad(JoyButton.Start, 0)),
+            7 => (_sortOpen, "Start didn't open it", () => SmokePressPad(JoyButton.DpadUp, 0)),
+            8 => (row == SortId(SongSort.Artist), "d-pad up didn't move", () => SmokePressPad(JoyButton.A, 0)),
+            9 => (SongsShown && sort == SongSort.Artist && !turned, "A didn't pick the row", () => SmokePressPad(JoyButton.Start, 0)),
+            10 => (_sortOpen, "Start didn't open it again", () => SmokePressPad(JoyButton.B, 0)),
+            _ => (SongsShown && sort == SongSort.Artist, "B didn't close it and stay on the setlist", null),
+        };
+        if (!step.Ok)
+        {
+            return step.Wrong;
+        }
+
+        _smokePressAt = Now + 0.15;
+        if (step.Next == null)
+        {
+            _smokePress = 0;
+            EnterRoomScreen(online: false); // PLAY: the band lobby
+            _smokeStep = 1;
+            return null;
+        }
+
+        _smokePress++;
+        step.Next();
+        return null;
+    }
+
+    private static void SmokePressKey(Key key)
+    {
+        foreach (var down in new[] { true, false })
+        {
+            Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = down && key == Key.X ? 'x' : 0, Pressed = down });
         }
     }
 

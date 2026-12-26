@@ -97,6 +97,7 @@ public partial class Hud
         _dialogEyebrow.Text = d.Stepper ? $"◀  {d.Eyebrow.ToUpperInvariant()}  ▶" : d.Eyebrow.ToUpperInvariant();
         _dialogTitle.Text = d.Title;
         ApplyTimingGraph(d.Timing);
+        _dialogMenu.Tight = d.Items.Count >= 10;
         _dialogMenu.Apply(d.Items, d.Index);
         _dialogHint.Text = d.Index >= 0 && d.Index < d.Items.Count ? d.Items[d.Index].Hint : "";
 

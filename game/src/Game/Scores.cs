@@ -89,6 +89,17 @@ public sealed partial class Scores
     /// <summary>Bests per version of a song's chart: track → version number → instrument → difficulty.</summary>
     public Dictionary<string, Dictionary<string, Dictionary<Instrument, Dictionary<Difficulty, BestScore>>>> Versions { get; set; } = new();
 
+    /// <summary>When each song was last finished, best or not (UTC).</summary>
+    public Dictionary<string, DateTime> Played { get; set; } = new();
+
+    /// <summary>When a song was last finished (UTC): bests from before that was kept count too. Null when it never was.</summary>
+    public DateTime? LastPlayed(string trackKey)
+    {
+        var bests = Songs.TryGetValue(trackKey, out var parts) ? parts.Values.SelectMany(p => p.Values).Select(b => b.PlayedAt).DefaultIfEmpty().Max() : default;
+        var last = Played.TryGetValue(trackKey, out var at) && at > bests ? at : bests;
+        return last == default ? null : last;
+    }
+
     /// <summary>The best on one version of the song's chart.</summary>
     public BestScore? GetVersion(string trackKey, int version, Instrument instrument, Difficulty difficulty) =>
         Versions.TryGetValue(trackKey, out var byVersion)
@@ -165,7 +176,6 @@ public sealed partial class Scores
             FullCombo = fullCombo || before is { FullCombo: true },
             Goals = goals | (before?.Goals ?? GoalSet.None),
         };
-        var combo = false; // a first full combo, or a goal, under a higher score still counts
 
         var songSlot = Slot(trackKey, part.Instrument);
         var songBest = !songSlot.TryGetValue(part.Difficulty, out var previous) || previous.Score < score;
@@ -177,7 +187,6 @@ public sealed partial class Scores
         {
             previous.FullCombo |= fullCombo;
             previous.Goals |= goals;
-            combo = true;
         }
 
         var versionBest = false;
@@ -201,14 +210,12 @@ public sealed partial class Scores
             }
             else if (fullCombo && !previousOnVersion!.FullCombo)
             {
-                previousOnVersion.FullCombo = combo = true;
+                previousOnVersion.FullCombo = true;
             }
         }
 
-        if (songBest || versionBest || combo)
-        {
-            Save();
-        }
+        Played[trackKey] = DateTime.UtcNow;
+        Save();
 
         return new ScoreRecord(songBest, versionBest);
     }
@@ -320,6 +327,17 @@ public sealed partial class Scores
     private static Scores ParseV2(JsonElement root, int version)
     {
         var scores = new Scores { ReadOnly = version > CurrentVersion };
+        if (root.TryGetProperty("played", out var played) && played.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var track in played.EnumerateObject())
+            {
+                if (track.Value.ValueKind == JsonValueKind.String && track.Value.TryGetDateTime(out var at))
+                {
+                    scores.Played[track.Name] = at;
+                }
+            }
+        }
+
         if (!root.TryGetProperty("songs", out var songs) || songs.ValueKind != JsonValueKind.Object)
         {
             return scores;

@@ -133,7 +133,10 @@ public static partial class SongLibrary
             dir,
             IsOld(chart),
             chart.Provenance,
-            chart.PartCounts());
+            chart.PartCounts())
+        {
+            Genre = SongFacts.Genre(chart.Meta), Year = SongFacts.Year(chart.Meta), Track = SongFacts.Track(chart.Meta), LengthSec = SongFacts.Length(chart),
+        };
     }
 
     private static SongEntry Imported(string source, ImportRecord record, ImportSummary s)
@@ -166,7 +169,10 @@ public static partial class SongLibrary
             source,
             false,
             provenance,
-            parts);
+            parts)
+        {
+            Genre = s.Genre, Year = s.Year, Track = s.Track, LengthSec = s.LengthSec,
+        };
     }
 
     /// <summary>

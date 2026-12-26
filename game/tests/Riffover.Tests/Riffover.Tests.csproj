@@ -109,6 +109,8 @@
     <!-- LAN rooms: a game hosting the relay to its network over WebSockets, and finding rooms with UDP. -->
     <Compile Include="../../src/Online/Rooms/Lan/*.cs" Link="Linked/Online/Rooms/Lan/%(Filename)%(Extension)" />
     <Compile Include="../../src/Game/Songlists.cs" Link="Linked/Songlists.cs" />
+    <Compile Include="../../src/Game/SetlistSort.cs" Link="Linked/SetlistSort.cs" />
+    <Compile Include="../../src/Game/SongPack.cs" Link="Linked/SongPack.cs" />
     <Compile Include="../../src/Game/PlayerLook.cs" Link="Linked/PlayerLook.cs" />
     <Compile Include="../../src/Game/TimingReport.cs" Link="Linked/TimingReport.cs" />
     <Compile Include="../../src/Game/HitFeel.cs" Link="Linked/HitFeel.cs" />

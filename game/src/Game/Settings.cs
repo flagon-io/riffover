@@ -265,6 +265,11 @@ public sealed class Settings
     /// <summary>YOUR SHOW → VENUE: where songs are played off tour, or null for a different one each song.</summary>
     public VenueSize? Venue { get; set; } = VenueSize.Arena;
 
+    /// <summary>SORT SONGS on the setlist, and whether it's turned round.</summary>
+    public SongSort SongSort { get; set; } = SongSort.Artist;
+
+    public bool SongSortReversed { get; set; }
+
     /// <summary>YOUR SHOW → BIG SCREENS: the song's cover or background on the stage's screens.</summary>
     public bool ArtOnScreens { get; set; } = true;
 

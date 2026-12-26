@@ -18,6 +18,19 @@ public sealed record SongEntry(
     Provenance? Provenance, // null for charts made before charts recorded it
     IReadOnlyDictionary<Instrument, int[]> Parts) // note counts per Difficulty (0 where it has none), for each instrument it has
 {
+    public string Genre { get; init; } = "";
+
+    /// <summary>The year it came out, or 0.</summary>
+    public int Year { get; init; }
+
+    /// <summary>Its place on the album, or 0.</summary>
+    public int Track { get; init; }
+
+    /// <summary>How long it is to a person: <see cref="DurationSec"/>, or where its last note ends when the song files don't say. Never used for matching.</summary>
+    public double LengthSec { get => _lengthSec > 0 ? _lengthSec : DurationSec; init => _lengthSec = value; }
+
+    private readonly double _lengthSec;
+
     public bool Has(Instrument instrument) => Parts.ContainsKey(instrument);
 
     public int[] NotesFor(Instrument instrument) => Parts.TryGetValue(instrument, out var counts) ? counts : new int[Chart.DifficultyCount];
