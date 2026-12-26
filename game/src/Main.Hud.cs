@@ -25,6 +25,7 @@ public partial class Main
         var live = _phase is Phase.Intro or Phase.Playing or Phase.Paused or Phase.Editor;
         _stage.Demo = !live;
         _stage.Venue = VenueNow; // Main.Show.cs
+        ShowArtOnStage(); // Main.Art.cs
         _stage.PlayView = live && !(_chart != null && OnStage.All(Sings)); // everyone singing: no highway, so the camera takes in the band
         _stage.Drums = OnDrums;
         _controls.DrumMode = live && KeyboardOnDrums; // keys become kick and pads (for whichever seat has the keyboard)
@@ -523,6 +524,8 @@ public partial class Main
             m.Detail = new SongDetail(s.Title, s.Artist, meta.ToUpperInvariant(),
                 s.NoteCounts, bests, snap.HasTrack && KeyOf(snap) == s.TrackKey, ChartSource(s), downloaded != null, downloaded == null && ImportedStemsFor(s) != null)
             {
+                HasCover = ArtOf(s).Cover != null,
+                Cover = ArtOf(s).Cover is { } cover ? Picture(s, cover, now: false) : null,
                 Stats = new[] { ($"{s.Bpm:0}", "BPM"), (length, "LENGTH"), third },
                 Note = !CanPlayHere(s)
                     ? $"PLAYS WITH YOUR MUSIC APP: {Riffover.Platform.Capabilities.Soon}"

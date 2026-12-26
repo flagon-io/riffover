@@ -79,5 +79,15 @@ public partial class Main
             (picks[at] == null ? "A different one of your venues for every song. " : "Where your songs are played. A tour plays in its own. ")
             + (next.Count == 0 ? "" : $"Next to open on tour: {RoomName(next[0])}."),
             Adjustable: true), () => Step(1), Step);
+
+        void Screens()
+        {
+            _settings.ArtOnScreens = !_settings.ArtOnScreens;
+            _settings.Save();
+        }
+
+        yield return new MenuEntry("screens", new MenuItem("BIG SCREENS", _settings.ArtOnScreens ? "SONG ART" : "LIGHTS",
+            "The screens in the arena and the stadium show the song's cover, or its background if it has one. Imported songs often come with them.",
+            Adjustable: true), Screens, _ => Screens());
     }
 }

@@ -163,7 +163,9 @@ public partial class StageScene
         mat.SetShaderParameter("grid", grid);
         mat.SetShaderParameter("seed", seed);
         mat.SetShaderParameter("detail", _ledDetail);
+        mat.SetShaderParameter("art_on", _artOn);
         _venueMats.Add(mat);
+        _artScreens.Add((mat, size.X / size.Y, size.X > size.Y * 2)); // StageScene.Art.cs
         AddMesh(new QuadMesh { Size = size }, at, mat).Rotation = new Vector3(0, yaw, 0);
     }
 

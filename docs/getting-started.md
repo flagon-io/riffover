@@ -279,6 +279,7 @@ Both are on part select, under **MODIFIERS** (`F3`, or Orange on a guitar). They
 
 - **Online:** in a room, the host's **TOUR** takes everyone along. The host picks the gigs, everyone's playing counts towards the goal, and everyone wins the fans for their own band.
 - **Venues:** each kind of room looks different, and every one you reach opens up for songs off tour: **Settings → YOUR SHOW → VENUE**.
+- **Big screens:** an imported song's cover (`album.png` or `.jpg` in its folder) shows on the setlist and on the screens in the arena and the stadium. A `background` picture fills the screen behind the band. **Settings → YOUR SHOW → BIG SCREENS** puts the lights back.
 
 Play with all your songs, your favorites or any songlist. You can stop between songs and carry on later.
 

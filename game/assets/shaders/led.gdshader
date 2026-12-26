@@ -7,6 +7,13 @@ uniform float beat;     // 0..1 within the beat, 0 on the beat
 uniform float energy;
 uniform vec2 grid = vec2(150.0, 56.0);
 uniform float seed;
+// The song's picture (StageScene.Art.cs).
+uniform sampler2D art : source_color, filter_linear_mipmap, repeat_disable;
+uniform float art_on = 0.0;
+uniform float art_aspect = 1.0;
+uniform float wall_aspect = 1.0;
+uniform float art_low = 0.0; // how far down the wall a whole one stands: 0 the middle, and it gets smaller to fit
+uniform bool art_fills; // fills the wall, cropped; or stands whole in the middle
 uniform bool detail = true; // off: no beat rings or sparkles (the LED wall setting)
 
 float hash(vec2 p) {
@@ -41,5 +48,21 @@ void fragment() {
 	vec3 lit = grad * eq * 0.28 + amber * ring * 1.1;
 	lit += detail && hash(cell + floor(song_time * 6.0)) > 0.985 ? vec3(0.6) : vec3(0.0);
 	vec3 base = vec3(0.02, 0.015, 0.03);
-	ALBEDO = (base + lit) * dot_mask;
+	vec3 col = (base + lit) * dot_mask;
+	if (art_on > 0.0) {
+		vec2 p = vec2(UV.x, UV.y) - 0.5;
+		float wide = wall_aspect / art_aspect;
+		if (art_fills) {
+			p *= wide > 1.0 ? vec2(1.0, 1.0 / wide) : vec2(wide, 1.0);
+		} else {
+			p.y -= art_low;
+			p *= wide > 1.0 ? vec2(wide, 1.0) : vec2(1.0, 1.0 / wide);
+			p *= 1.06 / (1.0 - 2.0 * art_low); // a little air above and below
+		}
+		vec2 in_pic = step(abs(p), vec2(0.5));
+		// Still an LED wall up close: the picture sits in its dots. Dim enough that the notes are what's bright.
+		vec3 pic = texture(art, p + 0.5).rgb * (0.4 + energy * 0.14 + (1.0 - beat) * 0.07) * mix(0.62, 1.0, dot_mask);
+		col = mix(col * mix(1.0, 0.6, art_on), pic, in_pic.x * in_pic.y * art_on);
+	}
+	ALBEDO = col;
 }

@@ -265,6 +265,9 @@ public sealed class Settings
     /// <summary>YOUR SHOW → VENUE: where songs are played off tour, or null for a different one each song.</summary>
     public VenueSize? Venue { get; set; } = VenueSize.Arena;
 
+    /// <summary>YOUR SHOW → BIG SCREENS: the song's cover or background on the stage's screens.</summary>
+    public bool ArtOnScreens { get; set; } = true;
+
     /// <summary>HIT FEEL's numbers when they aren't the standard ones.</summary>
     public HitFeel? Feel { get; set; }
 

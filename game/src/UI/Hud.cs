@@ -93,6 +93,11 @@ public sealed record SongDetail(string Title, string Artist, string Meta, int[] 
     /// <summary>The big numbers under the title: ("129", "BPM"), ("2:37", "LENGTH"), ("DEC 4", "LEARNED").</summary>
     public (string Value, string Label)[] Stats { get; init; } = Array.Empty<(string, string)>();
 
+    /// <summary>The song comes with a cover, and the cover once it's been read: until then its place is kept.</summary>
+    public bool HasCover { get; init; }
+
+    public Texture2D? Cover { get; init; }
+
     /// <summary>A warning about the chart ("OLD CHART, RE-LEARN FOR A BETTER ONE"), or "".</summary>
     public string Note { get; init; } = "";
 }
@@ -674,6 +679,9 @@ public partial class Hud : CanvasLayer
     private bool[,]? _qrShown;
     private Label _settingsTitle = null!, _settingsEyebrow = null!;
     private readonly List<(Control Row, Label Text)> _settingsNotes = new();
+    private const float CoverSize = 124;
+    private PanelContainer _dCoverBox = null!;
+    private TextureRect _dCover = null!;
     private TextureRect _settingsBackdrop = null!;
     private Label _settingsSelected = null!, _settingsName = null!, _settingsValue = null!, _settingsHint = null!;
 
@@ -1217,15 +1225,30 @@ public partial class Hud : CanvasLayer
         var (box, d) = Fixed(ColumnWidth, 518, 2);
         _detail = box;
         _dEyebrow = Brand.Eyebrow("Selected");
-        d.AddChild(_dEyebrow);
-        d.AddChild(Gap(2));
-        _dTitle = new Marquee(Brand.Text("", Brand.Display, 46), ColumnWidth) { Active = true };
+        // The cover, when the song comes with one, beside its name.
+        var top = Row(18);
+        _dCoverBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(CoverSize, CoverSize), SizeFlagsVertical = Control.SizeFlags.ShrinkBegin, Visible = false };
+        _dCoverBox.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.06f) });
+        _dCover = new TextureRect
+        {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps, MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _dCoverBox.AddChild(_dCover);
+        top.AddChild(_dCoverBox);
+        var names = Col(2);
+        names.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        top.AddChild(names);
+        d.AddChild(top);
+        names.AddChild(_dEyebrow);
+        names.AddChild(Gap(2));
+        _dTitle = new Marquee(Brand.Text("", Brand.Display, 46), 0) { Active = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         Brand.Shadow(_dTitle.Label, 8);
-        d.AddChild(_dTitle);
+        names.AddChild(_dTitle);
         _dArtist = Brand.Text("", Brand.Sans, 20, Brand.Dim);
         _dArtist.ClipText = true;
         _dArtist.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        d.AddChild(_dArtist);
+        names.AddChild(_dArtist);
         d.AddChild(Gap(12));
 
         var stats = Row(0);
@@ -1634,10 +1657,12 @@ public partial class Hud : CanvasLayer
         }
 
         _dEyebrow.Text = det.Downloaded ? (det.NowPlaying ? "●  PLAYING NOW" : "FREE SONG  ·  PLAYS RIGHT HERE")
-            : det.OwnAudio ? "IMPORTED  ·  PLAYS ITS OWN AUDIO"
+            : det.OwnAudio ? det.HasCover ? "PLAYS ITS OWN AUDIO" : "IMPORTED  ·  PLAYS ITS OWN AUDIO"
             : det.NowPlaying ? "●  PLAYING NOW" : "SELECTED";
         _dEyebrow.AddThemeColorOverride("font_color", det.NowPlaying ? Brand.Green.Lightened(0.3f) : Brand.Amber);
         _dTitle.Text = det.Title;
+        _dCoverBox.Visible = det.HasCover;
+        _dCover.Texture = det.Cover;
         _dArtist.Text = det.Artist;
         for (var i = 0; i < _dStats.Count; i++)
         {
@@ -1661,9 +1686,9 @@ public partial class Hud : CanvasLayer
         _dAction.Text = "PLAY IT";
         _dAction.AddThemeColorOverride("font_color", Brand.Amber);
         _dHint.Text = det.Downloaded
-            ? "A downloaded song: it plays right here, no music app needed. Riffover counts you in."
+            ? "A downloaded song: it plays right here, no music app needed."
             : det.OwnAudio
-            ? "It came with its own audio, so it plays right here from your songs folder, and your part drops out when you miss. (Settings → SONGS & MUSIC → SONG AUDIO to use your music app.)"
+            ? "Plays right here with its own audio, no music app needed."
             : det.NowPlaying
             ? $"Riffover pauses {app}, rewinds to the top and counts you in."
             : $"Then start this song in {app}. As soon as it plays, the show starts.";

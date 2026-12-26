@@ -1630,6 +1630,7 @@ public partial class Main : Node
     private void RefreshLibrary()
     {
         _libraryDirty = false;
+        _artIn.Clear();
         _stemsBySource.Clear(); // a rescan may have changed what's in the songs folder
         EnsureCatalogCharts();
         _library = SongLibrary.Scan();

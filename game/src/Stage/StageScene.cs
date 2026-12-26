@@ -297,6 +297,7 @@ public partial class StageScene : Node3D
         {
             UpdateCamera();
             UpdateVenue(beatPhase);
+            UpdateArt(dt); // StageScene.Art.cs
             if (_arena.Visible)
             {
                 UpdateLed(beatPhase);
@@ -527,6 +528,12 @@ public partial class StageScene : Node3D
             mat.SetShaderParameter("grid", w.Grid);
             mat.SetShaderParameter("seed", i * 13.7f);
             _led.Add(mat);
+            if (i == 0)
+            {
+                mat.SetShaderParameter("art_low", 0.17f); // the players' camera cuts the top of this wall off
+                _artScreens.Add((mat, w.Size.X / w.Size.Y, true));
+            }
+
             var mesh = AddMesh(new QuadMesh { Size = w.Size }, w.Pos, mat);
             mesh.Rotation = new Vector3(0, w.RotY, 0);
         }
