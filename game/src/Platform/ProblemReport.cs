@@ -23,7 +23,7 @@ public sealed record ProblemReport(string About, string Note, string Release, st
     /// <summary>The most of a file that's sent: its end, where the trouble is.</summary>
     public const int MaxFileChars = 200_000;
 
-    public string Message => Note.Trim().Length > 0 ? $"[{About}] {Note.Trim()}" : $"[{About}] (no note)";
+    public string Message => Note.Trim().Length > 0 ? $"[{About}] {Note.Trim()}" : $"[{About}] The player sent this without a note, so the attached log and details say what happened. Controller: {Tags.GetValueOrDefault("controller", "none")}.";
 
     /// <summary>The end of a long text, from a line's start, saying it was cut.</summary>
     public static string Tail(string text, int max = MaxFileChars)

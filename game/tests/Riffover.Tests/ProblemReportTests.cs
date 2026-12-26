@@ -70,7 +70,7 @@ public class ProblemReportTests
     }
 
     [Fact]
-    public void An_empty_note_still_says_what_its_about() => Assert.Equal("[TIMING OR SOUND] (no note)", Report("  ").Message);
+    public void An_empty_note_still_says_what_its_about() => Assert.StartsWith("[TIMING OR SOUND] The player sent this without a note", Report("  ").Message);
 
     [Fact]
     public void A_long_log_keeps_its_end_from_a_whole_line()

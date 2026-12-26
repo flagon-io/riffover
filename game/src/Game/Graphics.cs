@@ -77,6 +77,12 @@ public sealed record GraphicsConfig
     /// <summary>The monitor to open on, counted from 1; 0 for wherever the OS puts it. One that isn't plugged in is ignored.</summary>
     public int Monitor { get; init; }
 
+    /// <summary>
+    /// The monitor to keep when the player hasn't just picked one but the window is on another (dragged there): the one it's
+    /// on, so F11 or a new size doesn't send it back. A chosen monitor that's unplugged is kept for when it returns.
+    /// </summary>
+    public static int MonitorAfterMove(int chosen, int on, int count) => chosen > 0 && chosen <= count && on >= 1 && on <= count ? on : chosen;
+
     public static readonly int[] RenderScales = { 50, 58, 67, 75, 85, 100 };
     public static readonly int[] FpsCaps = { 30, 60, 120, 144, 0 };
     public static readonly string[] Resolutions = { "", "1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160" };

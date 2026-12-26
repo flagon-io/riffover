@@ -328,7 +328,7 @@ public partial class Main
                 m.CalLede = "Each one lights up when Riffover hears it. Something staying dark? "
                     + (_controls.LastInputWasGuitar ? "Press Start (or Esc on the keyboard)" : "Press Esc") + " to stop, and we'll sort it out.";
                 m.CalStatus = _padDoneAt >= 0 ? "THAT'S ALL OF THEM!"
-                    : _padUnknown ? "WE HEARD A BUTTON WE DON'T KNOW: BIND GUITAR CAN TEACH US"
+                    : _padUnknown ? $"WE HEARD A BUTTON WE DON'T KNOW: {(_padDrums ? "BIND DRUMS" : "BIND GUITAR")} CAN TEACH US"
                     : $"{_padSeen.Take(_padDrums ? PadStrum : PadStrum + 1).Count(x => x)} OF {(_padDrums ? PadStrum : PadStrum + 1)}";
                 break;
             case SetupStage.PadDone:
@@ -336,7 +336,7 @@ public partial class Main
                 m.CalLede = PadAllSeen
                     ? "Riffover hears all of it."
                     : _padSeen.Any(x => x)
-                        ? "Some of it didn't light up. BIND GUITAR teaches Riffover your buttons, one press at a time."
+                        ? $"Some of it didn't light up. {(_padDrums ? "BIND DRUMS" : "BIND GUITAR")} teaches Riffover your {(_padDrums ? "pads, one hit" : "buttons, one press")} at a time."
                         : "We didn't hear anything. Check it's plugged in and switched on, then test again. If it still stays dark, BIND GUITAR teaches Riffover its buttons.";
                 break;
         }

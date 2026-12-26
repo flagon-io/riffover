@@ -27,6 +27,7 @@ public partial class Main
     private FramePacer _pacer = null!;
     private GraphicsPreset? _autoWaiting; // AUTO's first pick, held while a song is on
     private string _appliedWindow = "";
+    private int _appliedMonitor;
     private int _pacedScreen = -1;
 
     private void InitGraphics()
@@ -76,15 +77,23 @@ public partial class Main
 
     private void ApplyWindow()
     {
+        static string Key(GraphicsConfig c) => $"{c.WindowMode}|{c.Resolution}|{c.Monitor}";
         var g = _graphics;
-        var key = $"{g.WindowMode}|{g.Resolution}|{g.Monitor}";
+        var key = Key(g);
         if (key == _appliedWindow || _shot != null)
         {
             return;
         }
 
         var first = _appliedWindow.Length == 0;
+        if (!first && g.Monitor == _appliedMonitor)
+        {
+            g = _graphics = g with { Monitor = GraphicsConfig.MonitorAfterMove(g.Monitor, DisplayServer.WindowGetCurrentScreen() + 1, DisplayServer.GetScreenCount()) };
+            key = Key(g);
+        }
+
         _appliedWindow = key;
+        _appliedMonitor = g.Monitor;
         if (g.Monitor > 0 && g.Monitor <= DisplayServer.GetScreenCount() && DisplayServer.WindowGetCurrentScreen() != g.Monitor - 1)
         {
             // Out of fullscreen first: moving a fullscreen window keeps the old monitor's size.
@@ -349,6 +358,7 @@ public partial class Main
         void Step(int d)
         {
             _graphics = _graphics with { Monitor = Wrap(on + d, count) + 1 };
+            (_appliedWindow, _appliedMonitor) = ("moving", -1); // go there even if it's the last one picked: the window may have been dragged off it
             ApplyGraphics();
         }
 

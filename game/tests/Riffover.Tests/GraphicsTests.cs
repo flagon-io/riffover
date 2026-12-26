@@ -131,4 +131,11 @@ public class GraphicsTests
         Assert.Equal((WindowMode.Fullscreen, 2), (g.WindowMode, g.Monitor));
         Assert.Equal((WindowMode.Windowed, 0), (new GraphicsConfig { WindowMode = (WindowMode)9, Monitor = -3 }.Sanitized() is var r ? (r.WindowMode, r.Monitor) : default));
     }
+
+    [Theory]
+    [InlineData(2, 1, 3, 1)] // dragged to monitor 1: stays there
+    [InlineData(2, 2, 3, 2)]
+    [InlineData(0, 2, 3, 0)] // never chose one
+    [InlineData(3, 1, 2, 3)] // the chosen one is unplugged: kept for when it's back
+    public void A_dragged_window_keeps_its_monitor(int chosen, int on, int count, int kept) => Assert.Equal(kept, GraphicsConfig.MonitorAfterMove(chosen, on, count));
 }
