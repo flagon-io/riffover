@@ -24,6 +24,7 @@ public partial class Main
         TickPlayers();
         var live = _phase is Phase.Intro or Phase.Playing or Phase.Paused or Phase.Editor;
         _stage.Demo = !live;
+        _stage.Venue = VenueNow; // Main.Show.cs
         _stage.PlayView = live && !(_chart != null && OnStage.All(Sings)); // everyone singing: no highway, so the camera takes in the band
         _stage.Drums = OnDrums;
         _controls.DrumMode = live && KeyboardOnDrums; // keys become kick and pads (for whichever seat has the keyboard)

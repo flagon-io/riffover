@@ -28,6 +28,8 @@ public partial class Main
             new[] { "feelpreset", "feelhit", "feelstrum", "feelrelease", "feelbounce", "feelcopy", "feelpaste" }),
         new(LookSection, "NOTES & HIGHWAY", "How fast notes come, left-handed, and colors and shapes that are easier to tell apart. Each player has their own.",
             new[] { "lookplayer", "notespeed", "lefty", "notecolors", "noteshapes", "showinputs" }),
+        new(ShowSection, "YOUR SHOW", "Where you play: every kind of venue you reach on tour opens up here.",
+            new[] { "venue" }),
         new("controllers", "CONTROLLERS", "Test your guitar or drums, set up their buttons, and choose how the keyboard plays.",
             new[] { "testpad", "bind", "binddrums", "drumkits", "keyboard" }),
         new("mic", "MICROPHONE", "What vocals are sung with: a microphone (untested so far) or the virtual singer. Pick the microphone, see it hear you, and calibrate its delay.",
@@ -76,6 +78,7 @@ public partial class Main
         all.AddRange(ComfortEntries());
         all.AddRange(LookSettings());
         all.AddRange(FeelEntries());
+        all.AddRange(ShowEntries()); // Main.Show.cs
         all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PreviewsEntry(), PatchNotesEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
         var back = new MenuEntry("back", new MenuItem("BACK"), () => Back());
         var pages = SettingsSections.Where(s => s.Rows.Length == 0).Select(s => s.Id).ToHashSet();

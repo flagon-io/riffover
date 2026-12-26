@@ -147,8 +147,11 @@ public partial class StageScene : Node3D
             BuildEnvironment();
             BuildCamera();
             BuildVenue();
+            _into = _arena = new Node3D { Name = "Arena" }; // StageScene.Venues.cs hides it in the smaller rooms
+            AddChild(_arena);
             BuildLedWall();
             BuildTruss();
+            _into = this;
             BuildSpotlights();
         }
 
@@ -293,8 +296,13 @@ public partial class StageScene : Node3D
         else
         {
             UpdateCamera();
-            UpdateLed(beatPhase);
-            UpdateBulbs();
+            UpdateVenue(beatPhase);
+            if (_arena.Visible)
+            {
+                UpdateLed(beatPhase);
+                UpdateBulbs();
+            }
+
             UpdateSpots(beatPhase);
             UpdateHighways();
         }
@@ -355,8 +363,10 @@ public partial class StageScene : Node3D
         _env = env;
         AddChild(new WorldEnvironment { Environment = env });
 
-        AddChild(new OmniLight3D { Position = new Vector3(-6, 7, -12), LightColor = new Color("ff2e88"), LightEnergy = 6f, OmniRange = 30f, OmniAttenuation = 1.2f });
-        AddChild(new OmniLight3D { Position = new Vector3(6, 7, -12), LightColor = new Color("ffb22e"), LightEnergy = 6f, OmniRange = 30f, OmniAttenuation = 1.2f });
+        _stageLeft = new OmniLight3D { Position = new Vector3(-6, 7, -12), LightColor = new Color("ff2e88"), LightEnergy = 6f, OmniRange = 30f, OmniAttenuation = 1.2f };
+        AddChild(_stageLeft);
+        _stageRight = new OmniLight3D { Position = new Vector3(6, 7, -12), LightColor = new Color("ffb22e"), LightEnergy = 6f, OmniRange = 30f, OmniAttenuation = 1.2f };
+        AddChild(_stageRight);
         // Soft fill over the front of the stage. Not on the playfield (notes and frets have their
         // own key and fill below): it sits right above the middle lane, and lit the yellow notes
         // there past the bloom threshold, so they flared as they came in.
@@ -485,7 +495,7 @@ public partial class StageScene : Node3D
         AddMesh(new BoxMesh { Size = new Vector3(26, DeckY, 16) }, new Vector3(0, DeckY / 2, StageFrontZ - 8),
             new StandardMaterial3D { AlbedoColor = new Color("121018"), Roughness = 0.4f, Metallic = 0.5f });
 
-        AddMesh(new BoxMesh { Size = new Vector3(26, 0.06f, 0.02f) }, new Vector3(0, DeckY - 0.05f, StageFrontZ + 0.01f),
+        _stageLip = AddMesh(new BoxMesh { Size = new Vector3(26, 0.06f, 0.02f) }, new Vector3(0, DeckY - 0.05f, StageFrontZ + 0.01f),
             Glow(new Color(2.4f, 1.2f, 2.2f)));
 
         _deck = AddMesh(new BoxMesh { Size = new Vector3(BoardW + 0.1f, DeckY, NearZ - StageFrontZ) }, new Vector3(0, DeckY / 2, (NearZ + StageFrontZ) / 2),
@@ -599,7 +609,7 @@ public partial class StageScene : Node3D
             truss.SetInstanceTransform(i, new Transform3D(basis, a + dir * 0.5f));
         }
 
-        AddChild(new MultiMeshInstance3D
+        _into.AddChild(new MultiMeshInstance3D
         {
             Multimesh = truss,
             MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color("5b5866"), Metallic = 0.9f, Roughness = 0.35f },
@@ -633,7 +643,7 @@ public partial class StageScene : Node3D
             _bulbs.SetInstanceTransform(i, new Transform3D(Basis.Identity, _bulbPos[i]));
         }
 
-        AddChild(new MultiMeshInstance3D { Multimesh = _bulbs, MaterialOverride = GlowInstanced() });
+        _into.AddChild(new MultiMeshInstance3D { Multimesh = _bulbs, MaterialOverride = GlowInstanced() });
     }
 
     private void UpdateBulbs()
@@ -1188,9 +1198,11 @@ public partial class StageScene : Node3D
     public void ApplyQuality(GraphicsConfig g)
     {
         SetCrowdQuality(g.Crowd, g.CrowdOutlines);
-        foreach (var (group, _) in _spots)
+        (_beams, _ledDetail) = (g.Beams, g.LedDetail);
+        ApplyBeams(); // StageScene.Venues.cs
+        foreach (var m in _venueMats)
         {
-            group.Visible = g.Beams;
+            m.SetShaderParameter("detail", g.LedDetail);
         }
 
         foreach (var m in _led)
@@ -1328,7 +1340,7 @@ public partial class StageScene : Node3D
     private void FillCrowd()
     {
         // With a full band the crowd steps out (see CrowdPush); whoever that would put through the side walls stays home.
-        var people = CrowdModel.Layout(_crowdTier);
+        var people = CrowdModel.Layout(_crowdTier).Where(InVenue).ToList();
         if (_crowdPush > 0)
         {
             var wall = CrowdModel.RunwayEdge + CrowdModel.SideWidth;

@@ -262,6 +262,9 @@ public sealed class Settings
 
     public Leniency Leniency { get; set; } = Leniency.Standard;
 
+    /// <summary>YOUR SHOW → VENUE: where songs are played off tour, or null for a different one each song.</summary>
+    public VenueSize? Venue { get; set; } = VenueSize.Arena;
+
     /// <summary>HIT FEEL's numbers when they aren't the standard ones.</summary>
     public HitFeel? Feel { get; set; }
 

@@ -154,6 +154,14 @@ public sealed class TourTests
     }
 
     [Fact]
+    public void Rooms_a_tour_got_to_stay_open()
+    {
+        Assert.Equal(new[] { VenueSize.Arena }, new Tour().Rooms());
+        Assert.Equal(new[] { VenueSize.Garage, VenueSize.Club, VenueSize.Arena }, new Tour { Furthest = 3 }.Rooms());
+        Assert.Equal(5, new Tour { Furthest = Tour.Stops }.Rooms().Count);
+    }
+
+    [Fact]
     public void Harder_difficulties_bring_more_fans()
     {
         int Won(Difficulty d)

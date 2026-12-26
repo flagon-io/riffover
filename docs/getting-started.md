@@ -265,6 +265,8 @@ Both are on part select, under **MODIFIERS** (`F3`, or Orange on a guitar). They
 - **Boosts:** win a gig and pick one of three. They last the whole tour. Songs played with **HOT START** or **LOOSE HANDS** keep their scores apart, on your PC.
 - **Fans:** harder difficulties bring more. They're yours for good, and each new rank adds something to your next tours.
 
+- **Venues:** each kind of room looks different, and every one you reach opens up for songs off tour: **Settings → YOUR SHOW → VENUE**.
+
 Play with all your songs, your favorites or any songlist. You can stop between songs and carry on later.
 
 ## Modifiers

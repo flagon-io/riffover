@@ -189,6 +189,10 @@ public sealed class Tour
 
     private static int RankOf(long fans) => Array.FindLastIndex(Ranks, r => fans >= r.Fans);
 
+    /// <summary>The venues to play in off tour: the arena, and every kind of room a tour has got to.</summary>
+    public IReadOnlyList<VenueSize> Rooms() => Enum.GetValues<VenueSize>()
+        .Where(v => v == VenueSize.Arena || Array.IndexOf(SizeAt, v) < Furthest).ToList();
+
     public static VenueSize SizeOf(int stop) => SizeAt[Math.Clamp(stop, 0, Stops - 1)];
 
     /// <summary>How many songs a gig at this stop is: one, two in an arena, three in a stadium.</summary>

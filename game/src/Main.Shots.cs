@@ -30,6 +30,7 @@ public partial class Main
     private string? _shot;
     private string _shotOut = "";
     private int _shotFrames;
+    private VenueSize? _shotVenue; // --look=garage, club, theater, arena or stadium
     private bool _shotReplay; // --look=replay: a run to watch on the results
     private string _shotHide = "";
     private bool _shotNoHud;
@@ -100,6 +101,7 @@ public partial class Main
                     Vanish = look.Contains("vanish"),
                 };
                 _shotReplay = look.Contains("replay");
+                _shotVenue = look.Select(x => Enum.TryParse<VenueSize>(x, true, out var v) && !char.IsDigit(x[0]) ? v : (VenueSize?)null).FirstOrDefault(v => v != null);
                 if (look.Contains("ghost"))
                 {
                     _ghost = System.Threading.Tasks.Task.FromResult<Online.GhostRun?>(new Online.GhostRun("YOUR BEST", new[] { (0.0, 47100) }));
@@ -516,7 +518,7 @@ public partial class Main
                 P1.Instrument = 1;
                 P1.Step = _shot == "part-six-difficulty" ? 1 : 0;
                 break;
-            case "settings" or "settings-sync" or "settings-play" or "settings-controllers" or "settings-display" or "settings-songs" or "settings-privacy" or "settings-help" or "settings-highway" or "settings-feel":
+            case "settings" or "settings-sync" or "settings-play" or "settings-controllers" or "settings-display" or "settings-songs" or "settings-privacy" or "settings-help" or "settings-highway" or "settings-feel" or "settings-show":
                 _phase = Phase.Settings;
                 if (_shot != "settings")
                 {

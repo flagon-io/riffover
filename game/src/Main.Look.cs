@@ -188,7 +188,7 @@ public partial class Main
 
     private void ApplyLookToHud(HudModel m)
     {
-        m.SettingsPreview = LookPreview;
+        m.SettingsPreview = LookPreview || ShowPreview;
         m.Dialog = null;
         if (SettingLook is not { } p)
         {
