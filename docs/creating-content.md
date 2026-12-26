@@ -25,7 +25,7 @@ A song needs audio you're allowed to give away, which in practice means an open 
 The quickest start is to let Riffover write a first draft:
 
 1. Play the song in your music app, open **STUDIO** on the main menu and choose **CREATE**, then **AUTO CHART**. Riffover rewinds the song and listens to it once, all the way through.
-2. It charts guitar and drums at four difficulties (easy, medium, hard, expert) on your PC, and the song shows up on your setlist.
+2. It charts guitar, bass and drums at four difficulties (easy, medium, hard, expert) on your PC, and the song shows up on your setlist.
 3. The chart is a community song folder (`song.ini` + `notes.mid`) in the game's data folder, under `charts/`. On Windows that's `%APPDATA%\Riffover\charts\`.
 
 Or choose **RECORD** instead and play the part yourself: the take you save is a chart, with Hard, Medium and Easy made from your Expert ([Getting started](getting-started.md) has the details).

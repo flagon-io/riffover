@@ -10,7 +10,7 @@ import { Eyebrow } from "@/components/ui";
 const steps = [
   {
     name: "Auto chart",
-    body: "Riffover listens once and writes guitar and drums at four difficulties. Your audio is never saved or uploaded.",
+    body: "Riffover listens once and writes guitar, bass and drums at four difficulties. Your audio is never saved or uploaded.",
   },
   {
     name: "Record",

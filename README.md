@@ -4,7 +4,7 @@ Play any song. Bring the band.
 
 Riffover is an open-source rhythm game for the music you already love, and the people you play it with. If your music app plays a song, Riffover can chart it in one listen. Play it on a guitar controller, a drum kit or your keyboard, with up to four players on one PC or online with friends, and make charts of your own.
 
-- **Your music.** AUTO CHART any song your music app plays: guitar and drums at four difficulties, made on your computer, and the audio is thrown away once the chart is built. PLAY IT plays along with your music app. Or play free, openly licensed songs from EXPLORE and the song folders and `.sng` files you already have.
+- **Your music.** AUTO CHART any song your music app plays: guitar, bass and drums at four difficulties, made on your computer, and the audio is thrown away once the chart is built. PLAY IT plays along with your music app. Or play free, openly licensed songs from EXPLORE and the song folders and `.sng` files you already have.
 - **Your band, on one PC.** Up to four players, each on their own highway with their own part, difficulty, score, Surge and crowd meter. Guitar, bass, drums and vocals (a microphone or the virtual singer), any mix.
 - **Your band, online.** PLAY ONLINE opens a room for up to four PCs: friends join with its code or invite link, as guests if they like, or from FRIENDS in one press. The host picks the song, and a friend who doesn't have it gets it while the room waits. Play as one BAND or HEAD TO HEAD. Each PC judges its own players, so the network never touches timing. Rooms are for friends and never public.
 - **Your charts.** RECORD a chart by playing along, fix any note in the chart editor, keep every chart as a version, and PUBLISH to Explore.

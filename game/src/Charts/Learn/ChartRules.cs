@@ -619,7 +619,7 @@ public static class ChartRules
     /// short release before the next note. Short holds are dropped. Without a loudness curve, long
     /// gaps get a hold, as before.
     /// </summary>
-    public static double[] SustainLengths(IReadOnlyList<double> t, double beatLen, double end, IReadOnlyList<double>? loudness = null, double rate = 0)
+    public static double[] SustainLengths(IReadOnlyList<double> t, double beatLen, double end, IReadOnlyList<double>? loudness = null, double rate = 0, double? minBeats = null)
     {
         int n = t.Count;
         var lens = new double[n];
@@ -641,7 +641,7 @@ public static class ChartRules
             return lens;
         }
 
-        double minHold = Math.Max(SustainMinSec, SustainMinBeats * beatLen);
+        double minHold = Math.Max(SustainMinSec, (minBeats ?? SustainMinBeats) * beatLen);
         double release = Math.Max(0.1, 0.25 * beatLen);
         for (int i = 0; i < n; i++)
         {
@@ -765,8 +765,9 @@ public static class ChartRules
     /// profile per beat) both match. A repeat keeps following what it repeats: when bar k-1
     /// repeats bar a, bar k prefers a+1, so a riff longer than a bar stays whole.
     /// </summary>
-    public static int[] RepeatedBars(Events events, IReadOnlyList<double> beats, IReadOnlyList<double> envelope, double envelopeRate)
+    public static int[] RepeatedBars(Events events, IReadOnlyList<double> beats, IReadOnlyList<double> envelope, double envelopeRate, double? sameRiff = null)
     {
+        double same = sameRiff ?? SameRiff;
         var b = beats.ToArray();
         if (b.Length < BarBeats * 3 || envelope.Count == 0 || envelopeRate <= 0 || events.Chroma.Length != events.Count)
         {
@@ -860,7 +861,7 @@ public static class ChartRules
             }
 
             h /= BarBeats;
-            return h < SameRiff ? 0 : r * h;
+            return h < same ? 0 : r * h;
         }
 
         var source = Enumerable.Repeat(-1, nBars).ToArray();
@@ -1053,12 +1054,20 @@ public static class ChartRules
         return notes;
     }
 
+    /// <summary>What differs from part to part in how notes are placed; null means the shared setting.</summary>
+    /// <param name="Chords">Whether strong hits become chords.</param>
+    /// <param name="LaneWindow">How many notes either side a note's place in the pitch range is measured against.</param>
+    /// <param name="HoldBeats">Shortest hold (<see cref="SustainMinBeats"/>).</param>
+    /// <param name="SameRiff">How alike two bars must sound to be the same riff (<see cref="SameRiff"/>).</param>
+    public sealed record PartStyle(bool Chords = true, int LaneWindow = 8, double? HoldBeats = null, double? SameRiff = null);
+
     /// <summary>Full pipeline from quantized events to per-difficulty note lists (recording time).</summary>
     public static Dictionary<string, List<NoteOut>> BuildChartNotes(
         Events events, IReadOnlyList<double> beats, double duration, IReadOnlyList<double>? loudness = null, double loudnessRate = 0,
-        IReadOnlyList<double>? envelope = null, double envelopeRate = 0)
+        IReadOnlyList<double>? envelope = null, double envelopeRate = 0, PartStyle? style = null)
     {
-        var repeats = envelope is null ? Array.Empty<int>() : RepeatedBars(events, beats, envelope, envelopeRate);
+        style ??= new PartStyle();
+        var repeats = envelope is null ? Array.Empty<int>() : RepeatedBars(events, beats, envelope, envelopeRate, style.SameRiff);
         double beatLen = MedianBeat(beats);
         bool hasChroma = events.Chroma.Length == events.Count;
         var outp = new Dictionary<string, List<NoteOut>>();
@@ -1071,10 +1080,10 @@ public static class ChartRules
             var chroma = hasChroma ? idx.Select(i => events.Chroma[i]).ToArray() : null;
             // Lanes are planned on this difficulty's own notes and frets, so the contour still
             // reads at this density and a move on five frets doesn't round away on three.
-            int[] lanes = AssignLanes(idx.Select(i => events.Pitch[i]).ToArray(), spec.Lanes, chroma: chroma);
+            int[] lanes = AssignLanes(idx.Select(i => events.Pitch[i]).ToArray(), spec.Lanes, style.LaneWindow, chroma: chroma);
             var sizes = ChordSizes(idx.Select(i => events.Level[i]).ToArray(), idx.Select(i => events.Strength[i]).ToArray(),
-                ChordShare.TryGetValue(spec.Name, out double share) ? share : 0);
-            var lens = SustainLengths(t, beatLen, duration, loudness, loudnessRate);
+                style.Chords && ChordShare.TryGetValue(spec.Name, out double share) ? share : 0);
+            var lens = SustainLengths(t, beatLen, duration, loudness, loudnessRate, style.HoldBeats);
             var list = new List<NoteOut>(t.Length);
             for (int k = 0; k < t.Length; k++)
             {

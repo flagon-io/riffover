@@ -1,7 +1,7 @@
 [
   {
-    "title": "Your highway, your way",
-    "summary": "Set your own note speed, colors and shapes, play left-handed, and learn from your first note with LEARN TO PLAY. It also runs about twice as fast on integrated graphics.",
+    "title": "Take your songs on tour",
+    "summary": "Take your own songs on tour, alone or with friends. Play anything you like in the solos, pick up the bass on songs you AUTO CHART, and set the highway up your way. It also runs about twice as fast on integrated graphics.",
     "groups": [
       {
         "area": "Tour",
@@ -16,6 +16,7 @@
         "area": "Music and goals",
         "items": [
           "The menus have music: your own songs, shuffled, and the one you just played on its results. MENU VOLUME in Settings → SOUND starts at half.",
+          "AUTO CHART writes a bass part too. Chart a song again to add it.",
           "SONG PREVIEWS: rest on a song in the setlist to hear a bit of it, if it has its own audio.",
           "THIS WEEK'S SONG on the PLAY page: one free song, the same for everyone until Monday. Signed in, your best run goes on the week's board on riffover.com/leaderboards.",
           "Every song has four goals on each part and difficulty: finish it, hit 90%, hold a long streak, and the full combo. Once you've met one, it stays met."

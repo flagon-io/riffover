@@ -242,7 +242,7 @@ public static class DrumCharter
     }
 
     /// <summary>Second-order Butterworth high-pass at lo, then low-pass at hi (each applied twice: 4th order).</summary>
-    private static double[] BandPass(double[] y, double sr, double lo, double hi)
+    internal static double[] BandPass(double[] y, double sr, double lo, double hi)
     {
         var x = (double[])y.Clone();
         for (var pass = 0; pass < 2; pass++)

@@ -15,7 +15,7 @@ Riffover is a rhythm game. Notes roll down a highway toward a strike line, and y
 
 There are two ways to get songs:
 
-- **Your own music.** Play a song in the music app you already use. Riffover listens to it once and charts it for guitar and drums. Then you play along while your app plays the song. Riffover never streams or keeps the audio.
+- **Your own music.** Play a song in the music app you already use. Riffover listens to it once and charts it for guitar, bass and drums. Then you play along while your app plays the song. Riffover never streams or keeps the audio.
 - **Free songs.** EXPLORE lists openly licensed songs with hand-made charts. Download one and it plays inside Riffover, no music app needed.
 
 You can also bring charts the community has made (song folders and `.sng` files). See [Importing community charts](importing-charts.md).
@@ -120,7 +120,7 @@ If EXPLORE can't reach anything at work or behind a VPN tool, your network may s
 
 Before each song you pick a part: an instrument, then a difficulty.
 
-- **Instruments:** guitar, bass, drums or vocals (rhythm and keys too, when a song's chart has them). Bass is always on the list: on a song with no bass chart it says so. Any part plays on any controller: a guitar's frets tap drums, and the keyboard does both.
+- **Instruments:** guitar, bass, drums or vocals (rhythm and keys too, when a song's chart has them). Bass is always on the list: on a song with no bass chart it says so, and a song AUTO CHART learned before it wrote bass offers to add it. Any part plays on any controller: a guitar's frets tap drums, and the keyboard does both.
 - **Vocals:** on songs whose chart has a lead vocal line. Sing into a microphone (microphones are untested with Riffover so far), or pick **Settings → CONTROLLERS → MICROPHONE → SING WITH → VIRTUAL SINGER** to watch the part sung for you. The lyrics scroll across the top with each note at its pitch; your pitch is the dot on the now line, and any octave counts. Each line is rated when it ends, and keeping lines in tune builds your streak. On a Surge line, sing out between lines (or press Select, tilt, or Shift) to unleash Surge. Easy allows three semitones either side, Expert three quarters of one. One player at a time sings. On a song with harmonies, ◀ ▶ on the difficulty picks the line: the lead or a harmony. The other lines show faintly around yours, and each line keeps its own best scores. **CALIBRATE MIC** in the same section measures how late your microphone hears you.
 - **Difficulties:** Easy, Medium, Hard and Expert. Drums also have **Expert+**, which adds double kick.
 

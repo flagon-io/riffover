@@ -41,6 +41,9 @@ public sealed class ChartJson
     /// stores them under "parts.drums".
     /// </summary>
     public Dictionary<string, List<ChartJsonNote>> Drums { get; set; } = new();
+
+    /// <summary>Bass notes per difficulty (see <see cref="BassCharter"/>), stored under "parts.bass" the same way; empty when there's no bass line.</summary>
+    public Dictionary<string, List<ChartJsonNote>> Bass { get; set; } = new();
 }
 
 /// <summary>Everything the analysis stage hands the charting rules, in recording time.</summary>
@@ -55,6 +58,7 @@ public sealed class LearnAnalysis
     public double[] Envelope { get; init; } = Array.Empty<double>();
     public double EnvelopeRate { get; init; }
     public IReadOnlyList<DrumHit> DrumHits { get; init; } = Array.Empty<DrumHit>();
+    public BassLine Bass { get; init; } = BassLine.None;
 
     /// <summary>
     /// Pitch-class profile (12 values, unit length) of what sounds just after each onset; all
@@ -87,7 +91,7 @@ public static class ChartGenerator
     /// This charter's version (semver). Bump it whenever the notes it writes change, even
     /// slightly: charts made by an older version are offered a re-learn.
     /// </summary>
-    public const string GeneratorVersion = "1.4.0"; // 1.1.0: drum parts. 1.2.0: tuned against hand-made charts (tools/eval). 1.3.0: repeated riffs, holds, chords. 1.3.1: root-note pitch. 1.4.0: beat grid aligned to the hits
+    public const string GeneratorVersion = "1.5.0"; // 1.1.0: drum parts. 1.2.0: tuned against hand-made charts (tools/eval). 1.3.0: repeated riffs, holds, chords. 1.3.1: root-note pitch. 1.4.0: beat grid aligned to the hits. 1.5.0: bass parts
 
     /// <summary>
     /// Analyze mono PCM (any sample rate; resampled to 22050 Hz) and build a chart. Throws
@@ -217,6 +221,8 @@ public static class ChartGenerator
         ct.ThrowIfCancellationRequested();
         // Drums from band-filtered energy of the full mix (see DrumCharter for why not HPSS).
         var drumHits = DrumCharter.Detect(y, sr);
+        ct.ThrowIfCancellationRequested();
+        var bass = BassCharter.Detect(y, sr, onsetTimes.Select(t => Math.Max(0, t - ChartRules.OnsetLatency)).ToArray(), strengths, ct);
 
         return new LearnAnalysis
         {
@@ -229,6 +235,7 @@ public static class ChartGenerator
             Envelope = onsetEnv,
             EnvelopeRate = sr / OnsetHop,
             DrumHits = drumHits,
+            Bass = bass,
             Chroma = chroma,
             Sustain = sustain,
         };
@@ -294,6 +301,15 @@ public static class ChartGenerator
         var notes = ChartRules.BuildChartNotes(events, beats, duration, analysis.Sustain, analysis.EnvelopeRate, analysis.Envelope, analysis.EnvelopeRate);
 
         var difficulties = Shift(notes, songDuration, startOffset);
+
+        var bassEvents = ChartRules.Quantize(analysis.Bass.Times, analysis.Bass.Strengths, analysis.Bass.Pitches, grid, levels,
+            chroma: analysis.Bass.Pitches.Select(BassCharter.PitchClass).ToArray());
+        var bass = Shift(ChartRules.BuildChartNotes(bassEvents, beats, duration, analysis.Sustain, analysis.EnvelopeRate, analysis.Envelope, analysis.EnvelopeRate, BassCharter.Style), songDuration, startOffset);
+        if (bass["expert"].Count < BassCharter.FewestNotes)
+        {
+            bass.Clear();
+        }
+
         var drums = Shift(DrumCharter.Build(analysis.DrumHits, beats, duration), songDuration, startOffset);
 
         return new ChartJson
@@ -314,6 +330,7 @@ public static class ChartGenerator
             },
             Generator = GeneratorName,
             Drums = drums,
+            Bass = bass,
         };
     }
 

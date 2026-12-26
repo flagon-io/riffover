@@ -39,6 +39,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--song=name` | Only songs whose folder name contains this |
 | `--diff=expert` | Only one difficulty |
 | `--drums` | Also score the drum part against the hand-made one (`PART DRUMS`): hit F1, kick and snare F1 (snare precision, recall and share), kick share |
+| `--bass` | Score the bass part (`PART BASS`) instead of the guitar's |
 | `--snarediag` | With `--drums`: what we did with each hand-made expert snare, summed over the songs (charted red, heard as a snare but charted on another lane or dropped, or never heard as a snare) |
 | `--stats` | Note spacing in beats, notes per second, sustain share and lane spread: hand-made vs ours |
 | `--detail` | Timeline of the first 40 s, hand-made vs ours, lanes as GRYBO |
@@ -49,6 +50,7 @@ dotnet run --project tools/eval -c Release -- <songs folder>
 | `--partdir=DIR` | With `--part=NAME`, read the part from `DIR/<song>/NAME.wav` (a separation model's output) instead of the song's stem |
 | `--drumsfrom=stems` | Hear the drums from the song's own drum stems (`drums*.ogg`, summed) instead of the mix: what a perfectly separated drum track would give. `--drumsfrom=DIR` reads `DIR/<song>/drums.wav` (a separation model's output) |
 | `--writemix=DIR` | Write each song's mix, as the charter hears it, to `DIR/<song>/mix.wav` for a separation model, and stop |
+| `--shard=1/8` | Only every eighth song, starting from the first. Run the eight at once with `--fresh` to fill the cache, then once without either for the numbers |
 | `--fresh` | Ignore the analysis cache. The cache knows the audio, not the code: use it after changing the analysis |
 | `--pct=0.98`, `--delta=0.07` | Onset peak-picking knobs (implies `--fresh`) |
 | `--set=SameRiff=0.8` | Set a numeric `ChartRules`, `ChartGenerator` or `DrumCharter` setting (`KickPeakRatio`, `DecayingKickRatio`, `KickDecayDb`, `PeakWindowSec`, `OffBackbeatSnarePct`, `MinFlatness`, `SnareDelta`, `SameRiff`, `RiffRhythm`, `RiffNoteMatch`, `SameSound`, `LaneWrongWay`, `LaneMissedMove`, `LaneSameMove`, `LaneStepError`, `LaneRangePull`, `SustainMinSec`, `SustainMinBeats`, `SustainDropDb`, `PitchMethod`, `PartWeight`, `MixOnlyMinPart`); analysis settings (`ChartGenerator`'s, `MinFlatness`, `SnareDelta`) re-analyze and aren't cached |
@@ -286,3 +288,19 @@ A perfectly clean drum track lifts drum F1 by 0.04, most of it on snares, and Sp
 
 Easy and medium chart far more kicks than hand-made charts (kick share 0.38 against 0.07 on easy, 0.42 against 0.18 on medium), but every rule tried for that loses more than it gains: kicks only where no pad plays (drum F1 0.671), lone kicks moved to the hi-hat and the rest dropped (0.670, kick F1 0.23), or kicks only on a bar's first beat (0.658). The kicks we chart on easy do land on real kicks often enough that dropping them costs hits. The drum charter stays as it is.
 
+## Generator 1.5.0: bass parts, and a fix to this tool
+
+**The numbers were too low.** The MIDI reader misread the length of a SysEx event, which threw off the time of every note after one (tap markers in the larger set). With that fixed, the shipped guitar scores F1 **0.625** on the 84 songs, not 0.544, and moves 0.556. Drums are unchanged (0.672). Figures for the larger set in the sections above are from before the fix: the comparisons between methods hold, the absolute guitar numbers don't.
+
+**Bass.** The bass is nearly alone below 260 Hz, so its pitch can be followed in the full mix, which the guitar's can't. `BassCharter` runs an autocorrelation pitch follower on that band and takes a note where the band gets louder, where a steady pitch moves, or at an onset of the mix with a pitch under it. A low sound with no pitch, or whose pitch keeps falling, is the kick drum and is dropped. Against the hand-made bass parts (`--bass`):
+
+| | F1 | Moves |
+| --- | --- | --- |
+| Notes heard in the low band alone (29 songs) | 0.599 | 0.789 |
+| With the mix's onsets (29 songs) | 0.616 | 0.779 |
+| Our guitar chart, used as the bass part (29 songs) | 0.638 | 0.587 |
+| **Shipped** (all songs with a hand-made bass part) | **0.625** | **0.719** |
+
+The shipped version gives up a little of the lanes' accuracy to play a returning riff on the same frets: that happens 0.45 of the time on expert instead of 0.08 (hand-made 0.79). It writes no chords, as hand-made bass has next to none, and holds a note only when it rings for three quarters of a beat. With the guitar's shorter limit 78% of easy's notes were holds, against 19% by hand.
+
+**Tried and dropped.** Choosing guitar notes with a small model (logistic, 19 cues, fitted on the free songs) reaches 0.632 against 0.625, and 0.637 even when fitted on the songs it's scored on. Steering the guitar's lanes with the bass's pitch doesn't help either (moves 0.551 and 0.541 against 0.541).

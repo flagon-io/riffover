@@ -44,7 +44,7 @@ public static class Instruments
     public static readonly IReadOnlyList<InstrumentInfo> All = new[]
     {
         new InstrumentInfo(Instrument.Guitar, "Guitar", "Frets and strum, on a guitar controller or the keyboard."),
-        new InstrumentInfo(Instrument.Bass, "Bass", "The bass line on five lanes, played like guitar.", ChartedSince: null),
+        new InstrumentInfo(Instrument.Bass, "Bass", "The bass line on five lanes, played like guitar.", ChartedSince: "1.5.0"),
         new InstrumentInfo(Instrument.Rhythm, "Rhythm", "Rhythm guitar on five lanes, played like guitar.", ChartedSince: null, Optional: true),
         new InstrumentInfo(Instrument.Keys, "Keys", "The keyboard part on five lanes, played like guitar.", ChartedSince: null, Optional: true),
         new InstrumentInfo(Instrument.Drums, "Drums", "Four pads and a kick. On the keyboard: D F J K and Space, or on a drum kit.", ChartedSince: "1.1.0",

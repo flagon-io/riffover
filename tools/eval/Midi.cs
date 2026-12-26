@@ -18,8 +18,9 @@ public static class Midi
     };
 
     /// <param name="Difficulties">The guitar part by difficulty.</param>
+    /// <param name="Bass">The bass part by difficulty; empty when the chart has none.</param>
     /// <param name="Drums">The drum part by difficulty, lanes 0 kick to 4 green; empty when the chart has none.</param>
-    public sealed record Chart(Dictionary<string, List<RefNote>> Difficulties, double Bpm, Dictionary<string, List<RefNote>> Drums);
+    public sealed record Chart(Dictionary<string, List<RefNote>> Difficulties, double Bpm, Dictionary<string, List<RefNote>> Drums, Dictionary<string, List<RefNote>> Bass);
 
     public static Chart Read(string path)
     {
@@ -73,7 +74,8 @@ public static class Midi
                 if (st is 0xF0 or 0xF7)
                 {
                     i++;
-                    i += (int)Vlq(b, ref i);
+                    int l = (int)Vlq(b, ref i); // on its own line: "i += Vlq(b, ref i)" would start from the i before the length
+                    i += l;
                     continue;
                 }
 
@@ -171,7 +173,7 @@ public static class Midi
             weight += to - from;
         }
 
-        return new Chart(result, weight > 0 ? sum / weight : 120, drums);
+        return new Chart(result, weight > 0 ? sum / weight : 120, drums, TrackNamed("PART BASS") is { } bassTrack ? Part(t => t == bassTrack) : new Dictionary<string, List<RefNote>>());
     }
 
     private static long Vlq(byte[] b, ref int i)

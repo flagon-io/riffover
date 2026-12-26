@@ -26,7 +26,7 @@ Last updated 2026-12-25, after dev build #28.
 - **After build #28.** LEARN TO PLAY (a playable tutorial for guitar, keyboard and drums), the Mobile renderer (the same picture for about half the GPU time or less, see [graphics](graphics.md)), bigger and brighter small text across the one interface for monitors and TVs, and a forgiving Easy. Still to try with people: the tutorial on a real guitar and a real drum kit, reading the menus from a couch, and how often newcomers fail on Medium and up.
 - **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players (the second on a guitar that shows up as two devices, which must join once) and plays 20 seconds with a bot hitting every note, then works the pause menu with a gamepad's buttons (DIFFICULTY and its dialog), resumes at the new difficulty and stops playing. After that it plays the tutorial's first lesson and leaves. The build is only published if both players scored, every press did what it should, and the song failed (`game/src/Main.Smoke.cs`). It caught a Linux crash before build #18: opening MIDI drum kits with Godot's Dummy audio driver (no working sound) crashed at startup, so the game now skips MIDI there.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
-- **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.544, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.
+- **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.625, bass F1 0.625, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.
 
 ## 1. Play a dev build online, with people
 
@@ -58,7 +58,9 @@ File what breaks as GitHub issues, with the build number and each PC's log (Godo
 
 ## 2. AUTO CHART: lanes and drums stay as they are for now
 
-Notes land at the right times (guitar F1 0.544), but which way the frets move barely follows the music: when both our chart and the hand-made one move, ours goes the same way 0.548 of the time, where chance is 0.5. On 2026-12-09 both fixes were measured and neither is worth shipping (the eval README's "Lanes: the signal is the limit" and "Separation models on the larger set"):
+AUTO CHART writes bass too since charter 1.5.0, and there the frets do follow the music (0.719 of moves go the right way): the bass is nearly alone in the low end, so its pitch can be heard in the mix.
+
+On guitar, notes land at the right times (F1 0.625; the 0.544 reported before was a bug in the eval's MIDI reader), but which way the frets move barely follows the music: when both our chart and the hand-made one move, ours goes the same way 0.556 of the time, where chance is 0.5. On 2026-12-09 both fixes were measured and neither is worth shipping (the eval README's "Lanes: the signal is the limit" and "Separation models on the larger set"):
 
 - **The planner isn't the limit.** Learned move odds and distrusting big pitch jumps didn't beat it, and on the songs' own guitar stems it reaches 0.650 unchanged.
 - **No separation model we may ship gets near that.** Spleeter 4-stem (the only one with weights we may ship) gives 0.561 at a cost in note timing (F1 0.482), or 0.540 used for pitch alone. Even Demucs' guitar stem, which we may not ship, reaches only 0.586.

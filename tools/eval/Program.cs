@@ -55,6 +55,8 @@ bool detail = args.Contains("--detail");
 bool pitchDiag = args.Contains("--pitch");
 bool stats = args.Contains("--stats");
 // --drums also scores the drum part against the hand-made one, where the chart has one (PART DRUMS).
+// --bass scores the bass part instead of the guitar's, where the chart has one (PART BASS).
+bool bassEval = args.Contains("--bass");
 bool drumsEval = args.Contains("--drums");
 // --snarediag (with --drums): where the hand-made expert snares went, summed over songs.
 bool snareDiag = args.Contains("--snarediag");
@@ -93,6 +95,12 @@ var songs = Directory.EnumerateFiles(root, "notes.mid", SearchOption.AllDirector
     .Select(Path.GetDirectoryName).OfType<string>()
     .Where(d => only is null || Path.GetFileName(d).Contains(only, StringComparison.OrdinalIgnoreCase))
     .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase).ToList();
+
+// --shard=1/8: every eighth song, so several runs can fill the cache at the same time.
+if (args.FirstOrDefault(a => a.StartsWith("--shard="))?[8..].Split('/') is [var shard, var shards])
+{
+    songs = songs.Where((_, i) => i % int.Parse(shards, CultureInfo.InvariantCulture) == int.Parse(shard, CultureInfo.InvariantCulture) - 1).ToList();
+}
 
 if (args.FirstOrDefault(a => a.StartsWith("--writemix="))?[11..] is { } mixDir)
 {
@@ -183,12 +191,12 @@ foreach (var dir in songs)
             continue;
         }
 
-        if (!reference.Difficulties.TryGetValue(diff, out var refNotes))
+        if (!(bassEval ? reference.Bass : reference.Difficulties).TryGetValue(diff, out var refNotes))
         {
             continue;
         }
 
-        var ours = chart.Difficulties.TryGetValue(diff, out var o) ? o : new List<ChartJsonNote>();
+        var ours = (bassEval ? chart.Bass : chart.Difficulties).TryGetValue(diff, out var o) ? o : new List<ChartJsonNote>();
         var s = Score.Compute(name, diff, refNotes, ours, 60 / reference.Bpm);
         all.Add(s);
         against.Add((diff, Against(ours, analysis)));
@@ -682,20 +690,21 @@ sealed class CachedAnalysis
     public double[] Envelope { get; set; } = [];
     public double EnvelopeRate { get; set; }
     public List<DrumHit> DrumHits { get; set; } = [];
+    public BassLine Bass { get; set; } = BassLine.None;
     public double[][] Chroma { get; set; } = [];
     public double[] Sustain { get; set; } = [];
 
     public static CachedAnalysis From(LearnAnalysis a) => new()
     {
         Duration = a.Duration, Bpm = a.Bpm, Beats = a.Beats, Onsets = a.Onsets, Strengths = a.Strengths,
-        Pitches = a.Pitches, Envelope = a.Envelope, EnvelopeRate = a.EnvelopeRate, DrumHits = a.DrumHits.ToList(),
+        Pitches = a.Pitches, Envelope = a.Envelope, EnvelopeRate = a.EnvelopeRate, DrumHits = a.DrumHits.ToList(), Bass = a.Bass,
         Chroma = a.Chroma, Sustain = a.Sustain,
     };
 
     public LearnAnalysis ToAnalysis() => new()
     {
         Duration = Duration, Bpm = Bpm, Beats = Beats, Onsets = Onsets, Strengths = Strengths,
-        Pitches = Pitches, Envelope = Envelope, EnvelopeRate = EnvelopeRate, DrumHits = DrumHits,
+        Pitches = Pitches, Envelope = Envelope, EnvelopeRate = EnvelopeRate, DrumHits = DrumHits, Bass = Bass,
         Chroma = Chroma, Sustain = Sustain,
     };
 }

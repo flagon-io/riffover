@@ -62,7 +62,7 @@ public enum LaneKind
 
 /// <summary>
 /// The parts of a song a player can take. A chart holds notes per instrument, then per
-/// difficulty; Riffover's charter writes guitar and drums, and imported charts can bring bass,
+/// difficulty; Riffover's charter writes guitar, bass and drums, and imported charts can bring
 /// rhythm and keys (all played like guitar, on five lanes). The order is the order they're
 /// offered in. Saved as text keys ("bass"), never as numbers, so the order can change.
 /// </summary>

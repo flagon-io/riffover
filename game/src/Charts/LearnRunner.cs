@@ -52,6 +52,7 @@ public static class LearnRunner
             ChartLibrary.Save(saved, req.ChartPath);
             GD.Print($"[learn] {Path.GetFileName(req.ChartPath)}: {chart.Bpm:0.0} bpm, " +
                      $"{(chart.Difficulties.TryGetValue("expert", out var expert) ? expert.Count : 0)} expert notes, " +
+                     $"{(chart.Bass.TryGetValue("expert", out var bass) ? bass.Count : 0)} expert bass notes, " +
                      $"{(chart.Drums.TryGetValue("expert", out var drums) ? drums.Count : 0)} expert drum notes, {watch.Elapsed.TotalSeconds:0.0}s");
             return new LearnResult(true, "Chart ready.");
         }

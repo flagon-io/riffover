@@ -106,8 +106,8 @@ public partial class Main
                     EnterStudioMenu)
                 : new("chart", new MenuItem("CHART ANY SONG", "OPEN CREATE",
                 playing
-                    ? $"“{Short(snap.Title)}” is playing in {AppLabel(snap)}. AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it."
-                    : "Play any song in your music app. AUTO CHART listens once and charts it for guitar and drums, or RECORD writes down what you play over it.",
+                    ? $"“{Short(snap.Title)}” is playing in {AppLabel(snap)}. AUTO CHART listens once and charts it for guitar, bass and drums, or RECORD writes down what you play over it."
+                    : "Play any song in your music app. AUTO CHART listens once and charts it for guitar, bass and drums, or RECORD writes down what you play over it.",
                 Badge: "STUDIO"),
                 () =>
                 {
@@ -278,7 +278,7 @@ public partial class Main
 
     /// <summary>What CREATE does, for STUDIO's side card while its row is selected.</summary>
     public const string LearnOverview =
-        "Play any song in your music app, then open CREATE: it shows what's playing, and nothing happens until you choose. AUTO CHART rewinds the song, listens once and charts it for guitar and drums; run it again whenever you like for another version. RECORD writes down what you play over it: your own chart.";
+        "Play any song in your music app, then open CREATE: it shows what's playing, and nothing happens until you choose. AUTO CHART rewinds the song, listens once and charts it for guitar, bass and drums; run it again whenever you like for another version. RECORD writes down what you play over it: your own chart.";
 
     /// <summary>STUDIO's LEARN page is open: the song the music app is playing, START, and GET CHART when a source has one.</summary>
     private bool _studioLearn;
@@ -370,7 +370,7 @@ public partial class Main
         else
         {
             list.Add(new MenuEntry("autochart", new MenuItem("AUTO CHART",
-                Hint: $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {AppLabel(snap)}'s audio), then charts it for guitar and drums."), () => LearnCurrent(snap)));
+                Hint: $"Riffover rewinds “{Short(snap.Title)}” and listens once (only {AppLabel(snap)}'s audio), then charts it for guitar, bass and drums."), () => LearnCurrent(snap)));
         }
 
         list.Add(RecordEntry(snap, null));

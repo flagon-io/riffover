@@ -45,8 +45,8 @@ public static class SongFolder
     }
 
     /// <summary>
-    /// The charter's output as a library chart: guitar from its difficulties, drums when it found
-    /// any, its beat grid, and where learning started. The caller sets the provenance.
+    /// The charter's output as a library chart: guitar from its difficulties, bass and drums when it
+    /// found any, its beat grid, and where learning started. The caller sets the provenance.
     /// </summary>
     public static Chart FromGenerated(ChartJson generated)
     {
@@ -66,6 +66,11 @@ public static class SongFolder
         if (Notes(generated.Difficulties) is { Count: > 0 } guitar)
         {
             chart.Parts[Chart.Key(Instrument.Guitar)] = guitar;
+        }
+
+        if (Notes(generated.Bass) is { Count: > 0 } bass)
+        {
+            chart.Parts[Chart.Key(Instrument.Bass)] = bass;
         }
 
         if (Notes(generated.Drums) is { Count: > 0 } drums)
