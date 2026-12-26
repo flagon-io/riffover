@@ -98,6 +98,7 @@ public partial class Main
             SettingsPage.Graphics => GraphicsMenu(),
             SettingsPage.Friends => FriendsMenu(),
             SettingsPage.Report => ReportMenu(),
+            SettingsPage.PatchNotes => PatchNotesMenu(),
             _ => Sectioned(WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu())))),
         },
         Phase.Setlist when _listsOpen => ListsMenu(),
@@ -928,6 +929,12 @@ public partial class Main
             return true;
         }
 
+        if (!echo && _phase == Phase.Menu && key.PhysicalKeycode == Key.F2)
+        {
+            OpenPatchNotes(null, fromMenu: true);
+            return true;
+        }
+
         if (!echo && _phase == Phase.Menu && key.PhysicalKeycode == Key.B)
         {
             BeginBinding(drums: false);
@@ -1301,6 +1308,9 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Report:
                 ReportBack();
+                break;
+            case Phase.Settings when _settingsPage == SettingsPage.PatchNotes:
+                PatchNotesBack();
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Friends:
                 FriendsBack();

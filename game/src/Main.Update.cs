@@ -11,8 +11,8 @@ namespace Riffover;
 
 /// <summary>
 /// Development builds: the build label on the title screen, and the UPDATE entry on the main menu
-/// when CI has published a newer build (see <see cref="Updater"/>). Back in the menus the game asks once per build
-/// whether to update now. When riffover.com says this build is too old (Deprecation / Sunset headers, read by
+/// when CI has published a newer build (see <see cref="Updater"/>). On the main menu the game shows once per
+/// build what's in it, with UPDATE on top (Main.PatchNotes.cs). When riffover.com says this build is too old (Deprecation / Sunset headers, read by
 /// <see cref="ServerSupport"/>) or the manifest's minimumBuild is past it, the game says which build to get to, more
 /// firmly once the sunset date has passed. It never stops anyone playing.
 /// </summary>
@@ -45,41 +45,12 @@ public partial class Main
             }
         }
 
-        // Once per build, back in the menus with nothing else asked: update now?
-        if (state == UpdateState.Available && _updater.Latest is { } latest && latest.Build != _updateAsked
-            && IsMenuPhase && _phase is not (Phase.Setup or Phase.Calibrate or Phase.Tutorial) && Asking == null && !ShotRequested)
+        // Once per build, on the main menu with nothing else asked: what's in it, and UPDATE (Main.PatchNotes.cs).
+        if (state == UpdateState.Available && NewerBuild is { } latest && latest.Build != _updateAsked && _phase == Phase.Menu && Asking == null && !ShotRequested)
         {
             _updateAsked = latest.Build;
-            AskUpdate(latest);
+            OpenPatchNotes(latest.Build, fromMenu: true);
         }
-    }
-
-    private void AskUpdate(UpdateManifest m)
-    {
-        var why = NeededBuild is { } need ? $"Riffover's servers need build #{need} or newer{SunsetPhrase}. " : "";
-        var how = Updater.CanInstallInPlace
-            ? "It downloads, installs and restarts Riffover. Your songs, scores and settings stay."
-            : "This copy can't update itself: UPDATE opens riffover.com/download. Your songs, scores and settings stay.";
-        AskFirst(new ConfirmQuestion($"BUILD #{m.Build} IS OUT", why + how, "UPDATE", NotesLine(m.Notes), "Update") { Danger = false },
-            () =>
-            {
-                if (Updater.CanInstallInPlace)
-                {
-                    _updater.Install(() => GetTree().Quit());
-                }
-                else
-                {
-                    OS.ShellOpen(Updater.DownloadPage);
-                }
-            });
-    }
-
-    /// <summary>The first line or two of the build's notes, short enough for the dialog.</summary>
-    private static string NotesLine(string? notes)
-    {
-        notes ??= ""; // "notes": null in a hand-edited manifest
-        var text = string.Join(" ", notes.Split('\n').Select(l => l.Trim().TrimStart('-', '*', '#', ' ')).Where(l => l.Length > 0));
-        return text.Length <= 160 ? text : text[..157].TrimEnd() + "…";
     }
 
     // --- Old builds ----------------------------------------------------------------------------------------------

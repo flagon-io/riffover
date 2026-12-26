@@ -134,7 +134,7 @@ npm test
 npm run build
 ```
 
-- Copy (features, steps, FAQ, requirements) is in `web/lib/content.ts`, the changelog in `web/lib/changelog.ts`, and the shop's gear list in `web/lib/shop.ts`.
+- Copy (features, steps, FAQ, requirements) is in `web/lib/content.ts`, the changelog's overview of everything so far in `web/lib/changelog.ts` (what changed per build is in `game/patch_notes.json`, see [Patch notes](#patch-notes)), and the shop's gear list in `web/lib/shop.ts`.
 - The download page reads the newest dev build's `latest.json` from GitHub (`web/lib/builds.ts`, cached for a minute), so new builds show up without a deploy.
 - The hero and gameplay scenes are a real-time three.js stage in `web/components/stage/`. It mirrors the game's look, loads after the page is interactive, pauses offscreen, and shows one still frame to visitors who prefer reduced motion. Phones keep one live stage at a time (one scrolled well away is dropped and rebuilt on the way back), and a stage whose WebGL context the browser takes back stays on its poster and reports it to Sentry. `?phone=1` runs the stages as on a phone in development.
 - Errors go to Sentry (`flagon-io/riffover-web`, `web/lib/sentry.ts`) from Vercel deploys only; set `NEXT_PUBLIC_SENTRY_DSN` to send from `npm run dev`. "Report a bug" in the footer opens Sentry's feedback form. Builds upload source maps when `SENTRY_AUTH_TOKEN` is set.
@@ -153,11 +153,19 @@ npm run build
 
 `.github/workflows/deploy-rooms.yml` deploys the room relay to Cloudflare (`rooms.riffover.com`) whenever a push to `main` changes `services/rooms`, after running its tests; it needs the `CLOUDFLARE_API_TOKEN` secret. See [its README](../services/rooms/README.md).
 
-`.github/workflows/dev-build.yml` cuts a dev build, only when started by hand (Actions → Dev build → Run workflow, or `gh workflow run dev-build.yml -f notes="what changed"`):
+`.github/workflows/dev-build.yml` cuts a dev build, only when started by hand (Actions → Dev build → Run workflow, or `gh workflow run dev-build.yml`):
 
 1. Stamps one version, build number (the run number), commit and time for every platform.
 2. On Windows, macOS and Linux runners: downloads Godot .NET and that OS's export templates (cached), writes `game/build_info.json` so the game knows which build it is, and exports with the `Windows Desktop`, `macOS` or `Linux` preset in `game/export_presets.cfg`. Windows first builds with `-warnaserror` and runs the tests, then packages a portable zip and an Inno Setup installer (`tools/installer/riffover.iss`); macOS signs the universal app ad hoc (not notarized) and zips it; Linux tars the x86_64 build with its executable bit.
-3. A publish job writes `latest.json`: the build number, Windows' `installer` and `portable` (where the game's updater reads them), and `downloads`, one entry per file with its `platform`, `kind`, name, URL, size and SHA-256.
+3. A publish job writes `latest.json`: the build number, the last ten builds' patch notes (`whatsNew`), Windows' `installer` and `portable` (where the game's updater reads them), and `downloads`, one entry per file with its `platform`, `kind`, name, URL, size and SHA-256.
 4. Updates the `dev` pre-release in place: new title and notes, then every file, then `latest.json` last, so it never points at a file still uploading. The links stay the same from build to build. With `-f publish=false` it skips this step: a dry run that keeps the files as workflow artifacts.
+
+### Patch notes
+
+`game/patch_notes.json` is the one place they're written, newest build first. The game carries the file (WHAT'S NEW once after an update, F2 on the main menu, Settings → HELP → PATCH NOTES), the workflow puts it into `latest.json` and the release's text, and the site renders it on `/changelog`.
+
+- The top entry has no `build` or `date` while it's being worked on. Add to it in the same commit as the change, in a player's words: what they can do now, not how it's built.
+- The build that's published takes that entry. Afterwards write its number and date into the file, and start a new entry on top with the next change.
+- An area has at most six changes and 620 characters, so it fits beside the menu without scrolling; a test checks that.
 
 The game checks `latest.json` at launch and every four hours; the installed build shows **UPDATE** on the main menu when a newer one is out. See [Updates](architecture.md#updates-gamesrcupdate).

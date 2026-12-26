@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
-import { releases } from "@/lib/changelog";
 import { listDocs } from "@/lib/docs";
+import { patchNotes } from "@/lib/patch-notes";
 import { categories } from "@/lib/shop";
 import { pages, site } from "@/lib/site";
 import { getApprovedForSitemap, getCatalog } from "@/lib/server/catalog";
@@ -12,7 +12,7 @@ const newest = (...dates: (Date | undefined)[]) =>
 /**
  * Every public, indexable page: the main pages, the content policy, the docs, the shop, and a listing page per
  * catalog song and approved community upload (both cached for ten minutes). lastModified is set only where we
- * know it: the catalog's own date, an upload's listing date, the newest release. Sign-in, account, upload and
+ * know it: the catalog's own date, an upload's listing date, the newest build. Sign-in, account, upload and
  * admin pages are left out (they're noindex), and so are the draft Privacy and Terms.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -20,7 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const catalogUpdated = date(catalog?.updated);
   const communityDates = community.map((c) => date(c.listedAt));
   const exploreUpdated = newest(catalogUpdated, ...communityDates);
-  const released = newest(...releases.map((r) => date(r.date)));
+  const released = newest(...patchNotes.map((n) => date(n.date)));
   const lastModified: Partial<Record<string, Date>> = { "/explore": exploreUpdated, "/changelog": released };
 
   return [

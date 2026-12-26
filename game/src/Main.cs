@@ -215,6 +215,7 @@ public partial class Main : Node
         _extras = GuitarExtrasFactory.Create(_guitars.Has);
         _extras.Start();
         StartUpdater();
+        StartPatchNotes();
 
         InitAccount();
         InitShare();
@@ -576,6 +577,7 @@ public partial class Main : Node
         DrainXboxOneGuitars();
         var now = Now;
         PollControllers(now);
+        TickPatchNotes();
         TickUpdater();
         TickCatalog();
         TickImport();

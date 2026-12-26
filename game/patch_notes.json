@@ -1,0 +1,133 @@
+[
+  {
+    "title": "Learn to play, and twice the frame rate",
+    "summary": "LEARN TO PLAY teaches guitar, keyboard or drums from your first note, Riffover runs about twice as fast on integrated graphics, and every update now comes with patch notes.",
+    "groups": [
+      {
+        "area": "New players",
+        "items": [
+          "LEARN TO PLAY: short lessons for guitar, keyboard or drums with live coaching, then a song you can't fail. It follows the first-time setup, and it's in Settings → HELP.",
+          "Easy forgives more: a miss or a stray strum costs less of the crowd."
+        ]
+      },
+      {
+        "area": "Screen and speed",
+        "items": [
+          "About twice the frame rate on integrated graphics.",
+          "Small text is bigger and brighter everywhere, so you can read it from the couch.",
+          "A window you drag to another monitor stays there when you press F11 or change its size. Picking the same monitor again moves it back."
+        ]
+      },
+      {
+        "area": "Updates",
+        "items": [
+          "After an update, Riffover shows what's new once. Read it any time with F2 on the main menu, in Settings → HELP → PATCH NOTES, or on riffover.com/changelog.",
+          "When a new build is out, you can read what's in it before you update."
+        ]
+      }
+    ]
+  },
+  {
+    "build": 28,
+    "date": "2026-12-25",
+    "title": "Setup that gets you playing",
+    "summary": "A first-time setup, calibration that waits for you, screen modes, and one guitar that always counts as one player.",
+    "groups": [
+      {
+        "area": "Setup",
+        "items": [
+          "First-time setup: pick your screen, test your controller and calibrate. Skip any of it, or run it again from Settings → HELP.",
+          "Calibration waits for you: read what to do, then press START. The first four beats are just to get the feel, and you can stop or try again any time.",
+          "Settings are regrouped, with calibration at the top.",
+          "Report a problem from inside the game: Settings → HELP, or F1 on the main menu."
+        ]
+      },
+      {
+        "area": "Playing",
+        "items": [
+          "You can fail a song now. NO FAIL is a setting, and it's off until you turn it on.",
+          "DIFFICULTY on the pause menu opens a dialog, and ◀ ▶ work on every menu row.",
+          "Player 1's score no longer shows through the PAUSED title when several people play."
+        ]
+      },
+      {
+        "area": "Controllers",
+        "items": [
+          "Some USB guitars and adapters show up as two controllers, so one guitar could join as two players. Riffover notices and plays them as one."
+        ]
+      },
+      {
+        "area": "Screen",
+        "items": [
+          "Fullscreen, borderless or windowed, and which monitor or TV to use, under Settings → DISPLAY."
+        ]
+      }
+    ]
+  },
+  {
+    "build": 24,
+    "date": "2026-12-11",
+    "title": "Harmonies online",
+    "summary": "Several singers in one room, each on their own line.",
+    "groups": [
+      {
+        "area": "Online",
+        "items": [
+          "Harmonies with several singers online: each singer starts on a line nobody else has, and you see the others' lines in their colors.",
+          "Results name every line: lead vocals, harmony 2, harmony 3."
+        ]
+      },
+      {
+        "area": "macOS",
+        "items": [
+          "Invite links open the game.",
+          "A music app that stops answering no longer holds up STUDIO."
+        ]
+      }
+    ]
+  },
+  {
+    "build": 23,
+    "date": "2026-12-11",
+    "title": "Songlists as a room",
+    "summary": "Play a whole songlist together online.",
+    "groups": [
+      {
+        "area": "Online",
+        "items": [
+          "PLAY A SONGLIST on the room's page plays one of the host's lists, song after song. Everyone keeps their part, and each song starts once the band is ready."
+        ]
+      }
+    ]
+  },
+  {
+    "build": 22,
+    "date": "2026-12-11",
+    "title": "STUDIO on macOS and Linux",
+    "summary": "STUDIO follows your music app on all three systems.",
+    "groups": [
+      {
+        "area": "Studio",
+        "items": [
+          "Linux: STUDIO follows your music app, hears only that app, and AUTO CHART works.",
+          "macOS: STUDIO follows your music app too. macOS asks once to let Riffover control your player and hear it, and AUTO CHART needs macOS 13 or later."
+        ]
+      }
+    ]
+  },
+  {
+    "build": 21,
+    "date": "2026-12-11",
+    "title": "Rooms outlive their host",
+    "summary": "When the host leaves, the band plays on.",
+    "groups": [
+      {
+        "area": "Online",
+        "items": [
+          "When a room's host leaves or loses their connection, the room passes to another signed-in player and the song keeps going.",
+          "MAKE HOST on the room's page hands the room over."
+        ]
+      }
+    ]
+  }
+]

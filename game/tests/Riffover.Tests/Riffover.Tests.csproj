@@ -95,6 +95,8 @@
     <Compile Include="../../src/Online/FriendsClient.cs" Link="Linked/Online/FriendsClient.cs" />
     <Compile Include="../../src/Online/ServerSupport.cs" Link="Linked/Online/ServerSupport.cs" />
     <Compile Include="../../src/Update/InstallerSignature.cs" Link="Linked/Update/InstallerSignature.cs" />
+    <Compile Include="../../src/Update/PatchNotes.cs" Link="Linked/Update/PatchNotes.cs" />
+    <Compile Include="../../src/Update/UpdateManifest.cs" Link="Linked/Update/UpdateManifest.cs" />
     <Compile Include="../../src/Online/Rooms/*.cs" Link="Linked/Online/Rooms/%(Filename)%(Extension)" />
     <!-- LAN rooms: a game hosting the relay to its network over WebSockets, and finding rooms with UDP. -->
     <Compile Include="../../src/Online/Rooms/Lan/*.cs" Link="Linked/Online/Rooms/Lan/%(Filename)%(Extension)" />
@@ -112,6 +114,7 @@
 
   <ItemGroup>
     <!-- Song identity cases shared with the website's search API (web/tests/track-keys.test.ts). -->
+    <None Include="../../patch_notes.json" Link="patch_notes.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../tools/fixtures/track-keys.json" Link="fixtures/track-keys.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -32,7 +32,7 @@ Last updated 2026-12-25, after dev build #28.
 
 Rooms, invites, head to head and the update prompt are tested in code (unit tests, and the relay over real sockets), but no build has been played online by people on different networks. This is the largest risk left for the release candidate. Play it on at least two PCs on different networks, ideally three or four, with one PC still on the previous build.
 
-- [ ] **Update prompt.** A PC on the previous build sees BUILD #N IS OUT with the notes back in the menus, once. UPDATE installs and restarts; CANCEL leaves it until the next build.
+- [ ] **Update prompt.** A PC on the previous build sees WHAT'S NEW with the new build's notes on the main menu, once. UPDATE installs and restarts, and the notes show once more on the new build; NOT NOW leaves it until the next build.
 - [ ] **Open and join.** A signed-in player opens a room. A guest (not signed in) joins with the code. A wrong code says so.
 - [ ] **Invites.** INVITE TO MY ROOM from a friend's page, INVITE A FRIEND from the room. The friend gets JOIN SAM'S ROOM? in the menus, and NOT NOW dismisses it.
 - [ ] **A song together.** The host picks, everyone chooses a part, READY, and the host starts the song with START THE SONG. Check that everyone starts together, that the other players' notes and scores show, and the results.

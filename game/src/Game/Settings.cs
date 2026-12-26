@@ -92,6 +92,9 @@ public sealed class Settings
     /// <summary>The first-time setup (screen, controller, calibration) has been finished or skipped, so it doesn't open by itself again.</summary>
     public bool SetupDone { get; set; }
 
+    /// <summary>The build that ran last (0: none, or only local ones), so an update can show what's new once.</summary>
+    public int LastBuild { get; set; }
+
     /// <summary>LEARN TO PLAY was played through, so it's no longer offered (it stays in Settings → HELP).</summary>
     public bool TutorialDone { get; set; }
 

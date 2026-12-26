@@ -1,7 +1,7 @@
 /**
- * Release history for /changelog, newest first. Add a release at the top when a build ships; while
- * the next version is in development it's listed with `status: "in development"` and no date.
- * Keep entries to what a player notices, grouped by area.
+ * Everything in each version, for the end of /changelog. What changed from build to build is in
+ * game/patch_notes.json (lib/patch-notes.ts); this is the whole of it, for someone new. A version still in
+ * development has `status: "in development"` and no date. Keep entries to what a player notices, grouped by area.
  */
 
 export type Release = {

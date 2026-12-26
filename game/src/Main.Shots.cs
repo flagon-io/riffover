@@ -292,6 +292,12 @@ public partial class Main
                 }
 
                 break;
+            case "patch-notes":
+                OpenPatchNotes(null, fromMenu: true);
+                break;
+            case "whats-new":
+                OpenPatchNotes(OwnNotes.Value[0].Build, fromMenu: true);
+                break;
             case "report" or "report-note":
                 EnterReport(fromMenu: false);
                 if (_shot == "report-note")

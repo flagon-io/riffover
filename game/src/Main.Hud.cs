@@ -52,6 +52,7 @@ public partial class Main
             SettingsPage.Account => "ACCOUNT",
             SettingsPage.Graphics => "GRAPHICS",
             SettingsPage.Report => "REPORT A PROBLEM",
+            SettingsPage.PatchNotes => "PATCH NOTES",
             SettingsPage.Friends => _personOpen != null && _people.FirstOrDefault(p => p.Username == _personOpen) is { } person ? person.DisplayName.ToUpperInvariant() : "FRIENDS",
             _ => SettingsSections.FirstOrDefault(x => x.Id == _settingsSection).Label ?? "",
         };
@@ -124,6 +125,7 @@ public partial class Main
         m.MessageAge = now - _toastAt;
 
         _entries = BuildEntries(snap);
+        PatchNotesHud(m);
         m.Menu = _entries.Select(e => e.Item).ToList();
         m.MenuIndex = SelectedIndex(_entries);
         ApplyDifficultyToHud(m); // the DIFFICULTY dialog over the pause menu (Main.Difficulty.cs)
@@ -310,7 +312,7 @@ public partial class Main
         {
             Phase.Menu => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select") }
-                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen"), P("F1", "Report a problem") },
+                : new[] { P("↑↓", "Choose"), P("Enter", "Select"), P("F11", "Fullscreen"), P("F1", "Report a problem"), P("F2", "What's new") },
             Phase.Studio => StudioPrompts(guitar),
             Phase.Setlist when SetlistEmpty => guitar
                 ? new[] { P("strum", "Choose"), P("green", "Select"), P("red", "Back") }

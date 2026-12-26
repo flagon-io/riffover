@@ -34,6 +34,8 @@ export type DevBuild = {
     portable?: BuildAsset;
     /** Every download, per OS. Builds from before macOS and Linux have none; {@link downloadsOf} fills Windows' in. */
     downloads?: BuildDownload[];
+    /** The last builds' patch notes, newest first; lib/patch-notes.ts only looks at which build is which. */
+    whatsNew?: { build: number; title: string }[];
 };
 
 const platforms: readonly BuildPlatform[] = ["windows", "macos", "linux"];
@@ -74,6 +76,13 @@ export function parseDevBuild(json: unknown): DevBuild | null {
         ...b,
         portable: isAsset(b.portable) ? b.portable : undefined,
         downloads,
+        whatsNew: Array.isArray(b.whatsNew)
+            ? b.whatsNew.filter(
+                  (n) =>
+                      typeof n?.build === "number" &&
+                      typeof n?.title === "string",
+              )
+            : undefined,
     };
 }
 

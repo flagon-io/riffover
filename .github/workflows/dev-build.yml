@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       notes:
-        description: What's new in this build (shown on the release and to players)
+        description: One line on this build. Leave empty to use the summary on top of game/patch_notes.json.
         required: false
         default: ""
       minimum_build:
@@ -570,6 +570,7 @@ jobs:
     needs: [stamp, windows, macos, linux, song-server]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7 # for game/patch_notes.json
       - uses: actions/download-artifact@v8
         with:
           pattern: riffover-*
@@ -603,7 +604,20 @@ jobs:
           if env.get("SIGNER"):
               # Signed: the updater runs it only when Windows trusts the signature and it names this signer.
               installer["signer"] = env["SIGNER"]
-          notes = (env.get("BUILD_NOTES") or "").strip() or "Built from the latest changes on main."
+          # The patch notes (game/src/Update/PatchNotes.cs): the top entry has no number until it's published, so it's this build's.
+          with open('game/patch_notes.json', encoding='utf-8') as f:
+              whats_new = json.load(f)[:10]
+          if whats_new and not whats_new[0].get("build"):
+              whats_new[0] = {"build": int(env["BUILD"]), "date": env["DATE"], **whats_new[0]}
+          own = whats_new[0] if whats_new and whats_new[0]["build"] == int(env["BUILD"]) else None
+          if own is None:
+              print("::warning::game/patch_notes.json has no entry for this build")
+          notes = (env.get("BUILD_NOTES") or "").strip() or (own or {}).get("summary") or "Built from the latest changes on main."
+          with open('build/whats-new.md', 'w', encoding='utf-8') as f:
+              f.write(f"## What's new\n\n{notes}\n")
+              for g in (own or {}).get("groups", []):
+                  f.write(f"\n**{g['area']}**\n\n" + "".join(f"- {i}\n" for i in g["items"]))
+              f.write("\nEvery build's notes: https://www.riffover.com/changelog\n")
           minimum = int(env.get("MINIMUM_BUILD") or "0")
           if minimum > int(env["BUILD"]):
               raise SystemExit(f"minimum_build {minimum} is newer than this build ({env['BUILD']})")
@@ -614,8 +628,10 @@ jobs:
               "build": int(env["BUILD"]),
               "commit": env["COMMIT"],
               "date": env["DATE"],
-              # What's new, shown in the game's "BUILD #N IS OUT" dialog.
+              # What's new in a line.
               "notes": notes,
+              # The last builds' patch notes, for a game about to update from any of them, and for riffover.com/changelog.
+              "whatsNew": whats_new,
               # Builds older than this are told to update (game/src/Main.Update.cs); 0 for none. Nothing stops working.
               "minimumBuild": minimum,
               # Windows, as before: the game's updater reads installer.
@@ -640,8 +656,6 @@ jobs:
               f.write('\n')
           print(json.dumps(manifest, indent=2))
           PY
-          notes="$(printf '%s' "$BUILD_NOTES" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
-          [ -n "$notes" ] || notes="Built from the latest changes on main."
           {
             echo "**Pre-alpha dev build #$BUILD. Unstable.** Not a release, not even early access: built from \`$COMMIT\` with no manual testing. Expect bugs and breaking changes between builds."
             echo
@@ -657,7 +671,7 @@ jobs:
             echo "Not signed by a developer: Windows SmartScreen may warn about an unrecognized app (choose *More info*, then *Run anyway*), and macOS asks you to confirm opening it. STUDIO follows your music app on macOS and Linux too: on a Mac, macOS asks once to let Riffover control your player and hear it, and AUTO CHART needs macOS 13 or later. Learned songs, scores and settings stay in your user folder across updates."
             fi
             echo
-            echo "**What's new:** $notes"
+            cat build/whats-new.md
           } > build/notes.md
           cat build/notes.md
 
