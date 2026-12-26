@@ -400,6 +400,33 @@ public partial class Hud
         _coachBox.AddChild(_coach);
         root.AddChild(_coachBox);
         BuildPlaySeats(root);
+        // A band's goal is everyone's, so it isn't in one player's corner.
+        _bandGoalBox = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _bandGoalBox.AddThemeStyleboxOverride("panel", Brand.HudBox());
+        _bandGoal = Brand.Text("", Brand.MonoTracked, 15, Colors.White, HorizontalAlignment.Center);
+        _bandGoalBox.AddChild(_bandGoal);
+        _play.AddChild(_bandGoalBox);
+    }
+
+    private PanelContainer _bandGoalBox = null!;
+    private Label _bandGoal = null!;
+
+    /// <summary>With two or more on stage, the tour's goal goes in the middle: under the song's name, or at the bottom where score cards or a vocal track fill the top.</summary>
+    private void ApplyBandGoal()
+    {
+        var m = _m;
+        _bandGoalBox.Visible = m.Ghost.Length > 0 && m.Seats.Count >= 2;
+        if (!_bandGoalBox.Visible)
+        {
+            return;
+        }
+
+        _bandGoal.Text = m.Ghost;
+        _bandGoal.AddThemeColorOverride("font_color", _ghost.GetThemeColor("font_color"));
+        _bandGoalBox.ResetSize();
+        var area = ((Control)_bandGoalBox.GetParent()).Size;
+        var y = m.Vocals != null || m.Seats.Count >= 3 ? area.Y - _bandGoalBox.Size.Y - 14 : 118;
+        _bandGoalBox.Position = new Vector2((area.X - _bandGoalBox.Size.X) / 2, y);
     }
 
     private const float CoachWidth = 600;
@@ -436,10 +463,11 @@ public partial class Hud
         _songTime.Text = m.SongDuration > 0 ? $"{Time(m.SongTime)} / {Time(m.SongDuration)}" : "";
         ApplyScoreHud();
         _ghost.Text = m.Ghost;
-        _ghost.Visible = m.Ghost.Length > 0;
+        _ghost.Visible = m.Ghost.Length > 0 && m.Seats.Count < 2;
         _ghost.ResetSize();
         _ghost.Position = new Vector2(_accuracy.Size.X - _ghost.Size.X, _accuracy.Size.Y + 6);
         _ghost.AddThemeColorOverride("font_color", m.GhostAhead > 0 ? Brand.Green : m.GhostAhead < 0 ? new Color("ff8a94") : Colors.White);
+        ApplyBandGoal();
         _progress.QueueRedraw();
 
         if (m.JudgeSerial != _judgeSerial)

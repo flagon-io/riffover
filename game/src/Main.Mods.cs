@@ -22,7 +22,7 @@ public partial class Main
     private bool ModsAllowed => !InRoom && !_onTour && _rec == null && _edit == null && _tutorial == null;
 
     /// <summary>What the song on stage (or about to be) is played with: MODIFIERS, and this PC's HIT FEEL.</summary>
-    private RunMods Mods => _onTour ? TourMods() : ModsAllowed ? _mods with { Feel = _settings.HitFeel } : RunMods.None;
+    private RunMods Mods => _onTour ? TourMods() : _roomTour is { } t ? RunMods.None with { SurgeStart = t.SurgeStart, ExtraMs = t.ExtraMs } : ModsAllowed ? _mods with { Feel = _settings.HitFeel } : RunMods.None;
 
     private void OpenMods()
     {

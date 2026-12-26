@@ -1619,7 +1619,8 @@ public partial class Main
     private void EnterSetlist()
     {
         DeactivateLocal();
-        _tourOutcome = null;
+        SettleRoomTour(now: true);
+        (_tourOutcome, _roomTour) = (null, null);
         _phase = Phase.Setlist;
         _listsOpen = false;
         RefilterSetlist();

@@ -95,6 +95,18 @@ The host can play one of their songlists with the room (PLAY A SONGLIST on the r
 
 Every PC keeps the list (`setlist`), so a new host carries on with it: CONTINUE on the room's page picks the song the list is on. Code: `Main.RoomSetlist.cs`.
 
+## Tours
+
+The host can take the room on their tour (TOUR on the room's page, `Main.Tour.cs`): everyone plays each gig together. The tour is the host's own (its songs, stops, chances and boosts, kept in their `tour.json`), so it carries on alone, with a couch band or with another room later.
+
+- **The host picks** the gig and the boosts. While others are in the room, gigs keep to songs they can get (free ones from Explore, and songs with their own audio) when there are at least three.
+- **Every PC hears the gig** (`tour`) before its song's pick: the venue, the goal and the host's boosts, so the stage, HOT START, LOOSE HANDS and LOYAL CROWD are the same for all. HIT FEEL stays standard, as in every room, and a tour is always one band, never head to head.
+- **The goal counts everyone** who's still playing: the average, or the best streak. A player whose PC goes quiet is left out. Everyone sees where the band stands during the song.
+- **A moment after the song** (1.5 s, for the last notes from the other PCs) the host's game decides, and sends `tour` again with the result. Everyone who played wins the fans for their own band, and the venue opens for them too.
+- **Leaving the song** as the host costs the tour a chance; a guest leaving doesn't. If the host's place passes to another PC, the tour stays with the player whose it is.
+
+Code: `Main.RoomTour.cs`, `RoomTour`.
+
 ## Harmonies
 
 A PC has one microphone input, so it has one singer. On a song with harmonies, several singers means one on each PC, each singing a different line of the same song (the lead, or harmony 1-3).
@@ -162,6 +174,7 @@ So the relay is written once and hosted either way. `services/rooms/` holds the 
 | `remove` | Host | Takes a PC out of the room (the relay closes it) |
 | `host` | Host | Hands the room to another PC (the relay passes it on) |
 | `setlist` | Host | The songlist the room is playing through, and the song it's on |
+| `tour` | Host | The gig the host's tour is playing with the room, and then how it went |
 | `bye` | PC | Leaving |
 
 The service answers `hello` and `ping` itself and forwards the rest. It enforces a message rate per PC and a size cap, and rejects a room that's full or a game build it doesn't speak to.
@@ -204,11 +217,12 @@ If it matches a PC in that room, this socket becomes that PC again: the same id,
 | `roster` | `{ players: [{ pc, seat }], seen: { "<pc>": seq } }` (host only): the players with the room's four places, in order, and the newest `seat` message the host had read from each PC. Sent to everyone when either changes, and to a PC that joins |
 | `song` | `{ key, title, artist, chart }`: `chart` is the fingerprint of the host's chart (SHA-256 of its note files): a PC whose chart for the song has another answers `different`. An empty `key` takes the pick back: no song is picked (a new host that can't play the last one) |
 | `setlist` | `{ name, at, songs: [{ key, title, artist }] }` (host only): the songlist the room plays through (at most 200 songs) and the index of the song it's on; with no `songs`, no list. Sent before the `song` it picks, and to a PC that joins |
+| `tour` | `{ key, venue, stop, song, songs, goal, percent, surge, ms, loyal, result: { met, percent, fans, chances, over } }`: the gig's song, where it's played (`stop` 0 to 7), what it asks for (`goal`: `accuracy`, `streak`, `perfect` or `crowd`) and the boosts in it; `result` once it's been played. With no `key`, the room's off tour. Sent before the `song` it picks, and to a PC that joins. PCs take it only from the host, and hold every number to what a tour can ask |
 | `have` | `{ key, answer: "have" \| "get" \| "different" \| "cant" }`; then `"getting"` while a catalog song downloads or a chart is sent, and `"have"` when ready |
 | `chart-request` | `{ key }`: this PC said yes to the host's chart |
 | `chart` | `{ key, to, part: n, of: m, data }`: the host's chart (song.ini and notes.mid as a zip, base64), in pieces of at most 48 kB |
 | `start` | `{ key, at }`: the song's time 0 on the relay's clock |
-| `snap` | `{ seat, seq, notes, ready, score, streak, mult, health, surge, surgeOn, acc, out, hits, misses, first, marks }`: `notes` is the part's note count, and `marks` a string, one letter per note from note `first` on (`H` hit, `M` missed, `.` unchanged): the notes resolved since this PC's last snap for that seat |
+| `snap` | `{ seat, seq, notes, ready, score, streak, mult, health, surge, surgeOn, acc, out, hits, misses, best, perfects, first, marks }`: `best` (longest streak) and `perfects` are for results and tour goals; `notes` is the part's note count, and `marks` a string, one letter per note from note `first` on (`H` hit, `M` missed, `.` unchanged): the notes resolved since this PC's last snap for that seat |
 | `pause` | `{ at }`: the song position (seconds) this PC stopped at |
 | `resume` | `{ position, at }`: play from song position `position` (seconds), counted in to start at `at` on the relay's clock |
 | `resume-request` | A guest pressed RESUME: sent `to` the host, who answers with `resume` for everyone |

@@ -30,6 +30,7 @@ public partial class Main
     private string? _shot;
     private string _shotOut = "";
     private int _shotFrames;
+    private bool _shotGoal; // --look=goal: a tour's goal on stage
     private VenueSize? _shotVenue; // --look=garage, club, theater, arena or stadium
     private bool _shotReplay; // --look=replay: a run to watch on the results
     private string _shotHide = "";
@@ -102,6 +103,7 @@ public partial class Main
                 };
                 _shotReplay = look.Contains("replay");
                 _shotVenue = look.Select(x => Enum.TryParse<VenueSize>(x, true, out var v) && !char.IsDigit(x[0]) ? v : (VenueSize?)null).FirstOrDefault(v => v != null);
+                _shotGoal = look.Contains("goal");
                 if (look.Contains("ghost"))
                 {
                     _ghost = System.Threading.Tasks.Task.FromResult<Online.GhostRun?>(new Online.GhostRun("YOUR BEST", new[] { (0.0, 47100) }));

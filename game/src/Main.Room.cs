@@ -300,6 +300,7 @@ public partial class Main
             TryStartAll(); // remote players' ready arrives any time
         }
 
+        SettleRoomTour(); // Main.RoomTour.cs: how a gig went, once everyone's last notes are in
         TickRoomSetlist(room); // Main.RoomSetlist.cs: a songlist played as a room moves on by itself
     }
 
@@ -335,6 +336,9 @@ public partial class Main
                 }
 
                 _roomListHeard = room.Setlist?.Name ?? "";
+                break;
+            case RoomTourChanged when _room is { } room:
+                OnRoomTour(room); // Main.RoomTour.cs
                 break;
             case RoomSongCleared when _room is { IsHost: false }:
                 _roomReadyKey = "";
@@ -449,6 +453,11 @@ public partial class Main
                 _roomReadyKey = mine.Key; // the old host has its own pick: the room page still offers it
             }
 
+            if (_phase == Phase.Tour)
+            {
+                EnterRoomScreen(); // the new host picks the songs: this PC's tour keeps
+            }
+
             Toast($"{room.NameOf(room.Host)} is the host now", room.You == changed.From ? "They pick the songs and start them. You're still in the room." : $"{why}. {room.NameOf(room.Host)} picks the songs now.");
             return;
         }
@@ -476,6 +485,9 @@ public partial class Main
 
     // --- The song ----------------------------------------------------------------------------------------------
 
+    /// <summary>The host's last pick has been played: picking the same song again is news to the room.</summary>
+    private bool _roomPickPlayed;
+
     /// <summary>The host's part select opened on a song: tell the room, with this chart's fingerprint.</summary>
     private void RoomPickSong(SongEntry song)
     {
@@ -484,8 +496,9 @@ public partial class Main
             return;
         }
 
+        var versus = _settings.RoomVersus && !_onTour; // a tour's one band
         var chart = SafeHash(song.Path);
-        if (room.Song is { } already && already.Key == song.TrackKey && already.Chart == chart && already.Versus == _settings.RoomVersus)
+        if (!_roomPickPlayed && room.Song is { } already && already.Key == song.TrackKey && already.Chart == chart && already.Versus == versus)
         {
             return; // back on part select for the song already picked: nothing new for the room
         }
@@ -493,7 +506,8 @@ public partial class Main
         var catalog = CatalogSongFor(song.TrackKey)?.Id ?? "";
         // A song folder with its own audio can go to a PC that hasn't got it; a chart over the music app never does.
         var send = catalog.Length == 0 && HasOwnAudioFiles(song) ? SharedSong.SizeOf(song.Provenance!.ImportedFrom!) : 0;
-        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart, catalog, send, _settings.RoomVersus));
+        room.PickSong(new RoomSong(song.TrackKey, song.Title, song.Artist, chart, catalog, send, versus));
+        _roomPickPlayed = false;
         GD.Print($"[room] picked {song.TrackKey} ({chart[..Math.Min(8, chart.Length)]})");
     }
 
@@ -945,6 +959,7 @@ public partial class Main
     {
         var song = _partSong!;
         _roomStartAt = _room!.StartIn(song.TrackKey, 5000) / 1000;
+        _roomPickPlayed = true;
         _room.NewRun();
         _roomPausedAt = -1;
         GD.Print($"[room] starting {song.TrackKey} for {_room.Pcs.Count} PCs");
@@ -1313,6 +1328,7 @@ public partial class Main
             Phase.Intro or Phase.Playing => ("PLAYING", _room?.Song is { } s ? $"{Short(s.Title)} · {Short(s.Artist)}" : ""),
             Phase.Paused => ("PAUSED", ""),
             Phase.Results => ("ON THE RESULTS", ""),
+            Phase.Tour => ("ON TOUR", _tour.Run is { } run ? run.BoostOffers.Count > 0 ? "Picking a boost" : $"Picking a gig, stop {run.Stop + 1} of {Tour.Stops}" : "About to hit the road"),
             Phase.Settings => ("IN SETTINGS", ""),
             Phase.Explore => ("BROWSING EXPLORE", ""),
             Phase.Studio => ("IN STUDIO", ""),
@@ -1455,6 +1471,11 @@ public partial class Main
                 () => { EnterSetlist(); }));
         }
 
+        if (room.IsHost && !Spectating)
+        {
+            list.Add(TourEntry()); // Main.Tour.cs: the host's tour, with everyone on stage
+        }
+
         RoomSetlistEntries(room, list); // Main.RoomSetlist.cs: PLAY A SONGLIST, or where the room is in one
 
         if (!Spectating && room.Pcs.Count > 1)
@@ -1585,7 +1606,8 @@ public partial class Main
     private List<MenuEntry> RoomPauseMenu() => new()
     {
         new("resume", new MenuItem("RESUME", "", _room is { IsHost: true } ? "Counts everyone back in together." : "Asks the host to count everyone back in."), ResumeRoom),
-        new("leave", new MenuItem("LEAVE THE SONG", "", "Off the stage (no score) and back to the room. The others play on."), () =>
+        new("leave", new MenuItem("LEAVE THE SONG", "", _onTour ? "Off the stage, and a missed goal: one chance gone. The others play on."
+            : "Off the stage (no score) and back to the room. The others play on."), () =>
         {
             // The others are paused with this PC: count them back in without it.
             if (_room is { InRoom: true } room)
@@ -1603,8 +1625,15 @@ public partial class Main
             _roomPausedAt = -1;
             LogJudge();
             FinishReplay("quit", SongTimeAt(Now));
+            TourSongEnded(finished: false); // the host's gig (Main.Tour.cs)
+            var left = _tourOutcome;
             EnterMenu("", "");
             EnterRoomScreen();
+            if (left != null)
+            {
+                Toast("You left the gig", ChancesLine(left));
+                _menuSel[Phase.Room] = "tour";
+            }
         }),
     };
 
@@ -1613,10 +1642,11 @@ public partial class Main
         var list = new List<MenuEntry>();
         if (_room is { } inRoom)
         {
+            RoomTourResultsEntries(list); // Main.RoomTour.cs: on with the tour
             RoomSetlistResultsEntries(inRoom, list); // Main.RoomSetlist.cs: the list's next song
         }
 
-        if (_room is { IsHost: true, Setlist: null } && SongByKey(_songKey) is { } played)
+        if (_room is { IsHost: true, Setlist: null } && _tourOutcome == null && _tourSettleAt <= 0 && SongByKey(_songKey) is { } played)
         {
             list.Add(new MenuEntry("again", new MenuItem("PLAY AGAIN", Hint: "The same song for the whole room: part select opens on every PC."),
                 () => EnterPartSelect(played, Phase.Room)));

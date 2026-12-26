@@ -12,7 +12,7 @@ namespace Riffover;
 /// TOUR (<see cref="Tour"/>), from the band's page: eight stops through the player's own songs, drawn as three cards at a
 /// time (Hud.Tour.cs): the gigs on offer, the boosts to pick from, or the set being played. A gig's song goes through part
 /// select like any other, so a band on this PC tours together; the results say whether the goal was met and lead back here.
-/// Kept in user://tour.json. MODIFIERS don't apply on tour; its own boosts go through <see cref="RunMods"/>.
+/// In a room, the host's tour takes everyone along (Main.RoomTour.cs). Kept in user://tour.json. MODIFIERS don't apply on tour; its own boosts go through <see cref="RunMods"/>.
 /// </summary>
 public partial class Main
 {
@@ -56,8 +56,30 @@ public partial class Main
             return _shotTourSongs;
         }
 
+        // The menus ask every frame, and a big library takes a while to go through.
+        var together = TouringTogether;
+        if (_tourSongsFor != (together, _library.Count) || Now - _tourSongsAt > 2)
+        {
+            _tourSongsKept.Clear();
+            (_tourSongsFor, _tourSongsAt) = ((together, _library.Count), Now);
+        }
+
+        if (!_tourSongsKept.TryGetValue(from, out var kept))
+        {
+            _tourSongsKept[from] = kept = together && FindTourSongs(from, ShareableSongs()) is { Count: >= Tour.MinSongs } all ? all : FindTourSongs(from, _library);
+        }
+
+        return kept;
+    }
+
+    private readonly Dictionary<string, List<TourSong>> _tourSongsKept = new();
+    private (bool Together, int Library) _tourSongsFor;
+    private double _tourSongsAt;
+
+    private List<TourSong> FindTourSongs(string from, IReadOnlyCollection<SongEntry> songs)
+    {
         var on = from.Length == 0 ? null : _songlists.Songs(from).Select(s => s.Key).ToHashSet(StringComparer.Ordinal);
-        return _library.Where(s => (on == null || on.Contains(s.TrackKey)) && s.DurationSec >= 60 && CanPlayHere(s))
+        return songs.Where(s => (on == null || on.Contains(s.TrackKey)) && s.DurationSec >= 60 && CanPlayHere(s))
             .Select(s => new TourSong(s.TrackKey, s.Title, s.Artist, s.DurationSec,
                 s.Parts.Where(p => p.Key != Instrument.Vocals).Select(p => p.Value.LastOrDefault(n => n > 0) / s.DurationSec).DefaultIfEmpty(0).Max()))
             .Where(s => s.Nps > 0).ToList();
@@ -75,7 +97,8 @@ public partial class Main
         var enough = TourSongs("").Count >= Tour.MinSongs;
         return new MenuEntry("tour", new MenuItem("TOUR",
             _tour.Run is { } run ? $"STOP {run.Stop + 1} OF {Tour.Stops}" : _tour.Tours > 0 ? Tour.Ranks[_tour.Rank].Name : "",
-            enough ? "Eight stops through your own songs, from a garage to a stadium. Pick a gig, meet its goal and win fans. Miss three goals and it's over."
+            enough && InRoom ? "Your tour, with everyone here on stage. You pick the gigs, everyone's playing counts, and everyone wins the fans."
+                : enough ? "Eight stops through your own songs, from a garage to a stadium. Pick a gig, meet its goal and win fans. Miss three goals and it's over."
                 : $"Needs {Tour.MinSongs} songs on your setlist. EXPLORE has free ones.", Enabled: enough), () => EnterTour());
     }
 
@@ -85,6 +108,9 @@ public partial class Main
 
     private void EnterTour()
     {
+        SettleRoomTour(now: true);
+        RoomTourUnpick();
+        _tourSongsAt = -10; // look again
         (_onTour, _tourOutcome) = (false, null);
         if (_tour.Run is { SongInSet: 0, Gig: not null } run)
         {
@@ -117,7 +143,7 @@ public partial class Main
 
         _tour.Last = null;
         SaveTour();
-        EnterRoomScreen(online: false);
+        EnterRoomScreen(online: _room != null);
         _menuSel[Phase.Room] = "tour";
     }
 
@@ -238,29 +264,35 @@ public partial class Main
     /// <summary>What the tour's boosts change about playing. The rest change the goals and the fans.</summary>
     private RunMods TourMods() => RunMods.None with
     {
-        Feel = _settings.HitFeel,
+        Feel = InRoom ? HitFeel.Standard : _settings.HitFeel, // a room plays by one feel
         SurgeStart = Math.Min(100, 50 * (_tour.Run?.Count(TourBoost.HotStart) ?? 0)),
         ExtraMs = 10 * (_tour.Run?.Count(TourBoost.LooseHands) ?? 0),
     };
 
-    private bool LoyalCrowd => _onTour && _tour.Run?.Count(TourBoost.LoyalCrowd) > 0;
+    private bool LoyalCrowd => _onTour ? _tour.Run?.Count(TourBoost.LoyalCrowd) > 0 : _roomTour?.Loyal == true;
 
-    private List<TourSeat> TourBand(bool over) => LocalOnStage.Select(p => new TourSeat(p.Seat.Hits, over ? p.Seat.Playable : p.Seat.Hits + StateOf(p).Misses, p.Seat.Playable,
+    /// <summary>Everyone on stage, but players on other PCs who dropped out or left the song.</summary>
+    private List<TourSeat> TourBand(bool over) => OnStage.Where(p => !p.Remote || _room?.IsQuiet(p.Index) == false)
+        .Select(p => p.Remote ? RemoteTourSeat(p, over) : new TourSeat(p.Seat.Hits, over ? p.Seat.Playable : p.Seat.Hits + StateOf(p).Misses, p.Seat.Playable,
         p.Seat.MaxStreak, p.Seat.Perfects, p.Seat.Out ? 0 : p.Health.Value, p.Part.Difficulty)).ToList();
 
     /// <summary>The results are coming up (or the band walked off): did they meet the goal?</summary>
     private void TourSongEnded(bool finished)
     {
-        if (!_onTour || Rewatching)
+        if (_onTour && !Rewatching && !RoomTourWaits(finished))
         {
-            return;
+            DecideGig(finished);
         }
+    }
 
+    private void DecideGig(bool finished)
+    {
         _tourOutcome = _tour.SongEnded(TourBand(over: true), finished, TourSongs());
         _onTour = false;
         SaveTour();
         if (_tourOutcome is { } o)
         {
+            ShareTourResult(o);
             GD.Print($"[tour] {(o.Met ? "met" : "missed")} {o.Goal.Kind} {o.Percent}/{o.Goal.Percent}, +{o.Fans} fans, {o.ChancesLeft} chances{(o.TourDone ? ", over" : "")}");
         }
     }
@@ -278,9 +310,11 @@ public partial class Main
             EnterMenu("", "");
             EnterTour();
             _tourGo = _tour.Run != null;
-            Toast("You left the gig", left is { ChancesLeft: > 0 and var n } ? $"{n} chance{(n == 1 ? "" : "s")} left." : "That was the last chance. The tour's over.");
+            Toast("You left the gig", ChancesLine(left));
         }),
     };
+
+    private static string ChancesLine(TourOutcome? o) => o is { ChancesLeft: > 0 and var n } ? $"{n} chance{(n == 1 ? "" : "s")} left." : "That was the last chance. The tour's over.";
 
     /// <summary>The results' way on.</summary>
     private MenuEntry? TourResultsEntry() => _tourOutcome is not { } o ? null
@@ -299,13 +333,17 @@ public partial class Main
             ? new TourResultHud(o.Met, o.Met ? "GOAL MET" : o.TourDone ? "THE TOUR'S OVER" : "GOAL MISSED",
                 $"{o.Goal.Text}. {(o.Met ? "You did" : "You got to")} {o.Percent}%.",
                 o.NewRank.Length > 0 ? $"+{o.Fans:N0} FANS  ·  NOW {o.NewRank}" : o.Met ? $"+{o.Fans:N0} FANS" : o.TourDone ? "NO CHANCES LEFT" : $"{o.ChancesLeft} CHANCE{(o.ChancesLeft == 1 ? "" : "S")} LEFT")
-            : null;
-        if (_onTour && _phase == Phase.Playing && _tour.Run?.Gig is { } gig)
+            : RoomTourResultHud(); // Main.RoomTour.cs
+        if (_phase == Phase.Playing && GoalNow is { } goal)
         {
-            var goal = _tour.GoalOf(gig);
             var at = goal.Of(TourBand(over: false));
             m.Ghost = $"GOAL {goal.Percent}% {goal.Short}  ·  {at}%";
             m.GhostAhead = at >= goal.Percent ? 1 : goal.Kind == GoalKind.Streak ? 0 : -1; // a streak only ever grows: not behind, not there yet
+        }
+
+        if (_shotGoal)
+        {
+            (m.Ghost, m.GhostAhead) = ("GOAL 72% PERFECT  ·  81%", 1);
         }
 
         if (_phase != Phase.Tour)

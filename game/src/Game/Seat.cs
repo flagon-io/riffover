@@ -210,6 +210,6 @@ public sealed class Seat : ISeatState
         }
 
         return new SeatSnapshot(Index, seq, Part, Ready, Score, Streak, Multiplier, Health.Value, SurgeMeter, SurgeActive, AccuracyPct, Out, Hits,
-            Misses, marks);
+            Misses, marks, MaxStreak: MaxStreak, Perfects: Perfects);
     }
 }

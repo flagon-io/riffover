@@ -743,7 +743,8 @@ public partial class Main : Node
         EndPractice();
         EndTutorial();
         (_watch, _watchNext, _ghost) = (null, null, null);
-        (_onTour, _tourOutcome) = (false, null);
+        SettleRoomTour(now: true); // Main.RoomTour.cs
+        (_onTour, _tourOutcome, _roomTour, _roomTourFans) = (false, null, null, false);
         if (toast.Length > 0)
         {
             Toast(toast, sub);
@@ -1507,6 +1508,7 @@ public partial class Main : Node
 
         // Every seat that played gets a card; the account seat's run is the one with a replay, timing advice and a rating.
         _resultSeats = OnStage;
+        _resultsAt = Now;
         _resultsMulti = Multi;
         _resultsVersus = _room?.Song is { Versus: true } versus && versus.Key == _songKey;
         if (_lobby.Watching)
@@ -1548,7 +1550,7 @@ public partial class Main : Node
         var newBest = record.SongBest || record.VersionBest;
         var failed = failedAt >= 0;
         var onVersion = version is { } vn ? $" on version {vn}" : "";
-        var banner = failed ? "Song failed" : abandoned ? "Show's over" : judge.FullCombo ? "Full combo!" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
+        var banner = failed ? "Song failed" : abandoned ? "Show's over" : judge.FullCombo ? "Full combo!" : BannerFor(pct);
         var bestLine = failed
             ? $"The crowd gave up at {FormatTime(failedAt)}. Turn on NO FAIL in Settings to play through."
             : !_run.Ranked
@@ -1566,7 +1568,7 @@ public partial class Main : Node
         }
 
         OfferRating(!abandoned && !failed ? replaySource : null); // only a finished run can rate its chart
-        var stars = judge.Hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
+        var stars = StarsFor(judge.Hits, pct);
 
         // Timing advice: the trimmed mean of how early/late the hits were.
         _timingFixMs = 0;

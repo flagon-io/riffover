@@ -230,6 +230,14 @@ public partial class Main
             {
                 _feed.Publish(p.Seat.Snapshot(_feedSeq) with { Held = HeldBits(p) }); // never waits: the feed sends in the background
             }
+
+            if (_phase == Phase.Results && Now - _resultsAt < 2)
+            {
+                foreach (var p in _resultSeats.Where(p => p.Remote))
+                {
+                    ShowGuestResults(p, abandoned: false);
+                }
+            }
         }
     }
 
@@ -1113,6 +1121,13 @@ public partial class Main
 
     private static string PartLabel(Part part) => $"{Instruments.Info(part.Instrument).Name} {Chart.DisplayName(part.Difficulty)}".ToUpperInvariant();
 
+    private static int StarsFor(int hits, int pct) => hits == 0 ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
+
+    private static string BannerFor(int pct) => pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
+
+    /// <summary>When the results came up (seconds): the other PCs' last notes reach their cards for a moment after.</summary>
+    private double _resultsAt;
+
     /// <summary>A guest's results (not the account seat's): saved on this PC, never uploaded. A remote seat's come from its feed.</summary>
     private void ShowGuestResults(SeatPlay p, bool abandoned)
     {
@@ -1123,8 +1138,8 @@ public partial class Main
         if (p.Remote)
         {
             var left = !s.Out && _room?.IsQuiet(p.Index) == true; // their PC dropped, or they left the song
-            p.Results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, s.Out ? "Failed" : left ? "Left the song" : "Played along", 0, s.Score, pct, s.Hits, total, 0, 0,
-                "", false, s.Out || left, "");
+            p.Results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, s.Out ? "Failed" : left ? "Left the song" : BannerFor(pct), s.Out || left ? 0 : StarsFor(s.Hits, pct), s.Score, pct, s.Hits, total,
+                (s as SeatSnapshot)?.MaxStreak ?? 0, (s as SeatSnapshot)?.Perfects ?? 0, "", false, s.Out || left, "");
             return;
         }
 
@@ -1134,12 +1149,12 @@ public partial class Main
         var record = _run.SavesBest(_lobby, p.Index, finished: !abandoned && !outNow && judge.Playable > 0)
             ? _scores.Record(scoreKey, p.Part, judge.Score, pct, judge.MaxStreak, _playingVersion, judge.FullCombo, SongGoals.Of(pct, judge.MaxStreak, judge.Playable, judge.FullCombo))
             : default;
-        var stars = judge.Hits == 0 || outNow || abandoned ? 0 : pct >= 95 ? 5 : pct >= 85 ? 4 : pct >= 70 ? 3 : pct >= 50 ? 2 : 1;
+        var stars = outNow || abandoned ? 0 : StarsFor(judge.Hits, pct);
         var bestLine = outNow ? $"Failed at {FormatTime(p.Seat.OutAt)}"
             : !_run.Ranked ? ""
             : record.SongBest ? previousBest == null ? "First score on this part!" : $"New best! (was {previousBest.Score:N0})"
             : previousBest != null ? $"Best: {previousBest.Line}" : "";
-        var banner = outNow ? "Failed" : judge.FullCombo && !abandoned ? "Full combo!" : pct >= 95 ? "Legendary!" : pct >= 85 ? "Encore!" : pct >= 70 ? "Nice set" : pct >= 40 ? "Keep rocking" : "Keep practicing";
+        var banner = outNow ? "Failed" : judge.FullCombo && !abandoned ? "Full combo!" : BannerFor(pct);
         p.Results = new ResultsInfo(_songSnap.Title, _songSnap.Artist, banner, stars, judge.Score, pct, judge.Hits, judge.Playable,
             judge.MaxStreak, judge.Perfects, bestLine, record.SongBest || record.VersionBest, abandoned || outNow, "");
         GD.Print($"[flow] results player {p.Index + 1} ({p.Part}): {judge.Score} pts, {pct}%, {judge.Hits}/{judge.Playable}{(outNow ? ", failed" : "")}");

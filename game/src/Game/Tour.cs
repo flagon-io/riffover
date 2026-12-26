@@ -412,6 +412,18 @@ public sealed class Tour
         return new TourOutcome(true, percent, goal, fans, true, false, run.Chances, rank);
     }
 
+    /// <summary>
+    /// A gig on another band's tour, played with them: its fans count here too, and so does how far it got (their venues
+    /// open up). Returns the rank it brought, or "".
+    /// </summary>
+    public string PlayedWith(int stop, int fans)
+    {
+        var before = Rank;
+        Fans += Math.Max(0, fans);
+        Furthest = Math.Max(Furthest, Math.Clamp(stop, 0, Stops - 1) + 1);
+        return Rank > before ? Ranks[Rank].Name : "";
+    }
+
     private void DrawBoosts()
     {
         var run = Run!;

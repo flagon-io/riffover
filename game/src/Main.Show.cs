@@ -31,7 +31,12 @@ public partial class Main
                 return Tour.SizeOf(run.Stop);
             }
 
-            if (_phase == Phase.Results && _tourOutcome != null)
+            if (_roomTour is { } theirs)
+            {
+                return Tour.SizeOf(theirs.Stop); // the host's gig
+            }
+
+            if (_phase == Phase.Results && (_tourOutcome != null || _tourSettleAt > 0))
             {
                 return _stage.Venue; // the results are read in the room they were earned in
             }

@@ -83,6 +83,9 @@ public sealed record RoomSongCleared : RoomEvent;
 /// <summary>The host started, moved along or stopped a songlist (<see cref="RoomClient.Setlist"/>).</summary>
 public sealed record RoomSetlistChanged : RoomEvent;
 
+/// <summary>The host's tour took the room to a gig, or it's been played (<see cref="RoomClient.Tour"/>).</summary>
+public sealed record RoomTourChanged : RoomEvent;
+
 /// <summary>
 /// The room passed to another PC (<see cref="RoomClient.Host"/>): the host left, was away too long, or passed it on.
 /// <paramref name="From"/> is the old host, who may still be in the room, and <paramref name="FromName"/> their name (also
@@ -462,6 +465,19 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         Send(SetlistMessage(Setlist, null));
     }
 
+    /// <summary>The gig the room is playing on the host's tour, or null. The host sets it with <see cref="SetTour"/>.</summary>
+    public RoomTour? Tour { get; private set; }
+
+    /// <summary>The host takes the room to a gig, says how it went, or leaves the tour (null). Send before picking the gig's song.</summary>
+    public void SetTour(RoomTour? tour)
+    {
+        if (IsHost && tour != Tour)
+        {
+            Tour = tour;
+            Send(RoomTour.Message(tour, null));
+        }
+    }
+
     private static JsonObject SetlistMessage(RoomSetlist? list, int? to)
     {
         var msg = new JsonObject { ["type"] = "setlist" };
@@ -782,6 +798,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
             ["type"] = "snap", ["seat"] = s.Seat, ["seq"] = s.Seq, ["notes"] = s.Marks.Count, ["score"] = s.Score, ["streak"] = s.Streak, ["mult"] = s.Multiplier,
             ["health"] = s.Health, ["surge"] = s.SurgeMeter, ["surgeOn"] = s.SurgeActive, ["acc"] = s.AccuracyPct, ["out"] = s.Out, ["hits"] = s.Hits,
             ["misses"] = s.Misses, ["ready"] = s.Ready, ["first"] = Math.Max(0, from), ["marks"] = marks.ToString(), ["held"] = s.Held,
+            ["best"] = s.MaxStreak, ["perfects"] = s.Perfects,
         });
     }
 
@@ -863,6 +880,14 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                     }
                 }
 
+                if (IsHost && Tour is { } gig)
+                {
+                    foreach (var pc in joined)
+                    {
+                        Send(RoomTour.Message(gig, pc)); // before the pick, like a songlist
+                    }
+                }
+
                 if (IsHost && Song is { } picked)
                 {
                     foreach (var pc in joined)
@@ -917,6 +942,10 @@ public sealed class RoomClient : ISeatFeed, IDisposable
                     .Where(x => x.Key.Length > 0).Take(RoomSetlist.MaxSongs).ToList();
                 Setlist = songs.Count > 0 ? new RoomSetlist((string?)m["name"] ?? "", songs, Math.Clamp((int?)m["at"] ?? 0, 0, songs.Count - 1)) : null;
                 _events.Enqueue(new RoomSetlistChanged());
+                break;
+            case "tour" when from == Host:
+                Tour = RoomTour.Parse(m);
+                _events.Enqueue(new RoomTourChanged());
                 break;
             case "song" when ((string?)m["key"] ?? "").Length == 0:
                 Song = null;
@@ -998,6 +1027,7 @@ public sealed class RoomClient : ISeatFeed, IDisposable
     /// </summary>
     private void HostChanged(int oldHost, string oldHostName)
     {
+        Tour = null; // it's the old host's own, and went with them
         if (IsHost)
         {
             _claimOrder.Clear();
@@ -1083,7 +1113,8 @@ public sealed class RoomClient : ISeatFeed, IDisposable
         var part = SeatsOf(pc).FirstOrDefault(s => s.Seat == seat)?.Part ?? new Part(Instrument.Guitar, Difficulty.Medium);
         r.Snapshot = new SeatSnapshot(seat, seq, part, (bool?)m["ready"] ?? false, (int?)m["score"] ?? 0, (int?)m["streak"] ?? 0, (int?)m["mult"] ?? 1,
             (float?)m["health"] ?? Health.Start, (float?)m["surge"] ?? 0, (bool?)m["surgeOn"] ?? false, (int?)m["acc"] ?? 0, (bool?)m["out"] ?? false,
-            (int?)m["hits"] ?? 0, (int?)m["misses"] ?? 0, (NoteMark[])r.Marks.Clone(), ((int?)m["held"] ?? 0) & 0x3F);
+            (int?)m["hits"] ?? 0, (int?)m["misses"] ?? 0, (NoteMark[])r.Marks.Clone(), ((int?)m["held"] ?? 0) & 0x3F,
+            (int?)m["best"] ?? 0, (int?)m["perfects"] ?? 0);
     }
 
     private static string Cap(string? text, int max) => text is null ? "" : text.Length > max ? text[..max] : text;

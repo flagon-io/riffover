@@ -18,6 +18,8 @@ namespace Riffover;
 /// everyone's part, and the host starts the song when the room's ready.</item>
 /// <item><c>--list=N</c>: with <c>--start-when</c>, the host plays its N shortest songs as a room songlist instead
 /// (Main.RoomSetlist.cs); after the first, the list starts each song by itself.</item>
+/// <item><c>--tour</c>: with <c>--start-when</c>, the host takes the room on tour instead: the first gig and the first boost at
+/// every stop, until the tour's over.</item>
 /// <item><c>--sing</c> or <c>--sing=LINE</c>: this PC's player 1 sings, with the virtual singer, on a line nobody else
 /// has (or that line: 0 the lead, 1-3 a harmony), for trying harmonies across PCs.</item>
 /// <item><c>--snap-dir=PATH</c> with <c>--snap-every=S</c>: a screenshot every S seconds (default 10).</item>
@@ -34,6 +36,7 @@ public partial class Main
     private static readonly int DemoGuests = int.TryParse(DemoArg("--guests"), out var g) ? Math.Clamp(g, 0, Lobby.MaxSeats - 1) : 0;
     private static readonly int DemoStartWhen = int.TryParse(DemoArg("--start-when"), out var n) ? n : 0;
     private static readonly int DemoList = int.TryParse(DemoArg("--list"), out var l) ? l : 0;
+    private static readonly bool DemoTour = DemoArgs.Contains("--tour");
     private static readonly bool DemoSing = DemoArgs.Any(a => a == "--sing" || a.StartsWith("--sing=", StringComparison.Ordinal));
     private static readonly int? DemoSingLine = int.TryParse(DemoArg("--sing"), out var sl) ? sl : null;
     private static readonly string? DemoSnapDir = DemoArg("--snap-dir");
@@ -42,6 +45,7 @@ public partial class Main
     private static bool DemoOn => DemoBot || DemoSing || DemoWatch || DemoGuests > 0 || DemoStartWhen > 0 || DemoSnapDir != null;
 
     private double _demoNext, _demoSnapAt;
+    private double _demoTourAt;
     private int _demoSnaps, _demoGuestsSeated;
     private bool _demoWatched, _demoPicked;
 
@@ -135,6 +139,13 @@ public partial class Main
             && room.Pcs.Count >= DemoStartWhen && _demoGuestsSeated >= DemoGuests && _library.Count > 0)
         {
             _demoPicked = true;
+            if (DemoTour)
+            {
+                GD.Print($"[demo] {room.Pcs.Count} PCs in: going on tour");
+                EnterTour();
+                return;
+            }
+
             if (DemoList > 0)
             {
                 var id = _songlists.CreateList($"Demo list {DateTime.Now:HHmmss}");
@@ -150,6 +161,23 @@ public partial class Main
 
             GD.Print($"[demo] {room.Pcs.Count} PCs in: picking {_library[0].TrackKey}");
             EnterPartSelect(_library[0], Phase.Room);
+        }
+
+        if (DemoTour && _phase == Phase.Results && _tourOutcome is { TourDone: false } && Now - _demoTourAt > 6)
+        {
+            _demoTourAt = Now;
+            EnterTour(); // on the road again
+        }
+        else if (DemoTour && _phase == Phase.Tour)
+        {
+            _demoTourAt = Now;
+            if (_tour.Run == null)
+            {
+                StartTour();
+            }
+
+            _tourGo = true;
+            TourMenu().FirstOrDefault(e => e.Item.Enabled)?.Activate?.Invoke();
         }
 
         if (_phase == Phase.Part && _partSong != null)

@@ -71,7 +71,10 @@ public partial class Main
         }
 
         _watchNext = null;
+        SettleRoomTour(now: true);
         (_onTour, _tourOutcome) = (from == Phase.Tour, null);
+        TakeRoomTour(song.TrackKey, starting: false); // Main.RoomTour.cs
+        RoomTourPick(song);
         _partSong = song;
         _modsPanel = false;
         _partReturn = from;
@@ -340,6 +343,7 @@ public partial class Main
     /// </summary>
     private void StartSong(SongEntry song)
     {
+        TakeRoomTour(song.TrackKey, starting: true); // Main.RoomTour.cs
         if (CatalogSongFor(song.TrackKey) is { } downloaded)
         {
             if (ActivateLocal(downloaded))

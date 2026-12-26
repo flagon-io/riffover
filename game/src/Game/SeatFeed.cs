@@ -10,7 +10,7 @@ namespace Riffover.Game;
 /// see the player's hands.
 /// </summary>
 public sealed record SeatSnapshot(int Seat, long Seq, Part Part, bool Ready, int Score, int Streak, int Multiplier, float Health, float SurgeMeter,
-    bool SurgeActive, int AccuracyPct, bool Out, int Hits, int Misses, IReadOnlyList<NoteMark> Marks, int Held = 0) : ISeatState
+    bool SurgeActive, int AccuracyPct, bool Out, int Hits, int Misses, IReadOnlyList<NoteMark> Marks, int Held = 0, int MaxStreak = 0, int Perfects = 0) : ISeatState
 {
     /// <summary>A seat nothing has been heard from yet: its part, no score.</summary>
     public static SeatSnapshot Empty(int seat, Part part) =>
