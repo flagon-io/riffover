@@ -81,4 +81,19 @@ Name: "{autodesktop}\Riffover"; Filename: "{app}\Riffover.exe"; Tasks: desktopic
 [Run]
 ; Interactive installs offer to launch; silent updates (from inside the game) always relaunch.
 Filename: "{app}\Riffover.exe"; Description: "{cm:LaunchProgram,Riffover}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Riffover.exe"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\Riffover.exe"; StatusMsg: "Starting Riffover..."; Flags: nowait; Check: WizardSilent; AfterInstall: WaitForGame
+
+[Code]
+{ Updates: this window stays, saying Riffover is starting, until the game's own window is up. Windows scans the new build
+  the first time it runs, which can take a while with nothing to see. }
+procedure WaitForGame;
+var
+  Tries: Integer;
+begin
+  Tries := 0;
+  while (FindWindowByWindowName('Riffover') = 0) and (Tries < 300) do
+  begin
+    Sleep(100);
+    Tries := Tries + 1;
+  end;
+end;

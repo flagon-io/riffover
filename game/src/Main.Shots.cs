@@ -341,10 +341,22 @@ public partial class Main
 
                 break;
             case "patch-notes":
-                OpenPatchNotes(null, fromMenu: true);
+                OpenNotes();
                 break;
             case "whats-new":
-                OpenPatchNotes(OwnNotes.Value[0].Build, fromMenu: true);
+                OpenNotes(OwnNotes.Value[0].Build);
+                break;
+            case "update-offer" or "update-download" or "update-start" or "update-failed":
+                _updater.Pretend(_shot switch
+                {
+                    "update-download" => Update.UpdateState.Downloading,
+                    "update-start" => Update.UpdateState.Installing,
+                    "update-failed" => Update.UpdateState.Failed,
+                    _ => Update.UpdateState.Available,
+                });
+                OpenNotes();
+                _notes!.Updating = _shot != "update-offer";
+                _notes.OnPrimary = _shot is "update-offer" or "update-failed";
                 break;
             case "report" or "report-note":
                 EnterReport(fromMenu: false);

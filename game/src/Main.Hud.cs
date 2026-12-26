@@ -56,7 +56,6 @@ public partial class Main
             SettingsPage.Account => "ACCOUNT",
             SettingsPage.Graphics => "GRAPHICS",
             SettingsPage.Report => "REPORT A PROBLEM",
-            SettingsPage.PatchNotes => "PATCH NOTES",
             SettingsPage.Friends => _personOpen != null && _people.FirstOrDefault(p => p.Username == _personOpen) is { } person ? person.DisplayName.ToUpperInvariant() : "FRIENDS",
             _ => SettingsSections.FirstOrDefault(x => x.Id == _settingsSection).Label ?? "",
         };
@@ -140,7 +139,6 @@ public partial class Main
         }
 
         _entries = BuildEntries(snap);
-        PatchNotesHud(m);
         m.Menu = _entries.Select(e => e.Item).ToList();
         m.MenuIndex = SelectedIndex(_entries);
         ApplyLookToHud(m); // MY HIGHWAY, the same way (Main.Look.cs)
@@ -299,6 +297,7 @@ public partial class Main
         };
         m.Prompts = PromptsFor(guitar);
         m.GuitarPrompts = guitar;
+        ApplyNotesToHud(m, guitar); // WHAT'S NEW over the menu (Main.PatchNotes.cs)
         ApplyAskToHud(m, guitar); // the confirmation dialog, and its prompts while it's open
         if (m.Seats.Count > 1 && _phase is Phase.Playing or Phase.Intro)
         {

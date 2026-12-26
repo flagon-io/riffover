@@ -1,5 +1,19 @@
 [
   {
+    "title": "Updates you can watch",
+    "summary": "Updating shows you what it's doing from start to finish, and what's new opens as something to read instead of a menu.",
+    "groups": [
+      {
+        "area": "Updates",
+        "items": [
+          "Press UPDATE and Riffover shows the download, the check and the installer starting. It stays on screen until the installer's window is up, so you always know it's working.",
+          "You can cancel a download, and one that stalls says so and lets you try again.",
+          "WHAT'S NEW opens over the menu with everything in one place: strum or scroll to read on, right into the builds before."
+        ]
+      }
+    ]
+  },
+  {
     "build": 31,
     "date": "2026-12-26",
     "title": "Take your songs on tour",

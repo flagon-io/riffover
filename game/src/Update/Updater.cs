@@ -20,7 +20,9 @@ public enum UpdateState
     UpToDate,
     Available,
     Downloading,
-    /// <summary>The installer is running; the game is about to quit.</summary>
+    /// <summary>Downloaded: its checksum and signature are being checked.</summary>
+    Verifying,
+    /// <summary>The installer is starting. The game quits once its window is up, so there's always something on screen.</summary>
     Installing,
     Failed,
 }
@@ -70,7 +72,14 @@ public sealed class Updater : IDisposable
     public int MinimumBuild { get; private set; }
 
     /// <summary>0..1 while downloading.</summary>
-    public float Progress { get; private set; }
+    public float Progress => TotalBytes > 0 ? (float)Math.Min(1.0, ReceivedBytes / (double)TotalBytes) : 0;
+
+    public long ReceivedBytes { get; private set; }
+
+    /// <summary>The installer's size, or 0 until the download has begun.</summary>
+    public long TotalBytes { get; private set; }
+
+    private CancellationTokenSource? _cancel;
 
     public string Error { get; private set; } = "";
 
@@ -84,7 +93,7 @@ public sealed class Updater : IDisposable
     /// <summary>Call every frame or so: starts a check at launch and every few hours after.</summary>
     public void Tick()
     {
-        if (!Enabled || State is UpdateState.Checking or UpdateState.Downloading or UpdateState.Installing or UpdateState.Available)
+        if (!Enabled || State is UpdateState.Checking or UpdateState.Downloading or UpdateState.Verifying or UpdateState.Installing or UpdateState.Available)
         {
             return;
         }
@@ -134,58 +143,103 @@ public sealed class Updater : IDisposable
         }
 
         State = UpdateState.Downloading;
-        Progress = 0;
+        ReceivedBytes = TotalBytes = 0;
         Error = "";
+        var cancel = _cancel = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         _ = Task.Run(async () =>
         {
             try
             {
                 var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Riffover-update");
                 Directory.CreateDirectory(dir);
+                DeleteOldInstallers(dir);
                 var file = System.IO.Path.Combine(dir, $"RiffoverSetup-dev.{Latest.Build}.exe");
-                await DownloadAsync(asset, file);
+                await DownloadAsync(asset, file, cancel.Token);
+                cancel.Token.ThrowIfCancellationRequested();
                 State = UpdateState.Installing;
-                Process.Start(new ProcessStartInfo
+                // Slow the first time: Windows scans a new program before it lets it run, here and as it unpacks.
+                using var installer = Process.Start(new ProcessStartInfo
                 {
                     FileName = file,
                     Arguments = "/SP- /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS",
                     UseShellExecute = true,
                 });
+                await InstallerWindow.WaitAsync(installer, file, _stop.Token);
                 Callable.From(quit).CallDeferred();
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+            {
+                State = UpdateState.Available;
             }
             catch (Exception ex) when (!_stop.IsCancellationRequested)
             {
-                Error = ex.Message;
+                Error = ex.Message.TrimEnd('.');
                 State = UpdateState.Failed;
                 GD.PrintErr($"[update] install failed: {ex.Message}");
             }
         });
     }
 
-    private async Task DownloadAsync(UpdateAsset asset, string file)
+    /// <summary>Stops a download. Does nothing once the installer is starting.</summary>
+    public void Cancel()
     {
-        using var response = await _http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, _stop.Token);
-        response.EnsureSuccessStatusCode();
-        var total = response.Content.Headers.ContentLength ?? asset.Size;
-        await using (var src = await response.Content.ReadAsStreamAsync(_stop.Token))
-        await using (var dst = File.Create(file))
+        if (State is UpdateState.Downloading or UpdateState.Verifying)
         {
-            var buffer = new byte[1 << 16];
-            long read = 0;
-            int n;
-            while ((n = await src.ReadAsync(buffer, _stop.Token)) > 0)
+            _cancel?.Cancel();
+        }
+    }
+
+    /// <summary>For screenshots: a newer build, and how far its update got.</summary>
+    public void Pretend(UpdateState state)
+    {
+        Latest = new UpdateManifest
+        {
+            Build = _build.Build + 32, Date = "2026-12-28", Notes = "A new build.",
+            WhatsNew = new[] { new PatchNote { Build = _build.Build + 32, Date = "2026-12-28", Title = "Updates you can watch", Summary = "A look at the popover while an update is on its way.",
+                Groups = new[] { new PatchArea { Area = "Updates", Items = new[] { "See the download, the check and the installer as they happen.", "Read what's in the build while you wait." } } } } },
+        };
+        TotalBytes = 64_000_000;
+        ReceivedBytes = 27_000_000;
+        Error = "the connection was lost";
+        State = state;
+    }
+
+    /// <summary>Earlier updates' installers, about 60 MB each.</summary>
+    private static void DeleteOldInstallers(string dir)
+    {
+        foreach (var old in Directory.GetFiles(dir, "RiffoverSetup-dev.*.exe"))
+        {
+            try
             {
-                await dst.WriteAsync(buffer.AsMemory(0, n), _stop.Token);
-                read += n;
-                Progress = total > 0 ? (float)Math.Min(1.0, read / (double)total) : 0;
+                File.Delete(old);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Still in use: the next update gets it.
             }
         }
+    }
 
+    private async Task DownloadAsync(UpdateAsset asset, string file, CancellationToken token)
+    {
+        // A connection that goes quiet gives up instead of leaving the bar where it is.
+        using var quiet = CancellationTokenSource.CreateLinkedTokenSource(token);
+        quiet.CancelAfter(QuietFor);
+        try
+        {
+            await ReceiveAsync(asset, file, quiet);
+        }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new IOException("the download stopped coming");
+        }
+
+        State = UpdateState.Verifying;
         // Never run an installer that can't be checked: CI always publishes the hash.
         string hash;
         await using (var check = File.OpenRead(file))
         {
-            hash = Convert.ToHexString(await SHA256.HashDataAsync(check, _stop.Token));
+            hash = Convert.ToHexString(await SHA256.HashDataAsync(check, token));
         }
 
         if (asset.Sha256.Length == 0 || !hash.Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -200,6 +254,27 @@ public sealed class Updater : IDisposable
         {
             File.Delete(file);
             throw new InvalidDataException($"the new build's signature didn't check out: {why}");
+        }
+    }
+
+    private static readonly TimeSpan QuietFor = TimeSpan.FromSeconds(30);
+
+    private async Task ReceiveAsync(UpdateAsset asset, string file, CancellationTokenSource quiet)
+    {
+        using var response = await _http.GetAsync(asset.Url, HttpCompletionOption.ResponseHeadersRead, quiet.Token);
+        response.EnsureSuccessStatusCode();
+        TotalBytes = response.Content.Headers.ContentLength ?? asset.Size;
+        await using (var src = await response.Content.ReadAsStreamAsync(quiet.Token))
+        await using (var dst = File.Create(file))
+        {
+            var buffer = new byte[1 << 16];
+            int n;
+            while ((n = await src.ReadAsync(buffer, quiet.Token)) > 0)
+            {
+                await dst.WriteAsync(buffer.AsMemory(0, n), quiet.Token);
+                ReceivedBytes += n;
+                quiet.CancelAfter(QuietFor);
+            }
         }
     }
 

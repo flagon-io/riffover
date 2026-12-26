@@ -10,7 +10,7 @@ namespace Riffover.Tests.Update;
 public class PatchNotesTests
 {
     [Fact]
-    public void The_notes_we_ship_are_complete_and_fit_the_screen()
+    public void The_notes_we_ship_are_complete_and_quick_to_read()
     {
         var notes = PatchNotes.Read(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "patch_notes.json")), 0, "");
         Assert.NotEmpty(notes);
@@ -21,12 +21,12 @@ public class PatchNotesTests
         {
             Assert.NotEmpty(n.Title);
             Assert.NotEmpty(n.Summary);
-            Assert.InRange(n.Groups.Count, 1, 9); // with UPDATE, EARLIER BUILDS and DONE, the twelve rows the page shows
+            Assert.InRange(n.Groups.Count, 1, 9);
             Assert.All(n.Groups, g =>
             {
                 Assert.InRange(g.Area.Length, 1, 24);
                 Assert.InRange(g.Items.Count, 1, PatchNotes.MaxItems);
-                Assert.True(g.Items.Sum(i => i.Length) <= PatchNotes.MaxChars, $"{n.Title} / {g.Area} is too long for the page: split it");
+                Assert.True(g.Items.Sum(i => i.Length) <= PatchNotes.MaxChars, $"{n.Title} / {g.Area} is too long: split it");
             });
         });
     }

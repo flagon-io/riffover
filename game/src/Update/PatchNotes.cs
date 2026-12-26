@@ -40,7 +40,7 @@ public sealed record PatchNote
 /// </summary>
 public static class PatchNotes
 {
-    /// <summary>The most changes an area lists: with <see cref="MaxChars"/>, what fits beside the menu without scrolling.</summary>
+    /// <summary>The most changes an area lists: with <see cref="MaxChars"/>, what stays quick to read.</summary>
     public const int MaxItems = 6;
 
     /// <summary>The most text in an area, all its changes together.</summary>

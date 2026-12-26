@@ -56,7 +56,6 @@ public partial class Main
             SettingsPage.Graphics => GraphicsMenu(),
             SettingsPage.Friends => FriendsMenu(),
             SettingsPage.Report => ReportMenu(),
-            SettingsPage.PatchNotes => PatchNotesMenu(),
             _ => Sectioned(WithAccountEntry(WithSourcesEntry(WithImportEntries(SettingsMenu())))),
         },
         Phase.Setlist when _listsOpen => ListsMenu(),
@@ -945,7 +944,7 @@ public partial class Main
 
         if (!echo && _phase == Phase.Menu && key.PhysicalKeycode == Key.F2)
         {
-            OpenPatchNotes(null, fromMenu: true);
+            OpenNotes();
             return true;
         }
 
@@ -971,6 +970,12 @@ public partial class Main
             if (Asking != null)
             {
                 AskPad(input); // a confirmation dialog is open: the menu underneath gets nothing
+                continue;
+            }
+
+            if (_notes != null)
+            {
+                NotesPad(input); // so are the patch notes
                 continue;
             }
 
@@ -1022,6 +1027,12 @@ public partial class Main
 
         if (_controls.StrumRepeat(Now) is var held and not 0 && Asking == null)
         {
+            if (_notes != null)
+            {
+                _hud.ScrollNotes(held * NotesStep);
+                return;
+            }
+
             StrumRepeatNav(held);
         }
     }
@@ -1048,6 +1059,21 @@ public partial class Main
             else if (e.Kind == UiKind.Back)
             {
                 CloseAsk(false);
+            }
+
+            return;
+        }
+
+        if (_notes != null)
+        {
+            // Its own buttons report through Hud.NotesPointer; the prompt bar's Enter and Esc press them too.
+            if (e.Kind == UiKind.Play)
+            {
+                NotesChoose();
+            }
+            else if (e.Kind == UiKind.Back)
+            {
+                NotesBack();
             }
 
             return;
@@ -1348,9 +1374,6 @@ public partial class Main
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Report:
                 ReportBack();
-                break;
-            case Phase.Settings when _settingsPage == SettingsPage.PatchNotes:
-                PatchNotesBack();
                 break;
             case Phase.Settings when _settingsPage == SettingsPage.Friends:
                 FriendsBack();

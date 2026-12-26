@@ -346,6 +346,12 @@ public partial class Main : Node
             return;
         }
 
+        if (HandleNotesInput(e, now))
+        {
+            MarkHandled(); // the patch notes are (Main.PatchNotes.cs)
+            return;
+        }
+
         if (e is InputEventKey { Pressed: true } key && HandleGlobalKey(key))
         {
             MarkHandled();
@@ -594,6 +600,7 @@ public partial class Main : Node
         var now = Now;
         PollControllers(now);
         TickPatchNotes();
+        TickNotes();
         TickUpdater();
         TickCatalog();
         TickImport();

@@ -204,14 +204,8 @@ public sealed class HudModel
     /// <summary>The page above <see cref="SettingsPage"/> when it isn't SETTINGS itself (a source's page sits under EXPLORE SOURCES).</summary>
     public string SettingsPageParent = "";
 
-    /// <summary>One area of a build's patch notes, shown as bullets in place of the focused setting's value and hint, or null.</summary>
-    public IReadOnlyList<string>? SettingsNotes;
-
     /// <summary>The settings change what's on the highway behind them, so it's shown clearly.</summary>
     public bool SettingsPreview;
-
-    /// <summary>The build's title, over <see cref="SettingsNotes"/>.</summary>
-    public string SettingsNotesTitle = "";
 
     /// <summary>The open STUDIO tool's one-line summary and its plan, for the side card.</summary>
     /// <summary>STUDIO's eyebrow when a page sets its own (RECORD's TAKE page); empty for the usual one.</summary>
@@ -264,6 +258,9 @@ public sealed class HudModel
 
     /// <summary>The confirmation dialog over the screen (Hud.Confirm.cs), or null.</summary>
     public ConfirmView? Confirm;
+
+    /// <summary>The patch notes' popover (Hud.Notes.cs), or null.</summary>
+    public NotesView? Notes;
     public string SetlistQuery = "";
     public string SetlistSort = "";
 
@@ -690,7 +687,6 @@ public partial class Hud : CanvasLayer
     private Label _settingsQrPage = null!;
     private bool[,]? _qrShown;
     private Label _settingsTitle = null!, _settingsEyebrow = null!;
-    private readonly List<(Control Row, Label Text)> _settingsNotes = new();
     private const float CoverSize = 124;
     private PanelContainer _dCoverBox = null!;
     private TextureRect _dCover = null!;
@@ -740,6 +736,7 @@ public partial class Hud : CanvasLayer
         BuildCalibrate(root);
         BuildInputs(root); // SHOW MY INPUTS, on the highways
         BuildDialog(root); // over every screen, under a confirmation
+        BuildNotes(root);
         BuildConfirm(root); // over every screen, under the prompt bar and the toast
         BuildBar(root);
         BuildToast(root);
@@ -1795,20 +1792,6 @@ public partial class Hud : CanvasLayer
         col.AddChild(Gap(10));
         _settingsHint = Wrap(Brand.Text("", Brand.Sans, 18, Brand.Dim), ColumnWidth);
         col.AddChild(_settingsHint);
-        var notes = Col(10);
-        col.AddChild(notes);
-        for (var i = 0; i < Update.PatchNotes.MaxItems; i++)
-        {
-            var row = Row(12);
-            var dot = Paint(new Vector2(8, 24), d => d.DrawCircle(new Vector2(4, 13), 3.5f, Brand.Amber));
-            dot.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
-            row.AddChild(dot);
-            var text = Wrap(Brand.Text("", Brand.Sans, 18, Brand.Paper), ColumnWidth - 20);
-            row.AddChild(text);
-            notes.AddChild(row);
-            _settingsNotes.Add((row, text));
-        }
-
         // Signing in: the sign-in page as a QR code, for a phone, beside where to type the code.
         var qrRow = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         qrRow.AddThemeConstantOverride("separation", 18);
@@ -1863,16 +1846,6 @@ public partial class Hud : CanvasLayer
         _settingsEyebrow.Text = m.SettingsPageParent.Length > 0 ? m.SettingsPageParent : m.SettingsPage.Length > 0 ? "SETTINGS" : "TUNE IT UP";
         var item = m.MenuIndex >= 0 && m.MenuIndex < m.Menu.Count ? m.Menu[m.MenuIndex] : null;
         _settingsName.Text = item?.Label ?? "";
-        _settingsSelected.Text = m.SettingsNotes != null ? m.SettingsNotesTitle.ToUpperInvariant() : "SELECTED";
-        _settingsValue.Visible = m.SettingsNotes == null;
-        _settingsHint.Visible = m.SettingsNotes == null;
-        for (var i = 0; i < _settingsNotes.Count; i++)
-        {
-            var text = m.SettingsNotes != null && i < m.SettingsNotes.Count ? m.SettingsNotes[i] : "";
-            _settingsNotes[i].Row.Visible = text.Length > 0;
-            _settingsNotes[i].Text.Text = text;
-        }
-
         var value = item == null || item.Value.Length == 0 ? "" : item.Adjustable ? $"◂ {item.Value} ▸" : item.Value;
         if (value != _settingsValue.Text)
         {
@@ -2147,6 +2120,7 @@ public partial class Hud : CanvasLayer
         ApplyCoach();
         ApplyInputs();
         ApplyDialog();
+        ApplyNotes();
         ApplyConfirm();
         ApplyToast();
         ApplyBar();

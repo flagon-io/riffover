@@ -62,7 +62,7 @@ public partial class Main
 
         // Ask about the newest invite not yet asked about, once back in the menus (never over a song or another question).
         var now = DateTime.UtcNow;
-        if (IsMenuPhase && Asking == null && _invites.FirstOrDefault(i => i.ExpiresAt > now && !_invitesAsked.Contains(i.Id)) is { } invite
+        if (IsMenuPhase && Asking == null && _notes == null && _invites.FirstOrDefault(i => i.ExpiresAt > now && !_invitesAsked.Contains(i.Id)) is { } invite
             && _room?.Code != invite.RoomCode)
         {
             _invitesAsked.Add(invite.Id);

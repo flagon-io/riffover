@@ -166,6 +166,6 @@ npm run build
 
 - The top entry has no `build` or `date` while it's being worked on. Add to it in the same commit as the change, in a player's words: what they can do now, not how it's built.
 - The build that's published takes that entry. Afterwards write its number and date into the file, and start a new entry on top with the next change.
-- An area has at most six changes and 620 characters, so it fits beside the menu without scrolling; a test checks that.
+- An area has at most six changes and 620 characters, so it stays quick to read; a test checks that.
 
 The game checks `latest.json` at launch and every four hours; the installed build shows **UPDATE** on the main menu when a newer one is out. See [Updates](architecture.md#updates-gamesrcupdate).

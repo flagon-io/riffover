@@ -12,7 +12,7 @@ namespace Riffover;
 /// <summary>
 /// Development builds: the build label on the title screen, and the UPDATE entry on the main menu
 /// when CI has published a newer build (see <see cref="Updater"/>). On the main menu the game shows once per
-/// build what's in it, with UPDATE on top (Main.PatchNotes.cs). When riffover.com says this build is too old (Deprecation / Sunset headers, read by
+/// build what's in it, with UPDATE NOW under it, and pressing UPDATE says there how it's going (Main.PatchNotes.cs). When riffover.com says this build is too old (Deprecation / Sunset headers, read by
 /// <see cref="ServerSupport"/>) or the manifest's minimumBuild is past it, the game says which build to get to, more
 /// firmly once the sunset date has passed. It never stops anyone playing.
 /// </summary>
@@ -39,17 +39,17 @@ public partial class Main
         if (state != _updateSeen)
         {
             _updateSeen = state;
-            if (state == UpdateState.Available && _updater.Latest is { } m && !Needed)
+            if (state == UpdateState.Available && _updater.Latest is { } m && !Needed && _phase != Phase.Menu) // there, the notes say it
             {
                 Toast("Update available", $"Pre-alpha build #{m.Build} is out. Choose UPDATE on the main menu.");
             }
         }
 
         // Once per build, on the main menu with nothing else asked: what's in it, and UPDATE (Main.PatchNotes.cs).
-        if (state == UpdateState.Available && NewerBuild is { } latest && latest.Build != _updateAsked && _phase == Phase.Menu && Asking == null && !ShotRequested)
+        if (state == UpdateState.Available && NewerBuild is { } latest && latest.Build != _updateAsked && _phase == Phase.Menu && Asking == null && _notes == null && !ShotRequested)
         {
             _updateAsked = latest.Build;
-            OpenPatchNotes(latest.Build, fromMenu: true);
+            OpenNotes(latest.Build);
         }
     }
 
@@ -107,20 +107,20 @@ public partial class Main
                 return Updater.CanInstallInPlace
                     ? new MenuEntry("update", new MenuItem("UPDATE", Needed ? $"#{m.Build} · NEEDED" : $"BUILD #{m.Build}",
                         $"Downloads pre-alpha build #{m.Build}, installs it and restarts Riffover. Your songs, scores and settings stay."),
-                        () => _updater.Install(() => GetTree().Quit()))
+                        StartUpdate)
                     : new MenuEntry("update", new MenuItem("UPDATE", Needed ? $"#{m.Build} · NEEDED" : $"BUILD #{m.Build}",
                         OS.HasFeature("windows")
                             ? "A newer pre-alpha build is out. This copy wasn't set up with the installer, so it can't update itself: get the new one at riffover.com/download."
                             : "A newer pre-alpha build is out: get it at riffover.com/download. Your songs, scores and settings stay."),
-                        () => OS.ShellOpen(Updater.DownloadPage));
-            case UpdateState.Downloading:
+                        StartUpdate);
+            case UpdateState.Downloading or UpdateState.Verifying:
                 return new MenuEntry("update", new MenuItem("UPDATE", $"{_updater.Progress * 100:0}%", "Downloading the new build…", Enabled: false));
             case UpdateState.Installing:
                 return new MenuEntry("update", new MenuItem("UPDATE", "INSTALLING", "Installing. Riffover closes now and starts again on the new build.", Enabled: false));
             case UpdateState.Failed:
                 return new MenuEntry("update", new MenuItem("UPDATE", "RETRY",
                     $"The update didn't work ({_updater.Error}). Try again, or get the new build at riffover.com/download."),
-                    () => _updater.Install(() => GetTree().Quit()));
+                    StartUpdate);
             default:
                 // No newer build in the manifest yet, but the servers want one: say so, and where to look.
                 return NeededBuild is { } need

@@ -168,8 +168,14 @@ public partial class Main
 
                 break;
             case 0 when _phase == Phase.Menu && song != null:
-                EnterSetlist();
-                (_smokePress, _smokeStep) = (0, 10);
+                (_smokePress, _smokeStep) = (0, 11);
+                break;
+            case 11:
+                if (Now >= _smokePressAt && SmokeNotesPopover() is { } notesWrong)
+                {
+                    SmokeFinish(false, $"WHAT'S NEW: {notesWrong} (press {_smokePress}, on {_phase}, {_hud.NotesAt} down)");
+                }
+
                 break;
             case 10:
                 if (Now >= _smokePressAt && SmokeSort() is { } sortWrong)
@@ -614,6 +620,47 @@ public partial class Main
                 return ok ? null : "finishing didn't go to the main menu";
         }
     }
+
+    /// <summary>One press on the patch notes over the main menu, after checking what the one before did.</summary>
+    private string? SmokeNotesPopover()
+    {
+        var row = _menuSel.GetValueOrDefault(Phase.Menu) ?? "";
+        var open = _notes != null && _phase == Phase.Menu;
+        if (_smokePress == 0)
+        {
+            _smokeRow = row;
+        }
+
+        (bool Ok, string Wrong, Action? Next) step = _smokePress switch
+        {
+            0 => (_notes == null, "it was open already", () => SmokePressKey(Key.F2)),
+            1 => (open && _hud.NotesAt == 0, "F2 didn't open it at the top", () => SmokePressKey(Key.Down)),
+            2 => (open && _hud.NotesAt > 0 && row == _smokeRow, "down didn't read on, or moved the menu behind it", () => SmokePressPad(JoyButton.DpadUp, 0)),
+            3 => (open && _hud.NotesAt == 0, "d-pad up didn't read back", () => SmokePressKey(Key.End)),
+            4 => (open && _hud.NotesAt > 1000, "End didn't reach the builds before", () => SmokePressPad(JoyButton.B, 0)),
+            5 => (_notes == null && _phase == Phase.Menu, "B didn't close it", () => SmokePressKey(Key.F2)),
+            6 => (open && _hud.NotesAt == 0, "F2 didn't open it at the top again", () => SmokePressPad(JoyButton.A, 0)),
+            _ => (_notes == null && _phase == Phase.Menu && row == _smokeRow, "A didn't press DONE, or pressed the menu behind it", null),
+        };
+        if (!step.Ok)
+        {
+            return step.Wrong;
+        }
+
+        _smokePressAt = Now + 0.15;
+        if (step.Next == null)
+        {
+            EnterSetlist();
+            (_smokePress, _smokeStep) = (0, 10);
+            return null;
+        }
+
+        _smokePress++;
+        step.Next();
+        return null;
+    }
+
+    private string _smokeRow = "";
 
     /// <summary>One press on the setlist's SORT SONGS, by keyboard and by controller, after checking what the one before did.</summary>
     private string? SmokeSort()
