@@ -230,6 +230,7 @@ public partial class Main : Node
         InitShot();
         InitDeepLinks();
         MaybeFirstSetup(); // Main.Setup.cs: a new player's screen, controller and calibration
+        WarmStage(); // Main.Warmup.cs: the stage comes in once its shaders are ready
     }
 
     public override void _ExitTree()
@@ -308,6 +309,12 @@ public partial class Main : Node
     {
         if (PadsIgnored && e is InputEventJoypadButton or InputEventJoypadMotion)
         {
+            return;
+        }
+
+        if (Loading)
+        {
+            MarkHandled(); // nothing to press yet (Main.Warmup.cs)
             return;
         }
 
@@ -608,6 +615,7 @@ public partial class Main : Node
         TickAccount();
         TickRoom(); // Main.Room.cs: an online room's messages, before anything reads remote seats
         TickSonglists();
+        TickWarmup(); // Main.Warmup.cs
         TickGraphics(delta);
         TickCrashReports();
         var snap = _bridge.Current;

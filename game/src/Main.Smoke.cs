@@ -128,7 +128,7 @@ public partial class Main
     /// <summary>Each frame: the next step of the smoke test, and the verdict.</summary>
     private void TickSmoke()
     {
-        if (!SmokeOn || _smokeDone)
+        if (!SmokeOn || _smokeDone || Loading)
         {
             return;
         }

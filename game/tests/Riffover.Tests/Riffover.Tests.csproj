@@ -72,6 +72,7 @@
     <Compile Include="../../src/Charts/ChartReducer.cs" Link="Linked/ChartReducer.cs" />
     <Compile Include="../../src/Charts/ChartEdit.cs" Link="Linked/ChartEdit.cs" />
     <Compile Include="../../src/Game/WeeklySong.cs" Link="Linked/WeeklySong.cs" />
+    <Compile Include="../../src/Game/WarmupPace.cs" Link="Linked/WarmupPace.cs" />
     <Compile Include="../../src/Online/WeeklyLeader.cs" Link="Linked/WeeklyLeader.cs" />
     <Compile Include="../../src/Game/BoardDesigns.cs" Link="Linked/BoardDesigns.cs" />
     <Compile Include="../../src/Game/MenuMusic.cs" Link="Linked/MenuMusic.cs" />

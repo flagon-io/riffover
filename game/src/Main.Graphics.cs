@@ -61,6 +61,10 @@ public partial class Main
         };
         vp.ScreenSpaceAA = g.AntiAliasing == AntiAliasing.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
         _stage.ApplyQuality(g);
+        if (_warmedFor.Length > 0)
+        {
+            WarmStage(); // Main.Warmup.cs
+        }
 
         if (_shot == null)
         {
@@ -157,7 +161,7 @@ public partial class Main
             }
         }
 
-        if (_graphics.Preset != GraphicsPreset.Auto || _shot != null)
+        if (_graphics.Preset != GraphicsPreset.Auto || _shot != null || _warmup != null) // a stage that's held back measures as light
         {
             return;
         }
