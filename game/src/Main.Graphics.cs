@@ -35,14 +35,18 @@ public partial class Main
         _pacer = new FramePacer { Name = "FramePacer" };
         AddChild(_pacer);
         _auto = new AutoGraphics(_graphics.AutoPicked ?? GraphicsPreset.Medium);
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        _stage.CrowdMode = _settings.CrowdMode;
+        ApplyGraphics(save: false);
+    }
+
+    /// <summary>AUTO starts from what it picked last time.</summary>
+    private void ResolveAutoGraphics()
+    {
         if (_graphics.Preset == GraphicsPreset.Auto)
         {
             _graphics = _graphics.WithPreset(GraphicsPreset.Auto, _graphics.AutoPicked);
         }
-
-        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
-        _stage.CrowdMode = _settings.CrowdMode;
-        ApplyGraphics(save: false);
     }
 
     /// <summary>Applies every graphics setting (they're all cheap to set again).</summary>
@@ -51,15 +55,7 @@ public partial class Main
         var g = _graphics;
         var hz = DisplayServer.ScreenGetRefreshRate();
         _refreshSec = hz > 20 ? 1 / hz : 1 / 60.0;
-        var vp = GetViewport();
-        vp.Scaling3DScale = g.RenderScale / 100f;
-        vp.Msaa3D = g.AntiAliasing switch
-        {
-            AntiAliasing.Msaa2 => Viewport.Msaa.Msaa2X,
-            AntiAliasing.Msaa4 => Viewport.Msaa.Msaa4X,
-            _ => Viewport.Msaa.Disabled,
-        };
-        vp.ScreenSpaceAA = g.AntiAliasing == AntiAliasing.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
+        ApplyViewport();
         _stage.ApplyQuality(g);
         if (_warmedFor.Length > 0)
         {
@@ -76,6 +72,21 @@ public partial class Main
         {
             _settings.Save();
         }
+    }
+
+    /// <summary>Render scale and anti-aliasing.</summary>
+    private void ApplyViewport()
+    {
+        var g = _graphics;
+        var vp = GetViewport();
+        vp.Scaling3DScale = g.RenderScale / 100f;
+        vp.Msaa3D = g.AntiAliasing switch
+        {
+            AntiAliasing.Msaa2 => Viewport.Msaa.Msaa2X,
+            AntiAliasing.Msaa4 => Viewport.Msaa.Msaa4X,
+            _ => Viewport.Msaa.Disabled,
+        };
+        vp.ScreenSpaceAA = g.AntiAliasing == AntiAliasing.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
     }
 
     private void ApplyWindow()

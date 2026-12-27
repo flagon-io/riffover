@@ -11,7 +11,7 @@ namespace Riffover;
 /// Getting the stage's shaders ready without freezing the window. Drawing something for the first time makes the engine
 /// wait for its shaders, and the whole stage at once can take many seconds on a first start (worst on Intel Macs, where
 /// Vulkan runs on top of Metal). So the stage is held back (StageScene.Warmup.cs) while the engine compiles in the
-/// background, then comes in a few pieces a frame. At startup the loading screen (Boot.cs) covers it. Later, when a
+/// background, then comes in a few kinds of piece a frame. At startup the loading screen (Boot.cs) covers it. Later, when a
 /// graphics setting needs every shader again (anti-aliasing, glow, render scale; AUTO's pick changes them too), the
 /// menu stays up and only the stage behind it goes dark for a moment.
 /// </summary>
@@ -24,7 +24,7 @@ public partial class Main
     private string _warmedFor = "";
 
     /// <summary>The loading screen is up: the game underneath hears nothing yet.</summary>
-    private bool Loading => _warmup != null && LoadingScreen.Current != null;
+    private bool Loading => _startup != null || (_warmup != null && LoadingScreen.Current != null);
 
     /// <summary>What decides which versions of the shaders the stage needs.</summary>
     private static string ShaderNeeds(GraphicsConfig g) => $"{g.AntiAliasing}|{g.Glow}|{g.RenderScale == 100}";
@@ -102,8 +102,11 @@ public partial class Main
 
         if (_stage.PiecesLeft > 0)
         {
-            pace.Revealed(dt);
-            _stage.Reveal(pace.Step);
+            if (pace.Reveal(dt, WorkersFree(CompilesQueued())))
+            {
+                _stage.Reveal(pace.Step);
+            }
+
             return;
         }
 

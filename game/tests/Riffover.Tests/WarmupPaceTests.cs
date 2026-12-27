@@ -37,19 +37,40 @@ public class WarmupPaceTests
     }
 
     [Fact]
-    public void Brings_in_more_while_frames_are_quick_and_less_after_a_slow_one()
+    public void Brings_in_more_while_frames_are_quick_and_one_kind_after_a_slow_one()
     {
         var pace = new WarmupPace();
-        pace.Revealed(0.016);
-        pace.Revealed(0.016);
-        pace.Revealed(0.016);
-        Assert.Equal(8, pace.Step);
-        pace.Revealed(0.1);
-        Assert.Equal(8, pace.Step);
-        pace.Revealed(0.8);
-        Assert.Equal(2, pace.Step);
-        pace.Revealed(0.8);
-        pace.Revealed(0.8);
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.True(pace.Reveal(0.016, workersFree: false));
+        }
+
+        Assert.Equal(WarmupPace.MostKinds, pace.Step);
+        pace.Reveal(0.04, workersFree: true); // neither quick nor slow
+        Assert.Equal(WarmupPace.MostKinds, pace.Step);
+        pace.Reveal(0.8, workersFree: true);
         Assert.Equal(1, pace.Step);
+    }
+
+    [Fact]
+    public void After_a_slow_frame_the_workers_catch_up_first()
+    {
+        var pace = new WarmupPace();
+        Assert.False(pace.Reveal(0.8, workersFree: false));
+        Assert.False(pace.Reveal(0.016, workersFree: false)); // quick again, but they're still at it
+        Assert.True(pace.Reveal(0.016, workersFree: true));
+        Assert.True(pace.Reveal(0.016, workersFree: false));
+    }
+
+    [Fact]
+    public void Catching_up_never_lasts_forever()
+    {
+        var pace = new WarmupPace();
+        for (var t = 0.0; t < WarmupPace.LongestWaitSec; t += 0.5)
+        {
+            pace.Reveal(0.5, workersFree: false);
+        }
+
+        Assert.True(pace.Reveal(0.5, workersFree: false));
     }
 }

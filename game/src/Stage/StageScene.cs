@@ -137,7 +137,27 @@ public partial class StageScene : Node3D
     private const int MaxTails = 32;
 
 
+    /// <summary>Built by the owner with <see cref="Build"/>, a piece a frame, and held back from the camera; otherwise all at once.</summary>
+    public bool Staged { get; init; }
+
+    /// <summary>Glow from the first frame on (<see cref="ApplyQuality"/> can change it): the shaders depend on it.</summary>
+    public bool GlowAtFirst { get; init; } = true;
+
     public override void _Ready()
+    {
+        if (Staged)
+        {
+            SetProcess(false); // the owner turns it on once everything is built
+            return;
+        }
+
+        foreach (var _ in Build())
+        {
+        }
+    }
+
+    /// <summary>Builds the stage, stopping after each piece.</summary>
+    public IEnumerable<bool> Build()
     {
         _into = this;
         _hw = new Node3D { Name = "Highway" };
@@ -149,32 +169,48 @@ public partial class StageScene : Node3D
 
             BuildEnvironment();
             BuildCamera();
+            yield return true;
             BuildVenue();
+            yield return true;
             _into = _arena = new Node3D { Name = "Arena" }; // StageScene.Venues.cs hides it in the smaller rooms
             AddChild(_arena);
             BuildLedWall();
+            yield return true;
             BuildTruss();
+            yield return true;
             _into = this;
             BuildSpotlights();
+            yield return true;
         }
 
         // Everything on the highway goes in _hw, so it can move aside for other seats' highways.
         _into = _hw;
         BuildRunway();
+        yield return true;
         BuildFrets();
+        yield return true;
         BuildGems();
+        yield return true;
         BuildFlames();
+        yield return true;
         BuildDrums();
+        yield return true;
         BuildShapes();
+        yield return true;
         BuildRails();
+        yield return true;
         _sparks = new SparkPool(_hw);
         BuildSurge();
+        yield return true;
         _into = this;
         if (!HighwayOnly)
         {
             BuildCrowd();
+            yield return true;
             BuildBand();
+            yield return true;
             BuildDust();
+            yield return true;
         }
     }
 
@@ -346,7 +382,7 @@ public partial class StageScene : Node3D
             AmbientLightEnergy = 0.25f,
             TonemapMode = Godot.Environment.ToneMapper.Aces,
             TonemapExposure = 1.0f,
-            GlowEnabled = true,
+            GlowEnabled = GlowAtFirst,
             GlowIntensity = 0.65f,
             GlowStrength = 1.0f,
             GlowBloom = 0.0f,
@@ -432,6 +468,10 @@ public partial class StageScene : Node3D
         _camera.Position = new Vector3(0, 4.6f, 10.5f);
         _restCamera = new Camera3D { Fov = 48, Near = 0.1f, Far = 90f, Current = false };
         AddChild(_restCamera);
+        if (Staged)
+        {
+            HoldBack(); // until Main.Warmup.cs brings it in
+        }
     }
 
     /// <summary>

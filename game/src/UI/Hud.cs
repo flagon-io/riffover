@@ -705,7 +705,24 @@ public partial class Hud : CanvasLayer
     private Label _pauseTitle = null!, _pauseSong = null!;
     private Control _pauseHead = null!;
 
+    /// <summary>Built by the owner with <see cref="Build"/>, a screen at a time; otherwise all at once.</summary>
+    public bool Staged { get; init; }
+
     public override void _Ready()
+    {
+        if (Staged)
+        {
+            SetProcess(false); // the owner turns it on once everything is built
+            return;
+        }
+
+        foreach (var _ in Build())
+        {
+        }
+    }
+
+    /// <summary>Builds the HUD, stopping after each screen.</summary>
+    public IEnumerable<bool> Build()
     {
         Layer = 1;
         var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -718,28 +735,51 @@ public partial class Hud : CanvasLayer
         root.AddChild(_post);
 
         BuildMenu(root);
+        yield return true;
         BuildStudio(root);
+        yield return true;
         BuildSetlist(root);
+        yield return true;
         BuildPart(root);
+        yield return true;
         BuildExplore(root);
+        yield return true;
         BuildSettings(root);
+        yield return true;
         BuildCue(root);
+        yield return true;
         BuildLearn(root);
+        yield return true;
         BuildAnalyze(root);
+        yield return true;
         BuildIntro(root);
+        yield return true;
         BuildPlay(root);
+        yield return true;
         BuildVocals(root);
+        yield return true;
         BuildPause(root);
+        yield return true;
         BuildResults(root);
+        yield return true;
         BuildTour(root); // Hud.Tour.cs
+        yield return true;
         BuildBind(root);
+        yield return true;
         BuildCalibrate(root);
+        yield return true;
         BuildInputs(root); // SHOW MY INPUTS, on the highways
+        yield return true;
         BuildDialog(root); // over every screen, under a confirmation
+        yield return true;
         BuildNotes(root);
+        yield return true;
         BuildConfirm(root); // over every screen, under the prompt bar and the toast
+        yield return true;
         BuildBar(root);
+        yield return true;
         BuildToast(root);
+        yield return true;
 
         _groups[Screen.Menu] = _menu;
         _groups[Screen.Studio] = _studio;

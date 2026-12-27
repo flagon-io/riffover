@@ -186,55 +186,12 @@ public partial class Main : Node
         _settings = Settings.Load();
         ApplyComfort();
         Platform.CrashReports.Apply(_settings.CrashReports, ThisBuild, ShotRequested); // first, so the rest of startup is covered
-        Scores.Log = msg => GD.Print(msg);
-        _scores = Scores.Load();
-        _controls = new Controls(_settings);
-
-        _stage = new StageScene { Name = "Stage" };
-        AddChild(_stage);
-        InitPlayers();
-        P1.Judge.SetLeniency(_settings.Leniency);
-        InitGraphics();
-        _crowd = new Crowd { Name = "Crowd", VolumeDb = _settings.CrowdVolumeDb };
-        AddChild(_crowd);
-        InitFreestyle();
-        _preview = new Audio.SongPreview { Name = "SongPreview" };
-        AddChild(_preview);
-        _hud = new Hud { Name = "Hud" };
-        AddChild(_hud);
-        _hud.Ui += OnUi;
-
-        var system = MediaBridgeFactory.Create();
-        system.PinnedAppId = _settings.PinnedPlayerAppId;
-        system.Start();
-        InitCatalog(system);
-        InitExplore();
-        PrepareSmoke(); // Main.Smoke.cs: --smoke-play, CI playing a build before it's published
-        InitImport();
-        _bridge = _switch; // the music app, or the game's own player for downloaded songs
-        _recorder = AudioRecorderFactory.Create();
-        _guitars = XboxOneGuitarsFactory.Create();
-        _guitars.Start();
-        InitTwins();
-        InitDrums();
-        _extras = GuitarExtrasFactory.Create(_guitars.Has);
-        _extras.Start();
-        StartUpdater();
-        StartPatchNotes();
-
-        InitAccount();
-        InitShare();
-        InitSonglists();
-        _tour = ShotRequested ? new Tour() : Tour.Load(TourPath); // Main.Tour.cs
-        EnterMenu("", "");
-        InitShot();
-        InitDeepLinks();
-        MaybeFirstSetup(); // Main.Setup.cs: a new player's screen, controller and calibration
-        WarmStage(); // Main.Warmup.cs: the stage comes in once its shaders are ready
+        BeginStartup(); // Main.Startup.cs: the stage, the HUD and everything else
     }
 
     public override void _ExitTree()
     {
+        DisposeStartup();
         _guitars?.Dispose();
         _extras?.Dispose();
         _updater?.Dispose();
@@ -601,6 +558,12 @@ public partial class Main : Node
 
     public override void _Process(double delta)
     {
+        if (_startup != null)
+        {
+            TickStartup(); // Main.Startup.cs: nothing else runs until the game is built
+            return;
+        }
+
         _pacer.BeginIteration();
         _pacer.Precise = _phase is Phase.Intro or Phase.Playing || _edit is { Playing: true };
         DrainXboxOneGuitars();

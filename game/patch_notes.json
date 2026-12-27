@@ -7,6 +7,7 @@
         "area": "Starting up",
         "items": [
           "A loading screen shows while the stage gets ready for your graphics card. The first start takes the longest, most of all on Intel Macs, and the window no longer sits frozen while the stage is first drawn.",
+          "The game is put together a piece at a time behind the loading screen, so the screen keeps moving on slower computers too.",
           "Changing anti-aliasing, glow or the render scale gets the stage ready again behind the menu, so the menu keeps working."
         ]
       }
