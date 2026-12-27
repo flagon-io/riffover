@@ -1,5 +1,7 @@
 [
   {
+    "build": 33,
+    "date": "2026-12-27",
     "title": "A smoother first start",
     "summary": "The first time you start Riffover, you see it getting ready instead of a window that looks stuck.",
     "groups": [
