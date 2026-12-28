@@ -1,5 +1,7 @@
 [
   {
+    "build": 40,
+    "date": "2026-12-28",
     "title": "Crash reports that keep to themselves",
     "summary": "If Riffover crashes, the report has what broke and nothing about who you are.",
     "groups": [
