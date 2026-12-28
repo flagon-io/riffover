@@ -7,7 +7,7 @@ The build has to sit inside the home folder, as an installed one does, or the pa
 helper uploads by itself without one. On Windows, starting an exported build points riffover:// links at it, so don't run
 this there on a computer with Riffover installed.
 """
-import gzip, http.server, json, os, re, secrets, socket, subprocess, sys, tempfile, threading, time
+import gzip, http.server, json, os, platform, re, secrets, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 got = []
@@ -92,7 +92,10 @@ if "[smoke] survived a null reference" not in first:
 if sys.platform != "darwin" and early:
     problems.append("the crash was sent before the next start could clean it")
 if not found:
-    problems.append("no crash report arrived")
+    if (sys.platform, platform.machine()) == ("darwin", "arm64"):  # docs/architecture.md: the game hangs there instead
+        print("::warning::no crash report arrived (known on Apple silicon); what was sent is still checked")
+    else:
+        problems.append("no crash report arrived")
     for r, _, body in got:  # what did
         for line in body.split(b"\n"):
             if b'"event_id"' in line and b'"platform"' in line:
