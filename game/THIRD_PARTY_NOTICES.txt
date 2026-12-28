@@ -38,7 +38,7 @@ Crash reports: Sentry SDK for Godot, Sentry .NET SDK, sentry-native
 Copyright (c) 2024 Sentry; Copyright (c) Sentry (Functional Software, Inc.)
 License: Expat (MIT), below. The game sends crash reports with these (Settings -> PRIVACY -> CRASH REPORTS).
 
-Crashpad, the crash handler they bundle (crashpad_handler, crashpad_wer.dll):
+Crashpad, the crash handler they bundle in builds made from source (crashpad_handler, crashpad_wer.dll):
 Copyright The Crashpad Authors
 License: Apache-2.0 (its text is further down this file)
 

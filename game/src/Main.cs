@@ -185,7 +185,7 @@ public partial class Main : Node
 
         _settings = Settings.Load();
         ApplyComfort();
-        Platform.CrashReports.Apply(_settings.CrashReports, ThisBuild, ShotRequested); // first, so the rest of startup is covered
+        Platform.CrashReports.Apply(_settings.CrashReports, ThisBuild, ShotRequested, SignedInNames); // first, so the rest of startup is covered
         BeginStartup(); // Main.Startup.cs: the stage, the HUD and everything else
     }
 
@@ -558,6 +558,7 @@ public partial class Main : Node
 
     public override void _Process(double delta)
     {
+        TickSmokeCrash(); // Main.CrashReports.cs: --smoke-crash
         if (_startup != null)
         {
             TickStartup(); // Main.Startup.cs: nothing else runs until the game is built

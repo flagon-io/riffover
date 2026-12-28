@@ -192,7 +192,7 @@ jobs:
             $p.Kill($true)
           }
           # Crash reports: Sentry's library and its crash handler sit next to the exe (game/src/Platform/CrashReports.cs).
-          foreach ($f in "Riffover.exe", "Riffover.pck", "data_Riffover_windows_x86_64", "libsentry.windows.release.x86_64.dll", "crashpad_handler.exe", "crashpad_wer.dll") {
+          foreach ($f in "Riffover.exe", "Riffover.pck", "data_Riffover_windows_x86_64", "libsentry.windows.release.x86_64.dll", "sentry-crash.exe", "sentry-wer.dll") {
             if (-not (Test-Path "build/Riffover/$f")) { throw "export produced no $f" }
           }
           # Godot is MIT: its license and its bundled components' notices ship with the game.
@@ -221,6 +221,13 @@ jobs:
           if (Test-Path $log) { Get-Content $log | Select-Object -Last 40 }
           if (-not (Test-Path $log) -or -not (Select-String -Path $log -Pattern '\[smoke\] PASS' -Quiet)) { throw "the build didn't pass its smoke play" }
 
+      # Crash it on purpose and read the report: it must have the stack, and nothing that says who the player is.
+      - name: Crash check
+        run: |
+          Copy-Item -Recurse build/Riffover "$HOME/Riffover"
+          python tools/crash-check/crash_check.py "$HOME/Riffover/Riffover.exe" --audio-driver Dummy
+          if ($LASTEXITCODE -ne 0) { throw "the crash check failed" }
+
       - name: Signing tools
         if: env.SIGN_CERT != ''
         run: |
@@ -235,7 +242,7 @@ jobs:
       - name: Sign the game
         if: env.SIGN_CERT != ''
         run: |
-          foreach ($f in "Riffover.exe", "crashpad_handler.exe") {
+          foreach ($f in "Riffover.exe", "sentry-crash.exe") {
             & $env:SIGNTOOL sign /fd sha256 /td sha256 /tr http://timestamp.digicert.com /f $env:SIGN_PFX /p $env:SIGN_PASSWORD "build/Riffover/$f"
             if ($LASTEXITCODE -ne 0) { throw "couldn't sign $f" }
           }
@@ -424,6 +431,16 @@ jobs:
           tail -60 "$RUNNER_TEMP/smoke.log" || true
           grep -q '\[smoke\] PASS' "$RUNNER_TEMP/smoke.log" || { echo "::error::the build didn't pass its smoke play"; exit 1; }
 
+      # Crash it on purpose and read the report: it must have the stack, and nothing that says who the player is. A copy,
+      # which may talk to the check's plain http address.
+      - name: Crash check
+        run: |
+          cp -R build/macos/out/Riffover.app "$HOME/Riffover.app"
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsArbitraryLoads":true}' "$HOME/Riffover.app/Contents/Info.plist"
+          codesign --force --deep --sign - "$HOME/Riffover.app"
+          exe="$HOME/Riffover.app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$HOME/Riffover.app/Contents/Info.plist")"
+          python3 tools/crash-check/crash_check.py "$exe" --headless
+
   linux:
     name: Linux dev build
     needs: stamp
@@ -516,7 +533,7 @@ jobs:
           # Headless Godot can hang on the way out after writing everything: five minutes, then stop it.
           timeout -s KILL 300 "$GODOT" --headless --path game --export-release "Linux" ../build/linux/Riffover/Riffover.x86_64 \
             || echo "::warning::Godot exited with $? (stopped after five minutes, or failed); checking the files"
-          for f in Riffover.x86_64 Riffover.pck data_Riffover_linuxbsd_x86_64 libsentry.linux.release.x86_64.so crashpad_handler; do
+          for f in Riffover.x86_64 Riffover.pck data_Riffover_linuxbsd_x86_64 libsentry.linux.release.x86_64.so sentry-crash; do
             test -e "build/linux/Riffover/$f" || { echo "export produced no $f"; ls -la build/linux/Riffover; exit 1; }
           done
           chmod +x build/linux/Riffover/Riffover.x86_64
@@ -547,6 +564,14 @@ jobs:
           tail -80 "$RUNNER_TEMP/smoke.out" || true
           tail -60 "$RUNNER_TEMP/smoke.log" || true
           grep -q '\[smoke\] PASS' "$RUNNER_TEMP/smoke.log" || { echo "::error::the build didn't pass its smoke play"; exit 1; }
+
+      # Crash it on purpose and read the report: it must have the stack, and nothing that says who the player is.
+      - name: Crash check
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 > /dev/null
+          cp -r build/linux/Riffover "$HOME/Riffover"
+          ulimit -c 0
+          xvfb-run -a python3 tools/crash-check/crash_check.py "$HOME/Riffover/Riffover.x86_64" --rendering-method gl_compatibility --audio-driver Dummy
 
   song-server:
     name: Song server executables

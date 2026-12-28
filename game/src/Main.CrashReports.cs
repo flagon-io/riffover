@@ -1,3 +1,6 @@
+using System.Linq;
+using Godot;
+using Riffover.Online;
 using Riffover.Platform;
 using Riffover.UI;
 
@@ -9,6 +12,43 @@ namespace Riffover;
 /// </summary>
 public partial class Main
 {
+    /// <summary>
+    /// <c>--smoke-crash</c>: CI checks what a crash report says before publishing a build (tools/crash-check). Throws and catches
+    /// an exception the runtime raises from a signal (which must not count as a crash), has the engine log an error with a path in the home folder,
+    /// then crashes the engine.
+    /// </summary>
+    private static readonly bool SmokeCrash = OS.GetCmdlineUserArgs().Contains("--smoke-crash");
+
+    private double _smokeCrashAt;
+
+    private void TickSmokeCrash()
+    {
+        if (!SmokeCrash)
+        {
+            return;
+        }
+
+        if (_smokeCrashAt == 0)
+        {
+            _smokeCrashAt = Now + 3;
+            try
+            {
+                string? none = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.Length == 0);
+                GD.Print(none!.Length);
+            }
+            catch (System.NullReferenceException)
+            {
+                GD.Print("[smoke] survived a null reference");
+            }
+
+            ResourceLoader.Load($"{System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile)}/Music/smoke-song.tres");
+        }
+        else if (Now > _smokeCrashAt)
+        {
+            OS.Crash("[smoke] crashing on purpose");
+        }
+    }
+
     private Phase? _crashPhase;
     private string _crashUser = "";
 
@@ -28,6 +68,10 @@ public partial class Main
         }
     }
 
+    /// <summary>The saved sign-in's names, read before the account is set up: a report from last time may quote them.</summary>
+    private static string[] SignedInNames() =>
+        TokenStores.Create(ProjectSettings.GlobalizePath("user://account.bin")).Load() is { } t ? [t.Username, t.DisplayName] : [];
+
     private MenuEntry CrashReportsEntry()
     {
         var on = _settings.CrashReports;
@@ -42,7 +86,7 @@ public partial class Main
         {
             _settings.CrashReports = !_settings.CrashReports;
             _settings.Save();
-            CrashReports.Apply(_settings.CrashReports, ThisBuild, ShotRequested);
+            CrashReports.Apply(_settings.CrashReports, ThisBuild, ShotRequested, SignedInNames);
         }
     }
 }

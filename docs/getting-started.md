@@ -377,7 +377,7 @@ Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riff
 
 ## Crash reports
 
-When the game crashes or hits an error it sends a report so we can fix it: the error and where it happened in the code, the build, your system (operating system, processor, graphics card) and the screen you were on. Reports never include your account, songs, charts or files: the game takes your user folder out of any file path and your username out of any text before a report leaves your PC. Turn them off in **Settings → PRIVACY → CRASH REPORTS**. Builds you make yourself never send them.
+When the game crashes or hits an error it sends a report so we can fix it: the error and where it happened in the code, the build, your system (operating system, processor, graphics card) and the screen you were on. Reports never include your account, songs, charts or files: the game takes your user folder out of any file path and your username out of any text before a report leaves your PC. When the game itself crashes, that happens the next time you start it, and the report goes then. Turn them off in **Settings → PRIVACY → CRASH REPORTS**. Builds you make yourself never send them.
 
 ## Report a problem
 
