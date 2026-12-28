@@ -125,6 +125,8 @@ describe("renderMarkdown", () => {
       const doc = await loadDoc(d.slug);
       expect(doc?.hasDiagrams, `${d.file} has a diagram with no drawing in content/diagrams: run npm run diagrams`).toBe(false);
       figures += (doc?.html.match(/<figure class="diagram"><svg /g) ?? []).length;
+      // Mermaid drops a font it can't read (it refuses var(...)) and draws in Arial without a word.
+      for (const svg of doc?.html.match(/<figure class="diagram"><svg [\s\S]*?<\/svg>/g) ?? []) expect(svg, d.file).toContain("Instrument Sans");
     }
     expect(figures).toBeGreaterThan(0);
   });
