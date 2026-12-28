@@ -88,7 +88,6 @@ public static class CrashReports
             o.AttachScreenshot = false;
             o.AttachSceneTree = true; // node names and types, no text
             o.TracesSampleRate = build.IsDev ? 0.1 : 1.0;
-            o.EnableLogs = true;
             o.GodotLogger.BreadcrumbMask = GodotLoggerEventMask.Error | GodotLoggerEventMask.Warning;
             o.GodotLogger.LogMask = GodotLoggerEventMask.Error | GodotLoggerEventMask.Warning;
             o.SetBeforeSend((e, _) => Clean(e));
