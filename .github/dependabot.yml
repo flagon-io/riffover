@@ -36,6 +36,11 @@ updates:
       # typescript stays on 6.x for eslint and Next; the TypeScript 7 compiler comes in as typescript-native.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # postprocessing 6.39.6 only takes three below 0.188, so npm ci fails past it. Lift both when it allows more.
+      - dependency-name: three
+        versions: [">=0.188.0"]
+      - dependency-name: "@types/three"
+        versions: [">=0.188.0"]
 
   # The game, its tests and the tools that compile against it.
   - package-ecosystem: nuget
