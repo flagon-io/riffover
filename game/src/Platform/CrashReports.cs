@@ -149,6 +149,7 @@ public static class CrashReports
             o.GodotLogger.BreadcrumbMask = GodotLoggerEventMask.Error | GodotLoggerEventMask.Warning;
             o.GodotLogger.LogMask = GodotLoggerEventMask.None; // the native half sends these as they are; errors and breadcrumbs say the same
             o.Native.CrashReportingMode = SentryCrashReportingMode.Native; // stacks, read on the PC; never a memory dump
+            o.EnableAppHangTracking = false; // macOS: goes out as a crash does, past every hook, with each library's full path
             if (Helper is { } helper)
             {
                 o.CrashReporter.Enabled = true; // the report is left on disk for the next start to clean

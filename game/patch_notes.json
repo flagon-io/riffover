@@ -8,6 +8,7 @@
         "items": [
           "Reports of the game itself crashing could include your computer's username and settings from its memory. They no longer hold any of its memory, and your user folder is taken out of them before they're sent.",
           "That happens the next time you start Riffover, so a crash report now goes then. Turn reports off in Settings → PRIVACY → CRASH REPORTS, and one that's waiting is deleted.",
+          "Mac: a report of Riffover not responding could include your user folder. Those aren't sent anymore.",
           "Linux: an error the game recovered from is no longer reported as a crash."
         ]
       }

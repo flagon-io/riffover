@@ -93,6 +93,15 @@ if sys.platform != "darwin" and early:
     problems.append("the crash was sent before the next start could clean it")
 if not found:
     problems.append("no crash report arrived")
+    for r, _, body in got:  # what did
+        for line in body.split(b"\n"):
+            if b'"event_id"' in line and b'"platform"' in line:
+                e = json.loads(line)
+                print(f"event ({r}): {e.get('level')}, {str(e.get('logentry') or e.get('message'))[:100]}, "
+                      f"{[(x.get('type'), str(x.get('value'))[:120], x.get('mechanism')) for x in (e.get('exception') or {}).get('values', [])]}")
+    if sys.platform == "darwin":
+        print("Sentry's store:", *(p for p in (home / "Library/Caches").rglob("*") if "sentry" in str(p).lower() and p.is_file()), sep="\n  ")
+        print(subprocess.run("cat $(ls -t ~/Library/Logs/DiagnosticReports/Riffover*.ips | head -1) | head -c 6000", shell=True, capture_output=True, text=True).stdout)
 else:
     event = found[1]
     frames = sum(len((x.get("stacktrace") or {}).get("frames") or []) for x in event["exception"]["values"])
