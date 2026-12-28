@@ -73,6 +73,15 @@ env = {**os.environ, "RIFFOVER_SENTRY": "1", "SENTRY_DSN": f"http://abc@127.0.0.
 run = ""
 
 first = play("crash", 150, lambda: False, "--smoke-crash")
+if sys.platform != "darwin":  # Sentry's helper is still writing: on Windows it waits for Windows Error Reporting first
+    started = time.time()
+    while time.time() < started + 60 and not (left := list(data.rglob("external/*.envelope"))):
+        time.sleep(0.5)
+    print(f"the helper left {len(left)} report(s), {time.time() - started:.0f} s after the crash")
+    if not left:
+        print("in the user folder:", *(f"  {p.relative_to(data)} {p.stat().st_size}" for p in data.rglob("*") if p.is_file()), sep="\n")
+        for p in data.rglob("sentry-daemon.log"):
+            print(f"--- {p.relative_to(data)}\n" + p.read_text(errors="replace")[-8000:])
 early = crash_event()
 play("next start", 90, crash_event)
 found = crash_event()
@@ -97,7 +106,8 @@ if not any(re.search(rb'"logentry":[^}]*~[\\/]+Music[\\/]+smoke-song', b) for _,
     problems.append("the engine error didn't arrive, or not cleaned")
 folder = re.escape(home.name)
 personal = {
-    "the home folder": rb"(?i)(users|home)[\\/]+" + folder.encode(),
+    # Sentry's own build machine is a /home/runner too, and its source paths are in its library
+    "the home folder": rb"(?i)(users|home)[\\/]+" + folder.encode() + rb"(?![\\/]+work[\\/]+sentry-)",
     "the computer's name": rb"(?i)(?<![\w-])" + re.escape(socket.gethostname()).encode() + rb"(?![\w-])",
     "the environment": mark.encode(),
     "a memory dump": rb"MDMP",
