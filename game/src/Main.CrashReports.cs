@@ -45,7 +45,10 @@ public partial class Main
         }
         else if (Now > _smokeCrashAt)
         {
-            OS.Crash("[smoke] crashing on purpose");
+            // From the engine's own loop, not from here: under a C# call on Windows, .NET ends the process itself and no
+            // crash reporter hears of it.
+            _smokeCrashAt = double.MaxValue;
+            OS.Singleton.CallDeferred(OS.MethodName.Crash, "[smoke] crashing on purpose");
         }
     }
 
