@@ -42,6 +42,31 @@ updates:
       - dependency-name: "@types/three"
         versions: [">=0.188.0"]
 
+  # The room relay and the song server. A relay update deploys it when it reaches main (deploy-rooms.yml).
+  - package-ecosystem: npm
+    directories:
+      - /services/rooms
+      - /packages/source
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Denver
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    open-pull-requests-limit: 10
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "Services"
+    groups:
+      services-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      services:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
   # The game, its tests and the tools that compile against it.
   - package-ecosystem: nuget
     directories:
