@@ -185,6 +185,7 @@ public partial class Main : Node
 
         _settings = Settings.Load();
         ApplyComfort();
+        Platform.MacTraps.EndTheGame();
         Platform.CrashReports.Apply(_settings.CrashReports, ThisBuild, ShotRequested, SignedInNames); // first, so the rest of startup is covered
         BeginStartup(); // Main.Startup.cs: the stage, the HUD and everything else
     }

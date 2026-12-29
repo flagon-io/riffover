@@ -7,10 +7,11 @@ The build has to sit inside the home folder, as an installed one does, or the pa
 helper uploads by itself without one. On Windows, starting an exported build points riffover:// links at it, so don't run
 this there on a computer with Riffover installed.
 """
-import gzip, http.server, json, os, platform, re, secrets, socket, subprocess, sys, tempfile, threading, time
+import gzip, http.server, json, os, re, secrets, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 got = []
+stopped = set()  # runs that were still going at the end
 
 
 class Sink(http.server.BaseHTTPRequestHandler):
@@ -54,6 +55,7 @@ def play(name, seconds, until, *extra):
             time.sleep(0.5)
         time.sleep(3)  # what's on its way still arrives
         if p.poll() is None:
+            stopped.add(name)
             p.kill()
         p.wait()
     text = log.read_text(errors="replace")
@@ -89,13 +91,12 @@ found = crash_event()
 problems = []
 if "[smoke] survived a null reference" not in first:
     problems.append("the game didn't get as far as crashing on purpose, or a caught exception took it down")
+if "crash" in stopped:
+    problems.append("the game hung instead of ending when it crashed")
 if sys.platform != "darwin" and early:
     problems.append("the crash was sent before the next start could clean it")
 if not found:
-    if (sys.platform, platform.machine()) == ("darwin", "arm64"):  # docs/architecture.md: the game hangs there instead
-        print("::warning::no crash report arrived (known on Apple silicon); what was sent is still checked")
-    else:
-        problems.append("no crash report arrived")
+    problems.append("no crash report arrived")
     for r, _, body in got:  # what did
         for line in body.split(b"\n"):
             if b'"event_id"' in line and b'"platform"' in line:
