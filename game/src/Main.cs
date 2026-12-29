@@ -265,6 +265,12 @@ public partial class Main : Node
 
     private void HandleInput(InputEvent e, double now)
     {
+        // A drifting stick, or a drum kit's own clock and keep-alive messages, isn't someone at the game (Away, Main.Friends.cs).
+        if (e is not (InputEventJoypadMotion { AxisValue: > -0.5f and < 0.5f } or InputEventMidi { Message: not MidiMessage.NoteOn }))
+        {
+            _inputAt = Now;
+        }
+
         if (PadsIgnored && e is InputEventJoypadButton or InputEventJoypadMotion)
         {
             return;

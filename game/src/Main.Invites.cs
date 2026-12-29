@@ -13,8 +13,9 @@ namespace Riffover;
 /// <summary>
 /// Room invites between friends (docs/api.md, invites). In a room with a free place, a friend's page offers INVITE TO MY
 /// ROOM (the room's page has INVITE A FRIEND, which opens FRIENDS). The invited friend's game asks every 15 s while
-/// signed in and, back in the menus, asks "JOIN SAM'S ROOM?"; live invites also head their FRIENDS page. Joining or
-/// NOT NOW dismisses it. An invite carries a room code to that one friend only, and lasts 10 minutes.
+/// signed in, with someone at it who follows someone (OnlinePace), and, back in the menus, asks "JOIN SAM'S ROOM?"; live
+/// invites also head their FRIENDS page. Joining or NOT NOW dismisses it. An invite carries a room code to that one
+/// friend only, and lasts 10 minutes.
 /// </summary>
 public partial class Main
 {
@@ -53,7 +54,7 @@ public partial class Main
             return;
         }
 
-        if (_invitesTask == null && Now - _invitesAt >= InvitesEverySec)
+        if (_invitesTask == null && Now - _invitesAt >= InvitesEverySec && !Away && FriendsPossible)
         {
             _invitesAt = Now;
             var client = Friends;
