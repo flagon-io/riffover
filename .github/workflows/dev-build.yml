@@ -399,6 +399,8 @@ jobs:
           # riffover:// links from the website open the game (Godot passes them on as --uri="..."; game/src/Platform/DeepLink.cs).
           plutil -replace CFBundleURLTypes -json '[{"CFBundleURLName":"com.flagon.riffover","CFBundleURLSchemes":["riffover"]}]' out/Riffover.app/Contents/Info.plist
           plutil -extract CFBundleURLTypes json -o - out/Riffover.app/Contents/Info.plist
+          # A crash in the engine ends the game instead of hanging it, on any thread (game/src/Platform/MacTraps.cs).
+          plutil -replace LSEnvironment -json '{"PAL_MachExceptionMode":"2"}' out/Riffover.app/Contents/Info.plist
           codesign --force --deep --sign - out/Riffover.app
           codesign --verify --deep --strict --verbose=2 out/Riffover.app
           cp ../../game/THIRD_PARTY_NOTICES.txt out/

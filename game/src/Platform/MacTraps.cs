@@ -7,8 +7,11 @@ namespace Riffover.Platform;
 /// <summary>
 /// macOS: lets a trap in the engine end the game. The engine stops itself with a breakpoint instruction when something is
 /// badly wrong (on Apple silicon; Intel has another for it), and .NET takes every breakpoint on its threads for its
-/// debugger, whoever's code it's in. The game then hung instead of closing, with crash reports on or off. This takes
-/// breakpoints away from .NET on the calling thread, so they go to Sentry when it runs, and to macOS.
+/// debugger, whoever's code it's in. The game then hung instead of closing, with crash reports on or off. .NET
+/// reads PAL_MachExceptionMode as it starts: 2 leaves breakpoints alone, so they go to Sentry when it runs, and to macOS.
+/// The dev build puts that in the app's Info.plist (LSEnvironment), which covers every thread when the app is opened from
+/// Finder, the Dock or a link. Started by its path (a terminal, Steam) macOS doesn't read that, so this takes
+/// breakpoints away from .NET on the calling thread as well.
 /// The price: a C# debugger's breakpoints don't stop there, so the editor keeps them.
 /// </summary>
 internal static class MacTraps

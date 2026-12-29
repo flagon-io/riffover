@@ -15,9 +15,10 @@ public partial class Main
     /// <summary>
     /// <c>--smoke-crash</c>: CI checks what a crash report says before publishing a build (tools/crash-check). Throws and catches
     /// an exception the runtime raises from a signal (which must not count as a crash), has the engine log an error with a path in the home folder,
-    /// then crashes the engine.
+    /// then crashes the engine: from its own loop, or with <c>--smoke-crash=thread</c> on a background thread running C#.
     /// </summary>
-    private static readonly bool SmokeCrash = OS.GetCmdlineUserArgs().Contains("--smoke-crash");
+    private static readonly bool SmokeCrash = OS.GetCmdlineUserArgs().Any(a => a is "--smoke-crash" or "--smoke-crash=thread");
+    private static readonly bool SmokeCrashThread = OS.GetCmdlineUserArgs().Contains("--smoke-crash=thread");
 
     private double _smokeCrashAt;
 
@@ -45,9 +46,15 @@ public partial class Main
         }
         else if (Now > _smokeCrashAt)
         {
+            _smokeCrashAt = double.MaxValue;
+            if (SmokeCrashThread)
+            {
+                new System.Threading.Thread(() => OS.Crash("[smoke] crashing on purpose")).Start();
+                return;
+            }
+
             // From the engine's own loop, not from here: under a C# call on Windows, .NET ends the process itself and no
             // crash reporter hears of it.
-            _smokeCrashAt = double.MaxValue;
             OS.Singleton.CallDeferred(OS.MethodName.Crash, "[smoke] crashing on purpose");
         }
     }

@@ -1,5 +1,17 @@
 [
   {
+    "title": "Macs: every crash closes the game",
+    "summary": "The last build's fix for a frozen game on Macs with Apple silicon now covers work done in the background too.",
+    "groups": [
+      {
+        "area": "Mac",
+        "items": [
+          "When something broke in work Riffover does in the background, the game could still freeze on a Mac with Apple silicon. It closes now, like any other crash."
+        ]
+      }
+    ]
+  },
+  {
     "build": 43,
     "date": "2026-12-29",
     "title": "Macs: a crash closes the game",

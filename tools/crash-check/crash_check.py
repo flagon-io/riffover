@@ -36,26 +36,33 @@ class Sink(http.server.BaseHTTPRequestHandler):
         pass
 
 
-def crash_event():
-    for r, _, body in got:
+def crash_event(after=0):
+    for r, _, body in got[after:]:
         for line in body.split(b"\n"):
             if b'"fatal"' in line and b'"exception"' in line:
                 return r, json.loads(line)
     return None
 
 
-def play(name, seconds, until, *extra):
+def play(name, seconds, until, *extra, opened=False):
+    """Runs the game. Opened: as Finder would, which on a Mac gives it the environment in its Info.plist."""
     global run
     run = name
     log = data / f"{name}.log"
     with open(log, "wb") as out:
-        p = subprocess.Popen([str(exe), *args, "--", *extra], env=env, stdout=out, stderr=subprocess.STDOUT)
+        command = [str(exe), *args, "--", *extra]
+        if opened:
+            passed = [f"--env={k}={env[k]}" for k in ("RIFFOVER_SENTRY", "SENTRY_DSN", "CRASH_CHECK_MARK")]
+            command = ["open", "-n", "-W", *passed, f"--stdout={log}", f"--stderr={log}", str(exe.parents[2]), "--args", *command[1:]]
+        p = subprocess.Popen(command, env=env, stdout=out, stderr=subprocess.STDOUT)
         end = time.time() + seconds
         while time.time() < end and p.poll() is None and not until():
             time.sleep(0.5)
         time.sleep(3)  # what's on its way still arrives
         if p.poll() is None:
             stopped.add(name)
+            if opened:
+                subprocess.run(["pkill", "-9", "-f", str(exe)])
             p.kill()
         p.wait()
     text = log.read_text(errors="replace")
@@ -89,6 +96,18 @@ play("next start", 90, crash_event)
 found = crash_event()
 
 problems = []
+if sys.platform == "darwin":  # and on a background thread running C#, where .NET would take the crash for its debugger's
+    sent = len(got)
+    text = play("thread crash", 60, lambda: False, "--smoke-crash=thread", opened=True)
+    play("start after", 60, lambda: crash_event(sent))
+    if "[smoke] crashing on purpose" not in text:
+        problems.append("the game didn't get as far as crashing on a thread")
+    if "thread crash" in stopped:
+        problems.append("the game hung instead of ending when a thread crashed")
+    if not (threaded := crash_event(sent)):
+        problems.append("no report arrived of the crash on a thread")
+    elif sum(len((x.get("stacktrace") or {}).get("frames") or []) for x in threaded[1]["exception"]["values"]) < 3:
+        problems.append("the report of the crash on a thread has no useful stack")
 if "[smoke] survived a null reference" not in first:
     problems.append("the game didn't get as far as crashing on purpose, or a caught exception took it down")
 if "crash" in stopped:
