@@ -149,6 +149,8 @@ npm run build
 - **Game:** `dotnet build` and the xUnit tests on Windows, and again on Linux (no `WINDOWS` symbol, a case-sensitive file system), both with `-warnaserror`. Godot's SDK restores from NuGet, so the C# compiles without the editor. The tests chart synthesized songs and check the charter against golden results in `game/tests/Riffover.Tests/Learn/Golden/`. CI also builds `tools/eval`.
 - **Website:** `npm ci`, ESLint, the tests and `next build`, then an accessibility pass (axe, WCAG 2.2 AA) over the public pages.
 
+GitHub sometimes has no macOS runner free and cancels the Mac job after 15 minutes, before it starts. When that's all that went wrong with a CI or dev-build run on `main`, `.github/workflows/retry-mac.yml` runs the cancelled jobs again, up to three times. A job that ran and failed is never retried.
+
 ## Dev builds
 
 `.github/workflows/deploy-rooms.yml` deploys the room relay to Cloudflare (`rooms.riffover.com`) whenever a push to `main` changes `services/rooms`, after running its tests; it needs the `CLOUDFLARE_API_TOKEN` secret. See [its README](../services/rooms/README.md).
