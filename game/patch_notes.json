@@ -1,5 +1,18 @@
 [
   {
+    "title": "Macs: a crash closes the game",
+    "summary": "On Macs with Apple silicon, some crashes left the game frozen. Now it closes, and can tell us what broke.",
+    "groups": [
+      {
+        "area": "Mac",
+        "items": [
+          "When something broke badly inside the game on a Mac with Apple silicon, it could freeze and keep the processor busy until you forced it to quit. It closes now.",
+          "Those crashes can be reported too, cleaned like every other report, if CRASH REPORTS is on in Settings → PRIVACY."
+        ]
+      }
+    ]
+  },
+  {
     "build": 40,
     "date": "2026-12-28",
     "title": "Crash reports that keep to themselves",
