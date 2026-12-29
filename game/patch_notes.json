@@ -1,5 +1,7 @@
 [
   {
+    "build": 46,
+    "date": "2026-12-29",
     "title": "Quieter when you step away",
     "summary": "Riffover stops checking in with riffover.com when nobody is at the game.",
     "groups": [
