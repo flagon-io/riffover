@@ -1,5 +1,7 @@
 [
   {
+    "build": 43,
+    "date": "2026-12-29",
     "title": "Macs: a crash closes the game",
     "summary": "On Macs with Apple silicon, some crashes left the game frozen. Now it closes, and can tell us what broke.",
     "groups": [
