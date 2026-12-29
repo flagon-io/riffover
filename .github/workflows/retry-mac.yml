@@ -35,6 +35,7 @@ jobs:
           REPO: ${{ github.repository }}
           RUN: ${{ github.event.workflow_run.id }}
           WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          NAME: ${{ github.event.workflow_run.name }}
           POLL_SECONDS: 30
         run: |
           set -euo pipefail
@@ -58,7 +59,9 @@ jobs:
               fi
             done
 
-            newest=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW/runs?branch=main&per_page=1" --jq '.workflow_runs[0].id')
+            # Dev builds from every branch publish to the same release and cancel each other; CI only does within a branch.
+            if [ "$NAME" = "Dev build" ]; then query="per_page=1"; else query="branch=main&per_page=1"; fi
+            newest=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW/runs?$query" --jq '.workflow_runs[0].id')
             if [ "$newest" != "$RUN" ]; then echo "There's a newer run; leaving this one."; exit 0; fi
 
             if [ "$retry" -eq 4 ]; then
