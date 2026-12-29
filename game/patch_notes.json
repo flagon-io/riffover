@@ -1,5 +1,7 @@
 [
   {
+    "build": 45,
+    "date": "2026-12-29",
     "title": "Macs: every crash closes the game",
     "summary": "The last build's fix for a frozen game on Macs with Apple silicon now covers work done in the background too.",
     "groups": [
