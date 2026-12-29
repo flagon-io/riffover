@@ -196,7 +196,7 @@ Following is one-way; two players who follow each other are friends. The game's 
 
 While the game runs and the player is signed in, it tells friends what they're doing:
 
-- **`PUT /me/presence`** (bearer, `friends:read`) takes `{ "activity": "menu" | "playing" | "room", "room": "K7Q2MX" }` and answers `204`. The game sends it about once a minute, and when the activity changes. `room` counts only with `room`, and only while the player's room has a free place (otherwise `null`); dashes and case don't matter. Anything else is a `422` with `errors`. 30 a minute per player.
+- **`PUT /me/presence`** (bearer, `friends:read`) takes `{ "activity": "menu" | "playing" | "room", "room": "K7Q2MX" }` and answers `204`. The game sends it about once a minute, and when the activity changes, while someone is at it (it stops after ten minutes with nothing pressed in the menus) and they follow anyone. `room` counts only with `room`, and only while the player's room has a free place (otherwise `null`); dashes and case don't matter. Anything else is a `422` with `errors`. 30 a minute per player.
 - **`DELETE /me/presence`** signs off: offline now, last seen now. The game sends it when it closes, and when the player turns off SHOW FRIENDS I'M ONLINE (after which it sends nothing).
 - **`GET /me/presence`** answers the caller's own, in the shape below.
 

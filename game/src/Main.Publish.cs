@@ -106,7 +106,7 @@ public partial class Main
             }
         }
 
-        if (_shot == null && _phase == Phase.Studio && _account.SignedIn && _publishListTask == null && _publishTask == null && Now - _publishListAt > 300)
+        if (_shot == null && _phase == Phase.Studio && _account.SignedIn && _publishListTask == null && _publishTask == null && !Away && Now - _publishListAt > 300)
         {
             _publishListAt = Now;
             _publishListTask = Task.Run(() => Publisher.ListAsync(_accountCts.Token));

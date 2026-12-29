@@ -15,7 +15,7 @@ namespace Riffover;
 /// Blue) filter the list, and F3 (Orange on a guitar) opens the selected song's LISTS panel: favorite it, add it to or take
 /// it out of a list, make a new list (type a name, or take MY LIST n), and rename or delete the list you're on. Kept in
 /// user://songlists.json, so it all works signed out; signed in, it syncs with the account in the background
-/// (<see cref="SonglistSync"/>): a couple of seconds after a change, and every few minutes for changes made elsewhere.
+/// (<see cref="SonglistSync"/>): a couple of seconds after a change, and every half hour for changes made elsewhere.
 /// </summary>
 public partial class Main
 {
@@ -100,7 +100,7 @@ public partial class Main
 
                     SaveSonglists();
                     _listSyncBackoff = 0;
-                    _listSyncDue = Now + (_songlists.HasChanges ? 1 : 300);
+                    _listSyncDue = Now + (_songlists.HasChanges ? 1 : OnlinePace.SonglistsEverySec);
                     break;
                 case SyncOutcome.Refused:
                     GD.PushWarning("[lists] Riffover refused the songlist sync; trying again later");
@@ -126,7 +126,7 @@ public partial class Main
         }
 
         _listSyncSignedIn = signedIn;
-        if (!signedIn || _listSyncTask != null || Now < _listSyncDue)
+        if (!signedIn || _listSyncTask != null || Now < _listSyncDue || Away)
         {
             return;
         }

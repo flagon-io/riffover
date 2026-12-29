@@ -105,6 +105,7 @@
     <Compile Include="../../src/Online/SonglistSync.cs" Link="Linked/Online/SonglistSync.cs" />
     <Compile Include="../../src/Online/SongServerHost.cs" Link="Linked/Online/SongServerHost.cs" />
     <Compile Include="../../src/Online/FriendsClient.cs" Link="Linked/Online/FriendsClient.cs" />
+    <Compile Include="../../src/Online/OnlinePace.cs" Link="Linked/Online/OnlinePace.cs" />
     <Compile Include="../../src/Online/ServerSupport.cs" Link="Linked/Online/ServerSupport.cs" />
     <Compile Include="../../src/Update/InstallerSignature.cs" Link="Linked/Update/InstallerSignature.cs" />
     <Compile Include="../../src/Update/PatchNotes.cs" Link="Linked/Update/PatchNotes.cs" />

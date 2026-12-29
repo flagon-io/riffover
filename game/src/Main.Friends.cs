@@ -18,7 +18,8 @@ namespace Riffover;
 /// (unfollow, asked first; they aren't told). The website keeps the lists (docs/accounts-and-scores.md).
 ///
 /// While the game runs and the player is signed in, it tells friends what they're doing about once a minute
-/// (Settings → PRIVACY → SHOW FRIENDS I'M ONLINE, on unless turned off), and signs off when it closes.
+/// (Settings → PRIVACY → SHOW FRIENDS I'M ONLINE, on unless turned off), and signs off when it closes. With nobody at
+/// the game, or nobody followed, it asks and tells riffover.com nothing (OnlinePace): that lets the database sleep.
 /// </summary>
 public partial class Main
 {
@@ -49,6 +50,14 @@ public partial class Main
     private AccountClient? _friendsAccount;
 
     private const double ReportEverySec = 60;
+
+    /// <summary>When something was last pressed or moved.</summary>
+    private double _inputAt;
+
+    /// <summary>The game is open with nobody at it: it stops asking riffover.com for things until something is pressed (OnlinePace).</summary>
+    private bool Away => OnlinePace.Away(Now - _inputAt, _phase is Phase.Intro or Phase.Playing or Phase.Cue, InRoom);
+
+    private bool FriendsPossible => OnlinePace.FriendsPossible(_peopleLoaded, _people.Any(p => p.YouFollow));
 
     /// <summary>What friends see the player doing: playing a song, in a room (its code while it has a free place), or in the menus.</summary>
     private Activity CurrentActivity()
@@ -188,6 +197,12 @@ public partial class Main
             return;
         }
 
+        // Away, or with nobody who could see it: friends see the player go offline a couple of minutes later.
+        if (Away || !FriendsPossible)
+        {
+            return;
+        }
+
         var now = CurrentActivity();
         if (_reportTask != null || (now == _reported && Now - _reportedAt < ReportEverySec))
         {
@@ -294,13 +309,13 @@ public partial class Main
             }
         }
 
-        if (!_account.SignedIn || ShotRequested || _peopleTask != null)
+        if (!_account.SignedIn || ShotRequested || _peopleTask != null || Away)
         {
             return;
         }
 
         var open = _phase == Phase.Settings && _settingsPage == SettingsPage.Friends;
-        if (Now - _peopleAt < (open ? 20 : 120))
+        if (Now - _peopleAt < OnlinePace.PeopleEverySec(open, _peopleLoaded, _people.Any(p => p.YouFollow)))
         {
             return;
         }

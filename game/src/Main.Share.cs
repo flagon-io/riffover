@@ -361,7 +361,7 @@ public partial class Main
     private double _followingAt = double.NegativeInfinity;
     private bool _followingLoaded;
 
-    /// <summary>Asked every minute while EXPLORE or its sources are open, every five otherwise; only when signed in.</summary>
+    /// <summary>Asked every minute while EXPLORE or its sources are open, every five otherwise (half an hour when they follow nobody); only when signed in with someone at the game.</summary>
     private void TickFollowing()
     {
         if (_followingTask is { IsCompleted: true } done)
@@ -403,7 +403,7 @@ public partial class Main
         }
 
         var browsing = _phase == Phase.Explore || (_phase == Phase.Settings && _settingsPage == SettingsPage.Sources);
-        if (_followingTask != null || ShotRequested || Now - _followingAt < (browsing ? 60 : 300))
+        if (_followingTask != null || ShotRequested || Away || Now - _followingAt < (browsing ? 60 : FriendsPossible ? 300 : 1800))
         {
             return;
         }
