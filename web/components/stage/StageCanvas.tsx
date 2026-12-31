@@ -171,7 +171,7 @@ export default function StageCanvas({ variant, onSong, onReady, onGone }: StageC
         gl={{ antialias: false, powerPreference: "high-performance", alpha: false, stencil: false }}
         camera={{ position: [0, 4.3, 8.2], fov: 48, near: 0.1, far: 80 }}
       >
-        <Scene song={song} variant={variant} lite={lite} phone={small} still={reduced} />
+        <Scene song={song} variant={variant} lite={lite} phone={small} />
         {/* Fade in once frames are actually coming (shaders compiled), not when the context is created. */}
         <ReadyAfter frames={reduced ? 1 : 3} onReady={onReady} />
         {lite && !slow && <FrameRateWatch onSlow={onSlow} />}

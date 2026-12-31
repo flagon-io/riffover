@@ -106,9 +106,9 @@ export type Variant = "hero" | "game";
 
 /**
  * lite: the game's LOW crowd (phones and the small game card). phone: phones, where Surge draws its
- * lighter look (the game's REDUCED highway effects). still: the one frame for reduced motion; the camera doesn't sway.
+ * lighter look (the game's REDUCED highway effects).
  */
-export default function Scene({ song, variant, lite, phone, still }: { song: Song; variant: Variant; lite: boolean; phone: boolean; still: boolean }) {
+export default function Scene({ song, variant, lite, phone }: { song: Song; variant: Variant; lite: boolean; phone: boolean }) {
   useFrame((_, dt) => song.advance(dt));
   const [sparks] = useState(() => new SparkPool());
   const surge = useMemo(() => new SurgeFx(phone ? 1 : 2), [phone]);
@@ -117,7 +117,7 @@ export default function Scene({ song, variant, lite, phone, still }: { song: Son
     <>
       <color attach="background" args={["#06040a"]} />
       <fogExp2 attach="fog" args={[FOG_COLOR, FOG_DENSITY]} />
-      <CameraRig variant={variant} still={still} />
+      <CameraRig variant={variant} />
 
       <ambientLight intensity={0.25} color="#8a6cff" />
       <pointLight position={[-6, 7, -12]} intensity={120} distance={30} color="#ff2e88" />
@@ -146,30 +146,25 @@ export default function Scene({ song, variant, lite, phone, still }: { song: Son
 
 /* ---------- Camera ---------- */
 
-function CameraRig({ variant, still }: { variant: Variant; still: boolean }) {
-  const sway = useRef(0);
-  useFrame((state, dt) => {
+/** Holds still, where the picture that shows while the stage loads (Stage.tsx) was taken, so the two line up. */
+function CameraRig({ variant }: { variant: Variant }) {
+  useFrame((state) => {
     const cam = state.camera as THREE.PerspectiveCamera;
     const rest = restPose(cam);
     rest.known = variant === "hero" || variant === "game" || (process.env.NODE_ENV !== "production" && !!devCam);
     const portrait = state.size.width / state.size.height < 1;
-    // A slow sway from the rest pose, where the still that shows while the stage loads (Stage.tsx) is taken, so they line up.
-    // Counted in frames drawn, not on the clock, which runs on while the shaders compile.
-    const t = sway.current;
-    const grow = THREE.MathUtils.smoothstep(t, 0, 8); // so it hasn't moved while the picture fades out
-    if (!still) sway.current += Math.min(dt, 1 / 20);
 
     if (variant === "hero") {
       cam.fov = portrait ? 68 : 48;
       const base = portrait ? [0, 4.9, 10.8] : [0, 4.6, 10.5];
-      cam.position.set(base[0] + Math.sin(t * 0.17) * 0.35 * grow, base[1] + Math.sin(t * 0.23) * 0.12 * grow, base[2]);
+      cam.position.set(base[0], base[1], base[2]);
       _look.set(0, portrait ? -3.4 : -1.5, -14);
       rest.pos.set(base[0], base[1], base[2]);
       rest.look.set(0, portrait ? -3.4 : -1.5, -14);
     } else if (variant === "game") {
-      // The game's in-song camera (StageScene.UpdateCamera, play framing), so this view matches it.
+      // The game's in-song camera (StageScene.UpdateCamera, play framing) without its sway, so this view matches it.
       cam.fov = 40;
-      cam.position.set(Math.sin(t * 0.17) * 0.12 * grow, 3.4 + Math.sin(t * 0.23) * 0.05 * grow, 9.5);
+      cam.position.set(0, 3.4, 9.5);
       _look.set(0, 0.2, -6);
       rest.pos.set(0, 3.4, 9.5);
       rest.look.set(0, 0.2, -6);
@@ -901,7 +896,7 @@ function Rails({ song, caps: showCaps = true }: { song: Song; caps?: boolean }) 
       const dz = cam.position.z - cap.position.z;
       cap.rotation.x = -Math.atan2(dy, Math.abs(dz));
     }
-    // The multiplier is placed from the camera's rest framing, so it holds still while the camera sways (StageScene.HudCamera).
+    // The multiplier is placed from the camera's rest framing, as in the game, whose camera sways (StageScene.HudCamera).
     _capPos.set(-RAIL_X, CAP_Y, CAP_Z).project(restCamera(cam as THREE.PerspectiveCamera));
     song.placeCap((_capPos.x + 1) / 2, (1 - _capPos.y) / 2, _capPos.z < 1);
     // And where the highway is (StageScene.HighwayOnScreen), for the HUD's judgements.
