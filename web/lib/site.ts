@@ -21,8 +21,8 @@ export const site = {
     linkedin: "https://www.linkedin.com/company/flagon-io",
     email: "hey@flagon.io",
   },
-  /** Where takedown requests and content reports go (linked from the content policy). */
-  contentEmail: "copyright@riffover.com",
+  /** Where takedown requests and content reports go (linked from the content policy). Flagon's: riffover.com only sends mail. */
+  contentEmail: "hey@flagon.io",
   title: "Riffover: play any song, bring the band",
   tagline: "Play any song. Bring the band.",
   /**

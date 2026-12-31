@@ -1,6 +1,7 @@
 import { env } from "./env";
 
-export type Email = { to: string; subject: string; text: string };
+/** `text` is the whole message on its own, for mail apps that don't show HTML. */
+export type Email = { to: string; subject: string; text: string; html: string };
 
 /** Sends one email. Pick an implementation with EMAIL_DRIVER (see env.ts). */
 export interface EmailSender {
@@ -17,11 +18,11 @@ export const consoleSender: EmailSender = {
 /** Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). */
 export function resendSender(apiKey: string, from: string): EmailSender {
   return {
-    async send({ to, subject, text }) {
+    async send({ to, subject, text, html }) {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({ from, to: [to], subject, text }),
+        body: JSON.stringify({ from, to: [to], subject, text, html }),
       });
       if (!res.ok) throw new Error(`Email provider answered ${res.status}: ${await res.text().catch(() => "")}`);
     },

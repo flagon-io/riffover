@@ -11,6 +11,7 @@ The website (`web/`) has accounts and **Explore** (`/explore`): Riffover's offic
 | `web/lib/server/db/` | Drizzle schema; migrations in `web/drizzle/` |
 | `web/lib/server/storage.ts` | S3-compatible storage (R2) with presigned URLs; a filesystem driver for development |
 | `web/lib/server/email.ts` | Pluggable email sender: Resend, the dev console, or none |
+| `web/lib/server/email-templates.ts` | The emails themselves (confirm your email, reset your password), as HTML and plain text |
 | `web/lib/explore/` | What an upload is (`package.ts`), the byte-level checks (`validate.ts`), the community format readers (`formats/`: `midi.ts`, `dotchart.ts`, `ini.ts`, `sng.ts`, `zip.ts`, and `folder.ts` for song folders and the archive rules), the upload form's preview (`read-upload.ts`), listing summaries (`song-summary.ts`, `chart-stats.ts`), catalog.json parsing (`catalog.ts`), listings, deep links and formats (`listings.ts`), what listings share (`norms.ts`), the filter config (`filters.ts`) and the source-protocol mapping (`protocol.ts`, `source-song.ts`) |
 | `web/lib/server/catalog.ts` | Loading the catalog and approved uploads as listings |
 | `web/lib/server/submissions.ts` | Upload, finalize, list and review |
@@ -90,7 +91,7 @@ Differences from the protocol's Song as written: `license` carries an extra `nam
 
 ## Configuration
 
-Every variable is listed in [`web/.env.example`](../web/.env.example). Production needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DATABASE_URL` (+ `DATABASE_URL_UNPOOLED` for migrations) and the `S3_*` variables. Email is optional: without a provider, sign-up doesn't wait for email verification and password reset by email is switched off. Pages read the email setting at build time, so redeploy after adding a provider.
+Every variable is listed in [`web/.env.example`](../web/.env.example). Production needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DATABASE_URL` (+ `DATABASE_URL_UNPOOLED` for migrations) and the `S3_*` variables. Email is optional (riffover.com sends it through Resend): without a provider, sign-up doesn't wait for email verification and password reset by email is switched off. Pages read the email setting at build time, so redeploy after adding a provider.
 
 The bucket stays private. Its CORS rules must allow `PUT`, `GET` and `HEAD` from the site's origins (and `http://localhost:3100` for testing against it locally), with the `content-type` request header allowed.
 
@@ -118,7 +119,6 @@ The bucket stays private. Its CORS rules must allow `PUT`, `GET` and `HEAD` from
 - Zip64 and encrypted zips, and loose stems other than `song` and `guitar` (put them in a zip or `.sng`).
 - Cover art from inside a package: upload it next to the package to show it on the listing.
 - Publishing approved songs into the game's `catalog.json`. The catalog is built by `tools/catalog/publish.py` from `songs.json`, which would overwrite entries a website action added, and its files live in another bucket. A reviewer can copy an approved upload (files and sha256s are on its page) into `songs.json` and publish as usual.
-- Sending email: no provider is configured. Set `RESEND_API_KEY` and `EMAIL_FROM` (or add another sender in `email.ts`).
 - Bot protection on sign-up: `lib/server/challenge.ts` and `components/account/ChallengeSlot.tsx` are the hooks for a challenge widget.
 - Cleanup of abandoned uploads runs when the same user starts another upload; a scheduled sweep (and an R2 lifecycle rule on `submissions/`) would catch the rest.
-- Removing an approved listing other than by rejecting it, banning uploaders, and deleting an account from settings.
+- Removing an approved listing other than by rejecting it, and banning uploaders.

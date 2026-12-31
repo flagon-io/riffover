@@ -122,7 +122,7 @@ The rules are on the [fair play](https://www.riffover.com/fair-play) page: play 
 - Following is one-way; two people who follow each other are friends. Boards can show just you and your friends.
 - **Friends in the game.** FRIENDS on the main menu (signed in) lists your friends first, then people who follow you, then people you follow. Add a friend by username, follow back, unfollow or remove a friend; the website's Settings → Friends does the same. Friends see each other online: ONLINE, PLAYING, or IN A ROOM · JOIN while their room has a free place, which joins it in one press; otherwise when they were last on. Only friends see it, and SHOW FRIENDS I'M ONLINE in Settings → PRIVACY turns it off (you show as offline, last seen when you turned it off). A friend can invite you into their room from the game; it shows in your game for 10 minutes. The API side is [friends and presence](api.md#friends-and-presence).
 - Renaming keeps your old `/u/` address pointing at you for 90 days, and nobody else can take it meanwhile.
-- Settings → Scores downloads every run as JSON. Deleting your account deletes your profile, follows, online status, device sessions, runs and stored replays.
+- Settings → Scores downloads every run as JSON. Deleting your account deletes your profile, follows, online status, device sessions, runs, stored replays and Explore uploads.
 
 Difficulties are open-ended string ids (`easy`, `medium`, `hard`, `expert`, `expert_plus`, and whatever comes next), never a fixed list, so boards and profiles show exactly the difficulties a chart has and you've played.
 

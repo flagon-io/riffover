@@ -39,7 +39,9 @@ Email is on, so sign-up asks for a verified address and passwords can be reset b
   - [x] `riffover.com` added there, with its DNS records on Cloudflare.
   - [x] `EMAIL_FROM` on Vercel (Production): `Riffover <no-reply@riffover.com>`.
   - [x] `RESEND_API_KEY` on Vercel (Production). Accounts without a verified address are now sent a link the next time they sign in.
-- [ ] **Check it:** sign up with a fresh address, confirm the verification email arrives, and that password reset sends.
+- [x] **Verification email:** arrives (checked 2026-12-31).
+- [ ] **Password reset email:** ask for one at `/forgot-password` and check that it arrives and the link works.
+- [ ] **Mail to riffover.com:** the domain only sends. Takedown requests go to `hey@flagon.io` until riffover.com can receive mail; then `contentEmail` in [`web/lib/site.ts`](../web/lib/site.ts) can have an address of its own.
 
 ## Crash reports (Sentry)
 
@@ -57,7 +59,7 @@ The game reports to `flagon-io/riffover-game` and the website to `flagon-io/riff
 ## Before early access
 
 - [ ] **Database plan:** Neon's free plan gives 100 CU-hours a month, about 13 hours awake a day at the smallest size, and December 2026 used it all (idle games kept the database awake until build #46). Players in several time zones would use it up again, so move to the paid plan first (Vercel → Neon → Change Plan). When it runs out, sign-in, scores, friends and new online rooms stop until midnight UTC on the 1st, and deploys fail.
-- [ ] **Privacy and Terms:** [`/privacy`](../web/app/privacy/page.tsx) and [`/terms`](../web/app/terms/page.tsx) are placeholder outlines. The site already has accounts, uploads and payments, so both need their final text, after legal review.
+- [ ] **Privacy and Terms:** they're Flagon's, shared by all its products, with a section for Riffover. Once they're live at `flagon.io/privacy` and `flagon.io/terms`, point [`/privacy`](../web/app/privacy/page.tsx) and [`/terms`](../web/app/terms/page.tsx) there (the footer, sign-up and the API link to them) and delete the outlines.
 
 ## When pre-alpha ends
 

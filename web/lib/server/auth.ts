@@ -8,8 +8,9 @@ import { awardNewAccountBadges } from "./badges";
 import { verifyChallenge } from "./challenge";
 import { getDb } from "./db";
 import { linkDonationsToUser } from "./donations";
-import { play, schema } from "./db/schema";
+import { play, schema, submission, submissionFile } from "./db/schema";
 import { emailEnabled, sendEmail } from "./email";
+import { resetPasswordEmail, verificationEmail } from "./email-templates";
 import { env } from "./env";
 import { getStorage } from "./storage";
 import { and, eq, isNotNull } from "drizzle-orm";
@@ -36,11 +37,7 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: canEmail
         ? async ({ user, url }) => {
-            await sendEmail({
-              to: user.email,
-              subject: "Reset your Riffover password",
-              text: `Someone asked to reset the password for your Riffover account.\n\nTo choose a new password, open this link within an hour:\n${url}\n\nIf it wasn't you, ignore this email; your password stays the same.`,
-            });
+            await sendEmail(resetPasswordEmail(user.email, url));
           }
         : undefined,
     },
@@ -50,11 +47,7 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
           sendOnSignIn: true,
           autoSignInAfterVerification: true,
           sendVerificationEmail: async ({ user, url }) => {
-            await sendEmail({
-              to: user.email,
-              subject: "Confirm your email for Riffover",
-              text: `Welcome to Riffover.\n\nConfirm this email address by opening this link within an hour:\n${url}\n\nIf you didn't make an account, ignore this email.`,
-            });
+            await sendEmail(verificationEmail(user.email, url));
           },
         }
       : undefined,
@@ -63,11 +56,11 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
       // one gets a confirmation link at the new address first.
       changeEmail: { enabled: true, updateEmailWithoutVerification: true },
       // Settings → Account → Delete account. The password confirms it (no email round trip, so it works
-      // without an email provider). Rows go by cascade; stored replays are removed first.
+      // without an email provider). Rows go by cascade; stored files (replays, Explore uploads) are removed first.
       deleteUser: {
         enabled: true,
         beforeDelete: async (user) => {
-          await deleteStoredReplays(db, user.id);
+          await deleteStoredFiles(db, user.id);
           await removeAvatarByAdmin(user.id).catch(() => null); // the files go with the account
         },
       },
@@ -160,11 +153,12 @@ function createAuth(db: Awaited<ReturnType<typeof getDb>>) {
 /** After-hooks never fail the sign-up or verification they follow; a missed link is retried at the next one. */
 const logHookError = (what: string) => (e: unknown) => console.error(`[auth] ${what} hook failed:`, e instanceof Error ? e.message : e);
 
-/** A deleted account's replays leave storage with it. Best effort: a missing object isn't a reason to keep the account. */
-async function deleteStoredReplays(db: Awaited<ReturnType<typeof getDb>>, userId: string) {
-  const rows = await db.select({ key: play.replayKey }).from(play).where(and(eq(play.userId, userId), isNotNull(play.replayKey)));
+/** A deleted account's replays and Explore uploads leave storage with it. Best effort: a missing object isn't a reason to keep the account. */
+async function deleteStoredFiles(db: Awaited<ReturnType<typeof getDb>>, userId: string) {
+  const replays = await db.select({ key: play.replayKey }).from(play).where(and(eq(play.userId, userId), isNotNull(play.replayKey)));
+  const uploads = await db.select({ key: submissionFile.storageKey }).from(submissionFile).innerJoin(submission, eq(submission.id, submissionFile.submissionId)).where(eq(submission.userId, userId));
   const storage = getStorage();
-  await Promise.allSettled(rows.map((r) => (r.key ? storage.delete(r.key) : Promise.resolve())));
+  await Promise.allSettled([...replays, ...uploads].map((r) => (r.key ? storage.delete(r.key) : Promise.resolve())));
 }
 
 export type Auth = ReturnType<typeof createAuth>;

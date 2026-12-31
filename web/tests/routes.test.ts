@@ -10,7 +10,8 @@ import { GET as localGet, PUT as localPut } from "@/app/uploads/local/route";
 import { POST as start } from "@/app/uploads/route";
 import { sha256Hex } from "@/lib/explore/validate";
 import { getDb } from "@/lib/server/db";
-import { submission, user } from "@/lib/server/db/schema";
+import { submission, submissionFile, user } from "@/lib/server/db/schema";
+import { getStorage } from "@/lib/server/storage";
 import { listApproved, listPending } from "@/lib/server/submissions";
 import { makeDotChart, makeMidi, makeOgg, makeSng, makeSongIni, makeZip, songFolder, text } from "@riffover/source/tests/fixtures";
 import { authCall, Jar, request, sentEmails, signUp, totp } from "./helpers";
@@ -204,6 +205,23 @@ describe("uploads", () => {
     expect((await finalize(request(`/uploads/${id}/finalize`, { method: "POST", jar }), params({ id }))).status).toBe(409);
     const other = await signUp("eve-other");
     expect((await finalize(request(`/uploads/${id}/finalize`, { method: "POST", jar: other.jar }), params({ id }))).status).toBe(404);
+  });
+
+  it("deletes an account's uploads, files included, with the account", async () => {
+    const { jar, password } = await signUp("gone-soon");
+    const { id, res } = await uploadPackage(jar, [
+      { role: "chart", name: "notes.mid", bytes: chart },
+      { role: "song", name: "song.ogg", bytes: song },
+      { role: "license", name: "LICENSE.txt", bytes: license },
+    ]);
+    expect(res.status).toBe(200);
+    const db = await getDb();
+    const keys = (await db.select({ key: submissionFile.storageKey }).from(submissionFile).where(eq(submissionFile.submissionId, id))).map((f) => f.key);
+    expect(keys).toHaveLength(3);
+    for (const k of keys) expect(await getStorage().get(k)).not.toBeNull();
+    expect((await authCall("/delete-user", { password }, jar)).status).toBe(200);
+    for (const k of keys) expect(await getStorage().get(k)).toBeNull();
+    expect(await db.select().from(submission).where(eq(submission.id, id))).toHaveLength(0);
   });
 
   it("rejects audio that isn't Ogg Vorbis and deletes the upload", async () => {
