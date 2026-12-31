@@ -19,16 +19,16 @@ export default function Hero() {
             <Wordmark svgClassName="drop-shadow-[0_24px_40px_rgb(0_0_0/0.7)]" />
           </span>
           <GemRow className="logo-in mt-4 [animation-delay:250ms] sm:mt-6" size={18} />
-          <span
-            aria-hidden="true"
-            className="mt-6 [text-shadow:0_2px_8px_rgb(0_0_0/0.8)] block text-balance text-sm font-bold uppercase tracking-[0.2em] sm:tracking-[0.32em] text-white sm:text-base"
-          >
+        </h1>
+        {/* On a panel of its own: notes, lane lines and the crowd move right behind it. */}
+        <div className="logo-in mt-5 max-w-2xl cut-sm bg-ink/85 px-5 py-4 [animation-delay:250ms] sm:mt-6 sm:px-8 sm:py-5">
+          <span aria-hidden="true" className="block text-balance text-sm font-bold uppercase tracking-[0.2em] text-white sm:text-base sm:tracking-[0.32em]">
             Play any song. Bring the band.
           </span>
-        </h1>
-        <p className="logo-in mt-5 max-w-xl text-balance text-base leading-relaxed text-white/85 [animation-delay:400ms] [text-shadow:0_2px_8px_rgb(0_0_0/0.9)] sm:text-lg">
-          If your music app plays it, Riffover can chart it for guitar, bass and drums. Then bring up to three friends, on one PC or online.
-        </p>
+          <p className="mt-2.5 text-balance text-base leading-relaxed text-white sm:text-lg">
+            If your music app plays it, Riffover can chart it for guitar, bass and drums. Then bring up to three friends, on one PC or online.
+          </p>
+        </div>
 
         <div className="mt-auto mb-[13vh] flex w-full max-w-xs flex-col items-stretch gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
           <Button href="/download" size="lg">

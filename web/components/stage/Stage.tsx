@@ -4,12 +4,16 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Variant } from "./Scene";
 import { type Song, demoMeters } from "./song";
+import game from "@/assets/stage/game.webp";
+import heroTall from "@/assets/stage/hero-tall.webp";
+import heroWide from "@/assets/stage/hero-wide.webp";
+import heroWideSmall from "@/assets/stage/hero-wide-1400.webp";
 
 const StageCanvas = dynamic(() => import("./StageCanvas"), { ssr: false });
 
 /**
  * The live 3D stage. three.js loads only on the client, after the page is interactive;
- * until then (and if WebGL is unavailable) the CSS poster behind it carries the look.
+ * until then (and if WebGL is unavailable) a still of the same stage shows, with CSS glows under it while it loads.
  */
 export default function Stage({ variant, className = "" }: { variant: Variant; className?: string }) {
   const [ready, setReady] = useState(false);
@@ -22,11 +26,40 @@ export default function Stage({ variant, className = "" }: { variant: Variant; c
 
   return (
     <div className={`stage-poster absolute inset-0 overflow-hidden ${className}`}>
-      <div className={`absolute inset-0 transition-opacity duration-[1400ms] ${ready ? "opacity-100" : "opacity-0"}`}>
+      <Still variant={variant} />
+      <div data-ready={ready} className={`absolute inset-0 transition-opacity duration-[1400ms] ${ready ? "opacity-100" : "opacity-0"}`}>
         <StageCanvas variant={variant} onReady={onReady} onGone={onGone} onSong={onSong} />
       </div>
       {variant === "game" && song && <GameHud song={song} />}
     </div>
+  );
+}
+
+/**
+ * A frame of the stage itself (npm run posters), in the page's HTML so it's there before any script. The camera's vertical
+ * angle is fixed, so a wide still cropped at the sides lines up with the live stage that fades in over it; held upright, the
+ * hero uses another angle, so it has a still of its own.
+ */
+function Still({ variant }: { variant: Variant }) {
+  const hero = variant === "hero";
+  return (
+    <picture>
+      {hero && <source media="(orientation: portrait)" srcSet={heroTall.src} />}
+      {hero && (
+        <source
+          srcSet={`${heroWideSmall.src} ${heroWideSmall.width}w, ${heroWide.src} ${heroWide.width}w`}
+          sizes={`max(100vw, ${Math.round((heroWide.width / heroWide.height) * 100)}vh)`}
+        />
+      )}
+      <img
+        src={hero ? heroWide.src : game.src}
+        alt=""
+        loading={hero ? "eager" : "lazy"}
+        fetchPriority={hero ? "high" : "auto"}
+        decoding="async"
+        className="absolute inset-0 size-full object-cover"
+      />
+    </picture>
   );
 }
 
