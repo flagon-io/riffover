@@ -42,6 +42,8 @@ tools/eval/        Scores the charter against hand-made charts (see tools/eval/R
 tools/catalog/     The free song catalog on cdn.riffover.com and its publish script
 tools/chartexport/ Converts songs between notes.chart, notes.mid and .sng with the game's own readers and exporter
 web/               The website and API (Next.js App Router), deployed on Vercel
+services/rooms/    The online room relay (Cloudflare)
+services/usage/    The usage counter (Cloudflare), and the script that reads the counts
 docs/              These docs (also published at riffover.com/docs)
 ```
 
@@ -161,6 +163,14 @@ GitHub sometimes has no macOS runner free and cancels the Mac job after 15 minut
 2. On Windows, macOS and Linux runners: downloads Godot .NET and that OS's export templates (cached), writes `game/build_info.json` so the game knows which build it is, and exports with the `Windows Desktop`, `macOS` or `Linux` preset in `game/export_presets.cfg`. Windows first builds with `-warnaserror` and runs the tests, then packages a portable zip and an Inno Setup installer (`tools/installer/riffover.iss`); macOS signs the universal app ad hoc (not notarized) and zips it; Linux tars the x86_64 build with its executable bit.
 3. A publish job writes `latest.json`: the build number, the last ten builds' patch notes (`whatsNew`), Windows' `installer` and `portable` (where the game's updater reads them), and `downloads`, one entry per file with its `platform`, `kind`, name, URL, size and SHA-256.
 4. Updates the `dev` pre-release in place: new title and notes, then every file, then `latest.json` last, so it never points at a file still uploading. The links stay the same from build to build. With `-f publish=false` it skips this step: a dry run that keeps the files as workflow artifacts.
+
+### How many people play
+
+```sh
+npm --prefix services/usage run counts
+```
+
+Prints how many copies of the game were opened, and played a song, by day, week and month. It needs Riffover's own Cloudflare token in `.private/cloudflare.txt`; see [Read the counts](../services/usage/README.md#read-the-counts).
 
 ### Patch notes
 
