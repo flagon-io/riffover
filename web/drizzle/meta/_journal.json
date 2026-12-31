@@ -99,6 +99,13 @@
       "when": 1796709975026,
       "tag": "0013_room_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798751423794,
+      "tag": "0014_pre_alpha_badges",
+      "breakpoints": true
     }
   ]
 }

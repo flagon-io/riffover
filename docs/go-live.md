@@ -13,7 +13,7 @@ The details live in the linked docs; this page is the list.
 
 ## Support payments and the SUPPORTER badge
 
-The support section is live on the download page and opens Stripe's checkout. Everything is set up; what's left is one real payment to prove it. The full setup is in [Supporting Riffover](payments.md#setting-it-up).
+The support section is live on the download page and opens Stripe's checkout. Everything is set up and has taken a real payment. The full setup is in [Supporting Riffover](payments.md#setting-it-up).
 
 - [x] **Stripe account:** Flagon, Inc.'s, shared with Flagon's other products. Receipt emails are on.
 - [x] **Card statements:** they say `FLAGON, INC.`, the account's own name, and stay that way. The page says so wherever a tip can be started: Riffover is a product of Flagon, Inc.
@@ -23,7 +23,7 @@ The support section is live on the download page and opens Stripe's checkout. Ev
   - Events: `checkout.session.completed` and `checkout.session.async_payment_succeeded`
 - [x] **Vercel env, the key:** `STRIPE_SECRET_KEY` (Production).
 - [x] **Vercel env, the webhook:** `STRIPE_WEBHOOK_SECRET` (Production). The webhook refuses unsigned and forged events with a 400; before the secret was set it answered 503.
-- [ ] **Pay one for real:** signed in, tip $1, then check that Stripe shows the event delivered (200) and that the SUPPORTER badge appears in Settings → Support and badges.
+- [x] **Pay one for real:** $1 on 2026-12-31, signed in. Stripe's event was answered with a 200, and the SUPPORTER badge and the tip appeared in Settings → Support and badges.
 - [x] **Product for reports:** "Support Riffover", set as `STRIPE_PRODUCT_ID` on Vercel (Production), so tips are booked apart from Flagon's other products.
 - [ ] **Before taking payments abroad:** set up Stripe Tax, then `STRIPE_AUTOMATIC_TAX=1`.
 
@@ -33,12 +33,12 @@ The database tables for donations and badges (migration `0009_badges_donations`)
 
 ## Email
 
-Without an email provider, sign-up skips verification and password reset by email shows "not available yet". It also means a tip paid while signed out links to an account only once that account has verified the same email, so until email is on, only tips paid while signed in earn the badge. See [`web/.env.example`](../web/.env.example).
+Email is on, so sign-up asks for a verified address and passwords can be reset by email. Without a provider, both are off, and a tip paid while signed out can't link to an account. See [`web/.env.example`](../web/.env.example).
 
-- [ ] **Email provider:** Resend, on Flagon's account.
+- [x] **Email provider:** Resend, on Flagon's account.
   - [x] `riffover.com` added there, with its DNS records on Cloudflare.
   - [x] `EMAIL_FROM` on Vercel (Production): `Riffover <no-reply@riffover.com>`.
-  - [ ] `RESEND_API_KEY` on Vercel (Production), a key that can only send, and only from riffover.com, then redeploy. From then on, accounts made without a verified address are sent a link the next time they sign in.
+  - [x] `RESEND_API_KEY` on Vercel (Production). Accounts without a verified address are now sent a link the next time they sign in.
 - [ ] **Check it:** sign up with a fresh address, confirm the verification email arrives, and that password reset sends.
 
 ## Crash reports (Sentry)
@@ -56,6 +56,7 @@ The game reports to `flagon-io/riffover-game` and the website to `flagon-io/riff
 
 ## Before early access
 
+- [ ] **Database plan:** Neon's free plan gives 100 CU-hours a month, about 13 hours awake a day at the smallest size, and December 2026 used it all (idle games kept the database awake until build #46). Players in several time zones would use it up again, so move to the paid plan first (Vercel → Neon → Change Plan). When it runs out, sign-in, scores, friends and new online rooms stop until midnight UTC on the 1st, and deploys fail.
 - [ ] **Privacy and Terms:** [`/privacy`](../web/app/privacy/page.tsx) and [`/terms`](../web/app/terms/page.tsx) are placeholder outlines. The site already has accounts, uploads and payments, so both need their final text, after legal review.
 
 ## When pre-alpha ends

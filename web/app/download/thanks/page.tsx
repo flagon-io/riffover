@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { DownloadNow } from "@/components/sections/Download";
 import { pageMetadata } from "@/lib/meta";
 import { paidCheckout } from "@/lib/server/payments";
@@ -41,6 +42,7 @@ export default function Thanks({ searchParams }: { searchParams: Search }) {
 
 async function Paid({ searchParams }: { searchParams: Search }) {
   const id = (await searchParams).session_id;
+  await connection(); // reading the session needs the clock (Stripe's client, the donation's dates): never while prerendering
   const paid = typeof id === "string" ? await paidCheckout(id) : null;
   return <Heading dollars={paid?.dollars ?? null} linked={paid ? paid.linked : null} />;
 }

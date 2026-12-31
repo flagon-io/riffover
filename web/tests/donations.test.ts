@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { eq, sql } from "drizzle-orm";
 import Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as webhook } from "@/app/download/webhook/route";
 import { GET as playerRoute } from "@/app/api/players/[username]/route";
 import { listBadges } from "@/lib/server/badges";
-import { getDb } from "@/lib/server/db";
-import { donation, submission, user } from "@/lib/server/db/schema";
+import { getDb, migrationsFolder } from "@/lib/server/db";
+import { donation, submission, user, userBadge } from "@/lib/server/db/schema";
 import { type CheckoutSessionLike, listDonations, recordDonation } from "@/lib/server/donations";
 import { getCurrentUser } from "@/lib/server/session";
 import { review } from "@/lib/server/submissions";
@@ -204,5 +206,22 @@ describe("badges", () => {
     expect(body.badges[0].name).toBe("Supporter");
     expect(JSON.stringify(body)).not.toContain(email);
     expect(JSON.stringify(body)).not.toMatch(/amount|1000/);
+  });
+});
+
+describe("PRE-ALPHA PLAYER for accounts made before badges", () => {
+  it("is given once, dated when the account was made", async () => {
+    const { jar } = await signUp("before-badges");
+    const id = await idOf(jar);
+    const db = await getDb();
+    await db.delete(userBadge).where(eq(userBadge.userId, id));
+    expect(await badgeIds(id)).toEqual([]);
+    const backfill = sql.raw(readFileSync(path.join(migrationsFolder, "0014_pre_alpha_badges.sql"), "utf8"));
+    await db.execute(backfill);
+    await db.execute(backfill); // again changes nothing
+    const [account] = await db.select().from(user).where(eq(user.id, id));
+    const badges = await listBadges(id);
+    expect(badges.map((b) => b.id)).toEqual(["pre-alpha"]);
+    expect(badges[0].awardedAt).toEqual(account.createdAt);
   });
 });
