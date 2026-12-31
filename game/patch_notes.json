@@ -1,5 +1,18 @@
 [
   {
+    "title": "Counting players, not watching them",
+    "summary": "Riffover now counts how many people play, with nothing about who they are, and you can turn it off.",
+    "groups": [
+      {
+        "area": "Privacy",
+        "items": [
+          "Once a day, Riffover counts that it was opened, and that a song was played to the end: the build and your system, with no ID. Never your account, files or songs. Turn it off in Settings → PRIVACY → USAGE COUNTS.",
+          "Crash reporting also used to note each time the game was opened, and sometimes how it performed. It doesn't anymore: it only sends something when the game breaks."
+        ]
+      }
+    ]
+  },
+  {
     "build": 46,
     "date": "2026-12-29",
     "title": "Quieter when you step away",

@@ -379,6 +379,18 @@ Your learned songs, downloaded songs, scores and settings are in `%APPDATA%\Riff
 
 When the game crashes or hits an error it sends a report so we can fix it: the error and where it happened in the code, the build, your system (operating system, processor, graphics card) and the screen you were on. Reports never include your account, songs, charts or files: the game takes your user folder out of any file path and your username out of any text before a report leaves your PC. When the game itself crashes, that happens the next time you start it, and the report goes then. Turn them off in **Settings → PRIVACY → CRASH REPORTS**. Builds you make yourself never send them.
 
+## Usage counts
+
+Once a day, Riffover counts that it was opened, and once that a song was played to its end, so we know people are playing and on which systems. This is everything it sends:
+
+```json
+{ "event": "played", "build": 46, "os": "windows", "first": ["day", "week"] }
+```
+
+`first` says it's the first time that day, week or month on your PC, which your PC works out by itself. There's no ID for you or your PC, and never your account, songs, files or hardware. Like any website, the server sees your internet address when the count arrives; we don't keep it. The game tells you about this once on the main menu, before it sends anything. Offline, nothing is sent or saved for later.
+
+Turn it off in **Settings → PRIVACY → USAGE COUNTS**. Builds you make yourself are never counted.
+
 ## Report a problem
 
 Something broken, confusing or just not right? **Settings → HELP → REPORT A PROBLEM** (or `F1` on the main menu) tells us from inside the game. Pick what it's about, type what happened, and choose **SEND**. With only a guitar in hand, send it empty: the log alone helps.

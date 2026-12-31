@@ -58,6 +58,7 @@
     <!-- What crash reports take out of their text before they leave the PC. -->
     <Compile Include="../../src/Platform/CrashOutbox.cs" Link="Linked/CrashOutbox.cs" />
     <Compile Include="../../src/Platform/CrashScrub.cs" Link="Linked/CrashScrub.cs" />
+    <Compile Include="../../src/Platform/UsageCounts.cs" Link="Linked/UsageCounts.cs" />
     <Compile Include="../../src/Game/Judge.cs" Link="Linked/Judge.cs" />
     <Compile Include="../../src/Game/SectionBreakdown.cs" Link="Linked/SectionBreakdown.cs" />
     <Compile Include="../../src/Game/Practice.cs" Link="Linked/Practice.cs" />

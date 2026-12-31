@@ -1,0 +1,23 @@
+# Usage counts (see README.md): a Worker that adds each ping to Cloudflare Analytics Engine, and nothing else.
+# Its own Worker, not part of the room relay, because deploying the relay drops every room's sockets.
+name = "riffover-usage"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+account_id = "1e6f2cffa3f445920836e8ebe446bb58" # syntaqx, where riffover.com's DNS is
+routes = [{ pattern = "counts.riffover.com", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+
+# No request logs: they would hold players' addresses.
+[observability]
+enabled = false
+
+[[analytics_engine_datasets]]
+binding = "COUNTS"
+dataset = "riffover_usage"
+
+# Per address, so one PC can't easily inflate the counts. Cloudflare keeps the counter for a minute; we never see it.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "4601"
+simple = { limit = 20, period = 60 }

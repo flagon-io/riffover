@@ -288,6 +288,17 @@ Crashes and errors go to Sentry (project `flagon-io/riffover-game`; the website 
 - Offline, reports wait on disk (`%APPDATA%\Riffover\sentry` and `crashes`) and go later; nothing waits on the network.
 - The SDK's native libraries aren't in git: the first `dotnet build` downloads the release (`FetchSentryGodot` in `Riffover.csproj`), checks its SHA-256 and keeps the three desktop platforms in `addons/sentry/bin`. Godot registers the extension on its next import (open the editor once, or `godot --headless --path game --import`). Without the libraries the game plays on and says `[crash] crash reports unavailable`.
 
+## Usage counts (`game/src/Platform/UsageCounts.cs`, `Main.Usage.cs`, `services/usage`)
+
+How many copies are opened and play a song, with no ID. At most twice a day the game POSTs `{ event, build, os, first }` to `https://counts.riffover.com/`, a Worker that checks it and adds it to Cloudflare Analytics Engine (kept three months). It never reaches the website or its database.
+
+- `first` lists what the ping is the first of on that PC: `day`, `week` (from Monday), `month`, all UTC. The game works it out from the last day that arrived (`usageOpenedDay`, `usagePlayedDay` in the settings), so adding them up gives copies per day, week and month.
+- **Settings → PRIVACY → USAGE COUNTS**, on by default. The main menu says so once, and nothing is sent before it has.
+- One try, five seconds at most, off the main thread. A failed ping is dropped, and the next launch or song tries again.
+- Only published builds send. `RIFFOVER_USAGE` sets another address, for any build, or `0` to stop. Screenshots, CI's runs, demos and headless runs never send.
+- Sentry's sessions and performance traces are off: they said the game was opened, under the crash reports' switch.
+- Reading the counts, running it locally and deploying: [services/usage](../services/usage/README.md).
+
 ## Platform seams
 
 `IMediaBridge` and `IAudioRecorder` are the main OS-specific pieces, with the Xbox One guitar readers (`IXboxOneGuitars`, `IGuitarExtras`), the token store and the link registration. Everything else is plain Godot and C#. Non-Windows builds compile without the Windows parts (no `WINDOWS` symbol); the macOS and Linux parts are managed code (osascript and a helper process on macOS, D-Bus and P/Invoke into libpulse on Linux) and are in every build.

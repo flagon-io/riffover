@@ -145,7 +145,8 @@ public static class CrashReports
             o.AttachLog = false;
             o.AttachScreenshot = false;
             o.AttachSceneTree = true; // node names and types, no text
-            o.TracesSampleRate = build.IsDev ? 0.1 : 1.0;
+            o.TracesSampleRate = 0; // only what broke: no performance traces,
+            o.AutoSessionTracking = false; // and no word that the game was opened (UsageCounts is for that, with a switch of its own)
             o.GodotLogger.BreadcrumbMask = GodotLoggerEventMask.Error | GodotLoggerEventMask.Warning;
             o.GodotLogger.LogMask = GodotLoggerEventMask.None; // the native half sends these as they are; errors and breadcrumbs say the same
             o.Native.CrashReportingMode = SentryCrashReportingMode.Native; // stacks, read on the PC; never a memory dump

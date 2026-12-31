@@ -589,6 +589,7 @@ public partial class Main : Node
         TickWarmup(); // Main.Warmup.cs
         TickGraphics(delta);
         TickCrashReports();
+        TickUsage(); // Main.Usage.cs
         var snap = _bridge.Current;
         if (_phase is Phase.Studio or Phase.Cue)
         {
@@ -1521,6 +1522,11 @@ public partial class Main : Node
         }
 
         TourSongEnded(finished: !abandoned); // Main.Tour.cs
+        if (!abandoned)
+        {
+            UsageSongPlayed(); // Main.Usage.cs
+        }
+
         foreach (var p in _resultSeats.Where(p => p != AccountPlay))
         {
             ShowGuestResults(p, abandoned);

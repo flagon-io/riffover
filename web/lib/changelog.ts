@@ -148,6 +148,7 @@ export const releases: Release[] = [
           "Settings → DISPLAY: fullscreen, borderless or a window, and which monitor or TV the game opens on.",
           "REPORT A PROBLEM (Settings → HELP, or F1 on the main menu): tell us what went wrong from inside the game. It sends your words, the game's log, your controllers and settings, only when you press SEND.",
           "Crash reports: when the game crashes or hits an error it sends a report (the error, the build, your system and screen; never your account, songs or files) so it gets fixed. Settings → PRIVACY → CRASH REPORTS turns them off.",
+          "Usage counts: once a day the game counts that it was opened and that a song was played (the build and your system; no ID, and never your account, songs or files). Settings → PRIVACY → USAGE COUNTS turns them off.",
         ],
       },
       {

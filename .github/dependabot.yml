@@ -46,6 +46,7 @@ updates:
   - package-ecosystem: npm
     directories:
       - /services/rooms
+      - /services/usage
       - /packages/source
     schedule:
       interval: weekly

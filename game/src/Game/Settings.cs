@@ -315,6 +315,20 @@ public sealed class Settings
     /// </summary>
     public bool CrashReports { get; set; } = true;
 
+    /// <summary>
+    /// Settings → PRIVACY → USAGE COUNTS: once a day, count that the game was opened and a song was played, with no ID
+    /// (<see cref="Platform.UsageCounts"/>). On by default; off sends nothing.
+    /// </summary>
+    public bool UsageCounts { get; set; } = true;
+
+    /// <summary>The main menu has said that the game counts, and where to turn it off. Nothing is sent before.</summary>
+    public bool UsageNoticeShown { get; set; }
+
+    /// <summary>The last UTC days that were counted ("2026-12-30"), or "".</summary>
+    public string UsageOpenedDay { get; set; } = "";
+
+    public string UsagePlayedDay { get; set; } = "";
+
     /// <summary>AUTO SURGE: Surge goes on by itself once it's ready, at a busy part of the song (see <see cref="AutoSurge"/>).</summary>
     public bool AutoSurge { get; set; }
 

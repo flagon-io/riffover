@@ -41,8 +41,8 @@ public partial class Main
         new("songs", "SONGS & MUSIC", "Your songs folders, EXPLORE's sources, sharing your songs with friends, and the music app to play along with.",
             new[] { "songs", "sources", "share", "sharecode", "shareremove", "player", "songaudio", "latency" }),
         new("account", "", "", Array.Empty<string>()),
-        new("privacy", "PRIVACY", "Whether friends see when you're online, who can join your rooms, and crash reports.",
-            new[] { "presence", "roomprivacy", "crashreports" }),
+        new("privacy", "PRIVACY", "Whether friends see when you're online, who can join your rooms, crash reports and usage counts.",
+            new[] { "presence", "roomprivacy", "crashreports", "usagecounts" }),
         new("help", "HELP", "Learn to play, see what changed, tell us when something's wrong, or go through the first-time setup again.",
             new[] { "tutorial", "notes", "report", "setup" }),
     };
@@ -79,7 +79,7 @@ public partial class Main
         all.AddRange(FeelEntries());
         all.AddRange(MenuSoundEntries()); // Main.Preview.cs
         all.AddRange(ShowEntries()); // Main.Show.cs
-        all.AddRange(new[] { CrashReportsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PatchNotesEntry(), MicPageEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
+        all.AddRange(new[] { CrashReportsEntry(), UsageCountsEntry(), PresenceEntry(), RoomPrivacyEntry(), TutorialEntry(), PatchNotesEntry(), MicPageEntry(), ReportEntry(), SetupEntry(), TestControllerEntry() });
         var back = new MenuEntry("back", new MenuItem("BACK"), () => Back());
         var pages = SettingsSections.Where(s => s.Rows.Length == 0).Select(s => s.Id).ToHashSet();
         all.RemoveAll(e => e.Id == "back");

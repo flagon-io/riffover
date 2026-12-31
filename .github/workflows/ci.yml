@@ -170,6 +170,23 @@ jobs:
       # The core with fake connections, then both hosts with real sockets (the Cloudflare one locally in workerd).
       - run: npm test
 
+  usage:
+    name: Usage counts (services/usage)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/usage
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: services/usage/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
   source:
     name: Song server and source protocol (packages/source)
     runs-on: ubuntu-latest

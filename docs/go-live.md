@@ -45,6 +45,11 @@ The game reports to `flagon-io/riffover-game` and the website to `flagon-io/riff
 - [ ] **GitHub Issues:** connect Sentry's GitHub integration to `flagon-io/riffover`, so a vetted crash or "Report a bug" report becomes an issue with one click and issues link back to Sentry. Adding the `flagon-io` GitHub organization needs Sentry's Business plan, so this waits. Until then, copy a vetted report into a new issue by hand (the bug report template), leaving out anything personal: the repository is public. Never file reports to GitHub automatically.
 - [ ] **Readable engine crashes:** C# frames already read as source. Frames inside the Godot engine need export templates built with debug symbols and those symbols uploaded to Sentry from the dev build (Sentry's [Readable Stack Traces](https://docs.sentry.io/platforms/godot/configuration/stack-traces/) guide). A CI job of its own; worth it once engine crashes show up.
 
+## Usage counts
+
+- [x] **Deploy the counter:** live at `counts.riffover.com` since 2026-12-31. Changes to it need `npx wrangler deploy` in `services/usage`; nothing deploys it on a push.
+- [ ] **A token to read them:** a Cloudflare API token with Account Analytics: Read, for `npm run counts` ([how](../services/usage/README.md#read-the-counts)).
+
 ## When pre-alpha ends
 
 - [ ] **PRE-ALPHA PLAYER badge:** set `PRE_ALPHA_UNTIL` in [`web/lib/badges.ts`](../web/lib/badges.ts) to the end date. Accounts made before it keep the badge.

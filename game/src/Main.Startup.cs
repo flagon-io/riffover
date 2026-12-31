@@ -145,6 +145,7 @@ public partial class Main
         yield return true;
         StartUpdater();
         StartPatchNotes();
+        InitUsage(); // Main.Usage.cs
 
         InitAccount();
         InitShare();
