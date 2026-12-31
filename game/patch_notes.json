@@ -1,5 +1,7 @@
 [
   {
+    "build": 47,
+    "date": "2026-12-31",
     "title": "Counting players, not watching them",
     "summary": "Riffover now counts how many people play, with nothing about who they are, and you can turn it off.",
     "groups": [
