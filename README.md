@@ -26,6 +26,7 @@ The docs are in [`docs/`](docs/README.md) and at [riffover.com/docs](https://www
 - [Getting started](docs/getting-started.md): install, your first song, controls, local and online multiplayer, timing.
 - [Make songs and charts](docs/creating-content.md) and [importing community charts](docs/importing-charts.md).
 - [Development](docs/development.md): build from source, the repository's layout, the website, CI and dev builds.
+- [Hosting: ours and yours](docs/hosting.md): where our services run, how we deploy them, and how to run your own.
 - [Architecture](docs/architecture.md), the [chart format](docs/chart-format.md) and the [REST API](docs/api.md).
 
 ## Build from source

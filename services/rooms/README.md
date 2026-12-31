@@ -39,7 +39,7 @@ Trying room codes is limited per client address (`src/core/limit.ts`): 10 failed
 
 ## Hosts
 
-Both hosts run the same core and pass the same tests. Which one ships is still open.
+Both hosts run the same core and pass the same tests. Ours, `rooms.riffover.com`, is the Cloudflare one. To run your own, use either: neither needs a secret, and with `RIFFOVER_API` left out the relay lets anyone open a room. Try it with `RIFFOVER_RELAY=wss://your-address/rooms` set when you start the game ([more on running your own](../../docs/hosting.md)).
 
 **Fly.io (Node):** one always-on machine holds every room, built from the `Dockerfile`.
 
@@ -48,7 +48,7 @@ fly launch --no-deploy --copy-config   # once, to create the riffover-rooms app
 fly deploy
 ```
 
-**Cloudflare (Worker + Durable Objects):** needs a Workers paid plan for Durable Objects. `rooms.riffover.com` deploys by itself: the [Deploy room relay](../../.github/workflows/deploy-rooms.yml) workflow tests and deploys whenever a push to `main` changes `services/rooms` (it needs the `CLOUDFLARE_API_TOKEN` secret, a token from the "Edit Cloudflare Workers" template), and it can be run by hand from the Actions tab. Pushes that don't touch the relay don't deploy it, since a deploy restarts every room's Durable Object and drops its sockets (games rejoin by themselves). By hand:
+**Cloudflare (Worker + Durable Objects):** works on Cloudflare's free plan, within its [daily limits](https://developers.cloudflare.com/durable-objects/platform/pricing/), because the objects use SQLite storage. For your own, set `account_id` and `routes` in `wrangler.toml` to yours. `rooms.riffover.com` deploys by itself: the [Deploy room relay](../../.github/workflows/deploy-rooms.yml) workflow tests and deploys whenever a push to `main` changes `services/rooms` (it needs the `CLOUDFLARE_API_TOKEN` secret, a token from the "Edit Cloudflare Workers" template), and it can be run by hand from the Actions tab. Pushes that don't touch the relay don't deploy it, since a deploy restarts every room's Durable Object and drops its sockets (games rejoin by themselves). By hand:
 
 ```sh
 npx wrangler login

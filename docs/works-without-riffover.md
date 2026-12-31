@@ -55,7 +55,7 @@ Only these things, and all are optional:
 
 - **The game keeps launching and playing.** There's no online check at startup and nothing to expire.
 - **Explore isn't tied to us.** Explore browses sources, and Riffover's own listings are only one of them. Anyone can run a source using the open [source protocol](search-protocol.md), and you can add whichever sources you like. Community chart folders work too ([importing community charts](importing-charts.md)).
-- **The code is yours too.** Riffover is open source under the MIT License at [github.com/flagon-io/riffover](https://github.com/flagon-io/riffover). Anyone can build it, fork it and keep it going.
+- **The code is yours too.** Riffover is open source under the MIT License at [github.com/flagon-io/riffover](https://github.com/flagon-io/riffover). Anyone can build it, fork it and keep it going, services included ([how to run your own](hosting.md)).
 
 ## What we still have to do
 
