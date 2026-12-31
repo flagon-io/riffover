@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { support } from "@/lib/support";
-import { recordDonation, SUPPORT_KIND } from "./donations";
+import { isRiffoverSupport, recordDonation, SUPPORT_TAG } from "./donations";
 import { env } from "./env";
 
 /*
@@ -56,8 +56,9 @@ export async function createCheckout(dollars: number, origin: string, account: C
         },
       ],
       automatic_tax: { enabled: env.payments.automaticTax() },
-      payment_intent_data: { description: "Support for Riffover" },
-      metadata: { kind: SUPPORT_KIND, ...(account ? { user_id: account.id } : {}) },
+      // On the payment too, so payments can be filtered by game in Stripe.
+      payment_intent_data: { description: "Support for Riffover", metadata: { ...SUPPORT_TAG } },
+      metadata: { ...SUPPORT_TAG, ...(account ? { user_id: account.id } : {}) },
       ...(account ? { client_reference_id: account.id, customer_email: account.email } : {}),
       success_url: `${origin}/download/thanks?session_id={CHECKOUT_SESSION_ID}`,
       // Changed your mind: back to the support section of the download page.
@@ -84,7 +85,7 @@ export async function paidCheckout(sessionId: string): Promise<{ dollars: number
   } catch {
     return null;
   }
-  if (session.payment_status !== "paid" || session.metadata?.kind !== SUPPORT_KIND) return null;
+  if (session.payment_status !== "paid" || !isRiffoverSupport(session)) return null;
   const recorded = await recordDonation(session).catch((e) => {
     console.error("[payments] recording from the thank-you page failed:", e instanceof Error ? e.message : e);
     return null;

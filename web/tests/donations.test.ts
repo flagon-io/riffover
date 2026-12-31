@@ -25,7 +25,7 @@ function session(over: Partial<CheckoutSessionLike> = {}): CheckoutSessionLike {
     amount_total: 1000,
     currency: "usd",
     customer_details: { email: "someone@example.com" },
-    metadata: { kind: "support" },
+    metadata: { game: "riffover", kind: "support" },
     created: Math.floor(Date.now() / 1000),
     ...over,
   };
@@ -92,12 +92,15 @@ describe("Stripe webhook", () => {
 
   it("ignores unpaid sessions, other checkouts and other events", async () => {
     const unpaid = session({ payment_status: "unpaid" });
-    const other = session({ metadata: { kind: "something_else" } });
+    const other = session({ metadata: { game: "riffover", kind: "something_else" } });
+    // The Stripe account is all of Flagon's: other games' donations arrive here too.
+    const otherGame = session({ metadata: { game: "another_game", kind: "support" } });
+    const untagged = session({ metadata: { kind: "support" } });
     const expired = session();
     expect((await send(event(unpaid))).status).toBe(200);
-    expect((await send(event(other))).status).toBe(200);
+    for (const s of [other, otherGame, untagged]) expect((await send(event(s))).status).toBe(200);
     expect((await send(event(expired, "checkout.session.expired"))).status).toBe(200);
-    for (const s of [unpaid, other, expired]) expect(await donationsFor(s.id!)).toHaveLength(0);
+    for (const s of [unpaid, other, otherGame, untagged, expired]) expect(await donationsFor(s.id!)).toHaveLength(0);
   });
 
   it("records an async payment when it succeeds", async () => {
@@ -109,7 +112,7 @@ describe("Stripe webhook", () => {
   it("links to the account signed in at checkout, whatever email was typed, and awards SUPPORTER", async () => {
     const { jar } = await signUp("signed-in-donor");
     const id = await idOf(jar);
-    const s = session({ client_reference_id: id, metadata: { kind: "support", user_id: id }, customer_details: { email: "another-address@example.com" } });
+    const s = session({ client_reference_id: id, metadata: { game: "riffover", kind: "support", user_id: id }, customer_details: { email: "another-address@example.com" } });
     expect((await send(event(s))).status).toBe(200);
     const [row] = await donationsFor(s.id!);
     expect(row.userId).toBe(id);

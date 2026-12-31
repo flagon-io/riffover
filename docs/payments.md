@@ -21,7 +21,7 @@ Support is optional for the site too. With no Stripe key, the card is the free d
 | Tests (Stripe stubbed, or test-signed webhook events) | `web/tests/payments.test.ts`, `web/tests/donations.test.ts` |
 
 1. The player presses **Support & download · $10** on the card, or picks an amount in the Support Riffover section and presses **Chip in $N**. Both are the same form POST.
-2. The route checks the request is from our own site, the amount (whole dollars, $1 to $5,000) and a rate limit (20 an hour per address). Signed in, it fills in the account's email (`customer_email`) and attaches the account's id (`client_reference_id`, and `metadata.user_id`). Then it creates a Stripe Checkout Session (`metadata.kind = "support"`) and redirects to Stripe's page. Card details only ever go to Stripe.
+2. The route checks the request is from our own site, the amount (whole dollars, $1 to $5,000) and a rate limit (20 an hour per address). Signed in, it fills in the account's email (`customer_email`) and attaches the account's id (`client_reference_id`, and `metadata.user_id`). Then it creates a Stripe Checkout Session (`metadata.game = "riffover"`, `metadata.kind = "support"`) and redirects to Stripe's page. Card details only ever go to Stripe.
 3. Stripe sends the player to `/download/thanks?session_id=…`, which reads the session back for the thank-you line, records the donation if the webhook hasn't yet, and shows the download again. If the session can't be read (an old link, Stripe down, no key), the page still says thanks and still has the download. Cancelling on Stripe's page returns to `/download#get`, the download card, where Download free still is.
 4. Stripe sends `checkout.session.completed` to the webhook, which records the donation. Stripe emails the receipt.
 
@@ -29,7 +29,7 @@ Every failure ends at the free download: no key, a malformed key, Stripe errors 
 
 ## Donations and the SUPPORTER badge
 
-Every paid support checkout becomes one row in `donation`: the Checkout Session id (unique), the amount in cents before tax, the currency, the email Stripe collected (lowercased), when, and the account it's linked to, if any. The webhook is the source of truth; the thank-you page records the same session when it gets there first, and the unique session id means it's recorded once whichever arrives first or however often Stripe retries.
+Every paid support checkout becomes one row in `donation`: the Checkout Session id (unique), the amount in cents before tax, the currency, the email Stripe collected (lowercased), when, and the account it's linked to, if any. The Stripe account is all of Flagon's, and the webhook hears about every checkout on it, so only sessions tagged `game = "riffover"` and `kind = "support"` count: another game's donation is answered and ignored. The payment carries the same tags, for filtering in Stripe. The webhook is the source of truth; the thank-you page records the same session when it gets there first, and the unique session id means it's recorded once whichever arrives first or however often Stripe retries.
 
 A donation links to an account, and the account gets SUPPORTER, in exactly two ways:
 
@@ -44,9 +44,9 @@ Emails and amounts are never public. The profile and the API show the badge (wit
 
 In the Stripe dashboard (live mode once you're ready; test mode first):
 
-1. **Account details:** finish activation, and set the public business name and the card statement descriptor (for example `RIFFOVER`), so charges are recognizable.
+1. **Account details:** finish activation, and set the public business name and the card statement descriptor. Ours are Flagon, Inc.'s, so `web/components/sections/PaidTo.tsx` tells players that name wherever a tip can be started. Change it if yours differ.
 2. **Receipts:** turn on customer emails for successful payments (Settings → Customer emails).
-3. **Product (optional):** a product whose id (`prod_…`) goes in `STRIPE_PRODUCT_ID`, so payments group in reports. Without one, each payment carries the name "Support Riffover" and a description inline.
+3. **Product (optional, but wanted on an account other products share):** a product whose id (`prod_…`) goes in `STRIPE_PRODUCT_ID`, so payments group in reports. Without one, each payment carries the name "Support Riffover" and a description inline.
 4. **Tax (before taking payments abroad):** set up Stripe Tax (origin address and registrations), then set `STRIPE_AUTOMATIC_TAX=1`. Until then, checkout charges the amount as is.
 5. **Key:** create a **restricted key** with **Checkout Sessions: Write** and nothing else (Developers → API keys → Create restricted key). It can't read customers, refund or move money, so a leak is contained. The thank-you page also reads sessions back with it, which that permission covers.
 6. **Webhook:** Developers → Webhooks → **Add endpoint**:

@@ -35,8 +35,15 @@ export type CheckoutSessionLike = {
   created?: number | null;
 };
 
-/** Checkout sessions this site makes for supporting Riffover carry this in their metadata. */
-export const SUPPORT_KIND = "support";
+/**
+ * What this site's support checkouts carry in their metadata. The Stripe account is all of Flagon's, and its webhook
+ * hears about every checkout on it, so the game is named: another game's donation must never count as ours.
+ */
+export const SUPPORT_TAG = { game: "riffover", kind: "support" } as const;
+
+/** Whether a checkout is support for Riffover, made by this site. */
+export const isRiffoverSupport = (session: Pick<CheckoutSessionLike, "metadata">) =>
+  session.metadata?.game === SUPPORT_TAG.game && session.metadata.kind === SUPPORT_TAG.kind;
 
 const normalizeEmail = (e: string | null | undefined) => {
   const v = e?.trim().toLowerCase();
@@ -47,10 +54,10 @@ export type Recorded = { donationId: string; userId: string | null; created: boo
 
 /**
  * Records a paid support checkout, once per session, and links it when it can. Null for anything that isn't a
- * paid support checkout from this site (unpaid, another kind, no id). Safe to call any number of times.
+ * paid support checkout from this site (unpaid, another game's or kind, no id). Safe to call any number of times.
  */
 export async function recordDonation(session: CheckoutSessionLike): Promise<Recorded | null> {
-  if (!session.id || session.payment_status !== "paid" || session.metadata?.kind !== SUPPORT_KIND) return null;
+  if (!session.id || session.payment_status !== "paid" || !isRiffoverSupport(session)) return null;
   const db = await getDb();
   const email = normalizeEmail(session.customer_details?.email ?? session.customer_email);
   const amount = session.amount_subtotal ?? session.amount_total ?? 0;

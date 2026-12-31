@@ -2,6 +2,7 @@
 
 import { type MouseEvent, type ReactNode, useRef, useState, useSyncExternalStore } from "react";
 import InstallGuide from "@/components/sections/InstallGuide";
+import PaidTo from "@/components/sections/PaidTo";
 import { SupportNotice } from "@/components/sections/SupportAmount";
 import type { BuildPlatform } from "@/lib/builds";
 import { type DownloadBuild, type OfferFile, downloadPlatforms, filesFor, listOf, onMacLinux, platformNames } from "@/lib/downloads";
@@ -199,6 +200,7 @@ export default function DownloadCard({ build, support: asking = false, plain = f
         </p>
       </div>
       {ask && <SupportNotice className="mx-auto mt-4 max-w-lg" />}
+      {ask && <PaidTo className="mx-auto mt-4 max-w-lg text-balance" />}
 
       {/* Row 4: after the click, or the other ways to get it. Always the same height, so it can change in place. */}
       <p role="status" className="mx-auto mt-5 min-h-10 max-w-lg text-sm leading-relaxed text-white/70 sm:min-h-5">

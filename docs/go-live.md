@@ -16,15 +16,15 @@ The details live in the linked docs; this page is the list.
 The support section is live on the download page and opens Stripe's checkout. Until `STRIPE_WEBHOOK_SECRET` is set, a tip is recorded only when the payer reaches the thank-you page. The full setup is in [Supporting Riffover](payments.md#setting-it-up).
 
 - [x] **Stripe account:** Flagon, Inc.'s, shared with Flagon's other products. Receipt emails are on.
-- [ ] **Card statements:** they say `FLAGON, INC.`, the account's own name. Decide whether tips should also say `RIFFOVER`; on a shared account that's a suffix set by the checkout route, not the account's descriptor.
+- [x] **Card statements:** they say `FLAGON, INC.`, the account's own name, and stay that way. The page says so wherever a tip can be started: Riffover is a product of Flagon, Inc.
 - [ ] **Restricted key:** Developers → API keys → Create restricted key, with **Checkout Sessions: Write** only.
-- [x] **Webhook:** added 2026-12-31, as "Riffover website". It also hears about Flagon's other checkouts, which the site ignores: it records only its own (`metadata.kind = "support"`).
+- [x] **Webhook:** added 2026-12-31, as "Riffover website". It also hears about Flagon's other checkouts, which the site ignores: it records only its own (`metadata.game = "riffover"` and `metadata.kind = "support"`).
   - Endpoint URL: `https://www.riffover.com/download/webhook`
   - Events: `checkout.session.completed` and `checkout.session.async_payment_succeeded`
 - [x] **Vercel env, the key:** `STRIPE_SECRET_KEY` (Production).
 - [ ] **Vercel env, the webhook:** set `STRIPE_WEBHOOK_SECRET` (Production) to the endpoint's signing secret (`whsec_…`), then **redeploy**. Until then the webhook answers 503 "Webhook not configured".
 - [ ] **Pay one for real:** signed in, tip $1, then check that Stripe shows the event delivered (200) and that the SUPPORTER badge appears in Settings → Support and badges.
-- [ ] **Optional:** a Stripe product for reports (`STRIPE_PRODUCT_ID`).
+- [x] **Product for reports:** "Support Riffover", set as `STRIPE_PRODUCT_ID` on Vercel (Production), so tips are booked apart from Flagon's other products.
 - [ ] **Before taking payments abroad:** set up Stripe Tax, then `STRIPE_AUTOMATIC_TAX=1`.
 
 Stripe's checkout button stays **Pay** (`submit_type: "pay"` in `web/app/download/checkout/route.ts`), not "Donate": that can read as a tax-deductible gift, and Flagon isn't a charity.

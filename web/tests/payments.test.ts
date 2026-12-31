@@ -82,6 +82,7 @@ describe("checkout with a Stripe key", () => {
       cancel_url: string;
       automatic_tax: { enabled: boolean };
       metadata: Record<string, string>;
+      payment_intent_data: { metadata: Record<string, string> };
       client_reference_id?: string;
       customer_email?: string;
     };
@@ -91,7 +92,10 @@ describe("checkout with a Stripe key", () => {
     // Cancelling goes back to the support section of the download page.
     expect(params.cancel_url).toBe(`${ORIGIN}/download#get`);
     expect(params.automatic_tax.enabled).toBe(false);
-    expect(params.metadata).toEqual({ kind: "support" });
+    expect(params.metadata).toEqual({ game: "riffover", kind: "support" });
+    // The payment carries it too, and is booked against no product until one is set.
+    expect(params.payment_intent_data.metadata).toEqual({ game: "riffover", kind: "support" });
+    expect(params.line_items[0].price_data).not.toHaveProperty("product");
     expect(params.client_reference_id).toBeUndefined();
     expect(params.customer_email).toBeUndefined();
   });
@@ -102,8 +106,15 @@ describe("checkout with a Stripe key", () => {
     const params = calls.create[0] as { client_reference_id: string; customer_email: string; metadata: Record<string, string>; cancel_url: string };
     expect(params.customer_email).toBe(email);
     expect(params.client_reference_id).toMatch(/\S+/);
-    expect(params.metadata).toEqual({ kind: "support", user_id: params.client_reference_id });
+    expect(params.metadata).toEqual({ game: "riffover", kind: "support", user_id: params.client_reference_id });
     expect(params.cancel_url).toBe(`${ORIGIN}/download#get`);
+  });
+  it("books the payment against Riffover's Stripe product when one is set", async () => {
+    vi.stubEnv("STRIPE_PRODUCT_ID", "prod_test123");
+    await post("10");
+    const { price_data } = (calls.create[0] as { line_items: { price_data: Record<string, unknown> }[] }).line_items[0];
+    expect(price_data.product).toBe("prod_test123");
+    expect(price_data).not.toHaveProperty("product_data");
   });
   it("turns on Stripe Tax only when asked", async () => {
     vi.stubEnv("STRIPE_AUTOMATIC_TAX", "1");
@@ -125,12 +136,15 @@ describe("checkout with a Stripe key", () => {
     expect(location(await post("10"))).toBe(`${ORIGIN}/download?support=error#get`);
   });
   it("reads a paid session back, and nothing else", async () => {
-    calls.retrieve = { payment_status: "paid", amount_subtotal: 1500, metadata: { kind: "support" } };
+    calls.retrieve = { payment_status: "paid", amount_subtotal: 1500, metadata: { game: "riffover", kind: "support" } };
     expect(await paidCheckout("cs_test_abc")).toEqual({ dollars: 15, linked: false });
-    calls.retrieve = { payment_status: "unpaid", amount_subtotal: 1500, metadata: { kind: "support" } };
+    calls.retrieve = { payment_status: "unpaid", amount_subtotal: 1500, metadata: { game: "riffover", kind: "support" } };
     expect(await paidCheckout("cs_test_abc")).toBeNull();
-    calls.retrieve = { payment_status: "paid", amount_subtotal: 1500, metadata: { kind: "something_else" } };
-    expect(await paidCheckout("cs_test_abc")).toBeNull();
+    // Not support, another Flagon game's support, or support that doesn't say whose: none are ours.
+    for (const metadata of [{ game: "riffover", kind: "something_else" }, { game: "another_game", kind: "support" }, { kind: "support" }]) {
+      calls.retrieve = { payment_status: "paid", amount_subtotal: 1500, metadata };
+      expect(await paidCheckout("cs_test_abc")).toBeNull();
+    }
     expect(await paidCheckout("not-a-session")).toBeNull();
   });
 });

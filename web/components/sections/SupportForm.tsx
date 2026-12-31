@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import PaidTo from "@/components/sections/PaidTo";
 import SupportAmount from "@/components/sections/SupportAmount";
 import { authClient } from "@/lib/auth-client";
 import { formatDollars, support } from "@/lib/support";
@@ -40,6 +41,7 @@ export default function SupportForm({ notice = true }: { notice?: boolean }) {
           </>
         )}
       </p>
+      <PaidTo className="mt-3" />
     </form>
   );
 }
