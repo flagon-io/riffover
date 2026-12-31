@@ -157,6 +157,8 @@ GitHub sometimes has no macOS runner free and cancels the Mac job after 15 minut
 
 `.github/workflows/deploy-rooms.yml` deploys the room relay to Cloudflare (`rooms.riffover.com`) whenever a push to `main` changes `services/rooms`, after running its tests; it needs the `CLOUDFLARE_API_TOKEN` secret. See [its README](../services/rooms/README.md).
 
+`.github/workflows/deploy-usage.yml` does the same for the usage counter (`counts.riffover.com`) when `services/usage` changes, with the same secret. See [its README](../services/usage/README.md).
+
 `.github/workflows/dev-build.yml` cuts a dev build, only when started by hand (Actions → Dev build → Run workflow, or `gh workflow run dev-build.yml`):
 
 1. Stamps one version, build number (the run number), commit and time for every platform.

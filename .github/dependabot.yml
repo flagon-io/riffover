@@ -42,7 +42,8 @@ updates:
       - dependency-name: "@types/three"
         versions: [">=0.188.0"]
 
-  # The room relay and the song server. A relay update deploys it when it reaches main (deploy-rooms.yml).
+  # The room relay, the usage counter and the song server. An update to the relay or the counter deploys it when it
+  # reaches main (deploy-rooms.yml, deploy-usage.yml).
   - package-ecosystem: npm
     directories:
       - /services/rooms

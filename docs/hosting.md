@@ -15,7 +15,7 @@ You don't need any of this to play, or to build the game: Riffover [works withou
 |---|---|---|---|
 | Website and API ([`web/`](../web/)) | `www.riffover.com`, `api.riffover.com` | Vercel, with a Postgres database | By itself, on every push to `main` |
 | Online rooms and song sharing ([`services/rooms`](../services/rooms/README.md)) | `rooms.riffover.com` | Cloudflare Worker and Durable Objects | By a [GitHub workflow](../.github/workflows/deploy-rooms.yml), when a push to `main` changes it and its tests pass |
-| Usage counts ([`services/usage`](../services/usage/README.md)) | `counts.riffover.com` | Cloudflare Worker and Analytics Engine | By hand, since 2026-12-31 |
+| Usage counts ([`services/usage`](../services/usage/README.md)) | `counts.riffover.com` | Cloudflare Worker and Analytics Engine | By a [GitHub workflow](../.github/workflows/deploy-usage.yml), when a push to `main` changes it and its tests pass |
 | Free songs ([`tools/catalog`](../tools/catalog/README.md)) | `cdn.riffover.com` | Cloudflare R2 | By hand, with its publish script |
 | Game builds | [The `dev` release](https://github.com/flagon-io/riffover/releases/tag/dev) | GitHub Releases | By a [GitHub workflow](../.github/workflows/dev-build.yml) that we start by hand |
 | Crash reports | | Sentry | Nothing to deploy |

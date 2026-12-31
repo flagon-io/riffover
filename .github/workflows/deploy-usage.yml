@@ -1,0 +1,62 @@
+name: Deploy usage counts
+
+# The usage counter (services/usage) goes to Cloudflare whenever a push to main changes it, once its tests pass.
+# Run it by hand from the Actions tab too.
+# Needs the CLOUDFLARE_API_TOKEN secret, the same one the room relay deploys with (deploy-rooms.yml): a Cloudflare API
+# token with the "Edit Cloudflare Workers" template, for the account in services/usage/wrangler.toml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - services/usage/**
+      - "!services/usage/**/*.md"
+      - .github/workflows/deploy-usage.yml
+  workflow_dispatch:
+
+# One deploy at a time, in order; a newer push never cancels a deploy that's under way.
+concurrency:
+  group: deploy-usage
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Test and deploy (counts.riffover.com)
+    runs-on: ubuntu-latest
+    environment: usage
+    defaults:
+      run:
+        working-directory: services/usage
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: services/usage/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::The CLOUDFLARE_API_TOKEN secret isn't set, so the counter can't deploy. See the top of this workflow."
+            exit 1
+          fi
+          npx wrangler deploy
+      # An empty ping is refused with a 400 and never counted, so this checks the live counter without adding to it.
+      - name: Check that it answers
+        run: |
+          for try in 1 2 3 4 5; do
+            status=$(curl -s -o /dev/null -m 10 -w '%{http_code}' -d '{}' https://counts.riffover.com/ || true)
+            if [ "$status" = 400 ]; then echo "It answers."; exit 0; fi
+            echo "Try $try: got $status, expected 400."
+            sleep 5
+          done
+          echo "::error::counts.riffover.com doesn't answer as it should after the deploy."
+          exit 1

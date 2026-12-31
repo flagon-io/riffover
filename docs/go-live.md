@@ -47,7 +47,7 @@ The game reports to `flagon-io/riffover-game` and the website to `flagon-io/riff
 
 ## Usage counts
 
-- [x] **Deploy the counter:** live at `counts.riffover.com` since 2026-12-31. Changes to it need `npx wrangler deploy` in `services/usage`; nothing deploys it on a push.
+- [x] **Deploy the counter:** live at `counts.riffover.com` since 2026-12-31. A push to `main` that changes `services/usage` deploys it, once its tests pass ([Deploy usage counts](../.github/workflows/deploy-usage.yml)).
 - [x] **A token to read them:** a Cloudflare API token with Account Analytics: Read, for `npm run counts` ([how](../services/usage/README.md#read-the-counts)).
 
 ## When pre-alpha ends
