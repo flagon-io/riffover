@@ -14,8 +14,7 @@ import sharp from "sharp";
 
 const site = process.env.POSTERS_URL ?? "http://localhost:3000";
 const out = process.env.POSTERS_OUT ?? path.join(import.meta.dirname, "../assets/stage");
-const at = process.env.POSTERS_AT ?? "7"; // where in the demo song the capture starts
-const settle = 2500; // ms after the canvas shows: its fade is over and the camera has eased to its resting place
+const settle = 2000; // ms after the canvas shows, for its fade to be over
 
 // The camera's vertical angle is fixed, so a still wider than the box, cropped at the sides, lines up with the live stage.
 const shots = [
@@ -29,11 +28,12 @@ const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=d
 try {
   await Promise.all(
     shots.map(async ({ name, page: where, stage, width, height, sizes }) => {
-      const page = await browser.newPage({ viewport: { width, height } });
-      await page.goto(`${site}${where}?at=${at}`);
-      // Only the stage, filling the window.
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: "reduce" }); // the stage's own still frame: where the live one starts
+      await page.goto(`${site}${where}`);
+      // Only the stage, filling the window. Without the room the page keeps for a scrollbar, which would put the still off center.
       await page.addStyleTag({
-        content: `body * { visibility: hidden !important; }
+        content: `html { scrollbar-gutter: auto !important; overflow: hidden !important; }
+          body * { visibility: hidden !important; }
           ${stage} { position: fixed !important; inset: 0 !important; z-index: 9999 !important; }
           ${stage} canvas { visibility: visible !important; }
           :has(${stage}) { transform: none !important; clip-path: none !important; animation: none !important; overflow: visible !important; }

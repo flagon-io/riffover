@@ -55,7 +55,7 @@ const _o = new THREE.Object3D();
 const _col = new THREE.Color();
 const _look = new THREE.Vector3();
 
-/** Where a canvas's camera rests: its framing without the sway (or the pointer's parallax). Kept on the camera, one per canvas. */
+/** Where a canvas's camera rests: its framing without the sway. Kept on the camera, one per canvas. */
 type RestPose = { pos: THREE.Vector3; look: THREE.Vector3; known: boolean };
 function restPose(cam: THREE.Camera): RestPose {
   const rest = (cam.userData.rest ??= { pos: new THREE.Vector3(), look: new THREE.Vector3(), known: false }) as RestPose;
@@ -106,9 +106,9 @@ export type Variant = "hero" | "game";
 
 /**
  * lite: the game's LOW crowd (phones and the small game card). phone: phones, where Surge draws its
- * lighter look (the game's REDUCED highway effects).
+ * lighter look (the game's REDUCED highway effects). still: the one frame for reduced motion; the camera doesn't sway.
  */
-export default function Scene({ song, variant, lite, phone }: { song: Song; variant: Variant; lite: boolean; phone: boolean }) {
+export default function Scene({ song, variant, lite, phone, still }: { song: Song; variant: Variant; lite: boolean; phone: boolean; still: boolean }) {
   useFrame((_, dt) => song.advance(dt));
   const [sparks] = useState(() => new SparkPool());
   const surge = useMemo(() => new SurgeFx(phone ? 1 : 2), [phone]);
@@ -117,7 +117,7 @@ export default function Scene({ song, variant, lite, phone }: { song: Song; vari
     <>
       <color attach="background" args={["#06040a"]} />
       <fogExp2 attach="fog" args={[FOG_COLOR, FOG_DENSITY]} />
-      <CameraRig variant={variant} />
+      <CameraRig variant={variant} still={still} />
 
       <ambientLight intensity={0.25} color="#8a6cff" />
       <pointLight position={[-6, 7, -12]} intensity={120} distance={30} color="#ff2e88" />
@@ -146,41 +146,30 @@ export default function Scene({ song, variant, lite, phone }: { song: Song; vari
 
 /* ---------- Camera ---------- */
 
-function CameraRig({ variant }: { variant: Variant }) {
-  const pointer = useRef({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      pointer.current.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointer.current.y = (e.clientY / window.innerHeight) * 2 - 1;
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onMove);
-  }, []);
-
-  useFrame((state) => {
+function CameraRig({ variant, still }: { variant: Variant; still: boolean }) {
+  const sway = useRef(0);
+  useFrame((state, dt) => {
     const cam = state.camera as THREE.PerspectiveCamera;
     const rest = restPose(cam);
     rest.known = variant === "hero" || variant === "game" || (process.env.NODE_ENV !== "production" && !!devCam);
     const portrait = state.size.width / state.size.height < 1;
-    const t = state.clock.elapsedTime;
-    const p = pointer.current;
+    // A slow sway from the rest pose, where the still that shows while the stage loads (Stage.tsx) is taken, so they line up.
+    // Counted in frames drawn, not on the clock, which runs on while the shaders compile.
+    const t = sway.current;
+    const grow = THREE.MathUtils.smoothstep(t, 0, 8); // so it hasn't moved while the picture fades out
+    if (!still) sway.current += Math.min(dt, 1 / 20);
 
     if (variant === "hero") {
       cam.fov = portrait ? 68 : 48;
       const base = portrait ? [0, 4.9, 10.8] : [0, 4.6, 10.5];
-      cam.position.x += (base[0] + Math.sin(t * 0.17) * 0.35 + p.x * 0.6 - cam.position.x) * 0.04;
-      cam.position.y += (base[1] + Math.sin(t * 0.23) * 0.12 - p.y * 0.25 - cam.position.y) * 0.04;
-      cam.position.z = base[2];
-      _look.set(p.x * 0.4, portrait ? -3.4 : -1.5, -14);
+      cam.position.set(base[0] + Math.sin(t * 0.17) * 0.35 * grow, base[1] + Math.sin(t * 0.23) * 0.12 * grow, base[2]);
+      _look.set(0, portrait ? -3.4 : -1.5, -14);
       rest.pos.set(base[0], base[1], base[2]);
       rest.look.set(0, portrait ? -3.4 : -1.5, -14);
     } else if (variant === "game") {
       // The game's in-song camera (StageScene.UpdateCamera, play framing), so this view matches it.
       cam.fov = 40;
-      cam.position.x += (Math.sin(t * 0.17) * 0.12 - cam.position.x) * 0.04;
-      cam.position.y += (3.4 + Math.sin(t * 0.23) * 0.05 - cam.position.y) * 0.04;
-      cam.position.z = 9.5;
+      cam.position.set(Math.sin(t * 0.17) * 0.12 * grow, 3.4 + Math.sin(t * 0.23) * 0.05 * grow, 9.5);
       _look.set(0, 0.2, -6);
       rest.pos.set(0, 3.4, 9.5);
       rest.look.set(0, 0.2, -6);
