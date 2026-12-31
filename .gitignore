@@ -58,3 +58,6 @@ game/build_info.json
 
 # Sentry's native libraries for Godot: game/Riffover.csproj downloads them at build time (FetchSentryGodot)
 game/addons/sentry/bin/
+
+# Your own API tokens (services/usage/README.md)
+/.private/

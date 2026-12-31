@@ -1,13 +1,15 @@
 /**
  * How many copies of the game were opened, and played a song to its end: by day, week and month (UTC).
- * CLOUDFLARE_API_TOKEN=… npm run counts, with a token that has Account Analytics: Read.
+ * npm run counts, with a Cloudflare token that has Account Analytics: Read in .private/cloudflare.txt at the top of the
+ * repository (git ignores it), or in CLOUDFLARE_API_TOKEN, which wins.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
-const token = process.env.CLOUDFLARE_API_TOKEN;
+const tokenFile = new URL("../../../.private/cloudflare.txt", import.meta.url);
+const token = process.env.CLOUDFLARE_API_TOKEN?.trim() || (existsSync(tokenFile) ? readFileSync(tokenFile, "utf8").replace(/^\uFEFF/, "").trim() : "");
 const account = /^account_id = "(\w+)"/m.exec(readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8"))?.[1];
 if (!token || !account) {
-  console.error("Set CLOUDFLARE_API_TOKEN to a token with Account Analytics: Read.");
+  console.error("Put a Cloudflare token with Account Analytics: Read in .private/cloudflare.txt at the top of the repository, or in CLOUDFLARE_API_TOKEN.");
   process.exit(1);
 }
 

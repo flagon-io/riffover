@@ -16,11 +16,13 @@ The game's side is `game/src/Platform/UsageCounts.cs` and `game/src/Main.Usage.c
 
 ## Read the counts
 
-With a Cloudflare API token that has **Account Analytics: Read**:
+Put a Cloudflare API token that has **Account Analytics: Read** in `.private/cloudflare.txt` at the top of the repository (git ignores that folder), then:
 
 ```sh
-CLOUDFLARE_API_TOKEN=… npm run counts
+npm run counts
 ```
+
+From the top of the repository, that's `npm --prefix services/usage run counts`. A token in `CLOUDFLARE_API_TOKEN` is used instead of the file's.
 
 ## Run it locally
 
