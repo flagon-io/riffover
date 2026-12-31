@@ -13,16 +13,17 @@ The details live in the linked docs; this page is the list.
 
 ## Support payments and the SUPPORTER badge
 
-Until these are done, the download page offers the free download only (no `STRIPE_SECRET_KEY`), or tips work but are recorded only when the payer reaches the thank-you page (no `STRIPE_WEBHOOK_SECRET`). The full setup is in [Supporting Riffover](payments.md#setting-it-up).
+The support section is live on the download page and opens Stripe's checkout. Until `STRIPE_WEBHOOK_SECRET` is set, a tip is recorded only when the payer reaches the thank-you page. The full setup is in [Supporting Riffover](payments.md#setting-it-up).
 
-- [ ] **Stripe account:** finish activation, set the public business name and the statement descriptor (`RIFFOVER`), and turn on receipt emails.
+- [x] **Stripe account:** Flagon, Inc.'s, shared with Flagon's other products. Receipt emails are on.
+- [ ] **Card statements:** they say `FLAGON, INC.`, the account's own name. Decide whether tips should also say `RIFFOVER`; on a shared account that's a suffix set by the checkout route, not the account's descriptor.
 - [ ] **Restricted key:** Developers → API keys → Create restricted key, with **Checkout Sessions: Write** only.
-- [ ] **Webhook:** Developers → Webhooks → Add endpoint.
+- [x] **Webhook:** added 2026-12-31, as "Riffover website". It also hears about Flagon's other checkouts, which the site ignores: it records only its own (`metadata.kind = "support"`).
   - Endpoint URL: `https://www.riffover.com/download/webhook`
   - Events: `checkout.session.completed` and `checkout.session.async_payment_succeeded`
-  - Reveal the endpoint's signing secret (`whsec_…`).
-- [ ] **Vercel env:** set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (Production), then **redeploy**. The download page is prerendered, so the support section only appears after a deploy with the key set.
-- [ ] **Try it in test mode first:** a test-mode key (`rk_test_…`) and a test-mode endpoint's secret in the Preview environment, then pay with Stripe's test card `4242 4242 4242 4242` and check that the SUPPORTER badge appears in Settings → Support and badges.
+- [x] **Vercel env, the key:** `STRIPE_SECRET_KEY` (Production).
+- [ ] **Vercel env, the webhook:** set `STRIPE_WEBHOOK_SECRET` (Production) to the endpoint's signing secret (`whsec_…`), then **redeploy**. Until then the webhook answers 503 "Webhook not configured".
+- [ ] **Pay one for real:** signed in, tip $1, then check that Stripe shows the event delivered (200) and that the SUPPORTER badge appears in Settings → Support and badges.
 - [ ] **Optional:** a Stripe product for reports (`STRIPE_PRODUCT_ID`).
 - [ ] **Before taking payments abroad:** set up Stripe Tax, then `STRIPE_AUTOMATIC_TAX=1`.
 
@@ -39,9 +40,9 @@ Without an email provider, sign-up skips verification and password reset by emai
 
 ## Crash reports (Sentry)
 
-The game reports to `flagon-io/riffover-game` and the website to `flagon-io/riffover-web`, both under the organization's **Riffover** team (see [Architecture](architecture.md#crash-reports-gamesrcplatformcrashreportscs-crashscrubcs)). Both work today; these are follow-ups.
+The game reports to `flagon-io/riffover-game` and the website to `flagon-io/riffover-web`, both under the organization's **Riffover** team (see [Architecture](architecture.md#crash-reports-gamesrcplatformcrashreportscs-crashscrubcs)). Both work today; what's left are follow-ups.
 
-- [ ] **Source maps:** a `flagon-io` organization auth token as `SENTRY_AUTH_TOKEN` on Vercel (Production and Preview), so website stack traces read as the source. The first deploy after it should show "Uploaded … source maps" in the build log.
+- [x] **Source maps:** `SENTRY_AUTH_TOKEN` is set on Vercel (Production), and each production build uploads them, so website stack traces read as the source.
 - [ ] **GitHub Issues:** connect Sentry's GitHub integration to `flagon-io/riffover`, so a vetted crash or "Report a bug" report becomes an issue with one click and issues link back to Sentry. Adding the `flagon-io` GitHub organization needs Sentry's Business plan, so this waits. Until then, copy a vetted report into a new issue by hand (the bug report template), leaving out anything personal: the repository is public. Never file reports to GitHub automatically.
 - [ ] **Readable engine crashes:** C# frames already read as source. Frames inside the Godot engine need export templates built with debug symbols and those symbols uploaded to Sentry from the dev build (Sentry's [Readable Stack Traces](https://docs.sentry.io/platforms/godot/configuration/stack-traces/) guide). A CI job of its own; worth it once engine crashes show up.
 
