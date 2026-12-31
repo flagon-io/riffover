@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import { site } from "@/lib/site";
 import { COUNTRY_HINT, isCountryCode, PASSWORD_HINT, PASSWORD_MAX, passwordChecks, passwordOk, USERNAME_HINT, USERNAME_MAX, usernameProblem } from "@/lib/account-rules";
 import { authClient, authError, safeNext } from "@/lib/auth-client";
 import { Field, Input, Notice, SubmitButton } from "../forms";
@@ -168,13 +169,13 @@ export function SignUpForm({ countries, defaultCountry }: { countries: { code: s
       </SubmitButton>
       <p className="text-xs leading-relaxed text-white/50">
         By creating an account, you agree to the{" "}
-        <Link href="/terms" className="underline underline-offset-2 hover:text-white">
+        <a href={site.company.terms} className="underline underline-offset-2 hover:text-white">
           Terms of Service
-        </Link>
+        </a>
         . For more information about our privacy practices, see the{" "}
-        <Link href="/privacy" className="underline underline-offset-2 hover:text-white">
-          Privacy Statement
-        </Link>
+        <a href={site.company.privacy} className="underline underline-offset-2 hover:text-white">
+          Privacy Policy
+        </a>
         .
       </p>
       <p className="text-center text-sm text-white/60">

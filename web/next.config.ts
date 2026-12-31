@@ -38,6 +38,8 @@ const nextConfig: NextConfig = {
       // straight there, ahead of the trailing-slash rule below (the first rule that matches wins).
       { source: "/pricing", missing: apiHost, destination: "/download", permanent: true },
       { source: "/pricing/", missing: apiHost, destination: "/download", permanent: true },
+      // Terms and Privacy are Flagon's (lib/site.ts), for all its products.
+      { source: "/:page(terms|privacy)", missing: apiHost, destination: "https://www.flagon.io/:page", permanent: false },
       { source: "/:path+/", missing: apiHost, destination: "/:path+", permanent: true },
       // The marketplace is Explore now; old links (and older game builds' entry lookups) follow.
       { source: "/marketplace", missing: apiHost, destination: "/explore", permanent: true },

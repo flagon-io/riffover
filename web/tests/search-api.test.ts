@@ -112,6 +112,7 @@ describe("manifest", () => {
     expect(m.name).toBe("Riffover");
     expect(m.capabilities).toEqual(["search", "match", "suggest", "browse"]);
     expect((m.policies as Record<string, string>).content).toBe(`${ORIGIN}/content-policy`);
+    expect((m.policies as Record<string, string>).terms).toBe("https://www.flagon.io/terms");
   });
 
   it("answers preflights and refuses writes", async () => {

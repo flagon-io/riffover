@@ -205,9 +205,9 @@ export default async function Download() {
               </ul>
               <p className="mt-6 text-sm leading-relaxed text-white/60">
                 Already downloaded? You can chip in any time. We keep the email and amount to link your badge; amounts are never shown.{" "}
-                <Link href="/privacy" className={link}>
+                <a href={site.company.privacy} className={link}>
                   Privacy
-                </Link>
+                </a>
               </p>
             </div>
             <div className="cut-xl border border-white/12 bg-panel/70 p-6 sm:p-8">

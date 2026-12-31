@@ -26,8 +26,6 @@ const pages = [
   "/shop/merch",
   "/leaderboards",
   "/fair-play",
-  "/privacy",
-  "/terms",
   "/sign-in",
   "/sign-up",
   "/forgot-password",

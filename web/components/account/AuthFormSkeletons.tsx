@@ -75,7 +75,7 @@ export function SignUpSkeleton() {
       <SkeletonButton className="flex w-full">Create account</SkeletonButton>
       <p className="text-xs leading-relaxed">
         <SkeletonText>
-          By creating an account, you agree to the Terms of Service. For more information about our privacy practices, see the Privacy Statement.
+          By creating an account, you agree to the Terms of Service. For more information about our privacy practices, see the Privacy Policy.
         </SkeletonText>
       </p>
       <p className="text-center text-sm">

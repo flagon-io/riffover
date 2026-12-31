@@ -14,6 +14,9 @@ export const site = {
   company: {
     name: "Flagon, Inc.",
     url: "https://www.flagon.io",
+    /** Terms and Privacy are Flagon's, for all its products, with a section for Riffover in each. */
+    terms: "https://www.flagon.io/terms",
+    privacy: "https://www.flagon.io/privacy",
     blog: "https://www.flagon.io/blog",
     handbook: "https://www.flagon.io/handbook",
     github: "https://github.com/flagon-io",

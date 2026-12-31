@@ -150,14 +150,14 @@ export default async function Footer() {
               </a>
             </li>
             <li>
-              <Link href="/privacy" className="transition-colors hover:text-white">
+              <a href={site.company.privacy} className="transition-colors hover:text-white">
                 Privacy
-              </Link>
+              </a>
             </li>
             <li>
-              <Link href="/terms" className="transition-colors hover:text-white">
+              <a href={site.company.terms} className="transition-colors hover:text-white">
                 Terms
-              </Link>
+              </a>
             </li>
           </ul>
         </div>

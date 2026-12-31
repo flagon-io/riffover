@@ -59,7 +59,7 @@ The game reports to `flagon-io/riffover-game` and the website to `flagon-io/riff
 ## Before early access
 
 - [ ] **Database plan:** Neon's free plan gives 100 CU-hours a month, about 13 hours awake a day at the smallest size, and December 2026 used it all (idle games kept the database awake until build #46). Players in several time zones would use it up again, so move to the paid plan first (Vercel → Neon → Change Plan). When it runs out, sign-in, scores, friends and new online rooms stop until midnight UTC on the 1st, and deploys fail.
-- [ ] **Privacy and Terms:** they're Flagon's, shared by all its products, with a section for Riffover. Once they're live at `flagon.io/privacy` and `flagon.io/terms`, point [`/privacy`](../web/app/privacy/page.tsx) and [`/terms`](../web/app/terms/page.tsx) there (the footer, sign-up and the API link to them) and delete the outlines.
+- [x] **Privacy and Terms:** Flagon's [Privacy Policy](https://www.flagon.io/privacy) and [Terms](https://www.flagon.io/terms) cover all its products, with a section for Riffover in each. When Riffover starts keeping something new, or stops, update that section (`content/legal` in `flagon-io/flagon`). `/privacy` and `/terms` here redirect to them.
 
 ## When pre-alpha ends
 
