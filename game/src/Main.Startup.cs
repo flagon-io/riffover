@@ -143,6 +143,7 @@ public partial class Main
         _extras = GuitarExtrasFactory.Create(_guitars.Has);
         _extras.Start();
         yield return true;
+        InitSteam(); // Main.Steam.cs: before the updater, which leaves a copy Steam updates alone
         StartUpdater();
         StartPatchNotes();
         InitUsage(); // Main.Usage.cs

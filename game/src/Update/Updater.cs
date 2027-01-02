@@ -52,13 +52,16 @@ public sealed class Updater : IDisposable
     private static readonly TimeSpan CheckEvery = TimeSpan.FromHours(4);
 
     private readonly BuildInfo _build;
+    private readonly bool _managed;
     private readonly HttpClient _http;
     private readonly CancellationTokenSource _stop = new();
     private DateTime _lastCheck = DateTime.MinValue;
 
-    public Updater(BuildInfo build)
+    /// <param name="managed">Something else (Steam) keeps this copy up to date: never check, never install.</param>
+    public Updater(BuildInfo build, bool managed = false)
     {
         _build = build;
+        _managed = managed;
         _http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd($"Riffover/{build.Label}");
     }
@@ -88,7 +91,7 @@ public sealed class Updater : IDisposable
         OS.HasFeature("windows") && !OS.HasFeature("editor")
         && File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(OS.GetExecutablePath()) ?? "", "unins000.exe"));
 
-    public bool Enabled => _build.IsDev && !OS.HasFeature("editor");
+    public bool Enabled => !_managed && _build.IsDev && !OS.HasFeature("editor");
 
     /// <summary>Call every frame or so: starts a check at launch and every few hours after.</summary>
     public void Tick()

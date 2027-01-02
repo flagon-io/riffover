@@ -1497,6 +1497,11 @@ public partial class Main
                 () => EnterFriends(Phase.Room)));
         }
 
+        if (SteamInviteEntry(room) is { } steamInvite)
+        {
+            list.Add(steamInvite); // Main.Steam.cs
+        }
+
         if (!RoomOnLan)
         {
             list.Add(new MenuEntry("copy", new MenuItem("COPY CODE", RoomClient.Pretty(room.Code), "Copies the room's code to give friends."),

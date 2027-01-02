@@ -100,6 +100,14 @@ Everything else on the [README](../README.md) roadmap is built, including (2026-
 
 Not building work, and waiting on others: the online playtest with people (1), Mac and Linux STUDIO reports (1), signing (3), Steamworks, moving the relay to Flagon's Cloudflare (Known gaps), tested microphones and drum kits (people with the hardware), guitar frets that follow the guitar (2: a separation model of our own), STUDIO's polish pass and go-live (Later).
 
+### Steam, once there's an App ID
+
+The game's side is built ([Started from Steam](architecture.md#started-from-steam-gamesrcmainsteamcs-gamesrcplatformsteamcs)). Left:
+
+- [ ] Add the game to Steam by hand and play a guitar through it: the overlay opens, and with Steam's controller settings on, the guitar is still a guitar and doesn't count twice (`DeviceTwins`).
+- [ ] Two Steam accounts with `--steam-app-id=480`: invite, JOIN GAME, and the overlay pausing a song.
+- [ ] Set `RiffoverAppId`, and put Valve's library next to the game in the files Steam gets.
+
 ## Known gaps
 
 Found in review and left on purpose for now. None of them blocks play.

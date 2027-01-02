@@ -193,6 +193,7 @@ public partial class Main : Node
     public override void _ExitTree()
     {
         DisposeStartup();
+        _steam?.Dispose();
         _guitars?.Dispose();
         _extras?.Dispose();
         _updater?.Dispose();
@@ -582,6 +583,7 @@ public partial class Main : Node
         TickUpdater();
         TickCatalog();
         TickImport();
+        TickSteam(); // Main.Steam.cs: before the links, which take a room a friend invited to
         TickDeepLinks();
         TickAccount();
         TickRoom(); // Main.Room.cs: an online room's messages, before anything reads remote seats

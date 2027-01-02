@@ -59,5 +59,8 @@ game/build_info.json
 # Sentry's native libraries for Godot: game/Riffover.csproj downloads them at build time (FetchSentryGodot)
 game/addons/sentry/bin/
 
+# Valve's Steamworks library, to try Steam with a game run from source (docs/architecture.md, Started from Steam)
+/game/steam/
+
 # Your own API tokens (services/usage/README.md)
 /.private/

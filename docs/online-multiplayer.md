@@ -247,7 +247,7 @@ If it matches a PC in that room, this socket becomes that PC again: the same id,
 
 ## Steam
 
-Once Steamworks is set up, Steam's friends list and invites become another way into the same rooms: "Invite to game" carries the room code. The connection stays the relay, so Steam and non-Steam players (the free download from our site) play together. Steam's own relay can replace ours for Steam-only rooms later if that ever matters; behind `RoomClient` it's a different transport, not a different design.
+Steam's friends list and invites are another way into the same rooms: INVITE FROM STEAM and JOIN GAME carry the room's `riffover://room/CODE` link (built, and off until the game has an App ID; see [Started from Steam](architecture.md#started-from-steam-gamesrcmainsteamcs-gamesrcplatformsteamcs)). The connection stays the relay, so players with and without Steam play together. Steam's own relay can replace ours for Steam-only rooms later if that ever matters; behind `RoomClient` it's a different transport, not a different design.
 
 ## Build order
 

@@ -192,6 +192,28 @@ A link opens the song in EXPLORE's CATALOG tab with a confirm on its card (title
 
 To try it against a local site, start the game with `-- --site=http://localhost:3101` (development builds only; exported builds always use riffover.com).
 
+## Started from Steam (`game/src/Main.Steam.cs`, `game/src/Platform/Steam*.cs`)
+
+The game is one build that works the same with Steam or without. Anybody can add it to their Steam library by hand (ADD A NON-STEAM GAME). It never needs Steam, never starts itself again through it, and every piece below is left out quietly when something is missing. The log's `[steam]` lines say what it found.
+
+`SteamLaunch` reads how the game was started from the environment Steam gives it:
+
+| Started | What's different |
+| --- | --- |
+| Any other way, or by another program on Steam | Nothing |
+| From a library it was added to by hand | Steam's own overlay and controller settings. The game updates itself as always |
+| As its own app on Steam (`RiffoverAppId`, 0 until there is one) | Steam updates it, so the game doesn't, and everything under it is on |
+
+Programs inherit Steam's environment from whatever started them, so only Riffover's own App ID counts as its app.
+
+With an App ID and Valve's library next to the game, `SteamApi` connects and:
+
+- **Friends see what the player is doing** (`SteamPresence`): in the menus, playing a song, in a room. SHOW FRIENDS I'M ONLINE turns it off. JOIN GAME shows under the same rule as on riffover.com: only while the host lets friends join and there's a place.
+- **INVITE FROM STEAM** on a room's page opens Steam's list of friends. Invites and JOIN GAME carry a `riffover://room/CODE` link, over the same relay, so players with and without Steam share rooms. Only room links are taken from a friend.
+- **The overlay pauses the song**, except in a room.
+
+The library (`steam_api64.dll`, `libsteam_api.so`, `libsteam_api.dylib`) is Valve's and isn't in the repository or the downloads. To try all of this before there's an App ID, take it from the Steamworks SDK (1.65, or another with `SteamFriends018` and `SteamUtils011`), put it in `game/steam/` (run from source) or next to the game's executable, and start the game with `-- --steam-app-id=480`, Valve's sample app. Steam then shows you playing *Spacewar*, to your friends too.
+
 ## Free songs (`game/src/Catalog/`, `game/src/Main.Local.cs`)
 
 The catalog only lists free, openly licensed songs (CC0, CC BY, CC BY-SA, MIT; see [catalog sources](catalog-sources.md)), so the audio can ship with the chart. It's served from R2 at cdn.riffover.com (see [`tools/catalog`](../tools/catalog/README.md) for the layout and publishing).

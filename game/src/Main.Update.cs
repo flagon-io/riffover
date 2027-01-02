@@ -27,8 +27,8 @@ public partial class Main
 
     private void StartUpdater()
     {
-        _updater = new Updater(ThisBuild);
-        GD.Print($"[update] Riffover {ThisBuild.Label}{(ThisBuild.Commit.Length > 0 ? $" ({ThisBuild.Commit})" : "")}, updates {(_updater.Enabled ? "on" : "off (local build)")}");
+        _updater = new Updater(ThisBuild, SteamUpdates);
+        GD.Print($"[update] Riffover {ThisBuild.Label}{(ThisBuild.Commit.Length > 0 ? $" ({ThisBuild.Commit})" : "")}, updates {(_updater.Enabled ? "on" : SteamUpdates ? "from Steam" : "off (local build)")}");
     }
 
     private void TickUpdater()
@@ -94,7 +94,7 @@ public partial class Main
 
         GD.Print($"[update] this build is older than the servers want (need #{need}; sunset {notice?.Sunset?.ToString("u") ?? "none"})");
         Toast(PastSunset ? "Update needed" : "Update soon",
-            $"Riffover's servers need build #{need} or newer{SunsetPhrase}. Choose UPDATE on the main menu. Your songs play either way.");
+            $"Riffover's servers need build #{need} or newer{SunsetPhrase}. {(SteamUpdates ? "Close the game and update it in Steam." : "Choose UPDATE on the main menu.")} Your songs play either way.");
     }
 
     /// <summary>The UPDATE entry, or null when there's nothing to update to.</summary>
@@ -123,7 +123,12 @@ public partial class Main
                     StartUpdate);
             default:
                 // No newer build in the manifest yet, but the servers want one: say so, and where to look.
-                return NeededBuild is { } need
+                return SteamUpdates
+                    ? NeededBuild is { } wanted
+                        ? new MenuEntry("update", new MenuItem("UPDATE", "NEEDED",
+                            $"Riffover's servers need build #{wanted} or newer{SunsetPhrase}. Close the game and update it in Steam. Your songs play either way.", Enabled: false))
+                        : null
+                    : NeededBuild is { } need
                     ? new MenuEntry("update", new MenuItem("UPDATE", "NEEDED",
                         $"Riffover's servers need build #{need} or newer{SunsetPhrase}. Get it at riffover.com/download. Your songs play either way."),
                         () => OS.ShellOpen(ServerSupport.Notice?.Successor is { Length: > 0 } s && s.StartsWith("https://www.riffover.com/", StringComparison.Ordinal) ? s : Updater.DownloadPage))
