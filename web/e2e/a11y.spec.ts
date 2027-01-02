@@ -25,6 +25,8 @@ const pages = [
   "/shop/accessories",
   "/shop/merch",
   "/leaderboards",
+  "/room/K7Q-2MX",
+  "/room/nope",
   "/fair-play",
   "/sign-in",
   "/sign-up",

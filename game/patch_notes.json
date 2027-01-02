@@ -1,5 +1,17 @@
 [
   {
+    "title": "Send a link, play together",
+    "summary": "Copy a link to your room and paste it in any chat. It opens the game right there.",
+    "groups": [
+      {
+        "area": "Online",
+        "items": [
+          "COPY INVITE LINK on a room's page copies a link to paste anywhere. Your friend opens it and presses Open in Riffover to join, or gets the game first. Anyone with the link can join, like with the code."
+        ]
+      }
+    ]
+  },
+  {
     "build": 48,
     "date": "2027-01-02",
     "title": "Quiet menus",

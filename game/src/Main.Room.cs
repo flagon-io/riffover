@@ -1506,6 +1506,8 @@ public partial class Main
         {
             list.Add(new MenuEntry("copy", new MenuItem("COPY CODE", RoomClient.Pretty(room.Code), "Copies the room's code to give friends."),
                 () => { DisplayServer.ClipboardSet(RoomClient.Pretty(room.Code)); Toast("Copied the room code", RoomClient.Pretty(room.Code)); }));
+            list.Add(new MenuEntry("copylink", new MenuItem("COPY INVITE LINK", Hint: "Copies a link to this room: paste it in any chat. It opens the game here, or shows a friend where to get it."),
+                () => { DisplayServer.ClipboardSet($"{SiteBase}/room/{RoomClient.Pretty(room.Code)}"); Toast("Copied the invite link", "Paste it to a friend. Anyone with the link can join."); }));
         }
 
         if (room.IsHost)
