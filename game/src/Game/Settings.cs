@@ -297,10 +297,10 @@ public sealed class Settings
     /// <summary>Settings → SOUND → SONG PREVIEWS: resting on a song in the setlist plays a bit of it, if it has its own audio.</summary>
     public bool SongPreviews { get; set; } = true;
 
-    /// <summary>Settings → SOUND → MENU MUSIC: the player's own songs play in the menus, and the song just played on its results.</summary>
+    /// <summary>Settings → SOUND → RESULTS MUSIC: the song just played comes back on its results.</summary>
     public bool MenuMusic { get; set; } = true;
 
-    /// <summary>Settings → SOUND → MENU VOLUME: how loud both are, in percent (<see cref="Game.MenuMusic.Volumes"/>).</summary>
+    /// <summary>Settings → SOUND → MENU VOLUME: how loud previews and the results are, in percent (<see cref="Game.MenuVolume.Levels"/>).</summary>
     public int MenuVolume { get; set; } = 50;
 
     /// <summary>Part select → MODIFIERS → RACE: the run your score is compared with as you play.</summary>

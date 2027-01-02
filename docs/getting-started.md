@@ -132,7 +132,7 @@ Paused, **DIFFICULTY** switches difficulty without starting over. Press it to pi
 
 Rest on a song in the setlist and you hear a bit of it, as long as it has its own audio: one from your songs folder, or a free one from EXPLORE. Previews stay quiet while your music app plays. Turn them off with **Settings → SOUND → SONG PREVIEWS**.
 
-The other menus play your own songs, shuffled, and the results play the song you just finished. That's **MENU MUSIC**, in the same place, along with **MENU VOLUME**, which starts at half. It takes a break while your music app plays, in STUDIO, and in a room with other PCs.
+The results play the song you just finished. That's **RESULTS MUSIC**, in the same place, along with **MENU VOLUME**, which starts at half. Both stay quiet in a room with other PCs.
 
 ## Favorites and songlists
 

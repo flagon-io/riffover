@@ -40,7 +40,8 @@ public sealed partial class SongPreview : Node
 
     private float _volumeDb = -10f;
     private double _restSec;
-    private int _rounds;
+    private const int Rounds = 3;
+    private bool _over;
 
     private sealed record Loaded(AudioStream Stream, double From, double Seconds);
 
@@ -58,12 +59,6 @@ public sealed partial class SongPreview : Node
     /// <summary>The song asked for, or null.</summary>
     public string? Wanted => _want;
 
-    /// <summary>The song asked for has played all its rounds, or had nothing to play; null until then.</summary>
-    public (string Key, bool Played)? Over { get; private set; }
-
-    /// <summary>The song being heard, or null.</summary>
-    public string? Hearing => _playing != null && _player.Playing ? _want : null;
-
     public override void _Ready()
     {
         _player = new AudioStreamPlayer { Name = "Preview", VolumeDb = SilentDb };
@@ -73,9 +68,8 @@ public sealed partial class SongPreview : Node
     /// <summary>The song to preview, by any key that tells songs apart, or null for none. Call every frame.</summary>
     /// <param name="plan">Its files; called once, off the main thread, when the choice has rested.</param>
     /// <param name="lengthSec">The song's length, or 0 if the library doesn't know.</param>
-    /// <param name="seconds">How long it plays each time, and <paramref name="rounds"/> how many times.</param>
     /// <param name="restSec">How long the choice has to rest before anything is read.</param>
-    public void Want(string? key, Func<PreviewPlan?>? plan = null, double lengthSec = 0, double seconds = PreviewPlan.Seconds, int rounds = 3, double restSec = 0.45)
+    public void Want(string? key, Func<PreviewPlan?>? plan = null, double lengthSec = 0, double restSec = 0.45)
     {
         if (key == _want)
         {
@@ -83,9 +77,9 @@ public sealed partial class SongPreview : Node
         }
 
         _want = key;
-        _read = key == null || plan == null ? null : () => Make(plan(), lengthSec, seconds);
-        (_rounds, _restSec) = (rounds, restSec);
-        Over = null;
+        _read = key == null || plan == null ? null : () => Make(plan(), lengthSec, PreviewPlan.Seconds);
+        _restSec = restSec;
+        _over = false;
         _rested = 0;
         _started = false;
         _load = null; // one still loading finishes on its own and is dropped
@@ -127,7 +121,6 @@ public sealed partial class SongPreview : Node
             }
             else
             {
-                Over = (_want, false);
                 if (load.Exception != null)
                 {
                     GD.Print($"[preview] {load.Exception.GetBaseException().Message}");
@@ -146,15 +139,15 @@ public sealed partial class SongPreview : Node
             FadeOut(FadeOutSec * 3);
         }
 
-        if (_left <= -0.8 && Over == null)
+        if (_left <= -0.8 && !_over)
         {
-            if (++_round < _rounds)
+            if (++_round < Rounds)
             {
                 Play(on);
             }
             else
             {
-                Over = (_want, true);
+                _over = true;
             }
         }
     }

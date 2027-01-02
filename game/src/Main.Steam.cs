@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using Godot;
@@ -24,6 +23,8 @@ public partial class Main
     private SteamLaunch _steamLaunch;
     private SteamApi? _steam;
     private SteamPresence? _steamShown;
+    private SteamOverlay? _steamOverlay;
+    private bool _steamOverlayOpen;
 
     /// <summary>Steam installed this copy and keeps it up to date.</summary>
     private bool SteamUpdates => _steamLaunch.Start == SteamStart.App;
@@ -40,7 +41,8 @@ public partial class Main
             && uint.TryParse(arg[SteamAppArg.Length..], NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0;
         if (_steamLaunch.Start != SteamStart.Standalone)
         {
-            GD.Print($"[steam] started from Steam as {(SteamUpdates ? $"app {_steamLaunch.AppId}" : "a game added by hand")}, overlay {(OverlayLoaded() ? "loaded" : "not loaded")}");
+            _steamOverlay = SteamOverlay.Find();
+            GD.Print($"[steam] started from Steam as {(SteamUpdates ? $"app {_steamLaunch.AppId}" : "a game added by hand")}, overlay {(_steamOverlay != null ? "found" : "not found")}");
         }
 
         if (!SteamUpdates && tried == 0)
@@ -69,22 +71,14 @@ public partial class Main
         }
     }
 
-    /// <summary>Steam puts its overlay into every program it starts, before the program runs.</summary>
-    private static bool OverlayLoaded()
-    {
-        try
-        {
-            using var me = Process.GetCurrentProcess();
-            return me.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.StartsWith("gameoverlayrenderer", StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception)
-        {
-            return false; // only for the log
-        }
-    }
-
     private void TickSteam()
     {
+        if (_steamOverlay is { } overlay && overlay.Open != _steamOverlayOpen)
+        {
+            _steamOverlayOpen = !_steamOverlayOpen;
+            OnSteamOverlay(_steamOverlayOpen);
+        }
+
         if (_steam is not { } steam)
         {
             return;

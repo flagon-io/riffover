@@ -321,7 +321,6 @@ public sealed class HudModel
     public bool ShowPreview;
 
     /// <summary>The song the menu is playing ("Title · Artist"), or "".</summary>
-    public string MenuMusic = "";
     public int PartDifficulty;
 
     /// <summary>The vocal line being picked ("◀ HARMONY 2 ▶") on a song with harmonies, else empty.</summary>
@@ -632,7 +631,6 @@ public partial class Hud : CanvasLayer
     // Main menu
     private Control _menu = null!;
     private MenuView _menuList = null!;
-    private Label _musicLine = null!;
     private Label _npEyebrow = null!, _npArtist = null!, _npHint = null!, _npStatus = null!;
     private Marquee _npTitle = null!;
     private Drawn _npDot = null!;
@@ -1143,8 +1141,6 @@ public partial class Hud : CanvasLayer
         _menuList = new MenuView(MenuView.Look.Big, 520, Margin);
         WireMenu(_menuList);
         Place(_menu, _menuList, Control.LayoutPreset.TopLeft, new Vector2(Margin, 214));
-        _musicLine = Ellipsis(Brand.Text("", Brand.Tracked, 13, Brand.Dim), 560);
-        Place(_menu, _musicLine, Control.LayoutPreset.TopLeft, new Vector2(Margin, 636));
 
         // Top right: which development build this is, so nobody mistakes it for a finished game.
         _buildBadge = Brand.Text("", Brand.Tracked, 13, Brand.AmberHot, HorizontalAlignment.Right);
@@ -1164,8 +1160,6 @@ public partial class Hud : CanvasLayer
         _buildBadge.Text = "◆  " + m.BuildBadge;
         _accountTag.Visible = m.AccountName.Length > 0;
         _accountTag.Text = "SIGNED IN AS  " + m.AccountName;
-        _musicLine.Visible = m.MenuMusic.Length > 0;
-        _musicLine.Text = "PLAYING  " + m.MenuMusic;
     }
 
     // --- Setlist -------------------------------------------------------------------

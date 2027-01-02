@@ -79,7 +79,7 @@
     <Compile Include="../../src/Game/WarmupPace.cs" Link="Linked/WarmupPace.cs" />
     <Compile Include="../../src/Online/WeeklyLeader.cs" Link="Linked/WeeklyLeader.cs" />
     <Compile Include="../../src/Game/BoardDesigns.cs" Link="Linked/BoardDesigns.cs" />
-    <Compile Include="../../src/Game/MenuMusic.cs" Link="Linked/MenuMusic.cs" />
+    <Compile Include="../../src/Game/MenuVolume.cs" Link="Linked/MenuVolume.cs" />
     <Compile Include="../../src/Game/SongGoals.cs" Link="Linked/SongGoals.cs" />
     <Compile Include="../../src/Game/Scores.cs" Link="Linked/Scores.cs" />
     <Compile Include="../../src/Game/Parts.cs" Link="Linked/Parts.cs" />

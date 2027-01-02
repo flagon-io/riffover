@@ -200,7 +200,6 @@ public partial class Main
     {
         m.SettingsPreview = LookPreview;
         m.ShowPreview = ShowPreview;
-        m.MenuMusic = _shot == "menu" ? "Metal Madness  ·  Sectoid" : MenuMusicLine;
         m.Dialog = null;
         if (SettingLook is not { } p)
         {

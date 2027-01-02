@@ -43,7 +43,7 @@ Last updated 2026-12-31, with dev build #47.
   - The PlayStation 3, Wii and Santroller instruments: they're mapped from their published layouts, and none has been plugged in.
   - Reading the menus from a couch, and how often newcomers fail on Medium and up.
   - How the tour is balanced, and a tour in a room of real people, including the host leaving in the middle of it.
-  - How freestyle solos, previews and the menu music sound.
+  - How freestyle solos and previews sound.
 - **Each build is played before it's published.** The dev-build workflow runs every exported build (Windows, macOS, Linux) headless with `--smoke-play=20`: the game writes a song of its own, seats two players (the second on a guitar that shows up as two devices, which must join once) and plays 20 seconds with a bot hitting every note, then works the pause menu with a gamepad's buttons (DIFFICULTY and its dialog), resumes at the new difficulty and stops playing. After that it plays the tutorial's first lesson and leaves. The build is only published if both players scored, every press did what it should, and the song failed (`game/src/Main.Smoke.cs`). It caught a Linux crash before build #18: opening MIDI drum kits with Godot's Dummy audio driver (no working sound) crashed at startup, so the game now skips MIDI there.
 - **Tests.** CI runs every suite on each push to `main`: the game (C#, Windows and Linux), the website, the room relay (both hosts), the song server, and accessibility. All pass.
 - **AUTO CHART.** Measured with [`tools/eval`](../tools/eval/README.md) against 84 hand-charted songs: guitar F1 0.625, bass F1 0.625, drum F1 0.672 (kick 0.317, snare 0.414). The README's later sections record what was tried and why it was kept or dropped.

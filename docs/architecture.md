@@ -201,7 +201,7 @@ The game is one build that works the same with Steam or without. Anybody can add
 | Started | What's different |
 | --- | --- |
 | Any other way, or by another program on Steam | Nothing |
-| From a library it was added to by hand | Steam's own overlay and controller settings. The game updates itself as always |
+| From a library it was added to by hand | Steam's own overlay, which pauses the song (`SteamOverlay`), and its controller settings. The game updates itself as always |
 | As its own app on Steam (`RiffoverAppId`, 0 until there is one) | Steam updates it, so the game doesn't, and everything under it is on |
 
 Programs inherit Steam's environment from whatever started them, so only Riffover's own App ID counts as its app.
@@ -211,6 +211,8 @@ With an App ID and Valve's library next to the game, `SteamApi` connects and:
 - **Friends see what the player is doing** (`SteamPresence`): in the menus, playing a song, in a room. SHOW FRIENDS I'M ONLINE turns it off. JOIN GAME shows under the same rule as on riffover.com: only while the host lets friends join and there's a place.
 - **INVITE FROM STEAM** on a room's page opens Steam's list of friends. Invites and JOIN GAME carry a `riffover://room/CODE` link, over the same relay, so players with and without Steam share rooms. Only room links are taken from a friend.
 - **The overlay pauses the song**, except in a room.
+
+Steam's overlay also stands in for Windows.Gaming.Input, with a controller list that can be read by index but not with `foreach` (`XboxOneGuitars.cs`).
 
 The library (`steam_api64.dll`, `libsteam_api.so`, `libsteam_api.dylib`) is Valve's and isn't in the repository or the downloads. To try all of this before there's an App ID, take it from the Steamworks SDK (1.65, or another with `SteamFriends018` and `SteamUtils011`), put it in `game/steam/` (run from source) or next to the game's executable, and start the game with `-- --steam-app-id=480`, Valve's sample app. Steam then shows you playing *Spacewar*, to your friends too.
 
@@ -278,7 +280,7 @@ sequenceDiagram
 - `Stage/StageScene.Venues.cs`: the five venues round the same stage, their walls drawn by `venue.gdshader`; `Main.Show.cs` picks which (the tour's, or Settings → YOUR SHOW). The website's stage is the arena.
 - `Main.Art.cs`: covers and backgrounds from song folders (`Charts/Import/SongArt.cs`), on the setlist and, through `Stage/StageScene.Art.cs` and `led.gdshader`, on the big screens.
 - `Game/BoardDesigns.cs`: HIGHWAY DESIGN, drawn by `board.gdshader`, with the tour rank that opens each. Keep new ones dark: notes have to read the same on all of them.
-- `Main.Preview.cs`: what the menus sound like. `Game/MenuMusic.cs` shuffles the player's songs, `Audio/SongPreview.cs` plays them.
+- `Main.Preview.cs`: what the menus sound like. Only the song being looked at in the setlist and part select, and the one just played on its results (`Audio/SongPreview.cs`); every other menu is quiet.
 - `Main.Weekly.cs`: THIS WEEK'S SONG on the PLAY page. `Game/WeeklySong.cs` picks it from the date and the catalog, and the website picks the same one in `web/lib/weekly.ts`; tests on both sides hold the same answers.
 - `Game/SongGoals.cs`: the four goals on every part, kept in `scores.json` with the best score.
 - `Main.Mods.cs`: MODIFIERS over part select. `Game/RunMods.cs` holds what's on, makes the notes the judge loads (`LoadSeat`; the chart isn't touched) and gives each combination its own key in `scores.json` (`ScoreKeyFor`). `RunRules.Modified` keeps those runs from uploading. At another speed every judge window scales, so a player has the same real time, and `LocalAudioBridge.DelaySec` counts the pitch shifter's delay.

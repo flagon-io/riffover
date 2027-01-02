@@ -1,5 +1,24 @@
 [
   {
+    "title": "Quiet menus",
+    "summary": "Music in the menus only plays for a song you're looking at, and Xbox One guitars work when you start Riffover from Steam.",
+    "groups": [
+      {
+        "area": "Menus",
+        "items": [
+          "The main menu, settings and EXPLORE don't play your songs anymore. Rest on a song in the setlist to hear a bit of it, as before, and the one you just played still comes back on its results. MENU MUSIC in Settings → SOUND is now RESULTS MUSIC."
+        ]
+      },
+      {
+        "area": "Started from Steam",
+        "items": [
+          "Xbox One and Series guitars didn't work when the game was started from Steam. They do now.",
+          "Opening Steam's overlay pauses the song right away, except in a room."
+        ]
+      }
+    ]
+  },
+  {
     "build": 47,
     "date": "2026-12-31",
     "title": "Counting players, not watching them",

@@ -168,8 +168,12 @@ public sealed class WgiXboxOneGuitars : IXboxOneGuitars
         var names = new List<string>();
         var ids = new List<(ushort, ushort)>();
         var drums = new List<bool>();
-        foreach (var raw in Windows.Gaming.Input.RawGameController.RawGameControllers)
+        // By index, never foreach: in a game started from Steam its overlay answers with a list of its own, which can't be
+        // enumerated ("Specified cast is not valid"), and no guitar was read at all.
+        var controllers = Windows.Gaming.Input.RawGameController.RawGameControllers;
+        for (var c = 0; c < controllers.Count; c++)
         {
+            var raw = controllers[c];
             if (Windows.Gaming.Input.Gamepad.FromGameController(raw) != null)
             {
                 continue;
