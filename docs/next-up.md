@@ -23,7 +23,7 @@ Last updated 2027-01-02, with dev build #48.
 - **Build #22.** STUDIO on macOS and Linux: AUTO CHART, playing along with your music app, MUSIC APP, START DELAY and SONG AUDIO work there. Linux follows MPRIS players over D-Bus and hears them through libpulse (PulseAudio or PipeWire); checked in a container on both sound servers with a real player. macOS asks scriptable players with Apple events (a JavaScript for Automation monitor) and hears them with a ScreenCaptureKit helper (`tools/macos-listen`, macOS 13+); CI builds the helper and runs the monitor on a Mac, but nobody has played it on a Mac yet (see 1).
 - **Build #23.** Songlists played as a room: PLAY A SONGLIST on the room's page, song after song, parts kept, each song after the first starting by itself ([design](online-multiplayer.md#songlists)). Checked live with three copies on the local relay.
 - **Build #28** (2026-12-25). First-time setup (screen, controller test, calibration), calibration that waits for START, Settings → DISPLAY with a monitor choice, settings regrouped, REPORT A PROBLEM, and one guitar that shows up as two devices joining once. Still to try with people: two old USB guitars on one PC, a TV as the screen, and whether first-time players finish calibration on their own.
-- **Build #48** (2027-01-02). [Started from Steam](architecture.md#started-from-steam-gamesrcmainsteamcs-gamesrcplatformsteamcs), Xbox One guitars are read again and the overlay pauses the song; the menus are quiet except for the song being looked at. Still to try: a real guitar and the overlay, in a game Steam started.
+- **Build #48** (2027-01-02). [Started from Steam](architecture.md#started-from-steam-gamesrcmainsteamcs-gamesrcplatformsteamcs), Xbox One guitars are read again and the overlay pauses the song; the menus are quiet except for the song being looked at. A guitar plays in a game Steam started (tried 2027-01-02).
 - **Build #47** (2026-12-31). [Usage counts](../services/usage/README.md) with no ID and a switch to turn them off. Checked in the published Windows build: opening it and playing a song to the end were both counted, and with every server hanging a new profile still started, played a song and kept its score.
 - **Build #46** (2026-12-29). Idle games and signed-out visitors stop waking the database.
 - **Build #45** (2026-12-29). The same for a crash on a background thread; the crash check now tries one on macOS.
@@ -105,7 +105,7 @@ Not building work, and waiting on others: the online playtest with people (1), M
 
 The game's side is built ([Started from Steam](architecture.md#started-from-steam-gamesrcmainsteamcs-gamesrcplatformsteamcs)). Left:
 
-- [ ] Add the game to Steam by hand and play a guitar through it: the overlay opens, and with Steam's controller settings on, the guitar is still a guitar and doesn't count twice (`DeviceTwins`).
+- [ ] Added to Steam by hand, a guitar plays (2027-01-02, build #48). Left: the overlay pauses a song right away, and with Steam's controller settings on, the guitar doesn't count twice (`DeviceTwins`).
 - [ ] Started by Steam with `--steam-app-id=480`: the overlay pauses a song, and INVITE FROM STEAM reaches a second Steam account. (Tried 2027-01-01 against the Steam client, started outside it: connecting, what friends see, and joining a room from Steam's join link all work.)
 - [ ] Set `RiffoverAppId`, and put Valve's library next to the game in the files Steam gets.
 
