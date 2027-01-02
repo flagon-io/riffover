@@ -2,11 +2,11 @@
 
 Where Riffover's development stands and what comes next, in order, so work can pick up from here. This doc stays in the repository and isn't published on the site. Update it when something here is done or the order changes.
 
-Last updated 2026-12-31, with dev build #47.
+Last updated 2027-01-02, with dev build #48.
 
 ## Where things stand
 
-- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #47 (2026-12-31; #22 brought STUDIO to macOS and Linux, #20 was the macOS drum-kit fix); #14–17, #29, #30, #34–39, #41, #42 and #44 were dry runs or failed attempts, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
+- **Dev builds.** Pre-alpha builds for Windows, macOS and Linux come from the [Dev build workflow](../.github/workflows/dev-build.yml) (see [Development](development.md)). The latest is build #48 (2027-01-02; #22 brought STUDIO to macOS and Linux, #20 was the macOS drum-kit fix); #14–17, #29, #30, #34–39, #41, #42 and #44 were dry runs or failed attempts, so they were never published. Builds have online rooms, invites, head to head and joining a song under way, the in-game update prompt (BUILD #N IS OUT, with the build's notes) and the old-build notices (riffover.com tells builds older than `RIFFOVER_GAME_MIN_BUILD` which build to get to; see [REST API](api.md#old-game-builds)). Builds are unsigned: Windows SmartScreen warns about them.
 - **Room relay.** Live on Cloudflare at `wss://rooms.riffover.com/rooms`. Deploys by itself when a push to `main` changes `services/rooms`, once its tests pass ([Deploy room relay](../.github/workflows/deploy-rooms.yml); see [its README](../services/rooms/README.md)). Last deployed 2026-12-09 by that workflow, with eight PCs to a room. The workflow's `CLOUDFLARE_API_TOKEN` secret is a token scoped to the relay's Cloudflare account and the riffover.com zone.
 - **Multiplayer in build #18.** New since build #13:
   - PLAY opens the band lobby: up to four players on one PC.
@@ -23,6 +23,7 @@ Last updated 2026-12-31, with dev build #47.
 - **Build #22.** STUDIO on macOS and Linux: AUTO CHART, playing along with your music app, MUSIC APP, START DELAY and SONG AUDIO work there. Linux follows MPRIS players over D-Bus and hears them through libpulse (PulseAudio or PipeWire); checked in a container on both sound servers with a real player. macOS asks scriptable players with Apple events (a JavaScript for Automation monitor) and hears them with a ScreenCaptureKit helper (`tools/macos-listen`, macOS 13+); CI builds the helper and runs the monitor on a Mac, but nobody has played it on a Mac yet (see 1).
 - **Build #23.** Songlists played as a room: PLAY A SONGLIST on the room's page, song after song, parts kept, each song after the first starting by itself ([design](online-multiplayer.md#songlists)). Checked live with three copies on the local relay.
 - **Build #28** (2026-12-25). First-time setup (screen, controller test, calibration), calibration that waits for START, Settings → DISPLAY with a monitor choice, settings regrouped, REPORT A PROBLEM, and one guitar that shows up as two devices joining once. Still to try with people: two old USB guitars on one PC, a TV as the screen, and whether first-time players finish calibration on their own.
+- **Build #48** (2027-01-02). [Started from Steam](architecture.md#started-from-steam-gamesrcmainsteamcs-gamesrcplatformsteamcs), Xbox One guitars are read again and the overlay pauses the song; the menus are quiet except for the song being looked at. Still to try: a real guitar and the overlay, in a game Steam started.
 - **Build #47** (2026-12-31). [Usage counts](../services/usage/README.md) with no ID and a switch to turn them off. Checked in the published Windows build: opening it and playing a song to the end were both counted, and with every server hanging a new profile still started, played a song and kept its score.
 - **Build #46** (2026-12-29). Idle games and signed-out visitors stop waking the database.
 - **Build #45** (2026-12-29). The same for a crash on a background thread; the crash check now tries one on macOS.
@@ -82,7 +83,7 @@ This one stays open. [AUTO CHART: where it stands and what to do next](auto-char
 
 ## 3. Sign the Windows builds
 
-Signing names Flagon as the publisher, and SmartScreen's warning goes as the signer builds a reputation. Everything in the game is ready for it: the updater checks signed installers (`InstallerSignature`), and a signed copy only takes signed updates. The certificate will come from Azure Artifact Signing, under Flagon, Inc. That's waiting on the company's identity validation, and private notes on that are kept outside this repository.
+Signing names Flagon as the publisher, and SmartScreen's warning goes as the signer builds a reputation. Everything in the game is ready for it: the updater checks signed installers (`InstallerSignature`), and a signed copy only takes signed updates. The certificate will come from Azure Artifact Signing, under Flagon, Inc. Flagon's identity validation passed on 2027-01-01. Signing waits on purpose until the features are done, as it's one-way.
 
 The [Dev build workflow](../.github/workflows/dev-build.yml) is ready too: it signs with Azure Artifact Signing once the repository has the settings in [Windows signing](development.md#windows-signing), and checks each signature's signer, timestamp and root (the one in `InstallerSignature.Roots`).
 
