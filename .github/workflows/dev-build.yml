@@ -56,6 +56,12 @@ jobs:
       commit: ${{ steps.stamp.outputs.commit }}
       date: ${{ steps.stamp.outputs.date }}
     steps:
+      # Azure signs only for main. Once builds are signed, installed copies refuse unsigned updates, so don't publish one.
+      - name: Signed builds publish from main only
+        if: inputs.publish && vars.SIGNING_PROFILE != '' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Signed builds publish from main only. Use publish=false for a dry run of this branch."
+          exit 1
       - uses: actions/checkout@v7
       - id: stamp
         run: |
@@ -75,15 +81,18 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    # Code signing, once Flagon has a certificate: a base64 PFX in WINDOWS_SIGN_CERT and its password in
-    # WINDOWS_SIGN_PASSWORD. Without them the build is unsigned, as before. Signed builds name their signer in
-    # latest.json, and the game's updater then runs only installers Windows trusts from that signer.
+    permissions:
+      contents: read
+      id-token: write # signs in to Azure without a stored password
+    # Code signing with Azure Artifact Signing, on main only, once the SIGNING_PROFILE variable is set (setup:
+    # docs/development.md, "Windows signing"). Without it the build is unsigned, as before. Signed builds name their
+    # signer in latest.json, and the game's updater then runs only installers Windows trusts from that signer.
     env:
-      SIGN_CERT: ${{ secrets.WINDOWS_SIGN_CERT }}
-      SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
+      SIGN: ${{ vars.SIGNING_PROFILE != '' && github.ref == 'refs/heads/main' }}
       SIGNER: Flagon, Inc. # game/src/Update/Updater.cs, Updater.Signer
+      SIGNER_ROOT: Microsoft Identity Verification Root Certificate Authority 2020 # InstallerSignature.Roots
     outputs:
-      signer: ${{ steps.sign-installer.outputs.signer }}
+      signer: ${{ steps.check-signatures.outputs.signer }}
     steps:
       - uses: actions/checkout@v7
 
@@ -228,51 +237,81 @@ jobs:
           python tools/crash-check/crash_check.py "$HOME/Riffover/Riffover.exe" --audio-driver Dummy
           if ($LASTEXITCODE -ne 0) { throw "the crash check failed" }
 
-      - name: Signing tools
-        if: env.SIGN_CERT != ''
-        run: |
-          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
-            Where-Object FullName -like "*\x64\*" | Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $signtool) { throw "signtool not found" }
-          $pfx = Join-Path $env:RUNNER_TEMP sign.pfx
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_CERT))
-          "SIGNTOOL=$($signtool.FullName)" >> $env:GITHUB_ENV
-          "SIGN_PFX=$pfx" >> $env:GITHUB_ENV
+      - name: Azure login
+        if: env.SIGN == 'true'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Sign the game
-        if: env.SIGN_CERT != ''
-        run: |
-          foreach ($f in "Riffover.exe", "sentry-crash.exe") {
-            & $env:SIGNTOOL sign /fd sha256 /td sha256 /tr http://timestamp.digicert.com /f $env:SIGN_PFX /p $env:SIGN_PASSWORD "build/Riffover/$f"
-            if ($LASTEXITCODE -ne 0) { throw "couldn't sign $f" }
-          }
+        if: env.SIGN == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: |
+            ${{ github.workspace }}\build\Riffover\Riffover.exe
+            ${{ github.workspace }}\build\Riffover\sentry-crash.exe
+          file-digest: SHA256
+          # The certificates last three days; the timestamp keeps a signature valid after that.
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true # only the Azure login above
 
       - name: Portable zip
         run: Compress-Archive -Path build/Riffover/* -DestinationPath build/Riffover-windows-portable.zip
 
       - name: Installer
         run: |
+          if ($env:SIGN -eq "true") {
+            # The installer's notice says the build is unsigned; a signed one leaves that line out.
+            $notice = "tools/installer/dev-build-notice.txt"
+            (Get-Content $notice) | Where-Object { $_ -notlike "- Unsigned.*" } | Set-Content -Encoding utf8NoBOM $notice
+          }
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           & $iscc /Qp "/DAppVersion=${{ needs.stamp.outputs.version }}" "/DBuild=${{ needs.stamp.outputs.build }}" "/DSourceDir=$PWD\build\Riffover" "/DOutputDir=$PWD\build" tools/installer/riffover.iss
           if (-not (Test-Path build/RiffoverSetup.exe)) { throw "no installer" }
 
       - name: Sign the installer
-        id: sign-installer
-        if: env.SIGN_CERT != ''
+        if: env.SIGN == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files: |
+            ${{ github.workspace }}\build\RiffoverSetup.exe
+          file-digest: SHA256
+          # The certificates last three days; the timestamp keeps a signature valid after that.
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true # only the Azure login above
+
+      # The same checks the updater makes: Windows trusts it, the certificate names the signer, and it chains to the root
+      # the updater expects. Also that it's timestamped.
+      - name: Check the signatures
+        id: check-signatures
+        if: env.SIGN == 'true'
         run: |
-          & $env:SIGNTOOL sign /fd sha256 /td sha256 /tr http://timestamp.digicert.com /f $env:SIGN_PFX /p $env:SIGN_PASSWORD build/RiffoverSetup.exe
-          if ($LASTEXITCODE -ne 0) { throw "couldn't sign the installer" }
-          # The same check the updater makes: Windows trusts it, and the certificate names the signer.
-          foreach ($f in "build/RiffoverSetup.exe", "build/Riffover/Riffover.exe") {
+          foreach ($f in "build/RiffoverSetup.exe", "build/Riffover/Riffover.exe", "build/Riffover/sentry-crash.exe") {
             $sig = Get-AuthenticodeSignature $f
             if ($sig.Status -ne "Valid") { throw "$f isn't validly signed ($($sig.Status): $($sig.StatusMessage))" }
+            if (-not $sig.TimeStamperCertificate) { throw "$f has no timestamp, so its signature would run out in days" }
             $subject = $sig.SignerCertificate.Subject
             if ($subject -notmatch [regex]::Escape("CN=`"$env:SIGNER`"") -and $subject -notmatch [regex]::Escape("O=`"$env:SIGNER`"")) {
               throw "$f is signed by '$subject', not $env:SIGNER"
             }
+            $chain = [Security.Cryptography.X509Certificates.X509Chain]::new()
+            $chain.ChainPolicy.RevocationMode = "NoCheck"
+            $chain.Build($sig.SignerCertificate) | Out-Null
+            $root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.GetNameInfo("SimpleName", $false)
+            if ($root -ne $env:SIGNER_ROOT) { throw "$f chains to '$root', which the updater refuses" }
+            Write-Host "$f is signed by $subject"
           }
-          Remove-Item $env:SIGN_PFX
           "signer=$env:SIGNER" >> $env:GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v7

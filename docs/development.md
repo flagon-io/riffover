@@ -166,6 +166,34 @@ GitHub sometimes has no macOS runner free and cancels the Mac job after 15 minut
 3. A publish job writes `latest.json`: the build number, the last ten builds' patch notes (`whatsNew`), Windows' `installer` and `portable` (where the game's updater reads them), and `downloads`, one entry per file with its `platform`, `kind`, name, URL, size and SHA-256.
 4. Updates the `dev` pre-release in place: new title and notes, then every file, then `latest.json` last, so it never points at a file still uploading. The links stay the same from build to build. With `-f publish=false` it skips this step: a dry run that keeps the files as workflow artifacts.
 
+### Windows signing
+
+The Dev build workflow signs `Riffover.exe`, its crash handler and `RiffoverSetup.exe` with Azure Artifact Signing. It signs in with GitHub OIDC, so no certificate or password is stored. Signing is off until the `SIGNING_PROFILE` variable exists, and only runs on `main`.
+
+In Azure, once Flagon's identity validation is complete:
+
+1. Create a **Public Trust** certificate profile. Leave **Include street address** and **Include postal code** off: the certificate is public, inside every signed file.
+2. Register an app in Microsoft Entra ID, with no client secret. Add a federated credential:
+   - Issuer: `https://token.actions.githubusercontent.com`
+   - Subject: `repo:flagon-io@298083117/riffover@1484411589:ref:refs/heads/main` (with the IDs: GitHub's format for repositories made after July 15, 2026)
+   - Audience: `api://AzureADTokenExchange`
+3. Give that app the **Artifact Signing Certificate Profile Signer** role on the signing account.
+
+In the repository's Settings → Secrets and variables → Actions, with `SIGNING_PROFILE` last, as it switches signing on:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `AZURE_CLIENT_ID` | The app's application (client) ID |
+| Secret | `AZURE_TENANT_ID` | The directory (tenant) ID |
+| Secret | `AZURE_SUBSCRIPTION_ID` | The subscription the signing account is in |
+| Variable | `SIGNING_ENDPOINT` | The account's region, such as `https://wus2.codesigning.azure.net/` |
+| Variable | `SIGNING_ACCOUNT` | The signing account's name |
+| Variable | `SIGNING_PROFILE` | The certificate profile's name |
+
+Then try it without publishing: `gh workflow run dev-build.yml --ref main -f publish=false`. The workflow checks each signature, its timestamp, its signer and its root before anything ships.
+
+Publishing a signed build is one-way: a signed copy only takes signed updates. Don't remove `SIGNING_PROFILE` after that.
+
 ### How many people play
 
 ```sh

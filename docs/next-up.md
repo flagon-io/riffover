@@ -82,14 +82,15 @@ This one stays open. [AUTO CHART: where it stands and what to do next](auto-char
 
 ## 3. Sign the Windows builds
 
-Signing stops SmartScreen's warning. Everything in the game is ready for it: the updater checks signed installers (`InstallerSignature`), and a signed copy only takes signed updates. The certificate will come from Azure Artifact Signing, under Flagon, Inc. That's waiting on the company's identity validation, and private notes on that are kept outside this repository.
+Signing names Flagon as the publisher, and SmartScreen's warning goes as the signer builds a reputation. Everything in the game is ready for it: the updater checks signed installers (`InstallerSignature`), and a signed copy only takes signed updates. The certificate will come from Azure Artifact Signing, under Flagon, Inc. That's waiting on the company's identity validation, and private notes on that are kept outside this repository.
+
+The [Dev build workflow](../.github/workflows/dev-build.yml) is ready too: it signs with Azure Artifact Signing once the repository has the settings in [Windows signing](development.md#windows-signing), and checks each signature's signer, timestamp and root (the one in `InstallerSignature.Roots`).
 
 Once there's a certificate profile:
 
-- [ ] Replace the PFX steps in [`dev-build.yml`](../.github/workflows/dev-build.yml) (`WINDOWS_SIGN_CERT`, `WINDOWS_SIGN_PASSWORD`) with `azure/artifact-signing-action`, signed in with GitHub OIDC (an Entra app registration with a federated credential for this repository, given the Artifact Signing Certificate Profile Signer role). Every signature needs a timestamp (`http://timestamp.acs.microsoft.com`), as the certificates last three days.
-- [ ] Keep the step that checks each signature and writes `installer.signer` into `latest.json`.
-- [ ] Update the signing paragraph in [Architecture](architecture.md) and the "Not signed by a developer" line in the release notes.
-- [ ] Check a signed build's chain ends at the root in `InstallerSignature.Roots` (Microsoft Identity Verification Root Certificate Authority 2020); the updater refuses updates signed under any other root.
+- [ ] Follow [Windows signing](development.md#windows-signing), then do a dry run on `main`.
+- [ ] Publish a signed build and update to it from an unsigned one, then from it to the next signed one.
+- [ ] Take "unsigned" and the SmartScreen steps for Windows off the site (`Download.tsx`, `DownloadCard.tsx`, `InstallGuide.tsx`, `install-steps.tsx`, `web/lib/install-guide.ts`, `web/lib/content.ts`) and [Getting started](getting-started.md). A new signer can still get the warning until Windows has seen enough downloads, so wait until it's gone.
 
 ## 4. Left to build, in this order
 
