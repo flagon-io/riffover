@@ -105,7 +105,7 @@ Not building work, and waiting on others: the online playtest with people (1), M
 
 The game's side is built ([Started from Steam](architecture.md#started-from-steam-gamesrcmainsteamcs-gamesrcplatformsteamcs)). Left:
 
-- [ ] Added to Steam by hand, a guitar plays (2027-01-02, build #48). Left: the overlay pauses a song right away, and with Steam's controller settings on, the guitar doesn't count twice (`DeviceTwins`).
+- [x] Added to Steam by hand, a guitar plays with no doubled strums noticed, and the overlay pauses a song right away (2027-01-02, build #48).
 - [ ] Started by Steam with `--steam-app-id=480`: the overlay pauses a song, and INVITE FROM STEAM reaches a second Steam account. (Tried 2027-01-01 against the Steam client, started outside it: connecting, what friends see, and joining a room from Steam's join link all work.)
 - [ ] Set `RiffoverAppId`, and put Valve's library next to the game in the files Steam gets.
 
